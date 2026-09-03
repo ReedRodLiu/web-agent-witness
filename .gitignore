@@ -1,0 +1,20 @@
+# Dependencies
+node_modules/
+.venv/
+__pycache__/
+*.pyc
+
+# Secrets / credentials (never commit)
+.env
+*.key
+secrets/
+
+# Editor / OS
+.DS_Store
+.idea/
+.vscode/
+
+# Collected artifacts (screenshots, video, HAR, raw session data)
+# 采集产出可能包含敏感信息，默认不入库；如需归档请先脱敏并显式 add。
+/collection-output/
+/sessions/
