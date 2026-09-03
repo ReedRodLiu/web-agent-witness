@@ -1,0 +1,5 @@
+# throwaway prototype 本地产物：不入库
+# out/ 原始事件与运行产物不入库；probe-fixture.html 被评审/探测脚本引用，特例入库
+out/*
+!out/probe-fixture.html
+profile/

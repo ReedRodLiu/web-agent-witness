@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>probe fixture — anonymous textarea</title>
+<style>
+  body { font-family: system-ui; padding: 20px; }
+  textarea { width: 600px; height: 200px; border: 1px solid #888; }
+</style>
+</head>
+<body>
+  <h1>F7 fixture</h1>
+  <!-- 刻意匿名：有 id 但无 name/aria-label/label，复现 w3schools TryIt 编辑器形态 -->
+  <textarea id="anonymousCode" spellcheck="false"></textarea>
+  <br><br>
+  <button id="runBtn" type="button">Run</button>
+  <script>
+    document.getElementById('runBtn').addEventListener('click', function () {
+      var out = document.getElementById('out');
+      if (!out) { out = document.createElement('div'); out.id = 'out'; document.body.appendChild(out); }
+      out.textContent = 'ran:' + document.getElementById('anonymousCode').value.length;
+    });
+  </script>
+</body>
+</html>

@@ -18,3 +18,6 @@ secrets/
 # 采集产出可能包含敏感信息，默认不入库；如需归档请先脱敏并显式 add。
 /collection-output/
 /sessions/
+
+# WorkBuddy 本地会话数据（记忆/进度），不入库
+.workbuddy/

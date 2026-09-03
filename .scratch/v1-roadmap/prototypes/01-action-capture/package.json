@@ -1,0 +1,13 @@
+{
+  "name": "01-action-capture-prototype",
+  "private": true,
+  "version": "0.0.1",
+  "description": "PROTOTYPE (throwaway) - 工单01: 人工操作捕获机制原型. headful 受控 Chromium(msedge) 中注入式捕获真实用户操作 -> 语义化事件流",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node capture.js"
+  },
+  "dependencies": {
+    "playwright": "^1.49.0"
+  }
+}

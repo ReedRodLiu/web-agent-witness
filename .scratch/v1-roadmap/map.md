@@ -25,6 +25,7 @@
 
 <!-- 每行一条已关闭工单：gist + 链接。格式：- [<工单标题>](issues/NN-<slug>.md): <一句话结论> -->
 
+- [01 人工操作捕获机制原型](issues/01-capture-human-actions.md): 注入式 DOM 监听（context.addInitScript 全 page/全 frame）= headful 不接管输入下唯一全保真观察通道；语义层与传输层分离、V1 传输层走 CSP 免疫的 CDP Runtime.addBinding（F8）；F3/F5 降噪（isTrusted/空值/修饰键）与 F6 paste（只记 valueLen）实证入案；F7 匿名输入控件以 target.path 定位补录并自动化复验；操作事件流最小字段草案（11 kind + 信封）已交付 04 采纳。详见 [prototypes/01-action-capture/样例节选与评审.md](prototypes/01-action-capture/样例节选与评审.md)
 - [02 网络层采集方案调研](issues/02-network-capture-research.md): Playwright 高层事件（request/response/requestfinished）为主通道 + raw CDP Network 会话增强（body 缓存上限、WS 帧级时间戳、SSE）；WS 帧记录走 CDP webSocket* 事件；body 白名单（xhr/fetch/eventsource）+ 逐请求 10MB/会话配额 + requestfinished 后异步读盘。注入 patch 不作主通道。详见 [research/02-network-capture-research.md](research/02-network-capture-research.md)
 - [03 视觉与视频记录方案调研](issues/03-visual-video-research.md): 视频主通道 = Playwright `page.screencast`（v1.59+，自带 ffmpeg 编 WebM/VP8，stop() 分段落盘规避 recordVideo 的 close 才 flush 缺陷）；1280×720/quality 80 档；不取 raw CDP / gdigrab；fullPage ≥16384px 需分块低频补拍，连续视觉由视频兜底。详见 [research/03-visual-video-research.md](research/03-visual-video-research.md)
 
@@ -37,6 +38,7 @@
 - WebSocket 业务推送与页面更新的关联深度（依赖 02 的 WS 采集结论 + 08 关联模型）。
 - 长时间会话的磁盘 / 性能预算：快照与视频的体积控制上限（06 / 03 resolve 后）。
 - 多标签页 / 多窗口会话的合并与归属（用户并行开多个平台窗口时的处理）。
+- 匿名/无 name 输入控件的 value 记录策略：全量 / 增量 / 摘要的取舍与脱敏边界（01 F7 揭示；原型以 4000 截断兜底，待 04 Schema + 10 脱敏范围定案）。
 - Console 与网络错误信号的记录规范（§5.8"原始现场记录"的一部分）。
 
 ## Out of scope
