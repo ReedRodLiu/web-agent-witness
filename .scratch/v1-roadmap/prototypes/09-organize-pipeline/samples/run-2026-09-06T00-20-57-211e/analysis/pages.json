@@ -1,0 +1,202 @@
+{
+ "v": 1,
+ "kind": "b-archive.pages",
+ "runId": "run-2026-09-06T00-20-57-211e",
+ "pages": [
+  {
+   "id": "pg-001",
+   "category": "module",
+   "homeCandidate": true,
+   "homeBy": [
+    "first-content-page",
+    "max-returns"
+   ],
+   "repSnapSeq": 159,
+   "path": "/",
+   "title": "百度一下，你就知道",
+   "urlPattern": {
+    "host": null,
+    "path": "/",
+    "queryKeys": []
+   },
+   "occurrences": 12,
+   "returns": 3,
+   "overlayOn": [],
+   "inSources": [],
+   "outTargets": [
+    "pg-002",
+    "pg-003"
+   ],
+   "evidence": [
+    159,
+    161,
+    935,
+    936,
+    960,
+    1296,
+    1313,
+    1642,
+    1643,
+    1644,
+    2178,
+    2179
+   ]
+  },
+  {
+   "id": "pg-002",
+   "category": "detail",
+   "homeCandidate": false,
+   "homeBy": [],
+   "repSnapSeq": 362,
+   "path": "/s",
+   "title": "百度热搜_百度搜索",
+   "urlPattern": {
+    "host": null,
+    "path": "/s",
+    "queryKeys": []
+   },
+   "occurrences": 3,
+   "returns": 2,
+   "overlayOn": [],
+   "inSources": [
+    "pg-001"
+   ],
+   "outTargets": [],
+   "evidence": [
+    362,
+    1493,
+    1846
+   ]
+  },
+  {
+   "id": "pg-003",
+   "category": "module",
+   "homeCandidate": false,
+   "homeBy": [],
+   "repSnapSeq": 2433,
+   "path": "/s",
+   "title": "深圳天气_百度搜索",
+   "urlPattern": {
+    "host": null,
+    "path": "/s",
+    "queryKeys": []
+   },
+   "occurrences": 2,
+   "returns": 1,
+   "overlayOn": [],
+   "inSources": [
+    "pg-001"
+   ],
+   "outTargets": [
+    "pg-004",
+    "pg-005"
+   ],
+   "evidence": [
+    2433,
+    2458
+   ]
+  },
+  {
+   "id": "pg-004",
+   "category": "detail",
+   "homeCandidate": false,
+   "homeBy": [],
+   "repSnapSeq": 2449,
+   "path": "/s",
+   "title": "深圳天气_百度搜索",
+   "urlPattern": {
+    "host": null,
+    "path": "/s",
+    "queryKeys": []
+   },
+   "occurrences": 1,
+   "returns": 0,
+   "overlayOn": [],
+   "inSources": [
+    "pg-003"
+   ],
+   "outTargets": [],
+   "evidence": [
+    2449
+   ]
+  },
+  {
+   "id": "pg-005",
+   "category": "detail",
+   "homeCandidate": false,
+   "homeBy": [],
+   "repSnapSeq": 2596,
+   "path": "/s",
+   "title": "深圳天气 明天_百度搜索",
+   "urlPattern": {
+    "host": null,
+    "path": "/s",
+    "queryKeys": []
+   },
+   "occurrences": 2,
+   "returns": 0,
+   "overlayOn": [],
+   "inSources": [
+    "pg-003"
+   ],
+   "outTargets": [],
+   "evidence": [
+    2596,
+    2605
+   ]
+  }
+ ],
+ "summary": {
+  "identities": 5,
+  "byCategory": {
+   "module": 2,
+   "detail": 3
+  },
+  "home": "pg-001",
+  "homeCandidates": [],
+  "forwardEdges": [
+   {
+    "from": "pg-001",
+    "to": "pg-002"
+   },
+   {
+    "from": "pg-001",
+    "to": "pg-003"
+   },
+   {
+    "from": "pg-003",
+    "to": "pg-004"
+   },
+   {
+    "from": "pg-003",
+    "to": "pg-005"
+   }
+  ],
+  "returnEdges": [
+   {
+    "from": "pg-002",
+    "to": "pg-001"
+   },
+   {
+    "from": "pg-001",
+    "to": "pg-002"
+   },
+   {
+    "from": "pg-002",
+    "to": "pg-001"
+   },
+   {
+    "from": "pg-001",
+    "to": "pg-002"
+   },
+   {
+    "from": "pg-002",
+    "to": "pg-001"
+   },
+   {
+    "from": "pg-004",
+    "to": "pg-003"
+   }
+  ]
+ }
+}

@@ -1,0 +1,349 @@
+{
+ "v": 1,
+ "kind": "b-archive.flows",
+ "runId": "run-2026-09-05T05-56-39-7ed0",
+ "flows": [
+  {
+   "segment": 1,
+   "startTs": 1788587803026,
+   "endTs": 1788587803111,
+   "pageOpenSeq": 6,
+   "steps": [
+    {
+     "idx": 1,
+     "identity": "pg-001",
+     "startSnapSeq": 7,
+     "endSnapSeq": 7,
+     "enterVia": "route",
+     "snaps": [
+      7
+     ],
+     "actions": {},
+     "submit": null,
+     "resultUnobserved": 0,
+     "returnTo": 0,
+     "stepLabel": null
+    },
+    {
+     "idx": 2,
+     "identity": "pg-002",
+     "startSnapSeq": 8,
+     "endSnapSeq": 8,
+     "enterVia": "route",
+     "snaps": [
+      8
+     ],
+     "actions": {},
+     "submit": null,
+     "resultUnobserved": 0,
+     "returnTo": 0,
+     "stepLabel": null
+    }
+   ]
+  },
+  {
+   "segment": 2,
+   "startTs": 1788588354240,
+   "endTs": 1788588354240,
+   "pageOpenSeq": 6,
+   "steps": [
+    {
+     "idx": 1,
+     "identity": "pg-003",
+     "startSnapSeq": 29,
+     "endSnapSeq": 29,
+     "enterVia": "route",
+     "snaps": [
+      29
+     ],
+     "actions": {},
+     "submit": null,
+     "resultUnobserved": 0,
+     "returnTo": 0,
+     "stepLabel": null
+    }
+   ]
+  },
+  {
+   "segment": 3,
+   "startTs": 1788589610092,
+   "endTs": 1788589781797,
+   "pageOpenSeq": 49,
+   "steps": [
+    {
+     "idx": 1,
+     "identity": "pg-004",
+     "startSnapSeq": 50,
+     "endSnapSeq": 50,
+     "enterVia": "interaction",
+     "snaps": [
+      50
+     ],
+     "actions": {},
+     "submit": null,
+     "resultUnobserved": 0,
+     "returnTo": 0,
+     "stepLabel": null
+    },
+    {
+     "idx": 2,
+     "identity": "pg-005",
+     "startSnapSeq": 61,
+     "endSnapSeq": 61,
+     "enterVia": "route",
+     "snaps": [
+      61
+     ],
+     "actions": {
+      "click": 3,
+      "input": 2,
+      "change": 1
+     },
+     "submit": null,
+     "resultUnobserved": 0,
+     "returnTo": 0,
+     "stepLabel": null
+    },
+    {
+     "idx": 3,
+     "identity": "pg-006",
+     "startSnapSeq": 67,
+     "endSnapSeq": 67,
+     "enterVia": "route",
+     "snaps": [
+      67
+     ],
+     "actions": {
+      "click": 1,
+      "submit": 1
+     },
+     "submit": {
+      "seq": 64
+     },
+     "resultUnobserved": 1,
+     "returnTo": 0,
+     "stepLabel": null
+    },
+    {
+     "idx": 4,
+     "identity": "pg-007",
+     "startSnapSeq": 71,
+     "endSnapSeq": 71,
+     "enterVia": "route",
+     "snaps": [
+      71
+     ],
+     "actions": {
+      "click": 1
+     },
+     "submit": null,
+     "resultUnobserved": 0,
+     "returnTo": 0,
+     "stepLabel": null
+    },
+    {
+     "idx": 5,
+     "identity": "pg-008",
+     "startSnapSeq": 75,
+     "endSnapSeq": 75,
+     "enterVia": "route",
+     "snaps": [
+      75
+     ],
+     "actions": {
+      "click": 1
+     },
+     "submit": null,
+     "resultUnobserved": 0,
+     "returnTo": 0,
+     "stepLabel": null
+    }
+   ]
+  },
+  {
+   "segment": 4,
+   "startTs": 1788589894208,
+   "endTs": 1788590421840,
+   "pageOpenSeq": 78,
+   "steps": [
+    {
+     "idx": 1,
+     "identity": "pg-009",
+     "startSnapSeq": 79,
+     "endSnapSeq": 79,
+     "enterVia": "interaction",
+     "snaps": [
+      79
+     ],
+     "actions": {},
+     "submit": null,
+     "resultUnobserved": 0,
+     "returnTo": 0,
+     "stepLabel": null
+    },
+    {
+     "idx": 2,
+     "identity": "pg-010",
+     "startSnapSeq": 83,
+     "endSnapSeq": 83,
+     "enterVia": "route",
+     "snaps": [
+      83
+     ],
+     "actions": {
+      "click": 1
+     },
+     "submit": null,
+     "resultUnobserved": 0,
+     "returnTo": 0,
+     "stepLabel": null
+    },
+    {
+     "idx": 3,
+     "identity": "pg-011",
+     "startSnapSeq": 87,
+     "endSnapSeq": 87,
+     "enterVia": "route",
+     "snaps": [
+      87
+     ],
+     "actions": {
+      "click": 1
+     },
+     "submit": null,
+     "resultUnobserved": 0,
+     "returnTo": 0,
+     "stepLabel": null
+    },
+    {
+     "idx": 4,
+     "identity": "pg-012",
+     "startSnapSeq": 96,
+     "endSnapSeq": 96,
+     "enterVia": "route",
+     "snaps": [
+      96
+     ],
+     "actions": {
+      "input": 3,
+      "click": 1,
+      "submit": 1
+     },
+     "submit": {
+      "seq": 93
+     },
+     "resultUnobserved": 1,
+     "returnTo": 0,
+     "stepLabel": null
+    },
+    {
+     "idx": 5,
+     "identity": "pg-013",
+     "startSnapSeq": 100,
+     "endSnapSeq": 100,
+     "enterVia": "route",
+     "snaps": [
+      100
+     ],
+     "actions": {
+      "click": 1
+     },
+     "submit": null,
+     "resultUnobserved": 0,
+     "returnTo": 0,
+     "stepLabel": null
+    },
+    {
+     "idx": 6,
+     "identity": "pg-014",
+     "startSnapSeq": 102,
+     "endSnapSeq": 102,
+     "enterVia": "interaction",
+     "snaps": [
+      102
+     ],
+     "actions": {
+      "click": 1
+     },
+     "submit": null,
+     "resultUnobserved": 0,
+     "returnTo": 0,
+     "stepLabel": null
+    },
+    {
+     "idx": 7,
+     "identity": "pg-015",
+     "startSnapSeq": 109,
+     "endSnapSeq": 109,
+     "enterVia": "route",
+     "snaps": [
+      109
+     ],
+     "actions": {
+      "click": 1,
+      "input": 2,
+      "change": 1
+     },
+     "submit": null,
+     "resultUnobserved": 0,
+     "returnTo": 0,
+     "stepLabel": null
+    },
+    {
+     "idx": 8,
+     "identity": "pg-016",
+     "startSnapSeq": 112,
+     "endSnapSeq": 112,
+     "enterVia": "nav",
+     "snaps": [
+      112
+     ],
+     "actions": {},
+     "submit": null,
+     "resultUnobserved": 0,
+     "returnTo": 0,
+     "stepLabel": null
+    },
+    {
+     "idx": 9,
+     "identity": "pg-017",
+     "startSnapSeq": 116,
+     "endSnapSeq": 116,
+     "enterVia": "route",
+     "snaps": [
+      116
+     ],
+     "actions": {
+      "click": 1
+     },
+     "submit": null,
+     "resultUnobserved": 0,
+     "returnTo": 0,
+     "stepLabel": null
+    },
+    {
+     "idx": 10,
+     "identity": "pg-018",
+     "startSnapSeq": 122,
+     "endSnapSeq": 122,
+     "enterVia": "interaction",
+     "snaps": [
+      122
+     ],
+     "actions": {
+      "click": 2
+     },
+     "submit": null,
+     "resultUnobserved": 0,
+     "returnTo": 0,
+     "stepLabel": null
+    }
+   ]
+  }
+ ],
+ "summary": {
+  "segments": 4,
+  "steps": 18,
+  "resultUnobserved": 2
+ }
+}

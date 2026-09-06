@@ -1,0 +1,219 @@
+# 档案 Schema V0.1（数据契约 · 定稿）
+
+> 状态：**Accepted（定稿）** ｜ 来源：工单「04 档案 Schema 与统一时间线」 ｜ 定稿日期：2026-09-04
+> 拍板记录：用户于 2026-09-03 经 ask-matt 规范授权，**全部采纳《决策问题清单》Q1–Q9 推荐项**，无逐项偏差。
+> 变更规则：F1–F7 冻结项**语义不可改，只能 additive**；任何追加在本文件 CHANGELOG 登记并 bump `v`。
+> 关联文件：`docs/adr/0001-data-contract.md`（ADR 备忘）；草案原文 `prototypes/04-archive-schema/schema-v0.1-draft.md`（primary source，保留未动）。
+
+---
+
+## 0. 定案记录（Q1–Q9）
+
+| # | 决策点 | 定案结论 |
+|---|---|---|
+| Q1 | Session 目录形态 | 每 run 独立目录 `run-<UTC时间>-<随机>`；内含 `raw/`（A 类原始未脱敏）+ `analysis/`（B 类脱敏）+ 根 `manifest.json`；补漏=新 run 新目录，合并语义交 09/11 |
+| Q2 | runId 与文件命名 | runId=`run-<UTC紧凑>-<4hex>`（如 `run-2026-09-03T153000-8f3a`）；事件流一律 `*.ndjson`；负载入 `blobs/`；行内不重复 runId |
+| Q3 | 时间线文件形态 | 操作/网络/快照/视频注册/meta 汇入**单条 `raw/timeline.ndjson`**（单 writer 全序 seq、大负载一律 blobs 外置、超 128MB 滚动续号） |
+| Q4 | ts 字段形态 | 信封 `ts` = 裸 epoch 毫秒数字；原始刻度按需平铺 `tCDP{mono,wall}` / `tPerf`，不塞进 ts |
+| Q5 | kind 命名空间 | 前缀化：`action.click` / `net.request` / `snap.mark` / `video.seg` / `meta.session` 等；内容字段完整继承 01/02，不改动 |
+| Q6 | 页面级时钟校准 V1 必做 | 必做：每 page addInitScript 早捕 timeOrigin + Node 侧首步 evaluate 同步一次，样本写 `raw/meta/clock.json` |
+| Q7 | Schema 正文落位 | 单文件 `docs/schema-v0.1.md`（本文件）；目录树/NDJSON 样例作为附录内联 |
+| Q8 | CONTEXT.md 术语回写 | 回写 5 词：runId / 时间线 timeline / 负载外置 blobs+ref / 快照注册行 snap.mark / 操作事件（已执行） |
+| Q9 | 对外交付包形态 | 最小交付物 = `analysis/` 整目录（入口 `analysis/index.json`，条目含指向 raw 的证据 seq）；A 类不外发（外发边界交 10） |
+
+---
+
+## 1. Session 目录布局与命名
+
+一次 Session = 一个以 **runId** 命名的目录（Q1/Q2）：
+
+```text
+out/                                     ← 输出根（可配置）
+└── run-2026-09-03T153000-8f3a/          ← 一次 Session = 一个 runId 目录
+    ├── manifest.json                    ★ 档案身份证：runId/起止时间/采集对象(目标URL)/
+    │                                      工具链版本/各通道启停与降级/统计/previousRuns(预留)
+    │
+    ├── raw/                             A 类 · 原始采集档案（capture 阶段直写，未脱敏，不外发）
+    │   ├── meta/
+    │   │   └── clock.json               ★ 时钟校准样本（§3，organize 复核用）
+    │   ├── timeline.ndjson              ★ 统一时间线主文件（seq 全序；见 §2；过大滚动分片）
+    │   ├── blobs/                       大负载外置区（时间线行内只给 ref）
+    │   │   ├── body/                    网络 body（02 白名单资源；body-<sha256 前8>.json/.bin）
+    │   │   ├── shot/                    快照截图（snap-<id>-v.png 视口 / -full.jpg 长图）
+    │   │   ├── struct/                  07 结构序列化（snap-<id>.json）
+    │   │   └── video/                   screencast 分段（seg-00001.webm …）
+    │   └── logs/                        （预留 §5.8 现场记录：console 等，格式待后续工单）
+    │
+    └── analysis/                        B 类 · AI 分析版档案（organize 派生：整理/去重/脱敏/结构化）
+        ├── index.json                   ★ B 类唯一入口（09 细化内部；04 只冻结"入口 = index.json"）
+        ├── pages/  flows/  apis/  coverage/  evidence/   ← 内部文件与格式由 09 定
+        └── （外发时 B 类脱敏资源的存放由 10 定，本版不预判）
+```
+
+要点与理由：
+
+- **A/B 分离准则**：A 类 = capture 阶段**边采边写**的原始事实，语义是"证据、未脱敏、绝不外发"；B 类 = organize 阶段**从 A 派生**的分析版，语义是"交付物、脱敏、可直接丢给外部 AI"。同 run 共存但互不读写，organize 只读 raw 写 analysis——与"采集与整理分离"（开发计划 §4.4）一致。
+- **元数据单一落点 `manifest.json`（根）**：一次 Session 只有一个权威元数据（runId、时间、采集对象、工具链版本、通道策略与降级、统计），capture 开始时创建、结束时 finalize。`raw/meta/clock.json` 是唯一例外——它是供 organize 复核的**校准数据**，语义不同于档案描述信息。
+- **命名规范**：事件流一律 `*.ndjson`（追加写、逐行 JSON）；负载一律进 `blobs/` 用 `ref` 引用；不把 runId 塞进每个文件名（目录名已承载），行内用全局 `seq` 定位。
+- **证据可追溯链**（开发计划 §15）：B 类各条目（页面/流程/接口）需能在 organize 时记录 `evidence → raw/timeline.ndjson 的 seq` 指针，因此 §2 要求 seq 全局唯一、append-only 不回收。
+
+> 评审过未采纳：A1（多 run 累积仓库 `out/<平台>/runs/` + 共享 analysis）——把 11 的多 run 合并语义提前压进 V1；A2（manifest 下沉 raw）——capture 期定位 run 元数据多走一层。
+
+---
+
+## 2. 统一时间线主文件
+
+**逻辑与物理都统一**：capture 期全部来源（注入事件、Playwright/CDP 事件、快照触发、screencast 分段）在 Node 主进程汇聚为**单一 writer 串行 append**，天然给出全局唯一 `seq`；除大负载外**每行内联完整内容**，不做指针跳转。
+
+- 为什么统一进一条：08 的"操作→请求→页面变化"关联需要同一条可排序线；外部 AI 只读一个文件即得会话故事线；seq 全局唯一成为整个档案的可追溯锚点（§1）。
+- **大负载一律外置 blobs/（行内 `ref`）**：网络 body（02 已定）、截图、结构序列化、视频段。快照/视频在时间线里只落**注册行**（`snap.mark` / `video.seg`，含元数据与 ref），内容不进主文件——避免一行 MB 级、毁掉流式读取。
+- **滚动分片**：主文件超 128MB 后滚动 `timeline-000001.ndjson → timeline-000002.ndjson…`，seq 跨片连续不重置；崩溃恢复=从最大片末尾续写，读取=按序号拼接后按 seq 重排（08 读取器职责）。
+- **快照为何入线**：快照是"某时刻状态"，必须有时间锚点才能回答"用户看到什么时发生了什么"；快照**内容**（截图+结构）永远外置 blobs（03/07 格式），入线的只有 `snap.mark` 行（触发原因、why、byActionSeq、shot/struct 的 ref）。
+
+### 统一信封（时间线每一行的公共骨架，v0.1 冻结 F3）
+
+| 字段 | 类型 | 必填 | 语义 |
+|---|---|---|---|
+| `v` | int | ✓ | Schema 版本 = 1 |
+| `seq` | int | ✓ | 会话内全局单调递增（单 writer 分配）；**可追溯锚点**，08/10/11 引用它 |
+| `kind` | string | ✓ | 命名空间式 kind：`action.*` / `net.*` / `snap.*` / `video.*` / `meta.*` / `console.*`（见 kind 表） |
+| `ts` | number | ✓ | epoch 毫秒（统一主时钟，§3）；各来源原始刻度放附加字段 `tCDP` / `tPerf`，不塞进 ts |
+| `recv` | number | ✓ | Node 侧到达时刻（epoch ms）；仅监控/粗粒度兜底，**不参与精确对齐**（02 §5.3） |
+| `page` | object | ✓ | `{url, title?}` 归属页面（url 为主 key） |
+| `pageId` / `frameId` | string | 条件 | CDP/多标签层归属（02 §5；manifest 记 pageId→url 映射）；单标签可缺省 |
+| `ref` | object | 负载行 | `{file, sha256?, size?, offset?, length?}` 指向 `raw/blobs/…`（见负载规则） |
+| `run` | string | 追加 | 多 run 合并时标来源（**预留给 11**，本版不写） |
+
+### kind 命名空间表（内容字段继承来源，只加前缀）
+
+| 命名空间 | kind | 内容字段来源 | 定稿归属 |
+|---|---|---|---|
+| `action.*` | `action.click` `action.contextmenu` `action.input` `action.change` `action.submit` `action.focus` `action.key` `action.paste` `action.nav` `action.route` `action.page-open` `action.page-close` | **完全继承 01 表**（target/value/key/valueLen/ctxText/path…，值一律原语） | 01 已冻结 + 04 落名 |
+| `net.*` | `net.request` `net.response` `net.body` `net.failed` `net.ws.open` `net.ws.frame` `net.ws.close` `net.sse.msg` | **完全继承 02 §6 字段草案**（requestId/status/sizes/timing/opcode…） | 02 已冻结 + 04 落名 |
+| `snap.*` | `snap.mark` | 快照触发行：`snapshotId`、`why`、`byActionSeq?`、`shot{ref}`、`struct{ref}` | 内容字段由 **06** 定稿 |
+| `video.*` | `video.seg` | 分段注册行：`seg`、`path`、`startMs`、`endMs`、`size` | 03 已定通道，注册行字段 04 本版定 |
+| `meta.*` | `meta.session`（首行）`meta.clock` `meta.policy` `meta.seal`（末行：正常结束/崩溃 + 统计） | 02 §6 会话级记录 | 04 本版定，字段吸收 02 |
+| `console.*` | （预留命名空间，本版可不开） | §5.8 现场记录 | 待后续工单 |
+
+### 负载规则（blobs 外置判据）
+
+| 数据 | 判据 | 去向 |
+|---|---|---|
+| 网络 body | 02 已定：白名单 + 配额；内联上限 256KB，超限 `ref → blobs/body/` | body 独立 `net.body` 行，`for` 指向其 `net.request` 的 seq |
+| 截图 / 结构 | 一律外置（01 value 截断 4000 属行内文本，不适用此规则） | `blobs/shot/` `blobs/struct/`，由 `snap.mark` 引 |
+| 视频段 | 一律外置（.webm 已落盘） | `blobs/video/`，由 `video.seg` 引 |
+
+### 一行 NDJSON 样例（正文节选，其余类推）
+
+```jsonc
+// meta.session —— 会话首行（AI 第一眼读它，含时钟与工具信息）
+// runId：目录名即 run-<UTC>-<4hex>；本行是唯一允许内联 runId 的行（其余行不重复，用全局 seq 定位）
+{"v":1,"seq":1,"kind":"meta.session","ts":1788416000000,"recv":1788416000000,
+ "page":{"url":"about:blank"},"runId":"run-2026-09-03T153000-8f3a",
+ "startedAt":1788416000000,"targetUrl":"https://example.biz/console","tool":{"playwright":"1.59.0","chromium":"140.0.7000.0","capture":"v0.1.0"}}
+
+// action.click —— 01 语义化操作（信封 + 01 内容字段，页内时钟折算见 §3）
+{"v":1,"seq":12,"kind":"action.click","ts":1788416103200,"recv":1788416103202,
+ "page":{"url":"https://example.biz/console/rain","title":"雨情列表"},
+ "tPerf":1234567.8,
+ "target":{"tag":"a","name":"查询","href":"/api/rain?page=2","path":"a.menu-query"},"frameDepth":0}
+
+// net.request —— 02 网络元数据（net.* 行带 CDP 原始刻度）
+{"v":1,"seq":203,"kind":"net.request","ts":1788416124100,"recv":1788416124101,
+ "page":{"url":"https://example.biz/console/rain"},"pageId":"p0","frameId":"F0",
+ "tCDP":{"mono":1234567.89,"wall":1788416124.1},
+ "requestId":"r9","url":"https://example.biz/api/rain?page=2","method":"GET",
+ "resourceType":"xhr","initiator":{"type":"fetch"}}
+```
+
+---
+
+## 3. 统一时钟
+
+单一 **epoch 毫秒主轴** + 行内保留**各来源原始刻度** + `meta/clock.json` 存校准样本（Q4/Q6）。
+
+| 来源 | 原始刻度 | 折算到 epoch 的方法 | 行内保留字段 |
+|---|---|---|---|
+| 注入脚本 DOM 事件（01） | 页面 `performance.now()`（相对 page 的 timeOrigin） | `epoch = page.timeOrigin + perfNow`；page 的 timeOrigin 在 addInitScript 早期捕获一次，Node 侧首步 `evaluate` 同步校准样本 | `tPerf`（perfNow 原值） |
+| CDP 网络/WS 事件（02） | CDP monotonic `timestamp`(s)；`requestWillBeSent.wallTime` 成对给 epoch | `epoch ≈ mono×1000 + offset`，offset 由 wallTime 与 mono 对齐逐请求采样、每 target 取中位数 | `tCDP.mono` / `tCDP.wall` |
+| DOM/快照侧观察（06） | 页面 `performance.now()` | 同注入脚本：页面事件一律带 `tPerf` + page timeOrigin 折算 | `tPerf` |
+| Node 事件到达（各通道兜底） | `Date.now()` | 已是 epoch | `recv`（只用监控，不用做精确 join） |
+
+- **禁止**用 `recv`（Node 到达时刻）代替事件自带时钟做关联——02 §5 明确这是 ms 级带抖动的粗粒度值。
+- 跨 frame：跨域 iframe 有独立 timeOrigin，需要带 `frameId` 区分归属；V1 以同源平台为主，风险低但字段已留（02 §5）。
+- **`raw/meta/clock.json`（权威校准记录）**：每 page 一行 `{pageId, timeOrigin, syncedAt, nodeNow, perfNow, offsetSamples[]}` + 会话汇总 offset；organize（09）与消费方可据此**修正**历史行的 ts，而非重采。
+- 首行 `meta.session` 内嵌精简校准快照（timeOrigin + 单次同步样本），供"只读 timeline.ndjson 也能粗对齐"的场景。
+
+---
+
+## 4. 冻结边界与追加通道
+
+### 本版（v0.1）冻结 —— 语义不可再改，只能 additive
+
+> additive 规则：后续工单**允许**新增可选字段与新 kind、允许在 frozen kind 上挂内容字段；**禁止**删除/重定义本表字段的语义。任何追加须在本文件登记 CHANGELOG 并 bump `v`。
+
+| # | 冻结项 | 理由（难改/多方引用） |
+|---|---|---|
+| F1 | 目录语义：A 类 `raw/`=未脱敏证据不外发 / B 类 `analysis/`=脱敏交付；runId 独立目录；`manifest.json` 在根 | 采集→整理→外发的整条管线与 09/10/11 均按其布局，后期调整牵一发动全身 |
+| F2 | `timeline.ndjson` 行式契约：NDJSON / UTF-8 / append-only / seq 全序 / 首行 meta.session | 01/02 两路事件 + 后续 06/08 均写入；崩溃恢复与流式读取依赖 append-only |
+| F3 | 信封字段 `v/seq/kind/ts/recv/page` 的语义与类型 | 每个 kind 的写入器与读取器都按它解析；08 关联、09 整理、11 覆盖共用 |
+| F4 | `action.*` 全部 12 个 kind 的名称与内容字段（继承 01 定案 + 用户 F4/F6/F7 拍板） | 01 已实证、语义层注入代码已实现，rename 成本高 |
+| F5 | `net.*` 通道策略语义：body 白名单（xhr/fetch/eventsource）、逐请求 10MB/会话配额、`requestfinished` 后异步读盘、`net.body.for→request` | 02 调研的防挂/防驱逐结论是采集可靠性的底线，改它可能重新引入挂起与 OOM |
+| F6 | 时钟主轴 = epoch ms + 原始刻度随行保留 + `meta/clock.json` 权威 | 跨通道 join 的唯一共同坐标系；后期再改需全量重算 ts |
+| F7 | 负载外置判据：单值可能 ≥1MB 的数据只允许 `blobs/` ref，不内联 | 保持主文件可流式读取；截图/结构/视频的格式本身不冻结（07） |
+
+### 允许后续工单追加（在 frozen 骨架上挂字段 / 新 kind / 新内容）
+
+| 工单 | 追加内容 | 落点 |
+|---|---|---|
+| 05 | `action.note`（手动业务备注）kind + 与快照绑定 | 新 kind（`action.*` 或独立 `note.*` 由 05 定），内容字段 05 出 |
+| 06 | `snap.mark` 内容字段（why/稳定判据参数）、快照触发元数据 | 挂 `snap.*` kind，改 kind 表不碰信封 |
+| 07 | `blobs/struct/` 内部文件格式 | blobs 文件格式，**不进时间线**（04 只冻结 ref 机制） |
+| 08 | 关联落点：`net.request`/`action.*` 追加 `cause`/`effect` 候选标注字段，或独立关联表文件（由 08 定） | additive 字段 / 独立文件二选一，04 均允许 |
+| 09 | B 类 `analysis/` 内部（pages/flows/apis/coverage 清单 + evidence 指针） | B 类布局由 09 细化，04 只冻结入口 = `analysis/index.json` |
+| 10 | 脱敏：B 类导出形态、脱敏日志、`action.input.value` 的最终上限粒度（01 F7 遗留） | B 类产物 + 字段值策略，不动 A 类结构 |
+| 11 | `run` 来源字段（多 run 合并）、跨 run 去重与覆盖报告 | 信封 `run?` 已预留（F3 未冻结它） |
+| §5.8/12 | `console.*` 命名空间、缺口清单核对字段 | 新 kind + additive 字段 |
+
+---
+
+## 5. 消费方可读性（组织对比与最小交付物）
+
+目标："最终要可直接丢给外部 AI"。评审过的三种组织：
+
+| 维度 | S-a 单文件 | S-b 索引文件 + 分片明细 | S-c 分片目录（每通道独立） |
+|---|---|---|---|
+| AI 读取入口数 | 1（一条线读完） | 2+（先索引再跳明细） | 多（自行跨文件重组） |
+| 多通道事件重组成本 | 零（天然全序） | 低（索引给序） | **高**（seq 分文件，需自行 interleave） |
+| 单文件体积控制 | 靠滚动分片（seq 续号） | 优（索引永远小） | 优（各文件独立小） |
+| 崩溃安全 | append-only + 续写 | 好（分片隔离） | 好（分片隔离） |
+| 09 organize / 08 关联读取 | 单文件流式，最简 | 需两段读 | 需多文件并行 + 自排序 |
+| "给 AI 一口气看懂" | **最好** | 可（需 AI 主动跟进索引） | 差（AI 需先拼时间线） |
+
+**定案（Q3 + Q9）——两层入口，A/B 分离交付**：
+
+1. **capture 层（A 类）**：AI/工具的第一入口是 `raw/timeline.ndjson`（一行一个事实、seq 全序、可流式）。主文件保持"KB 级/行"，MB 级负载全部 `ref` 外置（§2 负载规则），AI 可**单文件线性读完整个会话故事**，按需用 `ref` 深挖。
+2. **交付层（B 类）**：对外"直接丢给 AI"的**最小交付物 = `analysis/` 整目录**（入口 `analysis/index.json`：平台概览/页面清单/流程清单/接口表/覆盖报告 + 指向 raw 的 `evidence` seq）。外部 AI 默认只读 analysis；需要原始核查时才按证据指针回 raw 取对应 seq 行与 blobs。A 类不外发（脱敏边界由 10 裁定是否产出 A 的脱敏副本）。
+3. **manifest.json 双重角色**：机器校验清单 + 人类/AI 的第一段"摘要说明"（runId、起止、目标、工具、降级、统计、该往哪读）。
+
+---
+
+## 附录 A：与 01/02/03 结论的差异清单（已确认，属"落名/整合修订"）
+
+| # | 差异 | 理由 |
+|---|---|---|
+| D1（vs 01） | 信封去掉行内 `sid`；改为目录名 runId + 全局 seq 标识会话 | 统一时间线单文件后行内 sid 冗余；11 合并场景另加 `run` 字段（F3 未冻结） |
+| D2（vs 01） | 裸 kind（`click`…）前缀化为 `action.*` | 统一时间线需区分 action/net/snap 来源；01 已授权 04 采纳修订，内容字段不改 |
+| D3（vs 02） | 网络记录从"独立 network-*.ndjson"并入统一 `timeline.ndjson` | 单一 writer 全序 seq 是 08 关联与证据追溯的锚点；02 的 seq/配额/外置结构全部保留 |
+| D4（vs 02） | `ts` 由对象 `{epochMs,monoSec,wallMs}` 改为裸 epoch ms + `tCDP`/`tPerf` 平铺 | 90% 行无 CDP 刻度，平铺让主文件精简直白 |
+| D5（vs 03） | `video.seg` 注册行进时间线（03 只定通道与分段，未定注册方式） | 时间线需要能回答"某时刻是否有连续视觉"；.webm 仍外置 blobs/video，不违反 03 |
+
+## 附录 B：术语定案（已回写 CONTEXT.md glossary）
+
+本版定案并回写 5 个术语：**runId / 时间线 timeline / 负载外置 blobs+ref / 快照注册行 snap.mark / 操作事件（与 01"操作事件流"合并）**。释义见 `CONTEXT.md` → 核心词汇（glossary）。
+
+## CHANGELOG
+
+- **v0.1（2026-09-04）**：首次定稿。工单 04 经 Q1–Q9 用户授权拍板后落定；F1–F7 冻结。
+- **v0.1 追记（2026-09-06，工单 08 定案，additive）**：① `net.request` 新增 `byActionSeq`（capture 期到达序「最近操作」标注，非因果语义；因果关联全部由 organize/analysis 侧承载，布局归 09）；② 实现口径澄清：`net.response` 在 `requestfinished` 时落行并含完整 `timing{start, requestStart, responseStart, responseEnd}`（epoch ms）——`request` 事件时刻 `timing()` 不可得（startTime=−1 实证），02 §6「response 事件写 + timing 供 08 join」据此落实现口径，02 冻结语义不变；③ `snap.mark.byActionSeq`（06 先例）语义精确化为「最近操作标注」（见 CONTEXT.md glossary）。信封 `v` 维持 1（与 06/07 追记先例一致）。
+- **v0.1 追记（2026-09-06，工单 09 定案，additive）**：**B 类 `analysis/` 内部布局定稿**（§1 目录树「内部文件与格式由 09 定」的兑现；入口 = `analysis/index.json` 冻结不变）：`index.json`（唯一入口：概览/统计/entries 指针/vocabulary/redaction 声明）+ `pages.json` / `flows.json` / `endpoints.json` / `correlation.json`（08 因果关联独立承载落点，候选因果分级词表）/ `snapshots.json`（跨时间身份分组 + slimmed 瘦身映射）/ `coverage.json`（覆盖报告：resultUnobserved / 灰区对 / 无归因接口 / 未归类页 / 已知盲区）；每条目带 `evidence`（raw/timeline.ndjson 的 seq 数组，Q9 契约）。B 类产物字段语义见 CONTEXT.md glossary（页面身份 / 快照瘦身 / 结果态缺失标注 / B 类六清单）。信封 `v` 维持 1。

@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>06 快照触发 fixture</title>
+<style>
+  body { font: 14px/1.5 system-ui, sans-serif; margin: 24px; }
+  section { margin: 16px 0; padding: 12px; border: 1px solid #ccd; border-radius: 6px; }
+  #dlg { position: fixed; inset: 30% 35%; background: #fff; border: 2px solid #46c; border-radius: 8px;
+         padding: 20px; box-shadow: 0 8px 32px rgba(0,0,0,.3); z-index: 999; }
+  table { border-collapse: collapse; margin-top: 8px; }
+  td { border: 1px solid #bbc; padding: 4px 10px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+  <h1>06 快照触发 fixture</h1>
+
+  <section>
+    <h2>显著 DOM 变化（异步渲染）</h2>
+    <button id="btn-rows">追加 20 行（1.5s 后渲染）</button>
+    <button id="btn-replay">重放同样 20 行（移除后原样重建 → 应被去重）</button>
+    <table><tbody id="tbody"></tbody></table>
+  </section>
+
+  <section>
+    <h2>弹窗（role=dialog，hidden 切换显隐）</h2>
+    <button id="btn-dialog">打开弹窗</button>
+    <div id="dlg" role="dialog" aria-label="测试弹窗" hidden>
+      <p>这是一个业务弹窗示例，内容含结算金额 ¥1,234.56。</p>
+      <button id="dlg-close">关闭弹窗</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>Tab（aria-selected 切换）</h2>
+    <div role="tablist">
+      <button role="tab" data-tab="t1" aria-selected="true">Tab1</button>
+      <button role="tab" data-tab="t2" aria-selected="false">Tab2</button>
+    </div>
+    <div id="t1" role="tabpanel">面板 1：雨情列表内容。</div>
+    <div id="t2" role="tabpanel" hidden>面板 2：水情趋势内容。</div>
+  </section>
+
+  <section>
+    <h2>折叠面板（aria-expanded 切换）</h2>
+    <button id="btn-expand" aria-expanded="false" aria-controls="panel-x">展开详情</button>
+    <div id="panel-x" hidden><p>折叠内容：河道水位详情，含逐时数据 24 条。</p></div>
+  </section>
+
+  <section>
+    <h2>下拉 / 编辑态 / 表单提交</h2>
+    <label>状态筛选 <select id="sel"><option value="a">全部</option><option value="b">待处理</option></select></label>
+    <textarea id="ta" rows="3" cols="40" placeholder="编辑态 textarea"></textarea>
+    <form id="f">
+      <input name="q" id="q" placeholder="关键字">
+      <button type="submit">提交查询</button>
+    </form>
+    <div id="result"></div>
+  </section>
+
+  <script>
+    var ROWS = [];
+    for (var i = 1; i <= 20; i++) ROWS.push('站点-' + (100 + i) + ' | 降水量 ' + (i * 3.7).toFixed(1) + 'mm | 等级 ' + ['蓝','黄','橙'][i % 3]);
+
+    function renderRows() {
+      var tb = document.getElementById('tbody');
+      ROWS.forEach(function (t) {
+        var tr = document.createElement('tr');
+        var td = document.createElement('td');
+        td.textContent = t;
+        tr.appendChild(td);
+        tb.appendChild(tr);
+      });
+    }
+    document.getElementById('btn-rows').addEventListener('click', function () {
+      setTimeout(renderRows, 1500); // 模拟异步数据渲染（network 延迟后 DOM 变化）
+    });
+    document.getElementById('btn-replay').addEventListener('click', function () {
+      document.getElementById('tbody').innerHTML = ''; // 先移除 → 再原样重建，终态指纹与首次一致
+      setTimeout(renderRows, 1500);
+    });
+
+    var dlg = document.getElementById('dlg');
+    document.getElementById('btn-dialog').addEventListener('click', function () { dlg.hidden = false; });
+    document.getElementById('dlg-close').addEventListener('click', function () { dlg.hidden = true; });
+
+    var tabs = document.querySelectorAll('[role=tab]');
+    tabs.forEach(function (tab) {
+      tab.addEventListener('click', function () {
+        tabs.forEach(function (t) {
+          t.setAttribute('aria-selected', t === tab ? 'true' : 'false');
+          document.getElementById(t.dataset.tab).hidden = t !== tab;
+        });
+      });
+    });
+
+    var btnX = document.getElementById('btn-expand');
+    var panelX = document.getElementById('panel-x');
+    btnX.addEventListener('click', function () {
+      var open = btnX.getAttribute('aria-expanded') === 'true';
+      btnX.setAttribute('aria-expanded', open ? 'false' : 'true');
+      panelX.hidden = open;
+    });
+
+    document.getElementById('f').addEventListener('submit', function (ev) {
+      ev.preventDefault(); // 单页内提交：不导航，1s 后渲染结果（测 submit-before 立即拍 + after 稳定拍）
+      var q = document.getElementById('q').value;
+      setTimeout(function () {
+        document.getElementById('result').textContent =
+          '查询结果（' + q + '）：共 3 条匹配记录，最新记录时间 2026-09-05 12:00:00。';
+      }, 1000);
+    });
+  </script>
+</body>
+</html>

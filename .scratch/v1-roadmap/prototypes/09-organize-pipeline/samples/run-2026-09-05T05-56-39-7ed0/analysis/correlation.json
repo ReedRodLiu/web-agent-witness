@@ -1,0 +1,118 @@
+{
+ "v": 1,
+ "kind": "b-archive.correlation",
+ "runId": "run-2026-09-05T05-56-39-7ed0",
+ "forward": [],
+ "reverse": [
+  {
+   "snapSeq": 7,
+   "why": "nav",
+   "cls": "other",
+   "candidates": []
+  },
+  {
+   "snapSeq": 8,
+   "why": "dom-change",
+   "cls": "other",
+   "candidates": []
+  },
+  {
+   "snapSeq": 29,
+   "why": "submit-before",
+   "cls": "excluded",
+   "candidates": []
+  },
+  {
+   "snapSeq": 50,
+   "why": "dom-change",
+   "cls": "other",
+   "candidates": []
+  },
+  {
+   "snapSeq": 61,
+   "why": "nav",
+   "cls": "other",
+   "candidates": []
+  },
+  {
+   "snapSeq": 67,
+   "why": "submit-before",
+   "cls": "excluded",
+   "candidates": []
+  },
+  {
+   "snapSeq": 71,
+   "why": "nav",
+   "cls": "other",
+   "candidates": []
+  },
+  {
+   "snapSeq": 75,
+   "why": "nav",
+   "cls": "other",
+   "candidates": []
+  },
+  {
+   "snapSeq": 79,
+   "why": "dom-change",
+   "cls": "other",
+   "candidates": []
+  },
+  {
+   "snapSeq": 83,
+   "why": "nav",
+   "cls": "other",
+   "candidates": []
+  },
+  {
+   "snapSeq": 87,
+   "why": "nav",
+   "cls": "other",
+   "candidates": []
+  },
+  {
+   "snapSeq": 96,
+   "why": "submit-before",
+   "cls": "excluded",
+   "candidates": []
+  },
+  {
+   "snapSeq": 100,
+   "why": "nav",
+   "cls": "other",
+   "candidates": []
+  },
+  {
+   "snapSeq": 102,
+   "why": "after-action",
+   "cls": "other",
+   "candidates": []
+  },
+  {
+   "snapSeq": 109,
+   "why": "nav",
+   "cls": "other",
+   "candidates": []
+  },
+  {
+   "snapSeq": 112,
+   "why": "menu-open",
+   "cls": "other",
+   "candidates": []
+  },
+  {
+   "snapSeq": 116,
+   "why": "route",
+   "cls": "other",
+   "candidates": []
+  },
+  {
+   "snapSeq": 122,
+   "why": "manual-save",
+   "cls": "excluded",
+   "candidates": []
+  }
+ ],
+ "chains": [],
+ "vocabulary": "candidate-causality only (url-evidence > window > last-of-many; Δ≤300ms 候选因果, >300ms 时间邻近) — 08 定案，无已确认因果级"
+}

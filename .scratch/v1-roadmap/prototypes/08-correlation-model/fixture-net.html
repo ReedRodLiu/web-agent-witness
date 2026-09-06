@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>08 归因链路演示台</title>
+<style>
+  body { font-family: "Microsoft YaHei", sans-serif; margin: 24px; max-width: 860px; }
+  section { border: 1px solid #ccc; border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+  h2 { margin-top: 0; font-size: 18px; }
+  button { padding: 6px 14px; margin-right: 8px; }
+  table { border-collapse: collapse; margin-top: 10px; width: 100%; }
+  td, th { border: 1px solid #ddd; padding: 4px 10px; font-size: 13px; }
+  #ws-log { max-height: 140px; overflow: auto; font-size: 12px; color: #555; }
+  #status { color: #0a7; font-size: 13px; margin-left: 8px; }
+</style>
+</head>
+<body>
+<h1>操作-网络-页面变化 关联演示</h1>
+
+<section>
+  <h2>① 数据加载（fetch 链）</h2>
+  <button id="btn-load" type="button">加载数据</button>
+  <span id="status"></span>
+  <table id="tbl"><thead><tr><th>测站</th><th>水位</th></tr></thead><tbody></tbody></table>
+</section>
+
+<section>
+  <h2>② 查询表单（submit → url 证据链：form action 与请求 URL 同路；结果渲染为列表）</h2>
+  <form id="f-q" action="/api/data" method="get">
+    <label for="q">站点关键字</label>
+    <input id="q" name="q" type="text" value="">
+    <button id="btn-submit" type="submit">提交查询</button>
+  </form>
+  <ul id="result"></ul>
+</section>
+
+<section>
+  <h2>③ 慢查询（responseEnd − start ≈ 1200ms 的 timing 证据）</h2>
+  <button id="btn-slow" type="button">慢查询</button>
+</section>
+
+<section>
+  <h2>④ WS 推送区（服务器每 2.5s 推一条；无任何用户操作时页面也会变）</h2>
+  <table id="ws-tbl"><thead><tr><th>tick</th><th>报价A</th><th>报价B</th><th>时间</th></tr></thead><tbody></tbody></table>
+</section>
+
+<script>
+(function () {
+  function renderRows(rows, mode) {
+    // mode='table'：两列表格；mode='list'：结构不同的 ul/li 结果（确保跨过 06 相似度去重阈值）
+    var tb = document.querySelector('#tbl tbody');
+    var ul = document.getElementById('result');
+    tb.innerHTML = ''; ul.innerHTML = '';
+    if (mode === 'list') {
+      rows.forEach(function (r) {
+        var li = document.createElement('li');
+        li.textContent = '命中 ' + r.st + ' — 水位 ' + r.lvl + ' 米（' + new Date().toLocaleTimeString() + '）';
+        ul.appendChild(li);
+      });
+    } else {
+      rows.forEach(function (r) {
+        var tr = document.createElement('tr');
+        var td1 = document.createElement('td'); td1.textContent = r.st;
+        var td2 = document.createElement('td'); td2.textContent = r.lvl;
+        tr.appendChild(td1); tr.appendChild(td2);
+        tb.appendChild(tr);
+      });
+    }
+    document.getElementById('status').textContent = '已更新 ' + rows.length + ' 行 @ ' + new Date().toLocaleTimeString();
+  }
+  function apiGet(params, mode) {
+    return fetch('/api/data' + (params || ''), { headers: { 'X-Demo': '08' } })
+      .then(function (r) { return r.json(); })
+      .then(function (j) { renderRows(j.rows || [], mode || 'table'); })
+      .catch(function () {});
+  }
+  document.getElementById('btn-load').addEventListener('click', function () { apiGet('?rows=8'); });
+  document.getElementById('btn-slow').addEventListener('click', function () { apiGet('?rows=3&ms=1200', 'list'); });
+  document.getElementById('f-q').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    apiGet('?rows=6&ms=1200&q=' + encodeURIComponent(document.getElementById('q').value), 'list');
+  });
+
+  // WS 推送区：每条推送重渲染 2–10 行随机报价 + 随机长度备注（变化幅度确保跨过 06 去重阈值 0.92）
+  var tb = document.querySelector('#ws-tbl tbody');
+  function rnd(n) { return (Math.random() * n).toFixed(2); }
+  var WORDS = ['多云', '阵雨', '雷暴', '大风', '高温', '寒潮', '大雾', '冰雹', '干旱', '洪涝'];
+  function note() { var s = ''; var n = Math.floor(Math.random() * 4); for (var i = 0; i < n; i++) s += WORDS[Math.floor(Math.random() * WORDS.length)]; return s || '—'; }
+  try {
+    var ws = new WebSocket('ws://' + location.host + '/ws');
+    ws.onmessage = function (ev) {
+      var msg = {};
+      try { msg = JSON.parse(ev.data); } catch (e) {}
+      var n = 2 + Math.floor(Math.random() * 9);
+      tb.innerHTML = '';
+      for (var i = 0; i < n; i++) {
+        var tr = document.createElement('tr');
+        ['t' + msg.tick + '-' + i, rnd(100), rnd(50), note()].forEach(function (v) {
+          var td = document.createElement('td'); td.textContent = v; tr.appendChild(td);
+        });
+        tb.appendChild(tr);
+      }
+    };
+  } catch (e) { /* ws 不可用则静默 */ }
+})();
+</script>
+</body>
+</html>

@@ -211,6 +211,13 @@ function buildGlue(collectorUrl) {
   function sendNow() {
     if (!batch.length) return;
     var b = batch; batch = [];
+    // 传输修订（2026-09-05，06 工单实证）：https 公开源 → 127.0.0.1 的 fetch 被 Chromium
+    // Private Network Access 硬拦（预检响应加头也无效，probe-pna-https.js 实证），页内事件全丢。
+    // 优先走 CDP bridge __acSend（context.exposeBinding = 01 定案的 V1 终态传输，PNA/CSP 免疫）；
+    // 无 bridge 环境回退 fetch(keepalive) collector（file:// 等场景）。
+    try {
+      if (typeof window.__acSend === 'function') { window.__acSend(b); return; }
+    } catch (e) {}
     try {
       fetch(CFG.url, { method: 'POST', body: JSON.stringify(b), keepalive: true, headers: { 'Content-Type': 'text/plain' } })
         .catch(function () {});

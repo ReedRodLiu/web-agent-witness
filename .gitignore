@@ -21,3 +21,14 @@ secrets/
 
 # WorkBuddy 本地会话数据（记忆/进度），不入库
 .workbuddy/
+
+# 采集运行产物（out/：run-*/raw 时间线/截图/网络捕获，量大且可能含敏感信息，默认不入库）
+/out/
+
+# Playwright 持久化浏览器 profile（运行时状态，非源码）
+.scratch/v1-roadmap/prototypes/*/profile/
+.scratch/v1-roadmap/prototypes/*/src/profile/
+.scratch/v1-roadmap/prototypes/*/profile-debug/
+
+# Cua Driver 临时截图/状态散落文件（仓库根目录）
+.cua_*

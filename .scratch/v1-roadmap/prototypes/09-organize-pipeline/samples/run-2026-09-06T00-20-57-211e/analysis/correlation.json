@@ -1,0 +1,391 @@
+{
+ "v": 1,
+ "kind": "b-archive.correlation",
+ "runId": "run-2026-09-06T00-20-57-211e",
+ "forward": [
+  {
+   "reqSeq": 91,
+   "actionSeq": 89,
+   "basis": "window",
+   "alts": [],
+   "deltaMs": 7,
+   "causality": "candidate"
+  },
+  {
+   "reqSeq": 321,
+   "actionSeq": 170,
+   "basis": "window",
+   "alts": [],
+   "deltaMs": 1077,
+   "causality": "time-adjacency-only"
+  },
+  {
+   "reqSeq": 338,
+   "actionSeq": 170,
+   "basis": "window",
+   "alts": [],
+   "deltaMs": 1260,
+   "causality": "time-adjacency-only"
+  },
+  {
+   "reqSeq": 881,
+   "actionSeq": 878,
+   "basis": "window",
+   "alts": [],
+   "deltaMs": 5,
+   "causality": "candidate"
+  },
+  {
+   "reqSeq": 941,
+   "actionSeq": 938,
+   "basis": "last-of-many",
+   "alts": [
+    937
+   ],
+   "deltaMs": 20,
+   "causality": "candidate"
+  },
+  {
+   "reqSeq": 942,
+   "actionSeq": 938,
+   "basis": "last-of-many",
+   "alts": [
+    937
+   ],
+   "deltaMs": 21,
+   "causality": "candidate"
+  },
+  {
+   "reqSeq": 949,
+   "actionSeq": 948,
+   "basis": "last-of-many",
+   "alts": [
+    937,
+    938,
+    947
+   ],
+   "deltaMs": 3,
+   "causality": "candidate"
+  },
+  {
+   "reqSeq": 963,
+   "actionSeq": 959,
+   "basis": "window",
+   "alts": [],
+   "deltaMs": 1250,
+   "causality": "time-adjacency-only"
+  },
+  {
+   "reqSeq": 1109,
+   "actionSeq": 959,
+   "basis": "window",
+   "alts": [],
+   "deltaMs": 1479,
+   "causality": "time-adjacency-only"
+  },
+  {
+   "reqSeq": 1154,
+   "actionSeq": 1239,
+   "basis": "window",
+   "alts": [],
+   "deltaMs": -109,
+   "causality": "candidate"
+  },
+  {
+   "reqSeq": 1240,
+   "actionSeq": 1239,
+   "basis": "window",
+   "alts": [],
+   "deltaMs": 3,
+   "causality": "candidate"
+  },
+  {
+   "reqSeq": 1434,
+   "actionSeq": 1298,
+   "basis": "window",
+   "alts": [],
+   "deltaMs": 1039,
+   "causality": "time-adjacency-only"
+  },
+  {
+   "reqSeq": 1586,
+   "actionSeq": 1584,
+   "basis": "window",
+   "alts": [],
+   "deltaMs": 5,
+   "causality": "candidate"
+  },
+  {
+   "reqSeq": 1792,
+   "actionSeq": 1650,
+   "basis": "window",
+   "alts": [],
+   "deltaMs": 941,
+   "causality": "time-adjacency-only"
+  },
+  {
+   "reqSeq": 1799,
+   "actionSeq": 1650,
+   "basis": "window",
+   "alts": [],
+   "deltaMs": 1104,
+   "causality": "time-adjacency-only"
+  },
+  {
+   "reqSeq": 1989,
+   "actionSeq": 1851,
+   "basis": "window",
+   "alts": [],
+   "deltaMs": 944,
+   "causality": "time-adjacency-only"
+  },
+  {
+   "reqSeq": 2007,
+   "actionSeq": 1851,
+   "basis": "window",
+   "alts": [],
+   "deltaMs": 1084,
+   "causality": "time-adjacency-only"
+  },
+  {
+   "reqSeq": 2122,
+   "actionSeq": 2120,
+   "basis": "window",
+   "alts": [],
+   "deltaMs": 4,
+   "causality": "candidate"
+  },
+  {
+   "reqSeq": 2364,
+   "actionSeq": 2203,
+   "basis": "window",
+   "alts": [],
+   "deltaMs": 546,
+   "causality": "time-adjacency-only"
+  },
+  {
+   "reqSeq": 2450,
+   "actionSeq": 2453,
+   "basis": "last-of-many",
+   "alts": [
+    2452
+   ],
+   "deltaMs": -6,
+   "causality": "candidate"
+  }
+ ],
+ "reverse": [
+  {
+   "snapSeq": 159,
+   "why": "edit-enter",
+   "cls": "multi:2",
+   "candidates": [
+    36,
+    99
+   ]
+  },
+  {
+   "snapSeq": 161,
+   "why": "edit-exit",
+   "cls": "other",
+   "candidates": []
+  },
+  {
+   "snapSeq": 362,
+   "why": "dom-change",
+   "cls": "multi:3",
+   "candidates": [
+    205,
+    339,
+    359
+   ]
+  },
+  {
+   "snapSeq": 935,
+   "why": "edit-enter",
+   "cls": "multi:9",
+   "candidates": [
+    163,
+    165,
+    167,
+    205,
+    339,
+    359,
+    364,
+    847,
+    883
+   ]
+  },
+  {
+   "snapSeq": 936,
+   "why": "nav",
+   "cls": "single",
+   "candidates": [
+    847
+   ]
+  },
+  {
+   "snapSeq": 960,
+   "why": "edit-exit",
+   "cls": "multi:3",
+   "candidates": [
+    945,
+    946,
+    954
+   ]
+  },
+  {
+   "snapSeq": 1296,
+   "why": "edit-enter",
+   "cls": "multi:5",
+   "candidates": [
+    997,
+    1145,
+    1151,
+    1197,
+    1245
+   ]
+  },
+  {
+   "snapSeq": 1313,
+   "why": "edit-exit",
+   "cls": "other",
+   "candidates": []
+  },
+  {
+   "snapSeq": 1493,
+   "why": "dom-change",
+   "cls": "multi:3",
+   "candidates": [
+    1356,
+    1465,
+    1490
+   ]
+  },
+  {
+   "snapSeq": 1642,
+   "why": "edit-enter",
+   "cls": "multi:6",
+   "candidates": [
+    1356,
+    1465,
+    1490,
+    1495,
+    1548,
+    1590
+   ]
+  },
+  {
+   "snapSeq": 1643,
+   "why": "nav",
+   "cls": "single",
+   "candidates": [
+    1548
+   ]
+  },
+  {
+   "snapSeq": 1644,
+   "why": "edit-exit",
+   "cls": "other",
+   "candidates": []
+  },
+  {
+   "snapSeq": 1846,
+   "why": "dom-change",
+   "cls": "multi:3",
+   "candidates": [
+    1696,
+    1829,
+    1843
+   ]
+  },
+  {
+   "snapSeq": 2178,
+   "why": "edit-enter",
+   "cls": "multi:9",
+   "candidates": [
+    1696,
+    1829,
+    1843,
+    1849,
+    1894,
+    2016,
+    2030,
+    2050,
+    2126
+   ]
+  },
+  {
+   "snapSeq": 2179,
+   "why": "nav",
+   "cls": "multi:2",
+   "candidates": [
+    1894,
+    2050
+   ]
+  },
+  {
+   "snapSeq": 2433,
+   "why": "route",
+   "cls": "multi:4",
+   "candidates": [
+    2199,
+    2267,
+    2423,
+    2432
+   ]
+  },
+  {
+   "snapSeq": 2449,
+   "why": "edit-exit",
+   "cls": "other",
+   "candidates": []
+  },
+  {
+   "snapSeq": 2458,
+   "why": "edit-enter",
+   "cls": "single",
+   "candidates": [
+    2457
+   ]
+  },
+  {
+   "snapSeq": 2596,
+   "why": "edit-exit",
+   "cls": "multi:4",
+   "candidates": [
+    2475,
+    2476,
+    2527,
+    2576
+   ]
+  },
+  {
+   "snapSeq": 2605,
+   "why": "dom-change",
+   "cls": "single",
+   "candidates": [
+    2595
+   ]
+  }
+ ],
+ "chains": [
+  {
+   "actionSeq": 2453,
+   "actionKind": "click",
+   "actionName": "吉达国民辟谣布拉斯涉腐",
+   "reqSeq": 2450,
+   "reqUrl": "https://www.baidu.com/sugrec?pre=1&p=3&ie=utf-8&json=1&prod=pc&from=pc_web&imod=2&sugsid=63145,67862,72659,72723,72943,73007,73052,73091,73105,73221,73162,73315,73285,73337,73384,73345,73361,73415,73449,73537,73592,73599,73603,73697,73706,73713,73723,73725,73754,73742,73645,73699,73735,73739,73654,73650,73745,73722,73740,73784,73788,73779,73786,73797,73792,73789,73811,73832,73871,73902,73905,73921,73923,73947,73952,73959,73965,73972,74008,74026,74014,74056,74061,74161,74076,74177,74181,74373,74383,74230,74243,74326,74330,74196,74208,74274,74443,74291,74453,74477,74367,74492&wd=%E6%B7%B1%E5%9C%B3%E5%A4%A9%E6%B0%94&his=%5B%7B%22time%22%3A1788657860%2C%22kw%22%3A%22%E7%99%BE%E5%BA%A6%E7%83%AD%E6%90%9C%22%2C%22fq%22%3A10%7D%2C%7B%22time%22%3A1788659132%2C%22kw%22%3A%22%E6%B7%B1%E5%9C%B3%E5%A4%A9%E6%B0%94%22%7D%5D&req=2&bs=%E6%B7%B1%E5%9C%B3%E5%A4%A9%E6%B0%94&pbs=%E6%B7%B1%E5%9C%B3%E5%A4%A9%E6%B0%94&usegosug=1&csor=0&sugmode=2&hot_launch=0&cb=jQuery110201523378109922623_1788658377002&_=1788658377007",
+   "reqType": "xhr",
+   "fwdBasis": "last-of-many",
+   "fwdDeltaMs": -6,
+   "respSeq": 2457,
+   "respStatus": null,
+   "respMs": 186,
+   "snapSeq": 2458,
+   "snapWhy": "edit-enter",
+   "complete": 0
+  }
+ ],
+ "vocabulary": "candidate-causality only (url-evidence > window > last-of-many; Δ≤300ms 候选因果, >300ms 时间邻近) — 08 定案，无已确认因果级"
+}

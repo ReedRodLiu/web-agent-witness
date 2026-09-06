@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="zh">
+<head><meta charset="utf-8"><title>07 跨域公开 iframe 宿主页</title></head>
+<body>
+  <h1>跨域公开 iframe 宿主页</h1>
+  <p>下方 iframe 来自 openstreetmap.org（真实公开站点，与宿主页跨域）。验证目标：页内 contentDocument 不可读 → 语义树标记 crossOrigin=1；Node 侧 frames[] 经 Playwright frame 枚举应含 OSM 嵌入帧的语义树（地图控件/缩放按钮/链接）。</p>
+  <iframe src="https://www.openstreetmap.org/export/embed.html?bbox=113.85%2C22.45%2C114.15%2C22.65&amp;layer=mapnik" width="900" height="480" title="开放街图（跨域公开嵌入）"></iframe>
+</body>
+</html>

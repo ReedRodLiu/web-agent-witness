@@ -1,0 +1,390 @@
+{
+ "v": 1,
+ "kind": "b-archive.snapshots",
+ "runId": "run-2026-09-05T05-56-39-7ed0",
+ "params": {
+  "identTh": 0.92,
+  "carrierNote": "struct-v0.1 离线指纹（06 活 DOM 口径移植），阈值待独立校准"
+ },
+ "greyZone": [],
+ "groups": [
+  {
+   "id": "pg-001",
+   "repSeq": 7,
+   "path": null,
+   "title": null,
+   "dialogOpen": false,
+   "occurrences": 1,
+   "firstTs": 1788587803026,
+   "lastTs": 1788587803026,
+   "members": [
+    {
+     "seq": 7,
+     "ts": 1788587803026,
+     "why": "nav",
+     "important": false,
+     "simToRep": null,
+     "slimmed": false,
+     "staleContent": 0
+    }
+   ]
+  },
+  {
+   "id": "pg-002",
+   "repSeq": 8,
+   "path": null,
+   "title": null,
+   "dialogOpen": false,
+   "occurrences": 1,
+   "firstTs": 1788587803111,
+   "lastTs": 1788587803111,
+   "members": [
+    {
+     "seq": 8,
+     "ts": 1788587803111,
+     "why": "dom-change",
+     "important": false,
+     "simToRep": null,
+     "slimmed": false,
+     "staleContent": 0
+    }
+   ]
+  },
+  {
+   "id": "pg-003",
+   "repSeq": 29,
+   "path": null,
+   "title": null,
+   "dialogOpen": false,
+   "occurrences": 1,
+   "firstTs": 1788588354240,
+   "lastTs": 1788588354240,
+   "members": [
+    {
+     "seq": 29,
+     "ts": 1788588354240,
+     "why": "submit-before",
+     "important": true,
+     "simToRep": null,
+     "slimmed": false,
+     "staleContent": 0
+    }
+   ]
+  },
+  {
+   "id": "pg-004",
+   "repSeq": 50,
+   "path": null,
+   "title": null,
+   "dialogOpen": false,
+   "occurrences": 1,
+   "firstTs": 1788589610092,
+   "lastTs": 1788589610092,
+   "members": [
+    {
+     "seq": 50,
+     "ts": 1788589610092,
+     "why": "dom-change",
+     "important": false,
+     "simToRep": null,
+     "slimmed": false,
+     "staleContent": 0
+    }
+   ]
+  },
+  {
+   "id": "pg-005",
+   "repSeq": 61,
+   "path": null,
+   "title": null,
+   "dialogOpen": false,
+   "occurrences": 1,
+   "firstTs": 1788589677715,
+   "lastTs": 1788589677715,
+   "members": [
+    {
+     "seq": 61,
+     "ts": 1788589677715,
+     "why": "nav",
+     "important": false,
+     "simToRep": null,
+     "slimmed": false,
+     "staleContent": 0
+    }
+   ]
+  },
+  {
+   "id": "pg-006",
+   "repSeq": 67,
+   "path": null,
+   "title": null,
+   "dialogOpen": false,
+   "occurrences": 1,
+   "firstTs": 1788589735594,
+   "lastTs": 1788589735594,
+   "members": [
+    {
+     "seq": 67,
+     "ts": 1788589735594,
+     "why": "submit-before",
+     "important": true,
+     "simToRep": null,
+     "slimmed": false,
+     "staleContent": 0
+    }
+   ]
+  },
+  {
+   "id": "pg-007",
+   "repSeq": 71,
+   "path": null,
+   "title": null,
+   "dialogOpen": false,
+   "occurrences": 1,
+   "firstTs": 1788589759100,
+   "lastTs": 1788589759100,
+   "members": [
+    {
+     "seq": 71,
+     "ts": 1788589759100,
+     "why": "nav",
+     "important": false,
+     "simToRep": null,
+     "slimmed": false,
+     "staleContent": 0
+    }
+   ]
+  },
+  {
+   "id": "pg-008",
+   "repSeq": 75,
+   "path": null,
+   "title": null,
+   "dialogOpen": false,
+   "occurrences": 1,
+   "firstTs": 1788589781797,
+   "lastTs": 1788589781797,
+   "members": [
+    {
+     "seq": 75,
+     "ts": 1788589781797,
+     "why": "nav",
+     "important": false,
+     "simToRep": null,
+     "slimmed": false,
+     "staleContent": 0
+    }
+   ]
+  },
+  {
+   "id": "pg-009",
+   "repSeq": 79,
+   "path": null,
+   "title": null,
+   "dialogOpen": false,
+   "occurrences": 1,
+   "firstTs": 1788589894208,
+   "lastTs": 1788589894208,
+   "members": [
+    {
+     "seq": 79,
+     "ts": 1788589894208,
+     "why": "dom-change",
+     "important": false,
+     "simToRep": null,
+     "slimmed": false,
+     "staleContent": 0
+    }
+   ]
+  },
+  {
+   "id": "pg-010",
+   "repSeq": 83,
+   "path": null,
+   "title": null,
+   "dialogOpen": false,
+   "occurrences": 1,
+   "firstTs": 1788589902974,
+   "lastTs": 1788589902974,
+   "members": [
+    {
+     "seq": 83,
+     "ts": 1788589902974,
+     "why": "nav",
+     "important": false,
+     "simToRep": null,
+     "slimmed": false,
+     "staleContent": 0
+    }
+   ]
+  },
+  {
+   "id": "pg-011",
+   "repSeq": 87,
+   "path": null,
+   "title": null,
+   "dialogOpen": false,
+   "occurrences": 1,
+   "firstTs": 1788589929066,
+   "lastTs": 1788589929066,
+   "members": [
+    {
+     "seq": 87,
+     "ts": 1788589929066,
+     "why": "nav",
+     "important": false,
+     "simToRep": null,
+     "slimmed": false,
+     "staleContent": 0
+    }
+   ]
+  },
+  {
+   "id": "pg-012",
+   "repSeq": 96,
+   "path": null,
+   "title": null,
+   "dialogOpen": false,
+   "occurrences": 1,
+   "firstTs": 1788590018897,
+   "lastTs": 1788590018897,
+   "members": [
+    {
+     "seq": 96,
+     "ts": 1788590018897,
+     "why": "submit-before",
+     "important": true,
+     "simToRep": null,
+     "slimmed": false,
+     "staleContent": 0
+    }
+   ]
+  },
+  {
+   "id": "pg-013",
+   "repSeq": 100,
+   "path": null,
+   "title": null,
+   "dialogOpen": false,
+   "occurrences": 1,
+   "firstTs": 1788590054220,
+   "lastTs": 1788590054220,
+   "members": [
+    {
+     "seq": 100,
+     "ts": 1788590054220,
+     "why": "nav",
+     "important": false,
+     "simToRep": null,
+     "slimmed": false,
+     "staleContent": 0
+    }
+   ]
+  },
+  {
+   "id": "pg-014",
+   "repSeq": 102,
+   "path": null,
+   "title": null,
+   "dialogOpen": false,
+   "occurrences": 1,
+   "firstTs": 1788590077216,
+   "lastTs": 1788590077216,
+   "members": [
+    {
+     "seq": 102,
+     "ts": 1788590077216,
+     "why": "after-action",
+     "important": false,
+     "simToRep": null,
+     "slimmed": false,
+     "staleContent": 0
+    }
+   ]
+  },
+  {
+   "id": "pg-015",
+   "repSeq": 109,
+   "path": null,
+   "title": null,
+   "dialogOpen": false,
+   "occurrences": 1,
+   "firstTs": 1788590085811,
+   "lastTs": 1788590085811,
+   "members": [
+    {
+     "seq": 109,
+     "ts": 1788590085811,
+     "why": "nav",
+     "important": false,
+     "simToRep": null,
+     "slimmed": false,
+     "staleContent": 0
+    }
+   ]
+  },
+  {
+   "id": "pg-016",
+   "repSeq": 112,
+   "path": null,
+   "title": null,
+   "dialogOpen": false,
+   "occurrences": 1,
+   "firstTs": 1788590121653,
+   "lastTs": 1788590121653,
+   "members": [
+    {
+     "seq": 112,
+     "ts": 1788590121653,
+     "why": "menu-open",
+     "important": true,
+     "simToRep": null,
+     "slimmed": false,
+     "staleContent": 0
+    }
+   ]
+  },
+  {
+   "id": "pg-017",
+   "repSeq": 116,
+   "path": null,
+   "title": null,
+   "dialogOpen": false,
+   "occurrences": 1,
+   "firstTs": 1788590211199,
+   "lastTs": 1788590211199,
+   "members": [
+    {
+     "seq": 116,
+     "ts": 1788590211199,
+     "why": "route",
+     "important": false,
+     "simToRep": null,
+     "slimmed": false,
+     "staleContent": 0
+    }
+   ]
+  },
+  {
+   "id": "pg-018",
+   "repSeq": 122,
+   "path": null,
+   "title": null,
+   "dialogOpen": false,
+   "occurrences": 1,
+   "firstTs": 1788590421840,
+   "lastTs": 1788590421840,
+   "members": [
+    {
+     "seq": 122,
+     "ts": 1788590421840,
+     "why": "manual-save",
+     "important": true,
+     "simToRep": null,
+     "slimmed": false,
+     "staleContent": 0
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,186 @@
+{
+ "v": 1,
+ "kind": "b-archive.pages",
+ "runId": "run-2026-09-05T11-04-04-a9ce",
+ "pages": [
+  {
+   "id": "pg-001",
+   "category": "unclassified",
+   "homeCandidate": true,
+   "homeBy": [
+    "first-content-page"
+   ],
+   "repSnapSeq": 6,
+   "path": "/",
+   "title": "Swag Labs",
+   "urlPattern": {
+    "host": null,
+    "path": "/",
+    "queryKeys": []
+   },
+   "occurrences": 1,
+   "returns": 0,
+   "overlayOn": [],
+   "inSources": [],
+   "outTargets": [
+    "pg-002"
+   ],
+   "evidence": [
+    6
+   ]
+  },
+  {
+   "id": "pg-002",
+   "category": "unclassified",
+   "homeCandidate": false,
+   "homeBy": [],
+   "repSnapSeq": 17,
+   "path": "/",
+   "title": "Swag Labs",
+   "urlPattern": {
+    "host": null,
+    "path": "/",
+    "queryKeys": []
+   },
+   "occurrences": 2,
+   "returns": 1,
+   "overlayOn": [],
+   "inSources": [
+    "pg-001"
+   ],
+   "outTargets": [
+    "pg-003"
+   ],
+   "evidence": [
+    17,
+    56
+   ]
+  },
+  {
+   "id": "pg-003",
+   "category": "module",
+   "homeCandidate": true,
+   "homeBy": [
+    "max-returns"
+   ],
+   "repSnapSeq": 18,
+   "path": "/inventory.html",
+   "title": "Swag Labs",
+   "urlPattern": {
+    "host": null,
+    "path": "/inventory.html",
+    "queryKeys": []
+   },
+   "occurrences": 4,
+   "returns": 2,
+   "overlayOn": [],
+   "inSources": [
+    "pg-002"
+   ],
+   "outTargets": [
+    "pg-004",
+    "pg-005"
+   ],
+   "evidence": [
+    18,
+    57,
+    66,
+    69
+   ]
+  },
+  {
+   "id": "pg-004",
+   "category": "detail",
+   "homeCandidate": false,
+   "homeBy": [],
+   "repSnapSeq": 27,
+   "path": "/",
+   "title": "Swag Labs",
+   "urlPattern": {
+    "host": null,
+    "path": "/",
+    "queryKeys": []
+   },
+   "occurrences": 2,
+   "returns": 0,
+   "overlayOn": [],
+   "inSources": [
+    "pg-003"
+   ],
+   "outTargets": [],
+   "evidence": [
+    27,
+    36
+   ]
+  },
+  {
+   "id": "pg-005",
+   "category": "detail",
+   "homeCandidate": false,
+   "homeBy": [],
+   "repSnapSeq": 61,
+   "path": "/cart.html",
+   "title": "Swag Labs",
+   "urlPattern": {
+    "host": null,
+    "path": "/cart.html",
+    "queryKeys": []
+   },
+   "occurrences": 1,
+   "returns": 0,
+   "overlayOn": [],
+   "inSources": [
+    "pg-003"
+   ],
+   "outTargets": [],
+   "evidence": [
+    61
+   ]
+  }
+ ],
+ "summary": {
+  "identities": 5,
+  "byCategory": {
+   "unclassified": 2,
+   "module": 1,
+   "detail": 2
+  },
+  "home": null,
+  "homeCandidates": [
+   "pg-001",
+   "pg-003"
+  ],
+  "forwardEdges": [
+   {
+    "from": "pg-001",
+    "to": "pg-002"
+   },
+   {
+    "from": "pg-002",
+    "to": "pg-003"
+   },
+   {
+    "from": "pg-003",
+    "to": "pg-004"
+   },
+   {
+    "from": "pg-003",
+    "to": "pg-005"
+   }
+  ],
+  "returnEdges": [
+   {
+    "from": "pg-004",
+    "to": "pg-002"
+   },
+   {
+    "from": "pg-002",
+    "to": "pg-003"
+   },
+   {
+    "from": "pg-005",
+    "to": "pg-003"
+   }
+  ]
+ }
+}

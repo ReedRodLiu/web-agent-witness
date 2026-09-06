@@ -1,0 +1,16 @@
+{
+  "name": "prototype-07-dom-semantic-format",
+  "private": true,
+  "version": "0.1.0",
+  "description": "工单07 原型：页面结构序列化格式（throwaway）",
+  "scripts": {
+    "probe": "node ../06-snapshot-triggering/probe-snap-glue.js && node ../05-launch-stop-interactions/probe-float-init.js",
+    "selftest": "node src/start-capture.js --selftest",
+    "selftest:headless": "node src/start-capture.js --selftest --headless",
+    "sample": "node src/start-capture.js --sample",
+    "start": "node src/start-capture.js"
+  },
+  "dependencies": {
+    "playwright": "1.63.0"
+  }
+}

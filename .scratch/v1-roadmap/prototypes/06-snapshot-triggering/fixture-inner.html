@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh">
+<head><meta charset="utf-8"><title>06 iframe 内页</title>
+<style>
+  #dlg { position: fixed; inset: 20% 25%; background: #fff; border: 2px solid #46c; border-radius: 8px;
+         padding: 16px; box-shadow: 0 8px 32px rgba(0,0,0,.3); z-index: 999; }
+  [hidden] { display: none !important; }
+</style></head>
+<body>
+  <h2>iframe 内业务区</h2>
+  <button id="btn-dialog">打开 iframe 内弹窗</button>
+  <div id="dlg" role="dialog" aria-label="iframe 内弹窗" hidden>
+    <p>iframe 内弹窗：模拟 jqueryui 演示区形态（frame 内文档产生 suggest，快照应截宿主页）。</p>
+    <button id="dlg-close">关闭</button>
+  </div>
+  <script>
+    var dlg = document.getElementById('dlg');
+    document.getElementById('btn-dialog').addEventListener('click', function () { dlg.hidden = false; });
+    document.getElementById('dlg-close').addEventListener('click', function () { dlg.hidden = true; });
+  </script>
+</body>
+</html>

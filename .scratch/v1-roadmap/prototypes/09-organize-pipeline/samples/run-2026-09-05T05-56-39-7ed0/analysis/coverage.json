@@ -1,0 +1,113 @@
+{
+ "v": 1,
+ "kind": "b-archive.coverage",
+ "runId": "run-2026-09-05T05-56-39-7ed0",
+ "stats": {
+  "timelineRows": 126,
+  "snapshotsKept": 18,
+  "identities": 18,
+  "slimmed": 0,
+  "flows": {
+   "segments": 4,
+   "steps": 18,
+   "resultUnobserved": 2
+  },
+  "endpoints": 0
+ },
+ "gaps": {
+  "resultUnobserved": [
+   {
+    "segment": 3,
+    "step": 3,
+    "identity": "pg-006",
+    "submitSeq": 64,
+    "reason": "提交后未见独立结果态快照（06 F4+F5 已知缺口：min-interval 吞结果 / 值变化 sim 灰区判重）"
+   },
+   {
+    "segment": 4,
+    "step": 4,
+    "identity": "pg-012",
+    "submitSeq": 93,
+    "reason": "提交后未见独立结果态快照（06 F4+F5 已知缺口：min-interval 吞结果 / 值变化 sim 灰区判重）"
+   }
+  ],
+  "greyZonePairs": [],
+  "unattributedEndpoints": [],
+  "unclassifiedPages": [
+   {
+    "id": "pg-001",
+    "path": null
+   },
+   {
+    "id": "pg-002",
+    "path": null
+   },
+   {
+    "id": "pg-003",
+    "path": null
+   },
+   {
+    "id": "pg-004",
+    "path": null
+   },
+   {
+    "id": "pg-005",
+    "path": null
+   },
+   {
+    "id": "pg-006",
+    "path": null
+   },
+   {
+    "id": "pg-007",
+    "path": null
+   },
+   {
+    "id": "pg-008",
+    "path": null
+   },
+   {
+    "id": "pg-009",
+    "path": null
+   },
+   {
+    "id": "pg-010",
+    "path": null
+   },
+   {
+    "id": "pg-011",
+    "path": null
+   },
+   {
+    "id": "pg-012",
+    "path": null
+   },
+   {
+    "id": "pg-013",
+    "path": null
+   },
+   {
+    "id": "pg-014",
+    "path": null
+   },
+   {
+    "id": "pg-015",
+    "path": null
+   },
+   {
+    "id": "pg-016",
+    "path": null
+   },
+   {
+    "id": "pg-017",
+    "path": null
+   }
+  ]
+ },
+ "knownBlindSpots": [
+  "struct 缺失的快照不参与身份比较（各自成组保守保留）",
+  "07 struct 护栏截断（maxTextTotal=4000）使 textLen 特征有上限失真",
+  "重要态快照（important）永不 slim，但同身份重复 important 明细仍展开",
+  "WS 只做帧级时间线并列与计数，无 payload 语义（08 定案）"
+ ]
+}

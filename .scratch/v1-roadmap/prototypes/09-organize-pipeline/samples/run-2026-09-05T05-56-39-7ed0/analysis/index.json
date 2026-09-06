@@ -1,0 +1,121 @@
+{
+ "v": 1,
+ "kind": "b-archive.index",
+ "runId": "run-2026-09-05T05-56-39-7ed0",
+ "generatedAt": 1788669245477,
+ "redaction": "未脱敏、仅验证用（脱敏归工单 10）；公开站点样本。",
+ "vocabulary": {
+  "causality": "candidate-causality only（08 定案：url-evidence > window > last-of-many；Δ≤300ms 候选因果，>300ms 时间邻近）",
+  "pageCategory": "home / module / detail / dialog-state / unclassified（图论与硬信号判据，非业务语义）",
+  "snapshotGroup": "M1 跨时间身份分组；slimmed=成员 B 类不展开详情（important 永不 slim）"
+ },
+ "summary": {
+  "timelineRows": 126,
+  "snapshots": {
+   "snaps": 18,
+   "groups": 18,
+   "slimmed": 0,
+   "identTh": 0.92,
+   "greyZoneN": 0
+  },
+  "pages": {
+   "identities": 18,
+   "byCategory": {
+    "unclassified": 17,
+    "detail": 1
+   },
+   "home": "pg-001",
+   "homeCandidates": [],
+   "forwardEdges": [
+    {
+     "from": "pg-001",
+     "to": "pg-002"
+    },
+    {
+     "from": "pg-002",
+     "to": "pg-003"
+    },
+    {
+     "from": "pg-003",
+     "to": "pg-004"
+    },
+    {
+     "from": "pg-004",
+     "to": "pg-005"
+    },
+    {
+     "from": "pg-005",
+     "to": "pg-006"
+    },
+    {
+     "from": "pg-006",
+     "to": "pg-007"
+    },
+    {
+     "from": "pg-007",
+     "to": "pg-008"
+    },
+    {
+     "from": "pg-008",
+     "to": "pg-009"
+    },
+    {
+     "from": "pg-009",
+     "to": "pg-010"
+    },
+    {
+     "from": "pg-010",
+     "to": "pg-011"
+    },
+    {
+     "from": "pg-011",
+     "to": "pg-012"
+    },
+    {
+     "from": "pg-012",
+     "to": "pg-013"
+    },
+    {
+     "from": "pg-013",
+     "to": "pg-014"
+    },
+    {
+     "from": "pg-014",
+     "to": "pg-015"
+    },
+    {
+     "from": "pg-015",
+     "to": "pg-016"
+    },
+    {
+     "from": "pg-016",
+     "to": "pg-017"
+    },
+    {
+     "from": "pg-017",
+     "to": "pg-018"
+    }
+   ],
+   "returnEdges": []
+  },
+  "flows": {
+   "segments": 4,
+   "steps": 18,
+   "resultUnobserved": 2
+  },
+  "apis": {
+   "endpoints": 0,
+   "requests": 0,
+   "attributedRequests": 0,
+   "bannedKeyHits": []
+  }
+ },
+ "entries": {
+  "pages": "pages.json",
+  "flows": "flows.json",
+  "endpoints": "endpoints.json",
+  "correlation": "correlation.json",
+  "snapshots": "snapshots.json",
+  "coverage": "coverage.json"
+ }
+}

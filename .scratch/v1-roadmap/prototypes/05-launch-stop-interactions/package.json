@@ -1,0 +1,8 @@
+{
+  "scripts": {
+    "start": "node src/start-capture.js"
+  },
+  "dependencies": {
+    "playwright": "^1.62.1"
+  }
+}

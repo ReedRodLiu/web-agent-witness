@@ -1,0 +1,162 @@
+{
+ "v": 1,
+ "kind": "b-archive.snapshots",
+ "runId": "run-2026-09-05T11-04-04-a9ce",
+ "params": {
+  "identTh": 0.92,
+  "carrierNote": "struct-v0.1 离线指纹（06 活 DOM 口径移植），阈值待独立校准"
+ },
+ "greyZone": [],
+ "groups": [
+  {
+   "id": "pg-001",
+   "repSeq": 6,
+   "path": "/",
+   "title": "Swag Labs",
+   "dialogOpen": false,
+   "occurrences": 1,
+   "firstTs": 1788606246914,
+   "lastTs": 1788606246914,
+   "members": [
+    {
+     "seq": 6,
+     "ts": 1788606246914,
+     "why": "nav",
+     "important": false,
+     "simToRep": null,
+     "slimmed": false,
+     "staleContent": 0
+    }
+   ]
+  },
+  {
+   "id": "pg-002",
+   "repSeq": 17,
+   "path": "/",
+   "title": "Swag Labs",
+   "dialogOpen": false,
+   "occurrences": 2,
+   "firstTs": 1788607114666,
+   "lastTs": 1788610625266,
+   "members": [
+    {
+     "seq": 17,
+     "ts": 1788607114666,
+     "why": "submit-before",
+     "important": true,
+     "simToRep": null,
+     "slimmed": false,
+     "staleContent": 1
+    },
+    {
+     "seq": 56,
+     "ts": 1788610625266,
+     "why": "submit-before",
+     "important": true,
+     "simToRep": 0.999,
+     "slimmed": false,
+     "staleContent": 1
+    }
+   ]
+  },
+  {
+   "id": "pg-003",
+   "repSeq": 18,
+   "path": "/inventory.html",
+   "title": "Swag Labs",
+   "dialogOpen": false,
+   "occurrences": 4,
+   "firstTs": 1788607115845,
+   "lastTs": 1788611525410,
+   "members": [
+    {
+     "seq": 18,
+     "ts": 1788607115845,
+     "why": "route",
+     "important": true,
+     "simToRep": null,
+     "slimmed": false,
+     "staleContent": 0
+    },
+    {
+     "seq": 57,
+     "ts": 1788610626145,
+     "why": "route",
+     "important": true,
+     "simToRep": 0.999,
+     "slimmed": false,
+     "staleContent": 0
+    },
+    {
+     "seq": 66,
+     "ts": 1788611108658,
+     "why": "route",
+     "important": true,
+     "simToRep": 0.999,
+     "slimmed": false,
+     "staleContent": 0
+    },
+    {
+     "seq": 69,
+     "ts": 1788611525410,
+     "why": "manual-save",
+     "important": true,
+     "simToRep": 0.999,
+     "slimmed": false,
+     "staleContent": 0
+    }
+   ]
+  },
+  {
+   "id": "pg-004",
+   "repSeq": 27,
+   "path": "/",
+   "title": "Swag Labs",
+   "dialogOpen": false,
+   "occurrences": 2,
+   "firstTs": 1788609468637,
+   "lastTs": 1788609766434,
+   "members": [
+    {
+     "seq": 27,
+     "ts": 1788609468637,
+     "why": "route",
+     "important": true,
+     "simToRep": null,
+     "slimmed": false,
+     "staleContent": 0
+    },
+    {
+     "seq": 36,
+     "ts": 1788609766434,
+     "why": "submit-before",
+     "important": true,
+     "simToRep": 1,
+     "slimmed": false,
+     "staleContent": 0
+    }
+   ]
+  },
+  {
+   "id": "pg-005",
+   "repSeq": 61,
+   "path": "/cart.html",
+   "title": "Swag Labs",
+   "dialogOpen": false,
+   "occurrences": 1,
+   "firstTs": 1788610854257,
+   "lastTs": 1788610854257,
+   "members": [
+    {
+     "seq": 61,
+     "ts": 1788610854257,
+     "why": "route",
+     "important": true,
+     "simToRep": null,
+     "slimmed": false,
+     "staleContent": 0
+    }
+   ]
+  }
+ ]
+}

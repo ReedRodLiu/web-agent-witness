@@ -1,0 +1,535 @@
+{
+ "v": 1,
+ "kind": "b-archive.pages",
+ "runId": "run-2026-09-05T05-56-39-7ed0",
+ "pages": [
+  {
+   "id": "pg-001",
+   "category": "unclassified",
+   "homeCandidate": true,
+   "homeBy": [
+    "first-content-page"
+   ],
+   "repSnapSeq": 7,
+   "path": null,
+   "title": null,
+   "urlPattern": {
+    "path": null,
+    "queryKeys": []
+   },
+   "occurrences": 1,
+   "returns": 0,
+   "overlayOn": [],
+   "inSources": [],
+   "outTargets": [
+    "pg-002"
+   ],
+   "evidence": [
+    7
+   ]
+  },
+  {
+   "id": "pg-002",
+   "category": "unclassified",
+   "homeCandidate": false,
+   "homeBy": [],
+   "repSnapSeq": 8,
+   "path": null,
+   "title": null,
+   "urlPattern": {
+    "path": null,
+    "queryKeys": []
+   },
+   "occurrences": 1,
+   "returns": 0,
+   "overlayOn": [],
+   "inSources": [
+    "pg-001"
+   ],
+   "outTargets": [
+    "pg-003"
+   ],
+   "evidence": [
+    8
+   ]
+  },
+  {
+   "id": "pg-003",
+   "category": "unclassified",
+   "homeCandidate": false,
+   "homeBy": [],
+   "repSnapSeq": 29,
+   "path": null,
+   "title": null,
+   "urlPattern": {
+    "path": null,
+    "queryKeys": []
+   },
+   "occurrences": 1,
+   "returns": 0,
+   "overlayOn": [],
+   "inSources": [
+    "pg-002"
+   ],
+   "outTargets": [
+    "pg-004"
+   ],
+   "evidence": [
+    29
+   ]
+  },
+  {
+   "id": "pg-004",
+   "category": "unclassified",
+   "homeCandidate": false,
+   "homeBy": [],
+   "repSnapSeq": 50,
+   "path": null,
+   "title": null,
+   "urlPattern": {
+    "path": null,
+    "queryKeys": []
+   },
+   "occurrences": 1,
+   "returns": 0,
+   "overlayOn": [],
+   "inSources": [
+    "pg-003"
+   ],
+   "outTargets": [
+    "pg-005"
+   ],
+   "evidence": [
+    50
+   ]
+  },
+  {
+   "id": "pg-005",
+   "category": "unclassified",
+   "homeCandidate": false,
+   "homeBy": [],
+   "repSnapSeq": 61,
+   "path": null,
+   "title": null,
+   "urlPattern": {
+    "path": null,
+    "queryKeys": []
+   },
+   "occurrences": 1,
+   "returns": 0,
+   "overlayOn": [],
+   "inSources": [
+    "pg-004"
+   ],
+   "outTargets": [
+    "pg-006"
+   ],
+   "evidence": [
+    61
+   ]
+  },
+  {
+   "id": "pg-006",
+   "category": "unclassified",
+   "homeCandidate": false,
+   "homeBy": [],
+   "repSnapSeq": 67,
+   "path": null,
+   "title": null,
+   "urlPattern": {
+    "path": null,
+    "queryKeys": []
+   },
+   "occurrences": 1,
+   "returns": 0,
+   "overlayOn": [],
+   "inSources": [
+    "pg-005"
+   ],
+   "outTargets": [
+    "pg-007"
+   ],
+   "evidence": [
+    67
+   ]
+  },
+  {
+   "id": "pg-007",
+   "category": "unclassified",
+   "homeCandidate": false,
+   "homeBy": [],
+   "repSnapSeq": 71,
+   "path": null,
+   "title": null,
+   "urlPattern": {
+    "path": null,
+    "queryKeys": []
+   },
+   "occurrences": 1,
+   "returns": 0,
+   "overlayOn": [],
+   "inSources": [
+    "pg-006"
+   ],
+   "outTargets": [
+    "pg-008"
+   ],
+   "evidence": [
+    71
+   ]
+  },
+  {
+   "id": "pg-008",
+   "category": "unclassified",
+   "homeCandidate": false,
+   "homeBy": [],
+   "repSnapSeq": 75,
+   "path": null,
+   "title": null,
+   "urlPattern": {
+    "path": null,
+    "queryKeys": []
+   },
+   "occurrences": 1,
+   "returns": 0,
+   "overlayOn": [],
+   "inSources": [
+    "pg-007"
+   ],
+   "outTargets": [
+    "pg-009"
+   ],
+   "evidence": [
+    75
+   ]
+  },
+  {
+   "id": "pg-009",
+   "category": "unclassified",
+   "homeCandidate": false,
+   "homeBy": [],
+   "repSnapSeq": 79,
+   "path": null,
+   "title": null,
+   "urlPattern": {
+    "path": null,
+    "queryKeys": []
+   },
+   "occurrences": 1,
+   "returns": 0,
+   "overlayOn": [],
+   "inSources": [
+    "pg-008"
+   ],
+   "outTargets": [
+    "pg-010"
+   ],
+   "evidence": [
+    79
+   ]
+  },
+  {
+   "id": "pg-010",
+   "category": "unclassified",
+   "homeCandidate": false,
+   "homeBy": [],
+   "repSnapSeq": 83,
+   "path": null,
+   "title": null,
+   "urlPattern": {
+    "path": null,
+    "queryKeys": []
+   },
+   "occurrences": 1,
+   "returns": 0,
+   "overlayOn": [],
+   "inSources": [
+    "pg-009"
+   ],
+   "outTargets": [
+    "pg-011"
+   ],
+   "evidence": [
+    83
+   ]
+  },
+  {
+   "id": "pg-011",
+   "category": "unclassified",
+   "homeCandidate": false,
+   "homeBy": [],
+   "repSnapSeq": 87,
+   "path": null,
+   "title": null,
+   "urlPattern": {
+    "path": null,
+    "queryKeys": []
+   },
+   "occurrences": 1,
+   "returns": 0,
+   "overlayOn": [],
+   "inSources": [
+    "pg-010"
+   ],
+   "outTargets": [
+    "pg-012"
+   ],
+   "evidence": [
+    87
+   ]
+  },
+  {
+   "id": "pg-012",
+   "category": "unclassified",
+   "homeCandidate": false,
+   "homeBy": [],
+   "repSnapSeq": 96,
+   "path": null,
+   "title": null,
+   "urlPattern": {
+    "path": null,
+    "queryKeys": []
+   },
+   "occurrences": 1,
+   "returns": 0,
+   "overlayOn": [],
+   "inSources": [
+    "pg-011"
+   ],
+   "outTargets": [
+    "pg-013"
+   ],
+   "evidence": [
+    96
+   ]
+  },
+  {
+   "id": "pg-013",
+   "category": "unclassified",
+   "homeCandidate": false,
+   "homeBy": [],
+   "repSnapSeq": 100,
+   "path": null,
+   "title": null,
+   "urlPattern": {
+    "path": null,
+    "queryKeys": []
+   },
+   "occurrences": 1,
+   "returns": 0,
+   "overlayOn": [],
+   "inSources": [
+    "pg-012"
+   ],
+   "outTargets": [
+    "pg-014"
+   ],
+   "evidence": [
+    100
+   ]
+  },
+  {
+   "id": "pg-014",
+   "category": "unclassified",
+   "homeCandidate": false,
+   "homeBy": [],
+   "repSnapSeq": 102,
+   "path": null,
+   "title": null,
+   "urlPattern": {
+    "path": null,
+    "queryKeys": []
+   },
+   "occurrences": 1,
+   "returns": 0,
+   "overlayOn": [],
+   "inSources": [
+    "pg-013"
+   ],
+   "outTargets": [
+    "pg-015"
+   ],
+   "evidence": [
+    102
+   ]
+  },
+  {
+   "id": "pg-015",
+   "category": "unclassified",
+   "homeCandidate": false,
+   "homeBy": [],
+   "repSnapSeq": 109,
+   "path": null,
+   "title": null,
+   "urlPattern": {
+    "path": null,
+    "queryKeys": []
+   },
+   "occurrences": 1,
+   "returns": 0,
+   "overlayOn": [],
+   "inSources": [
+    "pg-014"
+   ],
+   "outTargets": [
+    "pg-016"
+   ],
+   "evidence": [
+    109
+   ]
+  },
+  {
+   "id": "pg-016",
+   "category": "unclassified",
+   "homeCandidate": false,
+   "homeBy": [],
+   "repSnapSeq": 112,
+   "path": null,
+   "title": null,
+   "urlPattern": {
+    "path": null,
+    "queryKeys": []
+   },
+   "occurrences": 1,
+   "returns": 0,
+   "overlayOn": [],
+   "inSources": [
+    "pg-015"
+   ],
+   "outTargets": [
+    "pg-017"
+   ],
+   "evidence": [
+    112
+   ]
+  },
+  {
+   "id": "pg-017",
+   "category": "unclassified",
+   "homeCandidate": false,
+   "homeBy": [],
+   "repSnapSeq": 116,
+   "path": null,
+   "title": null,
+   "urlPattern": {
+    "path": null,
+    "queryKeys": []
+   },
+   "occurrences": 1,
+   "returns": 0,
+   "overlayOn": [],
+   "inSources": [
+    "pg-016"
+   ],
+   "outTargets": [
+    "pg-018"
+   ],
+   "evidence": [
+    116
+   ]
+  },
+  {
+   "id": "pg-018",
+   "category": "detail",
+   "homeCandidate": false,
+   "homeBy": [],
+   "repSnapSeq": 122,
+   "path": null,
+   "title": null,
+   "urlPattern": {
+    "path": null,
+    "queryKeys": []
+   },
+   "occurrences": 1,
+   "returns": 0,
+   "overlayOn": [],
+   "inSources": [
+    "pg-017"
+   ],
+   "outTargets": [],
+   "evidence": [
+    122
+   ]
+  }
+ ],
+ "summary": {
+  "identities": 18,
+  "byCategory": {
+   "unclassified": 17,
+   "detail": 1
+  },
+  "home": "pg-001",
+  "homeCandidates": [],
+  "forwardEdges": [
+   {
+    "from": "pg-001",
+    "to": "pg-002"
+   },
+   {
+    "from": "pg-002",
+    "to": "pg-003"
+   },
+   {
+    "from": "pg-003",
+    "to": "pg-004"
+   },
+   {
+    "from": "pg-004",
+    "to": "pg-005"
+   },
+   {
+    "from": "pg-005",
+    "to": "pg-006"
+   },
+   {
+    "from": "pg-006",
+    "to": "pg-007"
+   },
+   {
+    "from": "pg-007",
+    "to": "pg-008"
+   },
+   {
+    "from": "pg-008",
+    "to": "pg-009"
+   },
+   {
+    "from": "pg-009",
+    "to": "pg-010"
+   },
+   {
+    "from": "pg-010",
+    "to": "pg-011"
+   },
+   {
+    "from": "pg-011",
+    "to": "pg-012"
+   },
+   {
+    "from": "pg-012",
+    "to": "pg-013"
+   },
+   {
+    "from": "pg-013",
+    "to": "pg-014"
+   },
+   {
+    "from": "pg-014",
+    "to": "pg-015"
+   },
+   {
+    "from": "pg-015",
+    "to": "pg-016"
+   },
+   {
+    "from": "pg-016",
+    "to": "pg-017"
+   },
+   {
+    "from": "pg-017",
+    "to": "pg-018"
+   }
+  ],
+  "returnEdges": []
+ }
+}

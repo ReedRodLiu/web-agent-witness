@@ -1,0 +1,94 @@
+{
+ "v": 1,
+ "kind": "b-archive.index",
+ "runId": "run-2026-09-06T00-20-57-211e",
+ "generatedAt": 1788669244886,
+ "redaction": "未脱敏、仅验证用（脱敏归工单 10）；公开站点样本。",
+ "vocabulary": {
+  "causality": "candidate-causality only（08 定案：url-evidence > window > last-of-many；Δ≤300ms 候选因果，>300ms 时间邻近）",
+  "pageCategory": "home / module / detail / dialog-state / unclassified（图论与硬信号判据，非业务语义）",
+  "snapshotGroup": "M1 跨时间身份分组；slimmed=成员 B 类不展开详情（important 永不 slim）"
+ },
+ "summary": {
+  "timelineRows": 2611,
+  "snapshots": {
+   "snaps": 20,
+   "groups": 5,
+   "slimmed": 6,
+   "identTh": 0.92,
+   "greyZoneN": 1
+  },
+  "pages": {
+   "identities": 5,
+   "byCategory": {
+    "module": 2,
+    "detail": 3
+   },
+   "home": "pg-001",
+   "homeCandidates": [],
+   "forwardEdges": [
+    {
+     "from": "pg-001",
+     "to": "pg-002"
+    },
+    {
+     "from": "pg-001",
+     "to": "pg-003"
+    },
+    {
+     "from": "pg-003",
+     "to": "pg-004"
+    },
+    {
+     "from": "pg-003",
+     "to": "pg-005"
+    }
+   ],
+   "returnEdges": [
+    {
+     "from": "pg-002",
+     "to": "pg-001"
+    },
+    {
+     "from": "pg-001",
+     "to": "pg-002"
+    },
+    {
+     "from": "pg-002",
+     "to": "pg-001"
+    },
+    {
+     "from": "pg-001",
+     "to": "pg-002"
+    },
+    {
+     "from": "pg-002",
+     "to": "pg-001"
+    },
+    {
+     "from": "pg-004",
+     "to": "pg-003"
+    }
+   ]
+  },
+  "flows": {
+   "segments": 9,
+   "steps": 13,
+   "resultUnobserved": 0
+  },
+  "apis": {
+   "endpoints": 212,
+   "requests": 1067,
+   "attributedRequests": 20,
+   "bannedKeyHits": []
+  }
+ },
+ "entries": {
+  "pages": "pages.json",
+  "flows": "flows.json",
+  "endpoints": "endpoints.json",
+  "correlation": "correlation.json",
+  "snapshots": "snapshots.json",
+  "coverage": "coverage.json"
+ }
+}

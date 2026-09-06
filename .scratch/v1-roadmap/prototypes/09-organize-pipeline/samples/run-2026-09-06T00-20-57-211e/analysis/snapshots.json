@@ -1,0 +1,258 @@
+{
+ "v": 1,
+ "kind": "b-archive.snapshots",
+ "runId": "run-2026-09-06T00-20-57-211e",
+ "params": {
+  "identTh": 0.92,
+  "carrierNote": "struct-v0.1 离线指纹（06 活 DOM 口径移植），阈值待独立校准"
+ },
+ "greyZone": [
+  {
+   "a": 2433,
+   "b": 2449,
+   "sim": 0.918
+  }
+ ],
+ "groups": [
+  {
+   "id": "pg-001",
+   "repSeq": 159,
+   "path": "/",
+   "title": "百度一下，你就知道",
+   "dialogOpen": false,
+   "occurrences": 12,
+   "firstTs": 1788654066066,
+   "lastTs": 1788658379249,
+   "members": [
+    {
+     "seq": 159,
+     "ts": 1788654066066,
+     "why": "edit-enter",
+     "important": true,
+     "simToRep": null,
+     "slimmed": false,
+     "staleContent": 0
+    },
+    {
+     "seq": 161,
+     "ts": 1788654582879,
+     "why": "edit-exit",
+     "important": true,
+     "simToRep": 1,
+     "slimmed": false,
+     "staleContent": 0
+    },
+    {
+     "seq": 935,
+     "ts": 1788655712848,
+     "why": "edit-enter",
+     "important": true,
+     "simToRep": 1,
+     "slimmed": false,
+     "staleContent": 0
+    },
+    {
+     "seq": 936,
+     "ts": 1788655713648,
+     "why": "nav",
+     "important": false,
+     "simToRep": 0.989,
+     "slimmed": true,
+     "staleContent": 0
+    },
+    {
+     "seq": 960,
+     "ts": 1788655794309,
+     "why": "edit-exit",
+     "important": true,
+     "simToRep": 1,
+     "slimmed": false,
+     "staleContent": 0
+    },
+    {
+     "seq": 1296,
+     "ts": 1788655796878,
+     "why": "edit-enter",
+     "important": true,
+     "simToRep": 1,
+     "slimmed": false,
+     "staleContent": 0
+    },
+    {
+     "seq": 1313,
+     "ts": 1788656021060,
+     "why": "edit-exit",
+     "important": true,
+     "simToRep": 1,
+     "slimmed": false,
+     "staleContent": 0
+    },
+    {
+     "seq": 1642,
+     "ts": 1788656205017,
+     "why": "edit-enter",
+     "important": true,
+     "simToRep": 1,
+     "slimmed": false,
+     "staleContent": 0
+    },
+    {
+     "seq": 1643,
+     "ts": 1788656206754,
+     "why": "nav",
+     "important": false,
+     "simToRep": 0.989,
+     "slimmed": true,
+     "staleContent": 0
+    },
+    {
+     "seq": 1644,
+     "ts": 1788656353719,
+     "why": "edit-exit",
+     "important": true,
+     "simToRep": 1,
+     "slimmed": false,
+     "staleContent": 0
+    },
+    {
+     "seq": 2178,
+     "ts": 1788658377535,
+     "why": "edit-enter",
+     "important": true,
+     "simToRep": 1,
+     "slimmed": false,
+     "staleContent": 0
+    },
+    {
+     "seq": 2179,
+     "ts": 1788658379249,
+     "why": "nav",
+     "important": false,
+     "simToRep": 0.993,
+     "slimmed": true,
+     "staleContent": 0
+    }
+   ]
+  },
+  {
+   "id": "pg-002",
+   "repSeq": 362,
+   "path": "/s",
+   "title": "百度热搜_百度搜索",
+   "dialogOpen": false,
+   "occurrences": 3,
+   "firstTs": 1788655011614,
+   "lastTs": 1788656853453,
+   "members": [
+    {
+     "seq": 362,
+     "ts": 1788655011614,
+     "why": "dom-change",
+     "important": false,
+     "simToRep": null,
+     "slimmed": false,
+     "staleContent": 0
+    },
+    {
+     "seq": 1493,
+     "ts": 1788656024815,
+     "why": "dom-change",
+     "important": false,
+     "simToRep": 1,
+     "slimmed": true,
+     "staleContent": 0
+    },
+    {
+     "seq": 1846,
+     "ts": 1788656853453,
+     "why": "dom-change",
+     "important": false,
+     "simToRep": 0.998,
+     "slimmed": true,
+     "staleContent": 0
+    }
+   ]
+  },
+  {
+   "id": "pg-003",
+   "repSeq": 2433,
+   "path": "/s",
+   "title": "深圳天气_百度搜索",
+   "dialogOpen": false,
+   "occurrences": 2,
+   "firstTs": 1788659142367,
+   "lastTs": 1788659744146,
+   "members": [
+    {
+     "seq": 2433,
+     "ts": 1788659142367,
+     "why": "route",
+     "important": true,
+     "simToRep": null,
+     "slimmed": false,
+     "staleContent": 0
+    },
+    {
+     "seq": 2458,
+     "ts": 1788659744146,
+     "why": "edit-enter",
+     "important": true,
+     "simToRep": 0.994,
+     "slimmed": false,
+     "staleContent": 0
+    }
+   ]
+  },
+  {
+   "id": "pg-004",
+   "repSeq": 2449,
+   "path": "/s",
+   "title": "深圳天气_百度搜索",
+   "dialogOpen": false,
+   "occurrences": 1,
+   "firstTs": 1788659505575,
+   "lastTs": 1788659505575,
+   "members": [
+    {
+     "seq": 2449,
+     "ts": 1788659505575,
+     "why": "edit-exit",
+     "important": true,
+     "simToRep": null,
+     "slimmed": false,
+     "staleContent": 0
+    }
+   ]
+  },
+  {
+   "id": "pg-005",
+   "repSeq": 2596,
+   "path": "/s",
+   "title": "深圳天气 明天_百度搜索",
+   "dialogOpen": false,
+   "occurrences": 2,
+   "firstTs": 1788659920441,
+   "lastTs": 1788659922991,
+   "members": [
+    {
+     "seq": 2596,
+     "ts": 1788659920441,
+     "why": "edit-exit",
+     "important": true,
+     "simToRep": null,
+     "slimmed": false,
+     "staleContent": 0
+    },
+    {
+     "seq": 2605,
+     "ts": 1788659922991,
+     "why": "dom-change",
+     "important": false,
+     "simToRep": 1,
+     "slimmed": true,
+     "staleContent": 0
+    }
+   ]
+  }
+ ]
+}

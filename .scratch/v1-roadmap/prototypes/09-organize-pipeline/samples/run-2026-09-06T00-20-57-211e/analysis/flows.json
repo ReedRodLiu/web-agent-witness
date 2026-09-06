@@ -1,0 +1,295 @@
+{
+ "v": 1,
+ "kind": "b-archive.flows",
+ "runId": "run-2026-09-06T00-20-57-211e",
+ "flows": [
+  {
+   "segment": 1,
+   "startTs": 1788654066066,
+   "endTs": 1788654066066,
+   "pageOpenSeq": 1,
+   "steps": [
+    {
+     "idx": 1,
+     "identity": "pg-001",
+     "startSnapSeq": 159,
+     "endSnapSeq": 159,
+     "enterVia": "nav",
+     "snaps": [
+      159
+     ],
+     "actions": {},
+     "submit": null,
+     "resultUnobserved": 0,
+     "returnTo": 0,
+     "stepLabel": null
+    }
+   ]
+  },
+  {
+   "segment": 2,
+   "startTs": 1788654582879,
+   "endTs": 1788654582879,
+   "pageOpenSeq": 1,
+   "steps": [
+    {
+     "idx": 1,
+     "identity": "pg-001",
+     "startSnapSeq": 161,
+     "endSnapSeq": 161,
+     "enterVia": "interaction",
+     "snaps": [
+      161
+     ],
+     "actions": {},
+     "submit": null,
+     "resultUnobserved": 0,
+     "returnTo": 0,
+     "stepLabel": null
+    }
+   ]
+  },
+  {
+   "segment": 3,
+   "startTs": 1788655011614,
+   "endTs": 1788655011614,
+   "pageOpenSeq": 174,
+   "steps": [
+    {
+     "idx": 1,
+     "identity": "pg-002",
+     "startSnapSeq": 362,
+     "endSnapSeq": 362,
+     "enterVia": "interaction",
+     "snaps": [
+      362
+     ],
+     "actions": {},
+     "submit": null,
+     "resultUnobserved": 0,
+     "returnTo": 0,
+     "stepLabel": null
+    }
+   ]
+  },
+  {
+   "segment": 4,
+   "startTs": 1788655712848,
+   "endTs": 1788655796878,
+   "pageOpenSeq": 174,
+   "steps": [
+    {
+     "idx": 1,
+     "identity": "pg-001",
+     "startSnapSeq": 935,
+     "endSnapSeq": 1296,
+     "enterVia": "nav",
+     "snaps": [
+      935,
+      936,
+      960,
+      1296
+     ],
+     "actions": {
+      "key": 2,
+      "paste": 1,
+      "input": 1,
+      "click": 1
+     },
+     "submit": null,
+     "resultUnobserved": 0,
+     "returnTo": 0,
+     "stepLabel": null
+    }
+   ]
+  },
+  {
+   "segment": 5,
+   "startTs": 1788656021060,
+   "endTs": 1788656353719,
+   "pageOpenSeq": 1302,
+   "steps": [
+    {
+     "idx": 1,
+     "identity": "pg-001",
+     "startSnapSeq": 1313,
+     "endSnapSeq": 1313,
+     "enterVia": "interaction",
+     "snaps": [
+      1313
+     ],
+     "actions": {},
+     "submit": null,
+     "resultUnobserved": 0,
+     "returnTo": 0,
+     "stepLabel": null
+    },
+    {
+     "idx": 2,
+     "identity": "pg-002",
+     "startSnapSeq": 1493,
+     "endSnapSeq": 1493,
+     "enterVia": "interaction",
+     "snaps": [
+      1493
+     ],
+     "actions": {},
+     "submit": null,
+     "resultUnobserved": 0,
+     "returnTo": 0,
+     "stepLabel": null
+    },
+    {
+     "idx": 3,
+     "identity": "pg-001",
+     "startSnapSeq": 1642,
+     "endSnapSeq": 1644,
+     "enterVia": "nav",
+     "snaps": [
+      1642,
+      1643,
+      1644
+     ],
+     "actions": {
+      "key": 1
+     },
+     "submit": null,
+     "resultUnobserved": 0,
+     "returnTo": 1,
+     "stepLabel": "return-home"
+    }
+   ]
+  },
+  {
+   "segment": 6,
+   "startTs": 1788656853453,
+   "endTs": 1788656853453,
+   "pageOpenSeq": 1653,
+   "steps": [
+    {
+     "idx": 1,
+     "identity": "pg-002",
+     "startSnapSeq": 1846,
+     "endSnapSeq": 1846,
+     "enterVia": "interaction",
+     "snaps": [
+      1846
+     ],
+     "actions": {},
+     "submit": null,
+     "resultUnobserved": 0,
+     "returnTo": 0,
+     "stepLabel": null
+    }
+   ]
+  },
+  {
+   "segment": 7,
+   "startTs": 1788658377535,
+   "endTs": 1788658379249,
+   "pageOpenSeq": 1855,
+   "steps": [
+    {
+     "idx": 1,
+     "identity": "pg-001",
+     "startSnapSeq": 2178,
+     "endSnapSeq": 2179,
+     "enterVia": "nav",
+     "snaps": [
+      2178,
+      2179
+     ],
+     "actions": {},
+     "submit": null,
+     "resultUnobserved": 0,
+     "returnTo": 0,
+     "stepLabel": null
+    }
+   ]
+  },
+  {
+   "segment": 8,
+   "startTs": 1788659142367,
+   "endTs": 1788659142367,
+   "pageOpenSeq": 1855,
+   "steps": [
+    {
+     "idx": 1,
+     "identity": "pg-003",
+     "startSnapSeq": 2433,
+     "endSnapSeq": 2433,
+     "enterVia": "route",
+     "snaps": [
+      2433
+     ],
+     "actions": {},
+     "submit": null,
+     "resultUnobserved": 0,
+     "returnTo": 0,
+     "stepLabel": null
+    }
+   ]
+  },
+  {
+   "segment": 9,
+   "startTs": 1788659505575,
+   "endTs": 1788659922991,
+   "pageOpenSeq": 1855,
+   "steps": [
+    {
+     "idx": 1,
+     "identity": "pg-004",
+     "startSnapSeq": 2449,
+     "endSnapSeq": 2449,
+     "enterVia": "interaction",
+     "snaps": [
+      2449
+     ],
+     "actions": {},
+     "submit": null,
+     "resultUnobserved": 0,
+     "returnTo": 0,
+     "stepLabel": null
+    },
+    {
+     "idx": 2,
+     "identity": "pg-003",
+     "startSnapSeq": 2458,
+     "endSnapSeq": 2458,
+     "enterVia": "interaction",
+     "snaps": [
+      2458
+     ],
+     "actions": {
+      "click": 1
+     },
+     "submit": null,
+     "resultUnobserved": 0,
+     "returnTo": 0,
+     "stepLabel": null
+    },
+    {
+     "idx": 3,
+     "identity": "pg-005",
+     "startSnapSeq": 2596,
+     "endSnapSeq": 2605,
+     "enterVia": "route",
+     "snaps": [
+      2596,
+      2605
+     ],
+     "actions": {},
+     "submit": null,
+     "resultUnobserved": 0,
+     "returnTo": 0,
+     "stepLabel": null
+    }
+   ]
+  }
+ ],
+ "summary": {
+  "segments": 9,
+  "steps": 13,
+  "resultUnobserved": 0
+ }
+}

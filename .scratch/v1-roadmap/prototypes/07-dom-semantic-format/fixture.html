@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh">
+<head><meta charset="utf-8"><title>07 结构序列化 fixture</title></head>
+<body>
+  <header id="hd">
+    <h1>雨情监测控制台</h1>
+    <nav id="nv" aria-label="主导航">
+      <a href="#home">首页</a>
+      <a href="#report">报表</a>
+      <a href="#settings">设置</a>
+    </nav>
+  </header>
+  <main id="app">
+    <p id="long-para">本页为工单07结构序列化确定性自测页面。雨情监测控制台面向防汛值班人员提供实时水情浏览、查询与预警查看能力，支持按站点关键字检索历史时段数据，并以表格与图表两种形态呈现测站水位、流量与涨落趋势。所有数据均为演示用构造数据，不代表真实测站。页面包含标准landmark结构、表单控件、数据表格、列表、折叠面板、原生对话框、canvas图表、svg柱图与同源/跨域两种iframe，用于逐项验证语义树walker的提取与截断规则。本段文本刻意加长以触发单块200字符截断上限，后续文字在结构记录中应当被截断处理：测站编码规则采用行政区划加序号方式编制，水位基面沿用1985国家高程基准，流量单位为立方米每秒，趋势字段仅记录涨、落、平三种状态，超警判定阈值由各测站防汛特征值单独配置。</p>
+    <section aria-label="查询区" id="sec-query">
+      <form id="f" onsubmit="return false">
+        <label for="q">站点关键字</label>
+        <input id="q" type="text" value="">
+        <label for="sel">时段</label>
+        <select id="sel">
+          <option value="a">近24小时</option>
+          <option value="b">近7天</option>
+          <option value="c">近30天</option>
+        </select>
+        <label for="ta">备注</label>
+        <textarea id="ta"></textarea>
+        <label><input type="checkbox" id="cb1"> 仅显示超警</label>
+        <label><input type="radio" name="r" value="1" checked> 自动刷新</label>
+        <label><input type="radio" name="r" value="2"> 手动刷新</label>
+        <button type="submit" id="btn-go">提交查询</button>
+      </form>
+    </section>
+    <table id="t-rain">
+      <thead><tr><th>测站</th><th>水位</th><th>流量</th><th>趋势</th></tr></thead>
+      <tbody>
+        <tr><td>石岩</td><td>12.30m</td><td>320</td><td>涨</td></tr>
+        <tr><td>西丽</td><td>9.85m</td><td>210</td><td>落</td></tr>
+        <tr><td>铁岗</td><td>11.02m</td><td>275</td><td>平</td></tr>
+        <tr><td>梅林</td><td>7.41m</td><td>150</td><td>涨</td></tr>
+        <tr><td>罗田</td><td>10.66m</td><td>240</td><td>平</td></tr>
+        <tr><td>长岭皮</td><td>8.13m</td><td>180</td><td>落</td></tr>
+        <tr><td>松子坑</td><td>13.20m</td><td>350</td><td>涨</td></tr>
+        <tr><td>清林径</td><td>6.92m</td><td>130</td><td>平</td></tr>
+      </tbody>
+    </table>
+    <ul id="u-list">
+      <li>预警信息一：石岩站接近汛限水位</li>
+      <li>预警信息二：西丽站流量持续回落</li>
+      <li>预警信息三：铁岗站闸门开度调整</li>
+      <li>预警信息四：梅林站巡检已完成</li>
+      <li>预警信息五：罗田站雨量计校准</li>
+      <li>预警信息六：松子坑站视频已恢复</li>
+    </ul>
+    <details id="dt">
+      <summary>高级筛选</summary>
+      <p>筛选面板内容：按行政区、流域与站点类型组合过滤。</p>
+    </details>
+    <button id="btn-expand" aria-expanded="false" aria-controls="panel-x">展开面板</button>
+    <div id="panel-x" hidden>面板内容：闸门联动设置</div>
+    <button id="btn-rows">追加20行</button>
+    <button id="btn-help">帮助</button>
+    <dialog id="dlg" aria-label="确认对话框">
+      <p>确认提交当前查询？</p>
+      <button id="dlg-ok">确定</button>
+      <button id="dlg-cancel">取消</button>
+    </dialog>
+    <canvas id="cv" width="320" height="200" aria-label="月度水位图表画布"></canvas>
+    <svg id="sv" width="220" height="60" viewBox="0 0 220 60" role="img" aria-label="季度流量柱图">
+      <rect x="0" y="20" width="40" height="40" fill="#468"></rect>
+      <rect x="60" y="10" width="40" height="50" fill="#468"></rect>
+      <rect x="120" y="30" width="40" height="30" fill="#468"></rect>
+      <text x="8" y="56" fill="#fff" font-size="10">一月</text>
+      <text x="68" y="56" fill="#fff" font-size="10">二月</text>
+      <text x="128" y="56" fill="#fff" font-size="10">三月</text>
+    </svg>
+    <iframe id="if-same" src="fixture-inner.html" width="420" height="160" title="内嵌报表预览"></iframe>
+    <iframe id="if-cross" src="__CROSS_URL__/cross-inner.html" width="420" height="160" title="跨域挂件"></iframe>
+  </main>
+  <!-- S6 复现区块：全页 absolute/fixed 布局（容器自身高度 0，后代脱离文档流可见）。
+           复现 echarts 编辑器 div#main[height:0] + fixed 导航 + absolute 主区模式，
+           锁门断言：浮动布局按钮 / 绝对定位链接 必须落树，容器自身不落节点。 -->
+  <div id="float-layout-root" style="display:block;height:0;overflow:visible;position:static;">
+    <nav id="float-nav" style="position:fixed;left:0;bottom:0;width:100%;height:34px;background:#eee;z-index:40;">
+      <button id="btn-float-inner" style="position:fixed;left:12px;bottom:6px;z-index:41;">浮动布局按钮</button>
+    </nav>
+    <div id="float-abs-zone" style="position:absolute;left:0;top:118px;width:220px;height:30px;">
+      <a id="link-absolute-inner" href="#abs-inner">绝对定位链接</a>
+    </div>
+  </div>
+  <footer id="ft"><p>© 2026 演示控制台</p></footer>
+  <script>
+    document.getElementById('btn-help').addEventListener('click', function () { document.getElementById('dlg').showModal(); });
+    document.getElementById('dlg-ok').addEventListener('click', function () { document.getElementById('dlg').close(); });
+    document.getElementById('dlg-cancel').addEventListener('click', function () { document.getElementById('dlg').close(); });
+    document.getElementById('btn-expand').addEventListener('click', function () {
+      var p = document.getElementById('panel-x'); var b = this;
+      if (p.hasAttribute('hidden')) { p.removeAttribute('hidden'); b.setAttribute('aria-expanded', 'true'); }
+      else { p.setAttribute('hidden', ''); b.setAttribute('aria-expanded', 'false'); }
+    });
+    document.getElementById('btn-rows').addEventListener('click', function () {
+      var tb = document.querySelector('#t-rain tbody');
+      for (var i = 0; i < 20; i++) {
+        var tr = document.createElement('tr');
+        tr.innerHTML = '<td>新增站-' + i + '</td><td>' + (10 + i * 0.1).toFixed(2) + 'm</td><td>' + (300 + i) + '</td><td>平</td>';
+        tb.appendChild(tr);
+      }
+    });
+  </script>
+</body>
+</html>

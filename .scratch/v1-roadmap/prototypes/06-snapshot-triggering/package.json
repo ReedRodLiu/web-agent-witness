@@ -1,0 +1,14 @@
+{
+  "name": "proto-06-snapshot-triggering",
+  "private": true,
+  "version": "0.1.0",
+  "description": "工单06 原型（throwaway）：状态快照触发与限流去重",
+  "scripts": {
+    "start": "node src/start-capture.js",
+    "probe": "node probe-snap-glue.js",
+    "selftest": "node src/start-capture.js --selftest"
+  },
+  "dependencies": {
+    "playwright": "^1.62.1"
+  }
+}

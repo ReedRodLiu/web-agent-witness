@@ -1,0 +1,70 @@
+{
+ "v": 1,
+ "kind": "b-archive.correlation",
+ "runId": "run-2026-09-05T11-04-04-a9ce",
+ "forward": [],
+ "reverse": [
+  {
+   "snapSeq": 6,
+   "why": "nav",
+   "cls": "other",
+   "candidates": []
+  },
+  {
+   "snapSeq": 17,
+   "why": "submit-before",
+   "cls": "excluded",
+   "candidates": []
+  },
+  {
+   "snapSeq": 18,
+   "why": "route",
+   "cls": "other",
+   "candidates": []
+  },
+  {
+   "snapSeq": 27,
+   "why": "route",
+   "cls": "other",
+   "candidates": []
+  },
+  {
+   "snapSeq": 36,
+   "why": "submit-before",
+   "cls": "excluded",
+   "candidates": []
+  },
+  {
+   "snapSeq": 56,
+   "why": "submit-before",
+   "cls": "excluded",
+   "candidates": []
+  },
+  {
+   "snapSeq": 57,
+   "why": "route",
+   "cls": "other",
+   "candidates": []
+  },
+  {
+   "snapSeq": 61,
+   "why": "route",
+   "cls": "other",
+   "candidates": []
+  },
+  {
+   "snapSeq": 66,
+   "why": "route",
+   "cls": "other",
+   "candidates": []
+  },
+  {
+   "snapSeq": 69,
+   "why": "manual-save",
+   "cls": "excluded",
+   "candidates": []
+  }
+ ],
+ "chains": [],
+ "vocabulary": "candidate-causality only (url-evidence > window > last-of-many; Δ≤300ms 候选因果, >300ms 时间邻近) — 08 定案，无已确认因果级"
+}
