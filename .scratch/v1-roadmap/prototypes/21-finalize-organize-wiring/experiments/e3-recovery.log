@@ -1,0 +1,4 @@
+[organize] run=bad-run
+[organize] seal 进入时: sealed=true
+[organize] 完成: status=ok, 耗时=141ms, 产物=experiments\fixtures\bad-run\analysis
+[organize] 文件: index.json, pages.json, flows.json, endpoints.json, correlation.json, snapshots.json, coverage.json

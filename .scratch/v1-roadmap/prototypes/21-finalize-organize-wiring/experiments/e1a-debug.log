@@ -1,0 +1,43 @@
+==============================================================
+ 网页采集器 · 一键采集与归档（工单21 接线原型）
+==============================================================
+[兜底] 检测到 1 个未正常收尾的历史采集，已自动封存: run-2026-09-06T19-26-25-5a91
+
+[1/5] 正在启动浏览器与采集记录…（结束后用悬浮「结束采集」/ 关窗 / 终端回车）
+==============================================================
+工单21 接线原型 · 采集子进程（复用 05 收尾 + 01/05 注入）
+  runId     : run-2026-09-06T19-29-01-850e
+  timeline  : D:\development\网页采集\out\run-2026-09-06T19-29-01-850e\raw\timeline.ndjson
+  stopMode  : float + demo-actions
+==============================================================
+[ok] 两段注入已就绪（01 捕获 + 05 悬浮控件）
+[ok] meta.session 已写，runId=run-2026-09-06T19-29-01-850e
+[ok] 采集就绪（manifest.capture.ready=true）
+  #   4 focus   输入查询条件 @ http://127.0.0.1:13594/list
+  #   5 input   输入查询条件 @ http://127.0.0.1:13594/list
+  #   6 click   查询 @ http://127.0.0.1:13594/list
+[driver] ensurePanelOpen: open=false
+  #   7 click   采集控件 @ http://127.0.0.1:13594/list
+  #   8 click   手动保存（快照） @ http://127.0.0.1:13594/list
+  #   9 snap.mark (手动保存) shot=snap-00009.png
+  #  10 click   手动保存（快照） @ http://127.0.0.1:13594/list
+  #  11 snap.mark (手动保存) shot=snap-00011.png
+  #  12 click   采集控件 @ http://127.0.0.1:13594/list
+[driver] 驱动失败: page.click: Timeout 30000ms exceeded.
+Call log:
+[2m  - waiting for locator('#ac-float [data-act="stop"]')[22m
+[2m    - locator resolved to <button class="ac-act" data-act="stop">结束采集</button>[22m
+[2m  - attempting click action[22m
+[2m    2 × waiting for element to be visible, enabled and stable[22m
+[2m      - element is not visible[22m
+[2m    - retrying click action[22m
+[2m    - waiting 20ms[22m
+[2m    2 × waiting for element to be visible, enabled and stable[22m
+[2m      - element is not visible[22m
+[2m    - retrying click action[22m
+[2m      - waiting 100ms[22m
+[2m    59 × waiting for element to be visible, enabled and stable[22m
+[2m       - element is not visible[22m
+[2m     - retrying click action[22m
+[2m       - waiting 500ms[22m
+

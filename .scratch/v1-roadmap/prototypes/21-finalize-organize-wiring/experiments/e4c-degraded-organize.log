@@ -1,0 +1,10 @@
+# E4③ 降级整理（run 在崩溃后、封口由接线层补写）
+# 命令: node src/organize-cli.js run-2026-09-08T11-45-06-6f8b
+# exit=0
+
+[organize] run=run-2026-09-08T11-45-06-6f8b
+[organize] seal 进入时: sealed=true｜收尾标记来源=seal-repaired-crash｜降级=true
+[organize] 完成: status=ok, 耗时=141ms, 产物=D:\development\网页采集\out\run-2026-09-08T11-45-06-6f8b\analysis
+[organize] 文件: index.json, pages.json, flows.json, endpoints.json, correlation.json, snapshots.json, coverage.json
+[organize] 确定性: generatedAt 1788867914915 → 1788867910798（由 raw 推导）｜结论指纹=659ab0cd39c37715
+[organize] 本次为降级产物，已在 index.json 与 manifest 中如实标注

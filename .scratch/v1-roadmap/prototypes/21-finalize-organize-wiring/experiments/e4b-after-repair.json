@@ -1,0 +1,51 @@
+{
+ "v": 1,
+ "kind": "e4b-after-repair",
+ "runId": "run-2026-09-08T11-45-06-6f8b",
+ "scanOutput": {
+  "repairedCount": 1,
+  "tornTailCount": 0,
+  "mine": {
+   "runId": "run-2026-09-08T11-45-06-6f8b",
+   "sealed": false,
+   "repaired": true
+  }
+ },
+ "sealRowInTimeline": {
+  "v": 1,
+  "kind": "meta.seal",
+  "ts": 1788867914626,
+  "page": {
+   "url": ""
+  },
+  "reason": "seal-repaired-crash",
+  "count": 13,
+  "note": "【21 接线兜底】采集进程异常退出（无正常 seal 末行），由 seal-repair 扫描补写；本行为补写，非采集进程原笔。补写时刻见 repairedAt。",
+  "repairedAt": 1788867914626
+ },
+ "rowsAfterRepair": 14,
+ "manifestAfterRepair": {
+  "v": 1,
+  "kind": "session-manifest",
+  "schema": "docs/schema-v0.1.md §1（元数据单一落点）",
+  "runId": "run-2026-09-08T11-45-06-6f8b",
+  "note": "工单21 接线原型：本 manifest 由 capture 启动时创建，收尾/整理/出包各阶段回写状态（additive）。",
+  "startedAt": 1788867906439,
+  "targetUrl": "http://127.0.0.1:13844/",
+  "outRoot": "D:/development/网页采集/out",
+  "tool": {
+   "capture": "v0.1-prototype-21-wiring (05 finalize 流程)",
+   "organize": "09-organize-pipeline",
+   "evidence": "14-evidence-bundle"
+  },
+  "capture": {
+   "status": "running",
+   "stopMode": "manual",
+   "demoActions": true,
+   "ready": true
+  },
+  "createdAt": 1788867906440,
+  "updatedAt": 1788867906999
+ },
+ "verdict": "封口已被自动补全，且如实标注 reason=seal-repaired-crash（不冒充采集进程原笔）"
+}

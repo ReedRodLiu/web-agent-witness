@@ -1,0 +1,54 @@
+{
+ "v": 1,
+ "kind": "b-archive.flows",
+ "runId": "run-2026-09-06T19-32-20-4814",
+ "flows": [
+  {
+   "segment": 1,
+   "startTs": 1788723142822,
+   "endTs": 1788723143741,
+   "pageOpenSeq": 2,
+   "steps": [
+    {
+     "idx": 1,
+     "identity": "pg-001",
+     "startSnapSeq": 9,
+     "endSnapSeq": 9,
+     "enterVia": "nav",
+     "snaps": [
+      9
+     ],
+     "actions": {
+      "click": 1
+     },
+     "submit": null,
+     "resultUnobserved": 0,
+     "returnTo": 0,
+     "stepLabel": null
+    },
+    {
+     "idx": 2,
+     "identity": "pg-002",
+     "startSnapSeq": 11,
+     "endSnapSeq": 11,
+     "enterVia": "nav",
+     "snaps": [
+      11
+     ],
+     "actions": {
+      "click": 1
+     },
+     "submit": null,
+     "resultUnobserved": 0,
+     "returnTo": 0,
+     "stepLabel": null
+    }
+   ]
+  }
+ ],
+ "summary": {
+  "segments": 1,
+  "steps": 2,
+  "resultUnobserved": 0
+ }
+}

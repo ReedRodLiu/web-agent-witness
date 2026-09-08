@@ -1,0 +1,153 @@
+/**
+ * run-session.js — 工单21 一键编排：采集（05 收尾流程子进程）→ 整理（09 子进程）→ 证据包 → zip
+ *
+ * 进程模型（Q1 定案素材）：**启动脚本拉起的编排进程 + 每阶段独立子进程**。
+ *  - 采集子进程 finalize（写 seal → 关 context → exit 0）后，编排进程才拉起整理子进程；
+ *  - 崩溃隔离：整理/出包崩溃不影响已封口的 A 类 raw；补救命令明确（npm run organize -- <runId>）；
+ *  - 可重跑：整理与出包均为独立可重复入口。
+ *
+ * 业务人员视角输出（Q6）：每步一句进度提示 + 最终结果路径 + 耗时；结束时自动打开产出目录
+ * （建议：默认打开，--no-open 关闭；理由见演示报告）。
+ *
+ * 用法：node src/run-session.js [--url <url>] [--stop float|close|enter|manual] [--demo-actions] [--no-open]
+ *   --stop manual（默认）：人工结束（悬浮控件 / 关窗 / 终端回车 三入口，同 05）；
+ *   --stop float/close/enter：实验驱动模式（float=子进程真实点击悬浮控件；enter=编排进程向子进程 stdin 写回车）。
+ */
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const { spawn, execFileSync } = require('child_process');
+const { scanAndRepairSeals } = require('./seal-repair.js');
+const { readManifest } = require('./manifest.js');
+
+const ROOT_OUT = 'D:/development/网页采集/out';
+const HERE = __dirname;
+
+// ---------------------------------------------------------------- CLI
+const argv = process.argv.slice(2);
+function argVal(name, def) {
+  const i = argv.indexOf(name);
+  return i >= 0 && argv[i + 1] ? argv[i + 1] : def;
+}
+const hasFlag = (n) => argv.includes(n);
+const START_URL = argVal('--url', null);
+const STOP_MODE = argVal('--stop', 'manual');
+const DEMO_ACTIONS = hasFlag('--demo-actions');
+const NO_OPEN = hasFlag('--no-open');
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const fmtSec = (ms) => (ms / 1000).toFixed(1) + ' 秒';
+
+async function main() {
+  const t0 = Date.now();
+  const timings = {};
+  console.log('==============================================================');
+  console.log(' 网页采集器 · 一键采集与归档（工单21 接线原型）');
+  console.log('==============================================================');
+
+  // ---- 兜底：启动时扫描未封口 run（kill -9 等异常退出的补救时机之一）----
+  const repair = scanAndRepairSeals(ROOT_OUT);
+  if (repair.repairedCount > 0) {
+    const ids = repair.runs.filter((r) => r.repaired).map((r) => r.runId).join(', ');
+    console.log('[兜底] 检测到 ' + repair.repairedCount + ' 个未正常收尾的历史采集，已自动封存: ' + ids);
+  }
+
+  // ---- [1/5] 采集 ----
+  const step1 = Date.now();
+  console.log('\n[1/5] 正在启动浏览器与采集记录…（结束后用悬浮「结束采集」/ 关窗 / 终端回车）');
+  const childArgs = [path.join(HERE, 'capture-child.js')];
+  if (START_URL) childArgs.push('--url', START_URL);
+  childArgs.push('--stop', STOP_MODE);
+  if (DEMO_ACTIONS) childArgs.push('--demo-actions');
+  const preExisting = new Set(fs.existsSync(ROOT_OUT) ? fs.readdirSync(ROOT_OUT) : []);
+  const child = spawn(process.execPath, childArgs, { stdio: ['pipe', 'inherit', 'inherit'] });
+  const runIdPromise = new Promise((resolve) => {
+    // runId 由 manifest 落盘获得：轮询「本次新出现的 run 目录」且 capture.ready=true
+    const iv = setInterval(() => {
+      try {
+        const dirs = fs.readdirSync(ROOT_OUT).filter((d) => d.startsWith('run-') && !preExisting.has(d)).sort();
+        for (const d of dirs) {
+          const m = readManifest(path.join(ROOT_OUT, d));
+          if (m && m.capture && m.capture.ready) { clearInterval(iv); resolve(m.runId); return; }
+        }
+      } catch (e) { /* ignore */ }
+    }, 200);
+    setTimeout(() => { clearInterval(iv); resolve(null); }, 30000);
+  });
+  const runId = await runIdPromise;
+  if (!runId) { console.error('[编排] 未能在 30s 内确认采集就绪（manifest.capture.ready）'); child.kill(); process.exit(1); }
+
+  if (STOP_MODE === 'enter') {
+    // 等就绪 + demo 动作跑完，再模拟用户在终端按回车（子进程 stdin.write）
+    await sleep(DEMO_ACTIONS ? 6000 : 2500);
+    console.log('[编排] （实验驱动）向采集进程写入回车（stdin-enter）…');
+    child.stdin.write('\n');
+  }
+  const exitCode = await new Promise((resolve) => child.on('exit', resolve));
+  timings.capture = Date.now() - step1;
+  console.log('[2/5] 采集已结束，原始档案已封存（seal）。耗时 ' + fmtSec(timings.capture));
+  if (exitCode !== 0) {
+    console.error('[编排] 采集进程异常退出（exit=' + exitCode + '），原始档案按已落盘内容封存，可尝试整理。');
+  }
+
+  // ---- [3/5] 整理 ----
+  const step3 = Date.now();
+  console.log('\n[3/5] 正在自动整理本次采集结果…');
+  const orgExit = spawnSyncInherit(process.execPath, [path.join(HERE, 'organize-cli.js'), runId]);
+  timings.organize = Date.now() - step3;
+  if (orgExit !== 0) {
+    console.log('[3/5] 自动整理失败。耗时 ' + fmtSec(timings.organize));
+    console.log('\n--------------------------------------------------------------');
+    console.log(' 您的原始采集数据已安全保存（不受整理失败影响）：');
+    console.log('   ' + path.join(ROOT_OUT, runId));
+    console.log(' 补救办法：在 prototypes/21-finalize-organize-wiring/ 目录执行');
+    console.log('   npm run organize -- ' + runId);
+    console.log('--------------------------------------------------------------');
+    openDir(path.join(ROOT_OUT, runId));
+    process.exit(1);
+  }
+  console.log('[3/5] 整理完成。耗时 ' + fmtSec(timings.organize));
+
+  // ---- [4/5] 证据包 ----
+  const step4 = Date.now();
+  console.log('\n[4/5] 正在生成脱敏证据包…');
+  const evExit = spawnSyncInherit(process.execPath, [path.join(HERE, 'export-bundle.js'), runId]);
+  timings.export = Date.now() - step4;
+  if (evExit !== 0) {
+    console.log('[4/5] 证据包生成失败。整理结果（analysis/）已可用：' + path.join(ROOT_OUT, runId, 'analysis'));
+    openDir(path.join(ROOT_OUT, runId));
+    process.exit(1);
+  }
+
+  // ---- 汇总 ----
+  const total = Date.now() - t0;
+  const m = readManifest(path.join(ROOT_OUT, runId));
+  const zipBytes = m && m.export && m.export.zipBytes;
+  console.log('\n[5/5] 打包完成。');
+  console.log('--------------------------------------------------------------');
+  console.log(' 完成！本次采集档案：');
+  console.log('   原始档案   : ' + path.join(ROOT_OUT, runId, 'raw'));
+  console.log('   整理结果   : ' + path.join(ROOT_OUT, runId, 'analysis'));
+  console.log('   交付压缩包 : ' + path.join(ROOT_OUT, runId, 'bundle', runId + '-bundle.zip') +
+    (zipBytes != null ? '（' + (zipBytes / 1024).toFixed(0) + ' KB）' : ''));
+  console.log(' 各阶段耗时 : 采集 ' + fmtSec(timings.capture) + '｜整理 ' + fmtSec(timings.organize) +
+    '｜证据包+打包 ' + fmtSec(timings.export) + '｜总计 ' + fmtSec(total));
+  console.log('--------------------------------------------------------------');
+
+  openDir(path.join(ROOT_OUT, runId));
+  process.exit(0);
+}
+
+function spawnSyncInherit(cmd, args) {
+  // 同步拉起子进程、输出直通终端（业务人员全程可见）
+  const { spawnSync } = require('child_process');
+  const r = spawnSync(cmd, args, { stdio: 'inherit' });
+  return r.status;
+}
+
+function openDir(dir) {
+  if (NO_OPEN) return;
+  try { execFileSync('explorer.exe', [dir], { stdio: 'ignore' }); } catch (e) { /* 打开失败不阻塞 */ }
+}
+
+main().catch((e) => { console.error('[编排出错]', e); process.exit(1); });

@@ -1,0 +1,32 @@
+{
+ "v": 1,
+ "kind": "e6-win-ux",
+ "chainExit": 0,
+ "needTokens": [
+  {
+   "k": "正在…(进行中)",
+   "ok": true
+  },
+  {
+   "k": "完成",
+   "ok": true
+  },
+  {
+   "k": "产出在这里(路径/文件夹)",
+   "ok": true
+  },
+  {
+   "k": "耗时汇总",
+   "ok": true
+  }
+ ],
+ "missingTokens": [],
+ "forbiddenLeaks": [
+  "英文绝对路径 (D:\\development…)"
+ ],
+ "showsAbsolutePath": true,
+ "remedyInSource": true,
+ "organizeFailReachable": true,
+ "pass": false,
+ "note": "命中禁止项：英文绝对路径 (D:\\development…)。其中「英文绝对路径」为路径展示，业务人员确需知道产出位置，建议 V1 用「自动打开文件夹」代替直接打印路径。"
+}

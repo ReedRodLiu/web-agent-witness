@@ -1,0 +1,71 @@
+{
+ "v": 1,
+ "kind": "b-archive.pages",
+ "runId": "run-2026-09-06T19-32-20-4814",
+ "pages": [
+  {
+   "id": "pg-001",
+   "category": "unclassified",
+   "homeCandidate": true,
+   "homeBy": [
+    "first-content-page"
+   ],
+   "repSnapSeq": 9,
+   "path": null,
+   "title": null,
+   "urlPattern": {
+    "path": null,
+    "queryKeys": []
+   },
+   "occurrences": 1,
+   "returns": 0,
+   "overlayOn": [],
+   "inSources": [],
+   "outTargets": [
+    "pg-002"
+   ],
+   "evidence": [
+    9
+   ]
+  },
+  {
+   "id": "pg-002",
+   "category": "detail",
+   "homeCandidate": false,
+   "homeBy": [],
+   "repSnapSeq": 11,
+   "path": null,
+   "title": null,
+   "urlPattern": {
+    "path": null,
+    "queryKeys": []
+   },
+   "occurrences": 1,
+   "returns": 0,
+   "overlayOn": [],
+   "inSources": [
+    "pg-001"
+   ],
+   "outTargets": [],
+   "evidence": [
+    11
+   ]
+  }
+ ],
+ "summary": {
+  "identities": 2,
+  "byCategory": {
+   "unclassified": 1,
+   "detail": 1
+  },
+  "home": "pg-001",
+  "homeCandidates": [],
+  "forwardEdges": [
+   {
+    "from": "pg-001",
+    "to": "pg-002"
+   }
+  ],
+  "returnEdges": []
+ }
+}

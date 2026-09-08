@@ -1,0 +1,4 @@
+[organize] run=run-2026-09-06T19-32-20-4814
+[organize] seal 进入时: sealed=true
+[organize] 完成: status=ok, 耗时=138ms, 产物=D:\development\网页采集\out\run-2026-09-06T19-32-20-4814\analysis
+[organize] 文件: index.json, pages.json, flows.json, endpoints.json, correlation.json, snapshots.json, coverage.json

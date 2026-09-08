@@ -1,0 +1,13 @@
+# E2b 根因定位：同一 run 连跑两次 organize，index.json 的逐字段 diff（修复前，未做确定性归一化）
+# 生成方式: node src/organize-cli.js <fixture> 跑两次，各存一份 index.json，再 node scripts/deep-diff.js 比对
+
+A = experiments/tmp-baseline/pass1/index.json
+B = experiments/tmp-baseline/pass2/index.json
+差异条数: 1
+  value-changed  /generatedAt
+      A: 1788866747417
+      B: 1788866750235
+
+# 结论：差异只有 1 处，且在 index.json 顶层 /generatedAt。
+# 对应源头：prototypes/09-organize-pipeline/src/build-archive.js:28  generatedAt: Date.now()
+# 其余 6 份产物（pages/flows/endpoints/correlation/snapshots/coverage）字节完全一致 —— 见 e2b-idem-before-fix.log

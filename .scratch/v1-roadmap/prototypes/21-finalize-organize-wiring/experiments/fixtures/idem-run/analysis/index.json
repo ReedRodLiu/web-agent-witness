@@ -1,0 +1,57 @@
+{
+ "v": 1,
+ "kind": "b-archive.index",
+ "runId": "run-2026-09-06T19-32-20-4814",
+ "generatedAt": 1788869675558,
+ "redaction": "未脱敏、仅验证用（脱敏归工单 10）；工单21 接线原型产出。",
+ "vocabulary": {
+  "causality": "candidate-causality only（08 定案：url-evidence > window > last-of-many；Δ≤300ms 候选因果，>300ms 时间邻近）",
+  "pageCategory": "home / module / detail / dialog-state / unclassified（图论与硬信号判据，非业务语义）",
+  "snapshotGroup": "M1 跨时间身份分组；slimmed=成员 B 类不展开详情（important 永不 slim）"
+ },
+ "summary": {
+  "timelineRows": 15,
+  "snapshots": {
+   "snaps": 2,
+   "groups": 2,
+   "slimmed": 0,
+   "identTh": 0.92,
+   "greyZoneN": 0
+  },
+  "pages": {
+   "identities": 2,
+   "byCategory": {
+    "unclassified": 1,
+    "detail": 1
+   },
+   "home": "pg-001",
+   "homeCandidates": [],
+   "forwardEdges": [
+    {
+     "from": "pg-001",
+     "to": "pg-002"
+    }
+   ],
+   "returnEdges": []
+  },
+  "flows": {
+   "segments": 1,
+   "steps": 2,
+   "resultUnobserved": 0
+  },
+  "apis": {
+   "endpoints": 0,
+   "requests": 0,
+   "attributedRequests": 0,
+   "bannedKeyHits": []
+  }
+ },
+ "entries": {
+  "pages": "pages.json",
+  "flows": "flows.json",
+  "endpoints": "endpoints.json",
+  "correlation": "correlation.json",
+  "snapshots": "snapshots.json",
+  "coverage": "coverage.json"
+ }
+}

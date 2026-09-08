@@ -1,0 +1,54 @@
+{
+ "v": 1,
+ "kind": "e4a-crash-raw",
+ "runId": "run-2026-09-08T11-45-06-6f8b",
+ "killedAt": 1788867911451,
+ "killMethod": "taskkill /F /T /PID（Windows 上等价 SIGKILL：TerminateProcess，进程不执行任何清理代码）",
+ "taskkillOutput": "成功: 已终止 PID 38972 (属于 PID 16392 子进程)的进程。\r\n成功: 已终止 PID 35032 (属于 PID 16392 子进程)的进程。\r\n成功: 已终止 PID 25676 (属于 PID 16392 子进程)的进程。\r\n成功: 已终止 PID 14472 (属于 PID 16392 子进程)的进程。\r\n成功: 已终止 PID 37788 (属于 PID 16392 子进程)的进程。\r\n成功: 已终止 PID 34360 (属于 PID 16392 子进程)的进程。\r\n成功: 已终止 PID 49984 (属于 PID 16392 子进程)的进程。\r\n成功: 已终止 PID 10400 (属于 PID 16392 子进程)的进程。\r\n成功: 已终止 PID 13248 (属于 PID 16392 子进程)的进程。\r\n成功: 已终止 PID 16392 (属于 PID 7556 子进程)的进程。\r\n成功: 已终止 PID 7556 (属于 PID 34072 子进程)的进程。",
+ "nodeProcessStillAlive": false,
+ "raw": {
+  "timelineBytes": 2712,
+  "rowsNonEmpty": 13,
+  "endsWithNewline": true,
+  "lastLineParseable": true,
+  "unparseableRowIndexes": [],
+  "hasMetaSeal": false,
+  "kindHistogram": {
+   "meta.session": 1,
+   "page-open": 1,
+   "nav": 2,
+   "click": 5,
+   "focus": 1,
+   "input": 1,
+   "snap.mark": 2
+  },
+  "shotFiles": 2
+ },
+ "manifestAtCrash": {
+  "v": 1,
+  "kind": "session-manifest",
+  "schema": "docs/schema-v0.1.md §1（元数据单一落点）",
+  "runId": "run-2026-09-08T11-45-06-6f8b",
+  "note": "工单21 接线原型：本 manifest 由 capture 启动时创建，收尾/整理/出包各阶段回写状态（additive）。",
+  "startedAt": 1788867906439,
+  "targetUrl": "http://127.0.0.1:13844/",
+  "outRoot": "D:/development/网页采集/out",
+  "tool": {
+   "capture": "v0.1-prototype-21-wiring (05 finalize 流程)",
+   "organize": "09-organize-pipeline",
+   "evidence": "14-evidence-bundle"
+  },
+  "capture": {
+   "status": "running",
+   "stopMode": "manual",
+   "demoActions": true,
+   "ready": true
+  },
+  "createdAt": 1788867906440,
+  "updatedAt": 1788867906999
+ },
+ "verdict": {
+  "timelineParseable": true,
+  "note": "全部行可解析（append-only 逐行写入：崩溃只会丢「还没写的」，不会破坏「已经写好的」）"
+ }
+}

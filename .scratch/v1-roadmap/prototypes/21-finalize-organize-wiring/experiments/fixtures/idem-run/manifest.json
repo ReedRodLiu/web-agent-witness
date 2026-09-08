@@ -1,0 +1,90 @@
+{
+ "v": 1,
+ "kind": "session-manifest",
+ "schema": "docs/schema-v0.1.md §1（元数据单一落点）",
+ "runId": "run-2026-09-06T19-32-20-4814",
+ "note": "工单21 接线原型：本 manifest 由 capture 启动时创建，收尾/整理/出包各阶段回写状态（additive）。",
+ "startedAt": 1788723140722,
+ "targetUrl": "http://127.0.0.1:13594/list",
+ "outRoot": "D:/development/网页采集/out",
+ "tool": {
+  "capture": "v0.1-prototype-21-wiring (05 finalize 流程)",
+  "organize": "09-organize-pipeline",
+  "evidence": "14-evidence-bundle"
+ },
+ "capture": {
+  "status": "sealed",
+  "stopMode": "float",
+  "demoActions": true,
+  "ready": true,
+  "sealReason": "float-stop",
+  "events": 14,
+  "sealedAt": 1788723144666
+ },
+ "createdAt": 1788723140722,
+ "updatedAt": 1788869675570,
+ "organize": {
+  "status": "ok",
+  "durationMs": 12,
+  "outDir": "analysis/",
+  "files": [
+   "index.json",
+   "pages.json",
+   "flows.json",
+   "endpoints.json",
+   "correlation.json",
+   "snapshots.json",
+   "coverage.json"
+  ],
+  "degraded": false,
+  "seal": {
+   "sealedAtEntry": true,
+   "reason": "float-stop",
+   "repaired": false,
+   "crashSeal": false
+  },
+  "startedAt": 1788869675553,
+  "finishedAt": 1788869675570,
+  "determinism": {
+   "rawCompletedAt": 1788723144684,
+   "generatedAtNormalizedFrom": 1788869675558,
+   "timelineRows": 15,
+   "badRows": 0,
+   "contentFingerprint": "3407a82530e18a21",
+   "fileHashes": {
+    "index.json": "468fafef2b2d08ad",
+    "pages.json": "74c49e3cb437ae0f",
+    "flows.json": "01f3908d51c52540",
+    "endpoints.json": "2e3760346f111515",
+    "correlation.json": "33ba0fca7a3c8cea",
+    "snapshots.json": "705785c9710e9664",
+    "coverage.json": "0cdab83fc2be3d44"
+   },
+   "note": "同一份 raw 反复整理，contentFingerprint 恒定；不等即说明结论变了，需查因。哈希 = sha256 前 16 位。"
+  },
+  "degradedReason": null,
+  "integrity": {
+   "tornTail": false
+  }
+ },
+ "export": {
+  "status": "ok",
+  "durationMs": 2526,
+  "zip": "bundle/run-2026-09-06T19-32-20-4814-bundle.zip",
+  "zipBytes": 56778,
+  "bundleBytes": 92525,
+  "verifyLite": {
+   "pass": true,
+   "available": true
+  },
+  "evidence": {
+   "structs": 0,
+   "screenshots": 1,
+   "redactionHits": {
+    "total": 0,
+    "byMedium": {},
+    "byRule": {}
+   }
+  }
+ }
+}

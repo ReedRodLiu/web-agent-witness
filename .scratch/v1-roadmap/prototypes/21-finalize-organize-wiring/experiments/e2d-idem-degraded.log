@@ -1,0 +1,19 @@
+== 幂等性判定 ==
+判定口径: B 类七份产物字节完全一致（不排除任何字段）
+run     : run-2026-09-08T11-45-06-6f8b
+轮次    : 2
+
+第 1 轮 结论指纹 = 659ab0cd39c37715
+第 2 轮 结论指纹 = 659ab0cd39c37715
+
+逐文件比对（第 1 轮 vs 各后续轮）：
+  SAME  R1 vs R2  index.json        faf54b0fa8a4c929  faf54b0fa8a4c929
+  SAME  R1 vs R2  pages.json        d29f4d8077bb4292  d29f4d8077bb4292
+  SAME  R1 vs R2  flows.json        712d0f2f0778aa6c  712d0f2f0778aa6c
+  SAME  R1 vs R2  endpoints.json    09d13cbc62a747f2  09d13cbc62a747f2
+  SAME  R1 vs R2  correlation.json  89076173437d4b35  89076173437d4b35
+  SAME  R1 vs R2  snapshots.json    3dda81b3d034cab9  3dda81b3d034cab9
+  SAME  R1 vs R2  coverage.json     4986151c9c9f740d  4986151c9c9f740d
+
+结论: 幂等 —— 同一份原始记录整理 2 次，七份产物字节完全一致，结论指纹恒为 659ab0cd39c37715
+报告已落盘: experiments/e2d-idem-degraded-report.json

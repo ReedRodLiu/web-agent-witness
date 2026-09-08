@@ -1,0 +1,19 @@
+==============================================================
+工单21 接线原型 · 采集子进程（复用 05 收尾 + 01/05 注入）
+  runId     : run-2026-09-08T11-45-06-6f8b
+  timeline  : D:\development\网页采集\out\run-2026-09-08T11-45-06-6f8b\raw\timeline.ndjson
+  stopMode  : manual + demo-actions
+==============================================================
+[ok] 两段注入已就绪（01 捕获 + 05 悬浮控件）
+[ok] meta.session 已写，runId=run-2026-09-08T11-45-06-6f8b
+[ok] 采集就绪（manifest.capture.ready=true）
+  #   4 click   业务查询 @ http://127.0.0.1:13844/
+  #   6 focus   输入查询条件 @ http://127.0.0.1:13844/list
+  #   7 input   输入查询条件 @ http://127.0.0.1:13844/list
+  #   8 click   查询 @ http://127.0.0.1:13844/list
+[driver] ensurePanelOpen: open=false
+  #   9 click   采集控件 @ http://127.0.0.1:13844/list
+  #  10 click   手动保存（快照） @ http://127.0.0.1:13844/list
+  #  11 snap.mark (手动保存) shot=snap-00011.png
+  #  12 click   手动保存（快照） @ http://127.0.0.1:13844/list
+  #  13 snap.mark (手动保存) shot=snap-00013.png

@@ -1,0 +1,51 @@
+{
+ "v": 1,
+ "kind": "b-archive.snapshots",
+ "runId": "run-2026-09-06T18-30-00-d11a",
+ "params": {
+  "identTh": 0.92,
+  "carrierNote": "合成会话：手工对齐的最小身份组，仅作演示"
+ },
+ "greyZone": [],
+ "groups": [
+  {
+   "id": "dg-001",
+   "repSeq": 103,
+   "path": "/inventory.html",
+   "title": "Swag Labs",
+   "dialogOpen": false,
+   "occurrences": 3,
+   "firstTs": 1788690602400,
+   "lastTs": 1788690686000,
+   "members": [
+    {
+     "seq": 103,
+     "ts": 1788690602400,
+     "why": "nav",
+     "important": false,
+     "simToRep": null,
+     "slimmed": false,
+     "staleContent": 0
+    },
+    {
+     "seq": 105,
+     "ts": 1788690604400,
+     "why": "dom-change-menu-open",
+     "important": true,
+     "simToRep": 0.93,
+     "slimmed": false,
+     "staleContent": 0
+    },
+    {
+     "seq": 110,
+     "ts": 1788690609400,
+     "why": "manual-save",
+     "important": true,
+     "simToRep": 0.93,
+     "slimmed": false,
+     "staleContent": 0
+    }
+   ]
+  }
+ ]
+}

@@ -46,8 +46,12 @@ out/                                     ← 输出根（可配置）
     │
     └── analysis/                        B 类 · AI 分析版档案（organize 派生：整理/去重/脱敏/结构化）
         ├── index.json                   ★ B 类唯一入口（09 细化内部；04 只冻结"入口 = index.json"）
-        ├── pages/  flows/  apis/  coverage/  evidence/   ← 内部文件与格式由 09 定
-        └── （外发时 B 类脱敏资源的存放由 10 定，本版不预判）
+        ├── pages/  flows/  endpoints/  correlation/  snapshots/  coverage/   ← 09 定案六清单
+        ├── evidence/                   ← 14 定案：**可外发脱敏证据包**（ADR-0003 兑现；B 类自包含，
+        │                                  evidence 双写：A 类 seq 内网溯源 + B 类可访问条目）
+        │   └── （内部文件与格式由 14 定）
+        └── redaction/                   ← 脱敏三件（10 定，additive）：rules.json（规则快照）/
+                                           log.json（脱敏日志）/ review-checklist.md（截图视频人工复核清单）
 ```
 
 要点与理由：
@@ -173,6 +177,13 @@ out/                                     ← 输出根（可配置）
 | 09 | B 类 `analysis/` 内部（pages/flows/apis/coverage 清单 + evidence 指针） | B 类布局由 09 细化，04 只冻结入口 = `analysis/index.json` |
 | 10 | 脱敏：B 类导出形态、脱敏日志、`action.input.value` 的最终上限粒度（01 F7 遗留） | B 类产物 + 字段值策略，不动 A 类结构 |
 | 11 | `run` 来源字段（多 run 合并）、跨 run 去重与覆盖报告 | 信封 `run?` 已预留（F3 未冻结它） |
+| 13 | capture-time 高危秘密阻断：A 类**值形态**约定（指纹 / 占位 / 形态标签）与拦截点 | additive 值形态约定（不新 kind，收窄值语义；ADR-0002） |
+| 14 | B 类证据包落点 + `evidence` 字段双写（A 类 seq 内网溯源 + B 类可访问条目） | additive 目录与字段（ADR-0003） |
+| 15 | `download.*` 命名空间（下载行为与产出文件记录） | 新 kind（additive） |
+| 16 | `console.*` / `storage.*` 命名空间（是否纳入 V1 由 16 实测定案） | 新 kind（additive），本版仍不开 |
+| 17 | 多页面 / 多窗口 / 多 frame 归属字段与口径细化 | additive 字段与口径 |
+| 18 | 降级原因码词表、体积与配额参数落 `manifest.json` | additive 字段 |
+| 19 | `snap.mark.why` 结果态新取值 + 值指纹（若采用） | additive 字段 |
 | §5.8/12 | `console.*` 命名空间、缺口清单核对字段 | 新 kind + additive 字段 |
 
 ---
@@ -217,3 +228,9 @@ out/                                     ← 输出根（可配置）
 - **v0.1（2026-09-04）**：首次定稿。工单 04 经 Q1–Q9 用户授权拍板后落定；F1–F7 冻结。
 - **v0.1 追记（2026-09-06，工单 08 定案，additive）**：① `net.request` 新增 `byActionSeq`（capture 期到达序「最近操作」标注，非因果语义；因果关联全部由 organize/analysis 侧承载，布局归 09）；② 实现口径澄清：`net.response` 在 `requestfinished` 时落行并含完整 `timing{start, requestStart, responseStart, responseEnd}`（epoch ms）——`request` 事件时刻 `timing()` 不可得（startTime=−1 实证），02 §6「response 事件写 + timing 供 08 join」据此落实现口径，02 冻结语义不变；③ `snap.mark.byActionSeq`（06 先例）语义精确化为「最近操作标注」（见 CONTEXT.md glossary）。信封 `v` 维持 1（与 06/07 追记先例一致）。
 - **v0.1 追记（2026-09-06，工单 09 定案，additive）**：**B 类 `analysis/` 内部布局定稿**（§1 目录树「内部文件与格式由 09 定」的兑现；入口 = `analysis/index.json` 冻结不变）：`index.json`（唯一入口：概览/统计/entries 指针/vocabulary/redaction 声明）+ `pages.json` / `flows.json` / `endpoints.json` / `correlation.json`（08 因果关联独立承载落点，候选因果分级词表）/ `snapshots.json`（跨时间身份分组 + slimmed 瘦身映射）/ `coverage.json`（覆盖报告：resultUnobserved / 灰区对 / 无归因接口 / 未归类页 / 已知盲区）；每条目带 `evidence`（raw/timeline.ndjson 的 seq 数组，Q9 契约）。B 类产物字段语义见 CONTEXT.md glossary（页面身份 / 快照瘦身 / 结果态缺失标注 / B 类六清单）。信封 `v` 维持 1。
+- **v0.1 追记（2026-09-06，工单 10 定案，additive）**：**B 类脱敏落点与声明定稿**（§1 目录树「外发时 B 类脱敏资源的存放由 10 定」的兑现）：① `analysis/redaction/` 三件——`rules.json`（本 run 实际生效规则集快照，必落盘）、`log.json`（脱敏日志，每条 `{medium, where, rule, action, valueFp}`，与 A 类原文 seq / B 类脱敏值三方对应，不含原值）、`review-checklist.md`（截图/视频外传前人工复核清单——截图/视频不做自动脱敏，用户裁定）；② `index.json.redaction` 声明字段精确化为 `{profile, rulesFile, log, mediaCoverage{textAuto[], manualReview[]}, stats}`；③ `action.input.value` 最终上限粒度定案（01 F7 / 04 预留闭环）：A 类维持 4000 截断 + 密码掩码 + 空值不落，B 类 organize 期对 input.value / submit.fields 全量过脱敏规则（具名控件键名规则、匿名控件值形态兜底）。脱敏发生在整理期 B 类侧，A 类 raw 不改动（F1 语义不变）；四档动作词表（drop/placeholder/hash/mask）见 CONTEXT.md glossary。信封 `v` 维持 1。
+- **v0.1 追记（2026-09-06，Post-Wayfinder 审计 · ADR-0002，additive · 语义收窄）**：**A 类值形态收窄——高危秘密类目在 A 类也只落不可逆指纹**。① 定义两个不可混用的概念：**capture-time secret suppression**（采集期、写盘之前，高危秘密原值**永不写盘**，只落 `sha256:前8` 同值同指纹 + 形态标签）与 **export-time redaction**（10 已定案，整理期对全部敏感字段走四档动作，不变）；② 高危秘密类目 = 密码 / Authorization / Cookie / Set-Cookie / Session Secret / Token / API Key / 明确 Secret（含 JWT、Bearer、Access Key 等形态）；③ **F1 语义收窄**：A 类仍为「仅内网、不外发、原始事实」，但**不再保证任意值的原值都在**——高危秘密类目在 A 类中只以指纹存在；F1 的目录语义、外发边界、runId 独立性不变；④ **适用边界**：截图与视频**不适用** capture-time（无法在入口判定），沿用 10 的人工复核清单，落地形态为"命中标记 + 外传前人工复核"；⑤ 规则来源复用 10 的规则三件套，仅调用时机提前；capture 期覆盖 header 名 / URL query 键名 / 键名规则 / 高置信值形态，body 扫描深度与误伤率由工单 13 实测定案（允许据实测收窄范围，须回写 ADR-0002）。
+- **v0.1 追记（2026-09-06，Post-Wayfinder 审计 · ADR-0003，additive · 兑现 §1 预留项）**：**B 类必须自包含，evidence 不得悬空**。① `analysis/` 在 09 六清单之外增加**证据包**落点（§1 目录树中预留的 `analysis/… evidence/` 正式兑现；目录组织与索引格式由工单 14 定案），六清单 → **七清单**；② `evidence` 字段**双写**：保留指向 A 类 `raw/timeline.ndjson` 的 seq（内网溯源）**且**必须指向 B 类证据包内可访问条目（外发必达），仅有前者视为不合格；③ `analysis/index.json` 增加 `selfContained` 声明与证据入口；④ 证据包内容为已脱敏副本（操作事件 / 网络请求与响应元数据 / 结构证据 / 页面截图 / 页面状态 / 网络 body 摘要 / 视频引用等），裁剪规则与体积上限由工单 14 实测定案；判据 = 「可访问、自洽、两跳以内读到」；⑤ 证据包内每个视觉（截图/视频）引用必须能在 `analysis/redaction/review-checklist.md` 中被定位。
+- **v0.1 追记（2026-09-06，工单 11 定案，additive）**：**coverage.json 覆盖报告扩展定稿**（09「coverage 暴露」骨架的 additive 扩展，09 既有 stats/gaps/knownBlindSpots 不动）：① `discovery[]` 元素级发现条目——`{kind, zone, name, path, href, pageId, status: interacted|discovered-only, seenInSnaps[], interactions[]}`，run 内键 = (页面身份, 归一路径)，**name 不进键**（name 随状态可变，如徽标计数；仅作展示属性并按 10 脱敏）；② `reportView` 七类覆盖视图（§9：已访问菜单 / 发现未访问菜单 / 点击过按钮 / 出现未点击按钮 / 访问过页面（引用 pages.json）/ 打开过弹窗（引用 dialogOpen 身份组）/ 未探索业务入口）；③ `runs[]` 会话链——`{runId, role: base|gap-fill, gapFillFor?}`，多轮补漏在覆盖报告视图层合并（站点级 rollup：跨 run 键 = pagePath + 归一路径，证据保留全部 pageId/snaps/seq；五类转移 already-interacted / promoted-by-gap-fill / new-in-delta-and-interacted / new-in-delta-discovered-only / still-uncovered），原始档案不物理合并；④ **01/07 路径归一规则**（对齐前置，V1 实现侧统一，不改 01 F 语义与 07 冻结格式）：01 `action.target.path` 为「子先父后、` < ` 分隔、id 带 class」，07 `struct.path` 为「父先子后、`>` 分隔、tag#id 或 :nth」——对齐前统一为：倒序反转 → `:nth-of-type(N)` → `:nth(N)` → id 段去 class 后缀；对齐链五级 = exact-path → ancestor-path（区域级点击归最近交互祖先）→ name 精确 → 末段 id 感知宽松 → 跨页 path+name 兜底，未命中如实记 unmatched（`element-not-in-any-snap` / `region-click-no-interactive-ancestor`）。信封 `v` 维持 1。
+- **v0.1 追记（2026-09-06，工单 13 定案，additive · A 类值形态约定）**：**capture-time 高危秘密阻断的 A 类值形态定稿**（§4 表中 13 行「A 类值形态约定」的兑现，ADR-0002 实测回写）：① **A 类值形态约定**：高危秘密类目在 A 类（`raw/timeline.ndjson`、`blobs/`）中只以 **`sha256:前8` 指纹 + 形态标签**存在——形态标签实测形态 `bearer:sha256:xxxxxxxx` / `cookie:sha256:xxxxxxxx` / `jwt` 等（让读档方认出「此处原为令牌」），同值同指纹（保跨请求/跨介质关联），密码类走 `<password>` 占位符；② **拦截点** = capture writer 三个写盘前（request 的 headers/url/postData、response 头、requestfinished 后 body 落盘前），不改浏览器实际请求（F5 通道语义不变）；③ **body 扫描上限 128KB**（工单 13 实测：全量扫描代价随体积近似线性，100KB≈0.37ms/请求；header/url 扫描 +0.03ms/请求量级），超限跳过全量扫描、已知高危 MIME 仍扫；④ 请求侧 Cookie 经 `context.cookies()` 补捕获（`request.headers()` 不暴露自动附加 Cookie）；⑤ 误伤 0/20（20 形似值实证，键名命中不算误伤）；⑥ 断言脚本形态 `assertNoPlaintextSecrets(rawDir)`（工单 22 复用，验收清单 §2.10 判据⑥ 的脚本载体）。信封 `v` 维持 1。
+- **v0.1 追记（2026-09-06，工单 14 定案，additive · B 类证据包落点定稿）**：**§1 目录树 `analysis/evidence/` 的内部布局与 evidence 双写字段定稿**（ADR-0003 判据「可访问、自洽、两跳以内读到」的实测兑现）：① **evidence/ 内部布局**（按类型分文件 + seq 索引）：`actions.ndjson`（操作事件行副本）/ `network.ndjson`（网络元数据行副本）/ `page-states.ndjson`（页面状态锚点行：why/important/截图与结构树引用）/ `structs/`（结构树副本）/ `screenshots/`（页身份代表 + important 全留）/ `body-digests.ndjson`（body 摘要，按需）/ `net-ws.ndjson`（WS 帧，按需）/ 视频段引用（形态预留）/ `index.json`（证据包入口：介质表 + 导航说明 + seqIndex）；② **evidence 双写字段**：六清单条目保留 `evidence:[seq]`（内网溯源）+ 新增 `evidencePack:["evidence/<file>#<seq>",…]`（外发必达，两跳内可读），correlation 条目加 `actionPack`/`reqPack`；③ **顶层 `index.json` 追加**：`selfContained:true` 声明 + `entries.evidence`（七清单兑现，六清单→七清单）+ `redaction.sourceNote`（来源诚实标注，禁止静默覆盖上游标注）；④ **体积**：默认档实测 7.15MB（97.7min 会话）、极限裁剪档 4.40MB，**整包软上限 50MB**（超出提示切裁剪档；真实 10 分钟会话样本到位后可再校准）；⑤ **脱敏一致性**：evidence 层全量过 10 规则 + 六清单 URL 类字段过 netUrl 通道 + 视觉引用全部可在 review-checklist.md 定位 + 诚实标注保留（不得覆盖上游「未脱敏」声明）；⑥ **断言脚本形态 `assertEvidenceReachable(analysisDir)`**（七类检查 A–G，工单 22 复用，验收清单 §2.10 判据⑦ 的脚本载体）。信封 `v` 维持 1。

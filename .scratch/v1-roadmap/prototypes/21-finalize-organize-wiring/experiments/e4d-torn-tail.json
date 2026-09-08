@@ -1,0 +1,69 @@
+{
+ "v": 1,
+ "kind": "e4d-torn-tail",
+ "syntheticCase": true,
+ "built": {
+  "completeRows": 11,
+  "tornText": "{\"v\":1,\"kind\":\"click\",\"ts\":1788723144659,\"page\":{\"url\":\"http://127.0.0.1:13594/list\",\"title\":\"业务查询\"},\"target\":{\"tag\":\"butto",
+  "tornBytes": 131
+ },
+ "caseNoRepair": {
+  "exit": 1,
+  "failedAsExpected": true,
+  "hasRemedy": true,
+  "hasRawSafeWord": true,
+  "leaksStackTrace": false,
+  "output": "[organize] run=run-torn-tail\n[organize] seal 进入时: sealed=false｜收尾标记来源=(无)｜降级=true\n[organize] 失败: Unterminated string in JSON at position 123 (line 1 column 124)\n[organize] A 类原始档案完好（organize 只读 raw，未做任何改动）。\n[organize] 补救命令: npm run organize -- run-torn-tail\n"
+ },
+ "caseRepair": {
+  "exit": 0,
+  "timelineRowsAfter": 13,
+  "allRowsParseable": true,
+  "quarantineBytesIdenticalToTorn": true,
+  "integrityRow": {
+   "v": 1,
+   "kind": "meta.integrity",
+   "ts": 1788867893650,
+   "page": {
+    "url": ""
+   },
+   "issue": "torn-tail-line",
+   "detail": "【21 接线兜底】时间线最后一行是半截记录（采集进程被强制杀死时写入被打断）。坏掉的字节已原样保存在 raw/timeline.torn-tail.bin，本文件已截到最后一条完整记录。",
+   "tornBytes": 131,
+   "quarantine": "raw/timeline.torn-tail.bin",
+   "repairedAt": 1788867893650
+  },
+  "sealRow": {
+   "v": 1,
+   "kind": "meta.seal",
+   "ts": 1788867893653,
+   "page": {
+    "url": ""
+   },
+   "reason": "seal-repaired-crash",
+   "count": 12,
+   "note": "【21 接线兜底】采集进程异常退出（无正常 seal 末行），由 seal-repair 扫描补写；本行为补写，非采集进程原笔。补写时刻见 repairedAt。",
+   "repairedAt": 1788867893653
+  },
+  "analysisFiles": [
+   "correlation.json",
+   "coverage.json",
+   "endpoints.json",
+   "flows.json",
+   "index.json",
+   "pages.json",
+   "snapshots.json"
+  ],
+  "bClassComplete": true,
+  "degraded": true,
+  "degradedReason": "采集进程异常退出（无正常收尾标记）；时间线尾行被写入中断，已隔离",
+  "integrity": {
+   "tornTail": true,
+   "tornBytes": 131,
+   "quarantine": "raw/timeline.torn-tail.bin"
+  },
+  "indexNote": "未脱敏、仅验证用（脱敏归工单 10）；工单21 接线原型产出。｜【21 降级标注】本次采集不是正常结束的（采集进程异常退出，没有写下正常的收尾标记；现有收尾标记是接线层补写的，reason=seal-repaired-crash）。因此本份 B 类档案是降级产物：只反映崩溃前已经落盘的那部分记录，覆盖率与统计不代表用户完整的操作过程。｜【21 完整性标注】时间线最后一行是半截记录（写入被强制中断），已原样隔离到 raw/timeline.torn-tail.bin 并在时间线内留 meta.integrity 说明；该条事件不计入本次统计。",
+  "output": "[organize] 已隔离时间线的半截尾行（131 字节 → raw/timeline.torn-tail.bin），原始字节未丢弃\n[organize] run=run-torn-tail\n[organize] seal 进入时: sealed=false（本次补写 seal-repaired-crash）｜收尾标记来源=seal-repaired-crash｜降级=true\n[organize] 完成: status=ok, 耗时=16ms, 产物=D:\\development\\网页采集\\.scratch\\v1-roadmap\\prototypes\\21-finalize-organize-wiring\\experiments\\fixtures\\run-torn-tail\\analysis\n[organize] 文件: index.json, pages.json, flows.json, endpoints.json, correlation.json, snapshots.json, coverage.json\n[organize] 确定性: generatedAt 1788867893656 → 1788723143829（由 raw 推导）｜结论指纹=5399846c754f97c0\n[organize] 本次为降级产物，已在 index.json 与 manifest 中如实标注\n"
+ },
+ "pass": true
+}

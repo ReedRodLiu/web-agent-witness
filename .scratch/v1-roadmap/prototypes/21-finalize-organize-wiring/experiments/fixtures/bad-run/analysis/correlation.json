@@ -1,0 +1,22 @@
+{
+ "v": 1,
+ "kind": "b-archive.correlation",
+ "runId": "run-2026-09-06T19-32-20-4814",
+ "forward": [],
+ "reverse": [
+  {
+   "snapSeq": 9,
+   "why": "manual-save",
+   "cls": "excluded",
+   "candidates": []
+  },
+  {
+   "snapSeq": 11,
+   "why": "manual-save",
+   "cls": "excluded",
+   "candidates": []
+  }
+ ],
+ "chains": [],
+ "vocabulary": "candidate-causality only (url-evidence > window > last-of-many; Δ≤300ms 候选因果, >300ms 时间邻近) — 08 定案，无已确认因果级"
+}

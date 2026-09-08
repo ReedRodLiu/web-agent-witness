@@ -1,0 +1,51 @@
+{
+ "organize": {
+  "status": "ok",
+  "durationMs": 16,
+  "error": "Unterminated string in JSON at position 123 (line 1 column 124)",
+  "remedy": "npm run organize -- run-torn-tail   （在 prototypes/21-finalize-organize-wiring/ 下执行；raw 未被改动，可直接重跑）",
+  "startedAt": 1788867893647,
+  "finishedAt": 1788867893666,
+  "outDir": "analysis/",
+  "files": [
+   "index.json",
+   "pages.json",
+   "flows.json",
+   "endpoints.json",
+   "correlation.json",
+   "snapshots.json",
+   "coverage.json"
+  ],
+  "degraded": true,
+  "degradedReason": "采集进程异常退出（无正常收尾标记）；时间线尾行被写入中断，已隔离",
+  "seal": {
+   "sealedAtEntry": false,
+   "reason": "seal-repaired-crash",
+   "repaired": true,
+   "crashSeal": true
+  },
+  "integrity": {
+   "tornTail": true,
+   "tornBytes": 131,
+   "quarantine": "raw/timeline.torn-tail.bin"
+  },
+  "determinism": {
+   "rawCompletedAt": 1788723143829,
+   "generatedAtNormalizedFrom": 1788867893656,
+   "timelineRows": 13,
+   "badRows": 0,
+   "contentFingerprint": "5399846c754f97c0",
+   "fileHashes": {
+    "index.json": "81c615f198ee3699",
+    "pages.json": "74c49e3cb437ae0f",
+    "flows.json": "01f3908d51c52540",
+    "endpoints.json": "2e3760346f111515",
+    "correlation.json": "33ba0fca7a3c8cea",
+    "snapshots.json": "705785c9710e9664",
+    "coverage.json": "636b4bbc7d8f33c9"
+   },
+   "note": "同一份 raw 反复整理，contentFingerprint 恒定；不等即说明结论变了，需查因。哈希 = sha256 前 16 位。"
+  }
+ },
+ "updatedAt": 1788867893667
+}

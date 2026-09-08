@@ -1,0 +1,288 @@
+{
+ "v": 1,
+ "kind": "b-archive.redaction-log",
+ "ruleProfile": "default-v0.1-draft",
+ "note": "脱敏日志草案形态：每条=介质+位置指针(where)+规则id+动作+原值指纹。指纹用于审计核对与同值关联，不含原值；where 指回 timeline seq / snap id / 键路径，三方对应：A 类原文(seq) ↔ B 类脱敏值(evidence seq 不变) ↔ 日志(where)。",
+ "entries": [
+  {
+   "medium": "netUrl",
+   "where": "seq:142.url.token",
+   "rule": "KR11",
+   "action": "hash",
+   "valueFp": "sha256:1f13b117"
+  },
+  {
+   "medium": "netUrl",
+   "where": "seq:142.url.phone",
+   "rule": "VR01",
+   "action": "mask",
+   "valueFp": "sha256:359ea74a"
+  },
+  {
+   "medium": "netUrl",
+   "where": "seq:142.url.token",
+   "rule": "KR11",
+   "action": "hash",
+   "valueFp": "sha256:1f13b117"
+  },
+  {
+   "medium": "netUrl",
+   "where": "seq:142.url.phone",
+   "rule": "VR01",
+   "action": "mask",
+   "valueFp": "sha256:359ea74a"
+  },
+  {
+   "medium": "netHeader",
+   "where": "seq:142.headers.Authorization",
+   "rule": "KR01",
+   "action": "hash",
+   "valueFp": "sha256:498cd000"
+  },
+  {
+   "medium": "netHeader",
+   "where": "seq:142.headers.Cookie",
+   "rule": "KR02",
+   "action": "hash",
+   "valueFp": "sha256:941eb27c"
+  },
+  {
+   "medium": "netHeader",
+   "where": "seq:142.headers.X-Api-Key",
+   "rule": "KR03",
+   "action": "hash",
+   "valueFp": "sha256:1f13b117"
+  },
+  {
+   "medium": "netHeader",
+   "where": "seq:142.headers.X-Forwarded-For",
+   "rule": "KR05",
+   "action": "mask",
+   "valueFp": "sha256:0310696a"
+  },
+  {
+   "medium": "netBody",
+   "where": "seq:143.username",
+   "rule": "KR15",
+   "action": "mask",
+   "valueFp": "sha256:cd61f667"
+  },
+  {
+   "medium": "netBody",
+   "where": "seq:143.password",
+   "rule": "KR10",
+   "action": "placeholder",
+   "valueFp": "sha256:832563e9"
+  },
+  {
+   "medium": "netBody",
+   "where": "seq:143.phone",
+   "rule": "VR01",
+   "action": "mask",
+   "valueFp": "sha256:359ea74a"
+  },
+  {
+   "medium": "netBody",
+   "where": "seq:143.email",
+   "rule": "VR03",
+   "action": "mask",
+   "valueFp": "sha256:3c76c823"
+  },
+  {
+   "medium": "netBody",
+   "where": "seq:143.idcard",
+   "rule": "KR14",
+   "action": "placeholder",
+   "valueFp": "sha256:a232b8a2"
+  },
+  {
+   "medium": "netBody",
+   "where": "seq:143.notifyUrl",
+   "rule": "VR04",
+   "action": "mask",
+   "valueFp": "sha256:2a39f1ee"
+  },
+  {
+   "medium": "netBody",
+   "where": "seq:143.notifyUrl",
+   "rule": "VR08",
+   "action": "hash",
+   "valueFp": "sha256:1f13b117"
+  },
+  {
+   "medium": "netBody",
+   "where": "seq:143.csrf_token",
+   "rule": "KR11",
+   "action": "hash",
+   "valueFp": "sha256:1f13b117"
+  },
+  {
+   "medium": "netBody",
+   "where": "seq:143.remark",
+   "rule": "VR01",
+   "action": "mask",
+   "valueFp": "sha256:b79f5a75"
+  },
+  {
+   "medium": "netBody",
+   "where": "seq:143.remark",
+   "rule": "VR03",
+   "action": "mask",
+   "valueFp": "sha256:6d710fd3"
+  },
+  {
+   "medium": "netBody",
+   "where": "seq:143.remark",
+   "rule": "VR04",
+   "action": "mask",
+   "valueFp": "sha256:669ff23d"
+  },
+  {
+   "medium": "struct",
+   "where": "snap-0007.node[0].value",
+   "rule": "VR01",
+   "action": "mask",
+   "valueFp": "sha256:359ea74a"
+  },
+  {
+   "medium": "struct",
+   "where": "snap-0007.node[1].text",
+   "rule": "VR03",
+   "action": "mask",
+   "valueFp": "sha256:3c76c823"
+  },
+  {
+   "medium": "struct",
+   "where": "snap-0007.node[1].text",
+   "rule": "VR04",
+   "action": "mask",
+   "valueFp": "sha256:2a39f1ee"
+  },
+  {
+   "medium": "struct",
+   "where": "snap-0007.node[2].text",
+   "rule": "VR08",
+   "action": "hash",
+   "valueFp": "sha256:f68beec7"
+  },
+  {
+   "medium": "storage",
+   "where": "seq:88.access_token",
+   "rule": "KR11",
+   "action": "hash",
+   "valueFp": "sha256:f68beec7"
+  },
+  {
+   "medium": "storage",
+   "where": "seq:88.user_profile.phone",
+   "rule": "KR21",
+   "action": "mask",
+   "valueFp": "sha256:359ea74a"
+  },
+  {
+   "medium": "storage",
+   "where": "seq:88.user_profile.realname",
+   "rule": "KR15",
+   "action": "mask",
+   "valueFp": "sha256:cd61f667"
+  },
+  {
+   "medium": "storage",
+   "where": "seq:88.user_profile.email",
+   "rule": "KR21",
+   "action": "mask",
+   "valueFp": "sha256:3c76c823"
+  },
+  {
+   "medium": "storage",
+   "where": "seq:88.session_ticket",
+   "rule": "KR12",
+   "action": "hash",
+   "valueFp": "sha256:1f13b117"
+  },
+  {
+   "medium": "storage",
+   "where": "seq:88.captcha_key",
+   "rule": "KR20",
+   "action": "hash",
+   "valueFp": "sha256:1f13b117"
+  },
+  {
+   "medium": "console",
+   "where": "seq:310",
+   "rule": "VR01",
+   "action": "mask",
+   "valueFp": "sha256:359ea74a"
+  },
+  {
+   "medium": "console",
+   "where": "seq:310",
+   "rule": "VR04",
+   "action": "mask",
+   "valueFp": "sha256:669ff23d"
+  },
+  {
+   "medium": "console",
+   "where": "seq:310",
+   "rule": "VR05",
+   "action": "hash",
+   "valueFp": "sha256:9b6fdce3"
+  },
+  {
+   "medium": "action",
+   "where": "seq:55",
+   "rule": "VR01",
+   "action": "mask",
+   "valueFp": "sha256:359ea74a"
+  },
+  {
+   "medium": "action",
+   "where": "seq:56",
+   "rule": "VR03",
+   "action": "mask",
+   "valueFp": "sha256:3c76c823"
+  },
+  {
+   "medium": "action",
+   "where": "seq:56",
+   "rule": "VR04",
+   "action": "mask",
+   "valueFp": "sha256:2a39f1ee"
+  }
+ ],
+ "stats": {
+  "total": 35,
+  "byRule": {
+   "KR11": 4,
+   "VR01": 7,
+   "KR01": 1,
+   "KR02": 1,
+   "KR03": 1,
+   "KR05": 1,
+   "KR15": 2,
+   "KR10": 1,
+   "VR03": 4,
+   "KR14": 1,
+   "VR04": 5,
+   "VR08": 2,
+   "KR21": 2,
+   "KR12": 1,
+   "KR20": 1,
+   "VR05": 1
+  },
+  "byMedium": {
+   "netUrl": 4,
+   "netHeader": 4,
+   "netBody": 11,
+   "struct": 4,
+   "storage": 6,
+   "console": 3,
+   "action": 3
+  },
+  "byAction": {
+   "hash": 12,
+   "mask": 21,
+   "placeholder": 2
+  }
+ }
+}

@@ -1,0 +1,58 @@
+{
+ "v": 1,
+ "kind": "b-archive.index",
+ "runId": "run-2026-09-06T19-32-20-4814",
+ "generatedAt": 1788723143829,
+ "redaction": "未脱敏、仅验证用（脱敏归工单 10）；工单21 接线原型产出。｜【21 降级标注】本次采集不是正常结束的（采集进程异常退出，没有写下正常的收尾标记；现有收尾标记是接线层补写的，reason=seal-repaired-crash）。因此本份 B 类档案是降级产物：只反映崩溃前已经落盘的那部分记录，覆盖率与统计不代表用户完整的操作过程。｜【21 完整性标注】时间线最后一行是半截记录（写入被强制中断），已原样隔离到 raw/timeline.torn-tail.bin 并在时间线内留 meta.integrity 说明；该条事件不计入本次统计。",
+ "vocabulary": {
+  "causality": "candidate-causality only（08 定案：url-evidence > window > last-of-many；Δ≤300ms 候选因果，>300ms 时间邻近）",
+  "pageCategory": "home / module / detail / dialog-state / unclassified（图论与硬信号判据，非业务语义）",
+  "snapshotGroup": "M1 跨时间身份分组；slimmed=成员 B 类不展开详情（important 永不 slim）"
+ },
+ "summary": {
+  "timelineRows": 13,
+  "snapshots": {
+   "snaps": 2,
+   "groups": 2,
+   "slimmed": 0,
+   "identTh": 0.92,
+   "greyZoneN": 0
+  },
+  "pages": {
+   "identities": 2,
+   "byCategory": {
+    "unclassified": 1,
+    "detail": 1
+   },
+   "home": "pg-001",
+   "homeCandidates": [],
+   "forwardEdges": [
+    {
+     "from": "pg-001",
+     "to": "pg-002"
+    }
+   ],
+   "returnEdges": []
+  },
+  "flows": {
+   "segments": 1,
+   "steps": 2,
+   "resultUnobserved": 0
+  },
+  "apis": {
+   "endpoints": 0,
+   "requests": 0,
+   "attributedRequests": 0,
+   "bannedKeyHits": []
+  }
+ },
+ "entries": {
+  "pages": "pages.json",
+  "flows": "flows.json",
+  "endpoints": "endpoints.json",
+  "correlation": "correlation.json",
+  "snapshots": "snapshots.json",
+  "coverage": "coverage.json"
+ },
+ "generatedAtBasis": "deterministic-from-raw：本字段取 raw/timeline.ndjson 中的最大时间戳（本次采集原始记录的截止时刻），不是「整理程序运行的时刻」。这样做是为了让同一份原始记录整理两次得到字节完全一致的产物，从而可以直接用哈希核验「结论没变」。整理程序的真实运行时刻记录在 run 根目录 manifest.json 的 organize 段。"
+}

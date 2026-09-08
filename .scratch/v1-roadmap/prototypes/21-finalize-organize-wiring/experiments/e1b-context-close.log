@@ -1,0 +1,51 @@
+==============================================================
+ 网页采集器 · 一键采集与归档（工单21 接线原型）
+==============================================================
+
+[1/5] 正在启动浏览器与采集记录…（结束后用悬浮「结束采集」/ 关窗 / 终端回车）
+==============================================================
+工单21 接线原型 · 采集子进程（复用 05 收尾 + 01/05 注入）
+  runId     : run-2026-09-06T19-32-40-60f8
+  timeline  : D:\development\网页采集\out\run-2026-09-06T19-32-40-60f8\raw\timeline.ndjson
+  stopMode  : close + demo-actions
+==============================================================
+[ok] 两段注入已就绪（01 捕获 + 05 悬浮控件）
+[ok] meta.session 已写，runId=run-2026-09-06T19-32-40-60f8
+[ok] 采集就绪（manifest.capture.ready=true）
+  #   4 focus   输入查询条件 @ http://127.0.0.1:13594/list
+  #   5 input   输入查询条件 @ http://127.0.0.1:13594/list
+  #   6 click   查询 @ http://127.0.0.1:13594/list
+[driver] ensurePanelOpen: open=false
+  #   7 click   采集控件 @ http://127.0.0.1:13594/list
+  #   8 click   手动保存（快照） @ http://127.0.0.1:13594/list
+  #   9 snap.mark (手动保存) shot=snap-00009.png
+  #  10 click   手动保存（快照） @ http://127.0.0.1:13594/list
+  #  11 snap.mark (手动保存) shot=snap-00011.png
+
+[finalize] 触发原因=context-close，正在收尾……
+共捕获 13 条事件 → D:\development\网页采集\out\run-2026-09-06T19-32-40-60f8\raw\timeline.ndjson
+[driver] 已关闭 context（context-close 收尾）
+[2/5] 采集已结束，原始档案已封存（seal）。耗时 5.3 秒
+
+[3/5] 正在自动整理本次采集结果…
+[organize] run=run-2026-09-06T19-32-40-60f8
+[organize] seal 进入时: sealed=true
+[organize] 完成: status=ok, 耗时=140ms, 产物=D:\development\网页采集\out\run-2026-09-06T19-32-40-60f8\analysis
+[organize] 文件: index.json, pages.json, flows.json, endpoints.json, correlation.json, snapshots.json, coverage.json
+[3/5] 整理完成。耗时 0.4 秒
+
+[4/5] 正在生成脱敏证据包…
+[export] 生成证据包（复用 14 buildEvidenceBundle，裁剪档 rep-important）…
+[export] 运行 verify-lite（14 assertEvidenceReachable A–G）…
+[export] verify-lite: pass=true
+[export] 打包 zip…
+[export] 完成: D:\development\网页采集\out\run-2026-09-06T19-32-40-60f8\bundle\run-2026-09-06T19-32-40-60f8-bundle.zip (55.4 KB)，耗时 2522ms
+
+[5/5] 打包完成。
+--------------------------------------------------------------
+ 完成！本次采集档案：
+   原始档案   : D:\development\网页采集\out\run-2026-09-06T19-32-40-60f8\raw
+   整理结果   : D:\development\网页采集\out\run-2026-09-06T19-32-40-60f8\analysis
+   交付压缩包 : D:\development\网页采集\out\run-2026-09-06T19-32-40-60f8\bundle\run-2026-09-06T19-32-40-60f8-bundle.zip（55 KB）
+ 各阶段耗时 : 采集 5.3 秒｜整理 0.4 秒｜证据包+打包 2.8 秒｜总计 8.6 秒
+--------------------------------------------------------------

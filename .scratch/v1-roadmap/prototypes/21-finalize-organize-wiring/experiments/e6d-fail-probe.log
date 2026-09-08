@@ -1,0 +1,8 @@
+# E6 失败分支可达性：对无 analysis 的 run 跑 organize
+# exit=1
+
+[organize] run=run-e6-fail-probe
+[organize] seal 进入时: sealed=true｜收尾标记来源=(无)｜降级=false
+[organize] 失败: Unexpected token '这', "这一行不是合法 JS"... is not valid JSON
+[organize] A 类原始档案完好（organize 只读 raw，未做任何改动）。
+[organize] 补救命令: npm run organize -- run-e6-fail-probe

@@ -1,0 +1,5 @@
+[organize] run=bad-run
+[organize] seal 进入时: sealed=true
+[organize] 失败: Expected ',' or '}' after property value in JSON at position 41 (line 1 column 42)
+[organize] A 类原始档案完好（organize 只读 raw，未做任何改动）。
+[organize] 补救命令: npm run organize -- bad-run

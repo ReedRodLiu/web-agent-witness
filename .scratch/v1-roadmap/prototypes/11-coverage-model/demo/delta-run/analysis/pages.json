@@ -1,0 +1,26 @@
+{
+ "v": 1,
+ "kind": "b-archive.pages",
+ "runId": "run-2026-09-06T18-30-00-d11a",
+ "pages": [
+  {
+   "id": "dg-001",
+   "category": "module",
+   "homeCandidate": false,
+   "homeBy": [],
+   "repSnapSeq": 103,
+   "path": "/inventory.html",
+   "title": "Swag Labs",
+   "occurrences": 1,
+   "returns": 0,
+   "overlayOn": [],
+   "inSources": [],
+   "outTargets": [],
+   "evidence": [
+    103,
+    105,
+    110
+   ]
+  }
+ ]
+}

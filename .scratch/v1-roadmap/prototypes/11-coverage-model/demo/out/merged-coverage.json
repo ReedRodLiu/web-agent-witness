@@ -1,0 +1,1689 @@
+{
+ "v": 1,
+ "kind": "coverage-merged",
+ "generator": "prototypes/11-coverage-model/src/merge-runs.js (throwaway, 工单 11 演示)",
+ "runs": [
+  {
+   "runId": "run-2026-09-05T11-04-04-a9ce",
+   "role": "base",
+   "discoveryEntries": 38
+  },
+  {
+   "runId": "delta-run",
+   "role": "gap-fill",
+   "gapFillFor": "run-2026-09-05T11-04-04-a9ce",
+   "discoveryEntries": 28
+  }
+ ],
+ "keySemantics": "跨 run 元素键 = pagePath + normPath（站点级 rollup）；run 内条目按 (pageIdentity, normPath) 记录，同键多身份出现保留全部 pageId 证据",
+ "stats": {
+  "siteElements": 40,
+  "baseEntries": 38,
+  "interactedSiteElements": {
+   "before": 5,
+   "after": 10
+  },
+  "discoveredOnlySiteElements": {
+   "before": 30,
+   "after": 30
+  },
+  "transitions": {
+   "already-interacted": 5,
+   "promoted-by-gap-fill": 3,
+   "still-uncovered": 27,
+   "new-in-delta-and-interacted": 2,
+   "new-in-delta-discovered-only": 3
+  }
+ },
+ "reportView": {
+  "promotedByGapFill": [
+   {
+    "kind": "select",
+    "names": [
+     "Name (A to Z) Name (Z to A) Price (low to high) Price (high to low)"
+    ],
+    "pagePath": "/inventory.html"
+   },
+   {
+    "kind": "button",
+    "names": [
+     "Add to cart"
+    ],
+    "pagePath": "/inventory.html"
+   },
+   {
+    "kind": "link",
+    "names": [
+     "Twitter"
+    ],
+    "pagePath": "/inventory.html"
+   }
+  ],
+  "newInteractedInDelta": [
+   {
+    "kind": "button",
+    "names": [
+     "Open Menu"
+    ],
+    "pagePath": "/inventory.html"
+   },
+   {
+    "kind": "menuitem",
+    "names": [
+     "Reset App State"
+    ],
+    "pagePath": "/inventory.html"
+   }
+  ],
+  "round3Candidates": [
+   {
+    "kind": "link",
+    "zone": "content",
+    "names": [],
+    "pagePath": "/inventory.html"
+   },
+   {
+    "kind": "link",
+    "zone": "content",
+    "names": [
+     "Sauce Labs Backpack"
+    ],
+    "pagePath": "/inventory.html"
+   },
+   {
+    "kind": "link",
+    "zone": "content",
+    "names": [],
+    "pagePath": "/inventory.html"
+   },
+   {
+    "kind": "link",
+    "zone": "content",
+    "names": [
+     "Sauce Labs Bike Light"
+    ],
+    "pagePath": "/inventory.html"
+   },
+   {
+    "kind": "link",
+    "zone": "content",
+    "names": [],
+    "pagePath": "/inventory.html"
+   },
+   {
+    "kind": "link",
+    "zone": "content",
+    "names": [
+     "Sauce Labs Bolt T-Shirt"
+    ],
+    "pagePath": "/inventory.html"
+   },
+   {
+    "kind": "button",
+    "zone": "content",
+    "names": [
+     "Add to cart"
+    ],
+    "pagePath": "/inventory.html"
+   },
+   {
+    "kind": "link",
+    "zone": "content",
+    "names": [],
+    "pagePath": "/inventory.html"
+   },
+   {
+    "kind": "link",
+    "zone": "content",
+    "names": [
+     "Sauce Labs Fleece Jacket"
+    ],
+    "pagePath": "/inventory.html"
+   },
+   {
+    "kind": "button",
+    "zone": "content",
+    "names": [
+     "Add to cart"
+    ],
+    "pagePath": "/inventory.html"
+   },
+   {
+    "kind": "link",
+    "zone": "content",
+    "names": [],
+    "pagePath": "/inventory.html"
+   },
+   {
+    "kind": "link",
+    "zone": "content",
+    "names": [
+     "Sauce Labs Onesie"
+    ],
+    "pagePath": "/inventory.html"
+   },
+   {
+    "kind": "button",
+    "zone": "content",
+    "names": [
+     "Add to cart"
+    ],
+    "pagePath": "/inventory.html"
+   },
+   {
+    "kind": "link",
+    "zone": "content",
+    "names": [],
+    "pagePath": "/inventory.html"
+   },
+   {
+    "kind": "link",
+    "zone": "content",
+    "names": [
+     "Test.allTheThings() T-Shirt (Red)"
+    ],
+    "pagePath": "/inventory.html"
+   },
+   {
+    "kind": "button",
+    "zone": "content",
+    "names": [
+     "Add to cart"
+    ],
+    "pagePath": "/inventory.html"
+   },
+   {
+    "kind": "link",
+    "zone": "footer",
+    "names": [
+     "Facebook"
+    ],
+    "pagePath": "/inventory.html"
+   },
+   {
+    "kind": "link",
+    "zone": "footer",
+    "names": [
+     "LinkedIn"
+    ],
+    "pagePath": "/inventory.html"
+   },
+   {
+    "kind": "button",
+    "zone": "content",
+    "names": [
+     "Remove"
+    ],
+    "pagePath": "/inventory.html"
+   },
+   {
+    "kind": "link",
+    "zone": "content",
+    "names": [
+     "1"
+    ],
+    "pagePath": "/cart.html"
+   },
+   {
+    "kind": "link",
+    "zone": "content",
+    "names": [
+     "Sauce Labs Backpack"
+    ],
+    "pagePath": "/cart.html"
+   },
+   {
+    "kind": "button",
+    "zone": "content",
+    "names": [
+     "Remove"
+    ],
+    "pagePath": "/cart.html"
+   },
+   {
+    "kind": "button",
+    "zone": "content",
+    "names": [
+     "Continue Shopping"
+    ],
+    "pagePath": "/cart.html"
+   },
+   {
+    "kind": "button",
+    "zone": "content",
+    "names": [
+     "Checkout"
+    ],
+    "pagePath": "/cart.html"
+   },
+   {
+    "kind": "link",
+    "zone": "footer",
+    "names": [
+     "Twitter"
+    ],
+    "pagePath": "/cart.html"
+   },
+   {
+    "kind": "link",
+    "zone": "footer",
+    "names": [
+     "Facebook"
+    ],
+    "pagePath": "/cart.html"
+   },
+   {
+    "kind": "link",
+    "zone": "footer",
+    "names": [
+     "LinkedIn"
+    ],
+    "pagePath": "/cart.html"
+   }
+  ],
+  "newDiscoveredOnly": [
+   {
+    "kind": "menuitem",
+    "zone": "nav",
+    "names": [
+     "All Items"
+    ],
+    "pagePath": "/inventory.html"
+   },
+   {
+    "kind": "menuitem",
+    "zone": "nav",
+    "names": [
+     "About"
+    ],
+    "pagePath": "/inventory.html"
+   },
+   {
+    "kind": "menuitem",
+    "zone": "nav",
+    "names": [
+     "Logout"
+    ],
+    "pagePath": "/inventory.html"
+   }
+  ]
+ },
+ "elements": [
+  {
+   "kind": "input",
+   "zone": "content",
+   "names": [
+    "Username"
+   ],
+   "pagePath": "/",
+   "normPath": "input#user-name",
+   "baseStatus": "interacted",
+   "deltaStatus": null,
+   "mergedStatus": "interacted",
+   "transition": "already-interacted",
+   "evidence": {
+    "run-2026-09-05T11-04-04-a9ce": {
+     "pageIds": [
+      "pg-001",
+      "pg-004"
+     ],
+     "status": "interacted",
+     "snaps": [
+      6,
+      27,
+      36
+     ],
+     "interactionSeqs": [
+      8,
+      29,
+      44,
+      46,
+      47,
+      48,
+      49,
+      50
+     ]
+    }
+   }
+  },
+  {
+   "kind": "input",
+   "zone": "content",
+   "names": [
+    "Password"
+   ],
+   "pagePath": "/",
+   "normPath": "input#password",
+   "baseStatus": "interacted",
+   "deltaStatus": null,
+   "mergedStatus": "interacted",
+   "transition": "already-interacted",
+   "evidence": {
+    "run-2026-09-05T11-04-04-a9ce": {
+     "pageIds": [
+      "pg-001",
+      "pg-004"
+     ],
+     "status": "interacted",
+     "snaps": [
+      6,
+      27,
+      36
+     ],
+     "interactionSeqs": [
+      10,
+      11,
+      31,
+      32
+     ]
+    }
+   }
+  },
+  {
+   "kind": "input",
+   "zone": "content",
+   "names": [
+    "Login"
+   ],
+   "pagePath": "/",
+   "normPath": "input#login-button",
+   "baseStatus": "interacted",
+   "deltaStatus": null,
+   "mergedStatus": "interacted",
+   "transition": "already-interacted",
+   "evidence": {
+    "run-2026-09-05T11-04-04-a9ce": {
+     "pageIds": [
+      "pg-001",
+      "pg-004"
+     ],
+     "status": "interacted",
+     "snaps": [
+      6,
+      27,
+      36
+     ],
+     "interactionSeqs": [
+      13,
+      34,
+      52
+     ]
+    }
+   }
+  },
+  {
+   "kind": "link",
+   "zone": "content",
+   "names": [
+    "1"
+   ],
+   "pagePath": "/inventory.html",
+   "normPath": "div#shopping_cart_container>a:nth(1)",
+   "baseStatus": "interacted",
+   "deltaStatus": "discovered-only",
+   "mergedStatus": "interacted",
+   "transition": "already-interacted",
+   "evidence": {
+    "run-2026-09-05T11-04-04-a9ce": {
+     "pageIds": [
+      "pg-003"
+     ],
+     "status": "interacted",
+     "snaps": [
+      18,
+      57,
+      66,
+      69
+     ],
+     "interactionSeqs": [
+      22,
+      58
+     ]
+    },
+    "delta-run": {
+     "pageIds": [
+      "dg-001"
+     ],
+     "status": "discovered-only",
+     "snaps": [
+      103,
+      105,
+      110
+     ],
+     "interactionSeqs": []
+    }
+   }
+  },
+  {
+   "kind": "select",
+   "zone": "content",
+   "names": [
+    "Name (A to Z) Name (Z to A) Price (low to high) Price (high to low)"
+   ],
+   "pagePath": "/inventory.html",
+   "normPath": "div#header_container>div:nth(2)>div:nth(1)>span:nth(1)>select:nth(1)",
+   "baseStatus": "discovered-only",
+   "deltaStatus": "interacted",
+   "mergedStatus": "interacted",
+   "transition": "promoted-by-gap-fill",
+   "evidence": {
+    "run-2026-09-05T11-04-04-a9ce": {
+     "pageIds": [
+      "pg-003"
+     ],
+     "status": "discovered-only",
+     "snaps": [
+      18,
+      57,
+      66,
+      69
+     ],
+     "interactionSeqs": []
+    },
+    "delta-run": {
+     "pageIds": [
+      "dg-001"
+     ],
+     "status": "interacted",
+     "snaps": [
+      103,
+      105,
+      110
+     ],
+     "interactionSeqs": [
+      108
+     ]
+    }
+   }
+  },
+  {
+   "kind": "link",
+   "zone": "content",
+   "names": [],
+   "pagePath": "/inventory.html",
+   "normPath": "a#item_4_img_link",
+   "baseStatus": "discovered-only",
+   "deltaStatus": "discovered-only",
+   "mergedStatus": "discovered-only",
+   "transition": "still-uncovered",
+   "evidence": {
+    "run-2026-09-05T11-04-04-a9ce": {
+     "pageIds": [
+      "pg-003"
+     ],
+     "status": "discovered-only",
+     "snaps": [
+      18,
+      57,
+      66,
+      69
+     ],
+     "interactionSeqs": []
+    },
+    "delta-run": {
+     "pageIds": [
+      "dg-001"
+     ],
+     "status": "discovered-only",
+     "snaps": [
+      103,
+      105,
+      110
+     ],
+     "interactionSeqs": []
+    }
+   }
+  },
+  {
+   "kind": "link",
+   "zone": "content",
+   "names": [
+    "Sauce Labs Backpack"
+   ],
+   "pagePath": "/inventory.html",
+   "normPath": "a#item_4_title_link",
+   "baseStatus": "discovered-only",
+   "deltaStatus": "discovered-only",
+   "mergedStatus": "discovered-only",
+   "transition": "still-uncovered",
+   "evidence": {
+    "run-2026-09-05T11-04-04-a9ce": {
+     "pageIds": [
+      "pg-003"
+     ],
+     "status": "discovered-only",
+     "snaps": [
+      18,
+      57,
+      66,
+      69
+     ],
+     "interactionSeqs": []
+    },
+    "delta-run": {
+     "pageIds": [
+      "dg-001"
+     ],
+     "status": "discovered-only",
+     "snaps": [
+      103,
+      105,
+      110
+     ],
+     "interactionSeqs": []
+    }
+   }
+  },
+  {
+   "kind": "button",
+   "zone": "content",
+   "names": [
+    "Add to cart"
+   ],
+   "pagePath": "/inventory.html",
+   "normPath": "button#add-to-cart-sauce-labs-backpack",
+   "baseStatus": "interacted",
+   "deltaStatus": "discovered-only",
+   "mergedStatus": "interacted",
+   "transition": "already-interacted",
+   "evidence": {
+    "run-2026-09-05T11-04-04-a9ce": {
+     "pageIds": [
+      "pg-003"
+     ],
+     "status": "interacted",
+     "snaps": [
+      18
+     ],
+     "interactionSeqs": [
+      21
+     ]
+    },
+    "delta-run": {
+     "pageIds": [
+      "dg-001"
+     ],
+     "status": "discovered-only",
+     "snaps": [
+      103,
+      105,
+      110
+     ],
+     "interactionSeqs": []
+    }
+   }
+  },
+  {
+   "kind": "link",
+   "zone": "content",
+   "names": [],
+   "pagePath": "/inventory.html",
+   "normPath": "a#item_0_img_link",
+   "baseStatus": "discovered-only",
+   "deltaStatus": "discovered-only",
+   "mergedStatus": "discovered-only",
+   "transition": "still-uncovered",
+   "evidence": {
+    "run-2026-09-05T11-04-04-a9ce": {
+     "pageIds": [
+      "pg-003"
+     ],
+     "status": "discovered-only",
+     "snaps": [
+      18,
+      57,
+      66,
+      69
+     ],
+     "interactionSeqs": []
+    },
+    "delta-run": {
+     "pageIds": [
+      "dg-001"
+     ],
+     "status": "discovered-only",
+     "snaps": [
+      103,
+      105,
+      110
+     ],
+     "interactionSeqs": []
+    }
+   }
+  },
+  {
+   "kind": "link",
+   "zone": "content",
+   "names": [
+    "Sauce Labs Bike Light"
+   ],
+   "pagePath": "/inventory.html",
+   "normPath": "a#item_0_title_link",
+   "baseStatus": "discovered-only",
+   "deltaStatus": "discovered-only",
+   "mergedStatus": "discovered-only",
+   "transition": "still-uncovered",
+   "evidence": {
+    "run-2026-09-05T11-04-04-a9ce": {
+     "pageIds": [
+      "pg-003"
+     ],
+     "status": "discovered-only",
+     "snaps": [
+      18,
+      57,
+      66,
+      69
+     ],
+     "interactionSeqs": []
+    },
+    "delta-run": {
+     "pageIds": [
+      "dg-001"
+     ],
+     "status": "discovered-only",
+     "snaps": [
+      103,
+      105,
+      110
+     ],
+     "interactionSeqs": []
+    }
+   }
+  },
+  {
+   "kind": "button",
+   "zone": "content",
+   "names": [
+    "Add to cart"
+   ],
+   "pagePath": "/inventory.html",
+   "normPath": "button#add-to-cart-sauce-labs-bike-light",
+   "baseStatus": "discovered-only",
+   "deltaStatus": "interacted",
+   "mergedStatus": "interacted",
+   "transition": "promoted-by-gap-fill",
+   "evidence": {
+    "run-2026-09-05T11-04-04-a9ce": {
+     "pageIds": [
+      "pg-003"
+     ],
+     "status": "discovered-only",
+     "snaps": [
+      18,
+      57,
+      66,
+      69
+     ],
+     "interactionSeqs": []
+    },
+    "delta-run": {
+     "pageIds": [
+      "dg-001"
+     ],
+     "status": "interacted",
+     "snaps": [
+      103,
+      105,
+      110
+     ],
+     "interactionSeqs": [
+      107
+     ]
+    }
+   }
+  },
+  {
+   "kind": "link",
+   "zone": "content",
+   "names": [],
+   "pagePath": "/inventory.html",
+   "normPath": "a#item_1_img_link",
+   "baseStatus": "discovered-only",
+   "deltaStatus": "discovered-only",
+   "mergedStatus": "discovered-only",
+   "transition": "still-uncovered",
+   "evidence": {
+    "run-2026-09-05T11-04-04-a9ce": {
+     "pageIds": [
+      "pg-003"
+     ],
+     "status": "discovered-only",
+     "snaps": [
+      18,
+      57,
+      66,
+      69
+     ],
+     "interactionSeqs": []
+    },
+    "delta-run": {
+     "pageIds": [
+      "dg-001"
+     ],
+     "status": "discovered-only",
+     "snaps": [
+      103,
+      105,
+      110
+     ],
+     "interactionSeqs": []
+    }
+   }
+  },
+  {
+   "kind": "link",
+   "zone": "content",
+   "names": [
+    "Sauce Labs Bolt T-Shirt"
+   ],
+   "pagePath": "/inventory.html",
+   "normPath": "a#item_1_title_link",
+   "baseStatus": "discovered-only",
+   "deltaStatus": "discovered-only",
+   "mergedStatus": "discovered-only",
+   "transition": "still-uncovered",
+   "evidence": {
+    "run-2026-09-05T11-04-04-a9ce": {
+     "pageIds": [
+      "pg-003"
+     ],
+     "status": "discovered-only",
+     "snaps": [
+      18,
+      57,
+      66,
+      69
+     ],
+     "interactionSeqs": []
+    },
+    "delta-run": {
+     "pageIds": [
+      "dg-001"
+     ],
+     "status": "discovered-only",
+     "snaps": [
+      103,
+      105,
+      110
+     ],
+     "interactionSeqs": []
+    }
+   }
+  },
+  {
+   "kind": "button",
+   "zone": "content",
+   "names": [
+    "Add to cart"
+   ],
+   "pagePath": "/inventory.html",
+   "normPath": "button#add-to-cart-sauce-labs-bolt-t-shirt",
+   "baseStatus": "discovered-only",
+   "deltaStatus": "discovered-only",
+   "mergedStatus": "discovered-only",
+   "transition": "still-uncovered",
+   "evidence": {
+    "run-2026-09-05T11-04-04-a9ce": {
+     "pageIds": [
+      "pg-003"
+     ],
+     "status": "discovered-only",
+     "snaps": [
+      18,
+      57,
+      66,
+      69
+     ],
+     "interactionSeqs": []
+    },
+    "delta-run": {
+     "pageIds": [
+      "dg-001"
+     ],
+     "status": "discovered-only",
+     "snaps": [
+      103,
+      105,
+      110
+     ],
+     "interactionSeqs": []
+    }
+   }
+  },
+  {
+   "kind": "link",
+   "zone": "content",
+   "names": [],
+   "pagePath": "/inventory.html",
+   "normPath": "a#item_5_img_link",
+   "baseStatus": "discovered-only",
+   "deltaStatus": "discovered-only",
+   "mergedStatus": "discovered-only",
+   "transition": "still-uncovered",
+   "evidence": {
+    "run-2026-09-05T11-04-04-a9ce": {
+     "pageIds": [
+      "pg-003"
+     ],
+     "status": "discovered-only",
+     "snaps": [
+      18,
+      57,
+      66,
+      69
+     ],
+     "interactionSeqs": []
+    },
+    "delta-run": {
+     "pageIds": [
+      "dg-001"
+     ],
+     "status": "discovered-only",
+     "snaps": [
+      103,
+      105,
+      110
+     ],
+     "interactionSeqs": []
+    }
+   }
+  },
+  {
+   "kind": "link",
+   "zone": "content",
+   "names": [
+    "Sauce Labs Fleece Jacket"
+   ],
+   "pagePath": "/inventory.html",
+   "normPath": "a#item_5_title_link",
+   "baseStatus": "discovered-only",
+   "deltaStatus": "discovered-only",
+   "mergedStatus": "discovered-only",
+   "transition": "still-uncovered",
+   "evidence": {
+    "run-2026-09-05T11-04-04-a9ce": {
+     "pageIds": [
+      "pg-003"
+     ],
+     "status": "discovered-only",
+     "snaps": [
+      18,
+      57,
+      66,
+      69
+     ],
+     "interactionSeqs": []
+    },
+    "delta-run": {
+     "pageIds": [
+      "dg-001"
+     ],
+     "status": "discovered-only",
+     "snaps": [
+      103,
+      105,
+      110
+     ],
+     "interactionSeqs": []
+    }
+   }
+  },
+  {
+   "kind": "button",
+   "zone": "content",
+   "names": [
+    "Add to cart"
+   ],
+   "pagePath": "/inventory.html",
+   "normPath": "button#add-to-cart-sauce-labs-fleece-jacket",
+   "baseStatus": "discovered-only",
+   "deltaStatus": "discovered-only",
+   "mergedStatus": "discovered-only",
+   "transition": "still-uncovered",
+   "evidence": {
+    "run-2026-09-05T11-04-04-a9ce": {
+     "pageIds": [
+      "pg-003"
+     ],
+     "status": "discovered-only",
+     "snaps": [
+      18,
+      57,
+      66,
+      69
+     ],
+     "interactionSeqs": []
+    },
+    "delta-run": {
+     "pageIds": [
+      "dg-001"
+     ],
+     "status": "discovered-only",
+     "snaps": [
+      103,
+      105,
+      110
+     ],
+     "interactionSeqs": []
+    }
+   }
+  },
+  {
+   "kind": "link",
+   "zone": "content",
+   "names": [],
+   "pagePath": "/inventory.html",
+   "normPath": "a#item_2_img_link",
+   "baseStatus": "discovered-only",
+   "deltaStatus": "discovered-only",
+   "mergedStatus": "discovered-only",
+   "transition": "still-uncovered",
+   "evidence": {
+    "run-2026-09-05T11-04-04-a9ce": {
+     "pageIds": [
+      "pg-003"
+     ],
+     "status": "discovered-only",
+     "snaps": [
+      18,
+      57,
+      66,
+      69
+     ],
+     "interactionSeqs": []
+    },
+    "delta-run": {
+     "pageIds": [
+      "dg-001"
+     ],
+     "status": "discovered-only",
+     "snaps": [
+      103,
+      105,
+      110
+     ],
+     "interactionSeqs": []
+    }
+   }
+  },
+  {
+   "kind": "link",
+   "zone": "content",
+   "names": [
+    "Sauce Labs Onesie"
+   ],
+   "pagePath": "/inventory.html",
+   "normPath": "a#item_2_title_link",
+   "baseStatus": "discovered-only",
+   "deltaStatus": "discovered-only",
+   "mergedStatus": "discovered-only",
+   "transition": "still-uncovered",
+   "evidence": {
+    "run-2026-09-05T11-04-04-a9ce": {
+     "pageIds": [
+      "pg-003"
+     ],
+     "status": "discovered-only",
+     "snaps": [
+      18,
+      57,
+      66,
+      69
+     ],
+     "interactionSeqs": []
+    },
+    "delta-run": {
+     "pageIds": [
+      "dg-001"
+     ],
+     "status": "discovered-only",
+     "snaps": [
+      103,
+      105,
+      110
+     ],
+     "interactionSeqs": []
+    }
+   }
+  },
+  {
+   "kind": "button",
+   "zone": "content",
+   "names": [
+    "Add to cart"
+   ],
+   "pagePath": "/inventory.html",
+   "normPath": "button#add-to-cart-sauce-labs-onesie",
+   "baseStatus": "discovered-only",
+   "deltaStatus": "discovered-only",
+   "mergedStatus": "discovered-only",
+   "transition": "still-uncovered",
+   "evidence": {
+    "run-2026-09-05T11-04-04-a9ce": {
+     "pageIds": [
+      "pg-003"
+     ],
+     "status": "discovered-only",
+     "snaps": [
+      18,
+      57,
+      66,
+      69
+     ],
+     "interactionSeqs": []
+    },
+    "delta-run": {
+     "pageIds": [
+      "dg-001"
+     ],
+     "status": "discovered-only",
+     "snaps": [
+      103,
+      105,
+      110
+     ],
+     "interactionSeqs": []
+    }
+   }
+  },
+  {
+   "kind": "link",
+   "zone": "content",
+   "names": [],
+   "pagePath": "/inventory.html",
+   "normPath": "a#item_3_img_link",
+   "baseStatus": "discovered-only",
+   "deltaStatus": "discovered-only",
+   "mergedStatus": "discovered-only",
+   "transition": "still-uncovered",
+   "evidence": {
+    "run-2026-09-05T11-04-04-a9ce": {
+     "pageIds": [
+      "pg-003"
+     ],
+     "status": "discovered-only",
+     "snaps": [
+      18,
+      57,
+      66,
+      69
+     ],
+     "interactionSeqs": []
+    },
+    "delta-run": {
+     "pageIds": [
+      "dg-001"
+     ],
+     "status": "discovered-only",
+     "snaps": [
+      103,
+      105,
+      110
+     ],
+     "interactionSeqs": []
+    }
+   }
+  },
+  {
+   "kind": "link",
+   "zone": "content",
+   "names": [
+    "Test.allTheThings() T-Shirt (Red)"
+   ],
+   "pagePath": "/inventory.html",
+   "normPath": "a#item_3_title_link",
+   "baseStatus": "discovered-only",
+   "deltaStatus": "discovered-only",
+   "mergedStatus": "discovered-only",
+   "transition": "still-uncovered",
+   "evidence": {
+    "run-2026-09-05T11-04-04-a9ce": {
+     "pageIds": [
+      "pg-003"
+     ],
+     "status": "discovered-only",
+     "snaps": [
+      18,
+      57,
+      66,
+      69
+     ],
+     "interactionSeqs": []
+    },
+    "delta-run": {
+     "pageIds": [
+      "dg-001"
+     ],
+     "status": "discovered-only",
+     "snaps": [
+      103,
+      105,
+      110
+     ],
+     "interactionSeqs": []
+    }
+   }
+  },
+  {
+   "kind": "button",
+   "zone": "content",
+   "names": [
+    "Add to cart"
+   ],
+   "pagePath": "/inventory.html",
+   "normPath": "button#add-to-cart-test",
+   "baseStatus": "discovered-only",
+   "deltaStatus": "discovered-only",
+   "mergedStatus": "discovered-only",
+   "transition": "still-uncovered",
+   "evidence": {
+    "run-2026-09-05T11-04-04-a9ce": {
+     "pageIds": [
+      "pg-003"
+     ],
+     "status": "discovered-only",
+     "snaps": [
+      18,
+      57,
+      66,
+      69
+     ],
+     "interactionSeqs": []
+    },
+    "delta-run": {
+     "pageIds": [
+      "dg-001"
+     ],
+     "status": "discovered-only",
+     "snaps": [
+      103,
+      105,
+      110
+     ],
+     "interactionSeqs": []
+    }
+   }
+  },
+  {
+   "kind": "link",
+   "zone": "footer",
+   "names": [
+    "Twitter"
+   ],
+   "pagePath": "/inventory.html",
+   "normPath": "div#page_wrapper>footer:nth(1)>ul:nth(1)>li:nth(1)>a:nth(1)",
+   "baseStatus": "discovered-only",
+   "deltaStatus": "interacted",
+   "mergedStatus": "interacted",
+   "transition": "promoted-by-gap-fill",
+   "evidence": {
+    "run-2026-09-05T11-04-04-a9ce": {
+     "pageIds": [
+      "pg-003"
+     ],
+     "status": "discovered-only",
+     "snaps": [
+      18,
+      57,
+      66,
+      69
+     ],
+     "interactionSeqs": []
+    },
+    "delta-run": {
+     "pageIds": [
+      "dg-001"
+     ],
+     "status": "interacted",
+     "snaps": [
+      103,
+      105,
+      110
+     ],
+     "interactionSeqs": [
+      109
+     ]
+    }
+   }
+  },
+  {
+   "kind": "link",
+   "zone": "footer",
+   "names": [
+    "Facebook"
+   ],
+   "pagePath": "/inventory.html",
+   "normPath": "div#page_wrapper>footer:nth(1)>ul:nth(1)>li:nth(2)>a:nth(1)",
+   "baseStatus": "discovered-only",
+   "deltaStatus": "discovered-only",
+   "mergedStatus": "discovered-only",
+   "transition": "still-uncovered",
+   "evidence": {
+    "run-2026-09-05T11-04-04-a9ce": {
+     "pageIds": [
+      "pg-003"
+     ],
+     "status": "discovered-only",
+     "snaps": [
+      18,
+      57,
+      66,
+      69
+     ],
+     "interactionSeqs": []
+    },
+    "delta-run": {
+     "pageIds": [
+      "dg-001"
+     ],
+     "status": "discovered-only",
+     "snaps": [
+      103,
+      105,
+      110
+     ],
+     "interactionSeqs": []
+    }
+   }
+  },
+  {
+   "kind": "link",
+   "zone": "footer",
+   "names": [
+    "LinkedIn"
+   ],
+   "pagePath": "/inventory.html",
+   "normPath": "div#page_wrapper>footer:nth(1)>ul:nth(1)>li:nth(3)>a:nth(1)",
+   "baseStatus": "discovered-only",
+   "deltaStatus": "discovered-only",
+   "mergedStatus": "discovered-only",
+   "transition": "still-uncovered",
+   "evidence": {
+    "run-2026-09-05T11-04-04-a9ce": {
+     "pageIds": [
+      "pg-003"
+     ],
+     "status": "discovered-only",
+     "snaps": [
+      18,
+      57,
+      66,
+      69
+     ],
+     "interactionSeqs": []
+    },
+    "delta-run": {
+     "pageIds": [
+      "dg-001"
+     ],
+     "status": "discovered-only",
+     "snaps": [
+      103,
+      105,
+      110
+     ],
+     "interactionSeqs": []
+    }
+   }
+  },
+  {
+   "kind": "button",
+   "zone": "content",
+   "names": [
+    "Remove"
+   ],
+   "pagePath": "/inventory.html",
+   "normPath": "button#remove-sauce-labs-backpack",
+   "baseStatus": "discovered-only",
+   "deltaStatus": null,
+   "mergedStatus": "discovered-only",
+   "transition": "still-uncovered",
+   "evidence": {
+    "run-2026-09-05T11-04-04-a9ce": {
+     "pageIds": [
+      "pg-003"
+     ],
+     "status": "discovered-only",
+     "snaps": [
+      57,
+      66,
+      69
+     ],
+     "interactionSeqs": []
+    }
+   }
+  },
+  {
+   "kind": "link",
+   "zone": "content",
+   "names": [
+    "1"
+   ],
+   "pagePath": "/cart.html",
+   "normPath": "div#shopping_cart_container>a:nth(1)",
+   "baseStatus": "discovered-only",
+   "deltaStatus": null,
+   "mergedStatus": "discovered-only",
+   "transition": "still-uncovered",
+   "evidence": {
+    "run-2026-09-05T11-04-04-a9ce": {
+     "pageIds": [
+      "pg-005"
+     ],
+     "status": "discovered-only",
+     "snaps": [
+      61
+     ],
+     "interactionSeqs": []
+    }
+   }
+  },
+  {
+   "kind": "link",
+   "zone": "content",
+   "names": [
+    "Sauce Labs Backpack"
+   ],
+   "pagePath": "/cart.html",
+   "normPath": "a#item_4_title_link",
+   "baseStatus": "discovered-only",
+   "deltaStatus": null,
+   "mergedStatus": "discovered-only",
+   "transition": "still-uncovered",
+   "evidence": {
+    "run-2026-09-05T11-04-04-a9ce": {
+     "pageIds": [
+      "pg-005"
+     ],
+     "status": "discovered-only",
+     "snaps": [
+      61
+     ],
+     "interactionSeqs": []
+    }
+   }
+  },
+  {
+   "kind": "button",
+   "zone": "content",
+   "names": [
+    "Remove"
+   ],
+   "pagePath": "/cart.html",
+   "normPath": "button#remove-sauce-labs-backpack",
+   "baseStatus": "discovered-only",
+   "deltaStatus": null,
+   "mergedStatus": "discovered-only",
+   "transition": "still-uncovered",
+   "evidence": {
+    "run-2026-09-05T11-04-04-a9ce": {
+     "pageIds": [
+      "pg-005"
+     ],
+     "status": "discovered-only",
+     "snaps": [
+      61
+     ],
+     "interactionSeqs": []
+    }
+   }
+  },
+  {
+   "kind": "button",
+   "zone": "content",
+   "names": [
+    "Continue Shopping"
+   ],
+   "pagePath": "/cart.html",
+   "normPath": "button#continue-shopping",
+   "baseStatus": "discovered-only",
+   "deltaStatus": null,
+   "mergedStatus": "discovered-only",
+   "transition": "still-uncovered",
+   "evidence": {
+    "run-2026-09-05T11-04-04-a9ce": {
+     "pageIds": [
+      "pg-005"
+     ],
+     "status": "discovered-only",
+     "snaps": [
+      61
+     ],
+     "interactionSeqs": []
+    }
+   }
+  },
+  {
+   "kind": "button",
+   "zone": "content",
+   "names": [
+    "Checkout"
+   ],
+   "pagePath": "/cart.html",
+   "normPath": "button#checkout",
+   "baseStatus": "discovered-only",
+   "deltaStatus": null,
+   "mergedStatus": "discovered-only",
+   "transition": "still-uncovered",
+   "evidence": {
+    "run-2026-09-05T11-04-04-a9ce": {
+     "pageIds": [
+      "pg-005"
+     ],
+     "status": "discovered-only",
+     "snaps": [
+      61
+     ],
+     "interactionSeqs": []
+    }
+   }
+  },
+  {
+   "kind": "link",
+   "zone": "footer",
+   "names": [
+    "Twitter"
+   ],
+   "pagePath": "/cart.html",
+   "normPath": "div#page_wrapper>footer:nth(1)>ul:nth(1)>li:nth(1)>a:nth(1)",
+   "baseStatus": "discovered-only",
+   "deltaStatus": null,
+   "mergedStatus": "discovered-only",
+   "transition": "still-uncovered",
+   "evidence": {
+    "run-2026-09-05T11-04-04-a9ce": {
+     "pageIds": [
+      "pg-005"
+     ],
+     "status": "discovered-only",
+     "snaps": [
+      61
+     ],
+     "interactionSeqs": []
+    }
+   }
+  },
+  {
+   "kind": "link",
+   "zone": "footer",
+   "names": [
+    "Facebook"
+   ],
+   "pagePath": "/cart.html",
+   "normPath": "div#page_wrapper>footer:nth(1)>ul:nth(1)>li:nth(2)>a:nth(1)",
+   "baseStatus": "discovered-only",
+   "deltaStatus": null,
+   "mergedStatus": "discovered-only",
+   "transition": "still-uncovered",
+   "evidence": {
+    "run-2026-09-05T11-04-04-a9ce": {
+     "pageIds": [
+      "pg-005"
+     ],
+     "status": "discovered-only",
+     "snaps": [
+      61
+     ],
+     "interactionSeqs": []
+    }
+   }
+  },
+  {
+   "kind": "link",
+   "zone": "footer",
+   "names": [
+    "LinkedIn"
+   ],
+   "pagePath": "/cart.html",
+   "normPath": "div#page_wrapper>footer:nth(1)>ul:nth(1)>li:nth(3)>a:nth(1)",
+   "baseStatus": "discovered-only",
+   "deltaStatus": null,
+   "mergedStatus": "discovered-only",
+   "transition": "still-uncovered",
+   "evidence": {
+    "run-2026-09-05T11-04-04-a9ce": {
+     "pageIds": [
+      "pg-005"
+     ],
+     "status": "discovered-only",
+     "snaps": [
+      61
+     ],
+     "interactionSeqs": []
+    }
+   }
+  },
+  {
+   "kind": "button",
+   "zone": "content",
+   "names": [
+    "Open Menu"
+   ],
+   "pagePath": "/inventory.html",
+   "normPath": "button#react-burger-menu-btn",
+   "baseStatus": null,
+   "deltaStatus": "interacted",
+   "mergedStatus": "interacted",
+   "transition": "new-in-delta-and-interacted",
+   "evidence": {
+    "delta-run": {
+     "pageIds": [
+      "dg-001"
+     ],
+     "status": "interacted",
+     "snaps": [
+      103,
+      105,
+      110
+     ],
+     "interactionSeqs": [
+      104
+     ]
+    }
+   }
+  },
+  {
+   "kind": "menuitem",
+   "zone": "nav",
+   "names": [
+    "All Items"
+   ],
+   "pagePath": "/inventory.html",
+   "normPath": "nav:nth(1)>a#inventory_sidebar_link",
+   "baseStatus": null,
+   "deltaStatus": "discovered-only",
+   "mergedStatus": "discovered-only",
+   "transition": "new-in-delta-discovered-only",
+   "evidence": {
+    "delta-run": {
+     "pageIds": [
+      "dg-001"
+     ],
+     "status": "discovered-only",
+     "snaps": [
+      105
+     ],
+     "interactionSeqs": []
+    }
+   }
+  },
+  {
+   "kind": "menuitem",
+   "zone": "nav",
+   "names": [
+    "About"
+   ],
+   "pagePath": "/inventory.html",
+   "normPath": "nav:nth(1)>a#about_sidebar_link",
+   "baseStatus": null,
+   "deltaStatus": "discovered-only",
+   "mergedStatus": "discovered-only",
+   "transition": "new-in-delta-discovered-only",
+   "evidence": {
+    "delta-run": {
+     "pageIds": [
+      "dg-001"
+     ],
+     "status": "discovered-only",
+     "snaps": [
+      105
+     ],
+     "interactionSeqs": []
+    }
+   }
+  },
+  {
+   "kind": "menuitem",
+   "zone": "nav",
+   "names": [
+    "Logout"
+   ],
+   "pagePath": "/inventory.html",
+   "normPath": "nav:nth(1)>a#logout_sidebar_link",
+   "baseStatus": null,
+   "deltaStatus": "discovered-only",
+   "mergedStatus": "discovered-only",
+   "transition": "new-in-delta-discovered-only",
+   "evidence": {
+    "delta-run": {
+     "pageIds": [
+      "dg-001"
+     ],
+     "status": "discovered-only",
+     "snaps": [
+      105
+     ],
+     "interactionSeqs": []
+    }
+   }
+  },
+  {
+   "kind": "menuitem",
+   "zone": "nav",
+   "names": [
+    "Reset App State"
+   ],
+   "pagePath": "/inventory.html",
+   "normPath": "nav:nth(1)>a#reset_sidebar_link",
+   "baseStatus": null,
+   "deltaStatus": "interacted",
+   "mergedStatus": "interacted",
+   "transition": "new-in-delta-and-interacted",
+   "evidence": {
+    "delta-run": {
+     "pageIds": [
+      "dg-001"
+     ],
+     "status": "interacted",
+     "snaps": [
+      105
+     ],
+     "interactionSeqs": [
+      106
+     ]
+    }
+   }
+  }
+ ]
+}

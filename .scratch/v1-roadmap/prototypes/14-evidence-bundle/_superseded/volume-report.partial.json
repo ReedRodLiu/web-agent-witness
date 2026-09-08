@@ -1,0 +1,22 @@
+{
+ "runId": "run-13-secret-bearing",
+ "cropApplied": true,
+ "evidenceDirBytes": 7070,
+ "evidenceDirKB": 6.9,
+ "redactionDirBytes": 8023,
+ "redactionDirKB": 7.8,
+ "totalBundleKB": 14.7,
+ "shots": {
+  "kept": 0,
+  "omitted": 0,
+  "keptBytes": 0,
+  "keptKB": 0
+ },
+ "mediaItemCount": {
+  "actions": 1,
+  "nets": 1,
+  "body": 3
+ },
+ "redactionLogEntries": 1,
+ "dualWrites": null
+}

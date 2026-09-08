@@ -1,0 +1,96 @@
+{
+ "desc": "合成 fixture：六介质场景，敏感值全部为自造假值（DEMO_* 前缀 / 公开示例段）",
+ "scenarios": {
+  "A_netRequest": {
+   "seq": 142,
+   "kind": "net.request",
+   "page": {
+    "url": "https://demo-internal.example.com/app/order/list?token=sha256:1f13b117&phone=138****0000&tab=all"
+   },
+   "req": {
+    "method": "POST",
+    "url": "https://demo-internal.example.com/app/order/list?token=sha256:1f13b117&phone=138****0000&tab=all",
+    "headers": {
+     "Authorization": "sha256:498cd000",
+     "Cookie": "sha256:941eb27c",
+     "X-Api-Key": "sha256:1f13b117",
+     "Content-Type": "application/json",
+     "X-Forwarded-For": "10.0.*.*"
+    }
+   }
+  },
+  "B_netRequestBody": {
+   "seq": 143,
+   "kind": "net.body",
+   "for": "req:142",
+   "body": {
+    "username": "张*丰",
+    "password": "<password>",
+    "phone": "138****0000",
+    "email": "d***@example.com",
+    "idcard": "<idcard>",
+    "notifyUrl": "http://192.168.*.*:8080/callback?access_token=sha256:1f13b117",
+    "csrf_token": "sha256:1f13b117",
+    "remark": "联系 139****2222 或 a***@corp.example.cn，服务器 10.0.*.*.3"
+   }
+  },
+  "C_struct_nodes": {
+   "seq": 201,
+   "snapId": "snap-0007",
+   "nodes": [
+    {
+     "t": "input",
+     "name": "联系电话",
+     "value": "138****0000"
+    },
+    {
+     "t": "div",
+     "text": "备份服务器地址 192.168.*.*，管理员 d***@example.com"
+    },
+    {
+     "t": "code",
+     "text": "token=sha256:f68beec7"
+    }
+   ]
+  },
+  "D_storage": {
+   "seq": 88,
+   "kind": "meta.storage",
+   "localStorage": {
+    "access_token": "sha256:f68beec7",
+    "user_profile": "{\"phone\":\"138****0000\",\"realname\":\"张*丰\",\"email\":\"d***@example.com\"}",
+    "theme": "dark",
+    "session_ticket": "sha256:1f13b117"
+   },
+   "sessionStorage": {
+    "captcha_key": "sha256:1f13b117"
+   }
+  },
+  "E_console": {
+   "seq": 310,
+   "kind": "console.log",
+   "text": "登录请求失败: user=138****0000 err=timeout at 10.0.*.*.3, retry with Bearer sha256:9b6fdce3"
+  },
+  "F_actionInput": {
+   "seq": 55,
+   "kind": "action.input",
+   "target": {
+    "tag": "input",
+    "ctrlType": "text",
+    "name": "phone",
+    "path": "form > input[name=phone]"
+   },
+   "value": "138****0000"
+  },
+  "G_actionInputAnon": {
+   "seq": 56,
+   "kind": "action.input",
+   "target": {
+    "tag": "textarea",
+    "ctrlType": "textarea",
+    "path": "div.editor > textarea"
+   },
+   "value": "联系 d***@example.com，内网 192.168.*.*"
+  }
+ }
+}

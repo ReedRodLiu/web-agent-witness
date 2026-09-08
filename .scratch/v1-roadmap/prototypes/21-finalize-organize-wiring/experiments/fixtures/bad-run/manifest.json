@@ -1,0 +1,25 @@
+{
+ "organize": {
+  "status": "ok",
+  "durationMs": 141,
+  "error": "Expected ',' or '}' after property value in JSON at position 41 (line 1 column 42)",
+  "remedy": "npm run organize -- bad-run   （在 prototypes/21-finalize-organize-wiring/ 下执行；raw 未被改动，可直接重跑）",
+  "outDir": "analysis/",
+  "files": [
+   "index.json",
+   "pages.json",
+   "flows.json",
+   "endpoints.json",
+   "correlation.json",
+   "snapshots.json",
+   "coverage.json"
+  ],
+  "degraded": false,
+  "seal": {
+   "sealedAtEntry": true,
+   "reason": "float-stop",
+   "repaired": false
+  }
+ },
+ "updatedAt": 1788723514139
+}

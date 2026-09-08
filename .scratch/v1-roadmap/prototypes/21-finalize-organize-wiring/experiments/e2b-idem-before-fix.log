@@ -1,0 +1,25 @@
+== 幂等性判定 ==
+判定口径: B 类七份产物字节完全一致（不排除任何字段）
+run     : idem-run
+轮次    : 2
+
+第 1 轮 结论指纹 = d4d22032862b105f
+第 2 轮 结论指纹 = c4342cd903a06d4f
+
+逐文件比对（第 1 轮 vs 各后续轮）：
+  DIFF  R1 vs R2  index.json        00dd1d4e75465fb6  4ade5b3fc6f447b3
+  SAME  R1 vs R2  pages.json        74c49e3cb437ae0f  74c49e3cb437ae0f
+  SAME  R1 vs R2  flows.json        01f3908d51c52540  01f3908d51c52540
+  SAME  R1 vs R2  endpoints.json    2e3760346f111515  2e3760346f111515
+  SAME  R1 vs R2  correlation.json  33ba0fca7a3c8cea  33ba0fca7a3c8cea
+  SAME  R1 vs R2  snapshots.json    705785c9710e9664  705785c9710e9664
+  SAME  R1 vs R2  coverage.json     0cdab83fc2be3d44  0cdab83fc2be3d44
+
+差异明细（逐字段）：
+  [index.json] R1 vs R2 共 1 处
+    value-changed /generatedAt
+      A: 1788867156325
+      B: 1788867159117
+
+结论: 不幂等 —— 存在字节差异，见上方逐字段明细
+报告已落盘: experiments/e2b-idem-before-fix-report.json

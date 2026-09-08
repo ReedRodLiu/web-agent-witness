@@ -1,0 +1,80 @@
+{
+ "v": 1,
+ "kind": "e4c-degraded-organize",
+ "runId": "run-2026-09-08T11-45-06-6f8b",
+ "organizeExit": 0,
+ "analysisFiles": [
+  {
+   "file": "correlation.json",
+   "bytes": 489
+  },
+  {
+   "file": "coverage.json",
+   "bytes": 806
+  },
+  {
+   "file": "endpoints.json",
+   "bytes": 114
+  },
+  {
+   "file": "flows.json",
+   "bytes": 857
+  },
+  {
+   "file": "index.json",
+   "bytes": 2165
+  },
+  {
+   "file": "pages.json",
+   "bytes": 1089
+  },
+  {
+   "file": "snapshots.json",
+   "bytes": 1005
+  }
+ ],
+ "bClassComplete": true,
+ "degradedFlagInManifest": true,
+ "integrityInManifest": {
+  "tornTail": false
+ },
+ "degradedNoteInIndex": "未脱敏、仅验证用（脱敏归工单 10）；工单21 接线原型产出。｜【21 降级标注】本次采集不是正常结束的（采集进程异常退出，没有写下正常的收尾标记；现有收尾标记是接线层补写的，reason=seal-repaired-crash）。因此本份 B 类档案是降级产物：只反映崩溃前已经落盘的那部分记录，覆盖率与统计不代表用户完整的操作过程。",
+ "summaryInIndex": {
+  "timelineRows": 14,
+  "snapshots": {
+   "snaps": 2,
+   "groups": 2,
+   "slimmed": 0,
+   "identTh": 0.92,
+   "greyZoneN": 0
+  },
+  "pages": {
+   "identities": 2,
+   "byCategory": {
+    "unclassified": 1,
+    "detail": 1
+   },
+   "home": "pg-001",
+   "homeCandidates": [],
+   "forwardEdges": [
+    {
+     "from": "pg-001",
+     "to": "pg-002"
+    }
+   ],
+   "returnEdges": []
+  },
+  "flows": {
+   "segments": 1,
+   "steps": 2,
+   "resultUnobserved": 0
+  },
+  "apis": {
+   "endpoints": 0,
+   "requests": 0,
+   "attributedRequests": 0,
+   "bannedKeyHits": []
+  }
+ },
+ "verdict": "降级整理成功产出完整 B 类六清单 + 入口，且在 index.json 的说明里如实写明「本次是降级产物」"
+}

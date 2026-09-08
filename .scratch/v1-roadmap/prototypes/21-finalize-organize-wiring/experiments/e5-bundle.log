@@ -1,0 +1,51 @@
+== E5 外发包实测 ==
+靶场: http://127.0.0.1:6330/
+runId: run-2026-09-08T11-52-44-acff（完整链路 exit=0）
+
+---- zip 内文件清单 ----
+包路径: D:\development\网页采集\out\run-2026-09-08T11-52-44-acff\bundle\run-2026-09-08T11-52-44-acff-bundle.zip
+文件                                                          原始大小         压缩后
+analysis\correlation.json                                 0.5 KB      0.3 KB
+analysis\coverage.json                                    0.8 KB      0.6 KB
+analysis\endpoints.json                                   0.1 KB      0.1 KB
+analysis\evidence\actions.ndjson                          1.9 KB      0.5 KB
+analysis\evidence\body-digests.ndjson                     0.0 KB      0.0 KB
+analysis\evidence\index.json                              3.3 KB      1.7 KB
+analysis\evidence\net-ws.ndjson                           0.0 KB      0.0 KB
+analysis\evidence\network.ndjson                          0.0 KB      0.0 KB
+analysis\evidence\page-states.ndjson                      0.4 KB      0.2 KB
+analysis\evidence\screenshots\undefined.png              65.4 KB     41.7 KB
+analysis\evidence\structs\                                0.0 KB      0.0 KB
+analysis\flows.json                                       1.1 KB      0.4 KB
+analysis\index.json                                       3.3 KB      1.8 KB
+analysis\pages.json                                       1.3 KB      0.4 KB
+analysis\redaction\log.json                               0.4 KB      0.3 KB
+analysis\redaction\review-checklist.md                    0.8 KB      0.6 KB
+analysis\redaction\rules.json                             8.6 KB      3.0 KB
+analysis\snapshots.json                                   1.0 KB      0.4 KB
+analysis\verify-report.json                               2.0 KB      1.0 KB
+manifest.json                                             2.0 KB      1.1 KB
+----------------------------------------------------------------------------
+条目数 = 20｜解压后合计 = 92.7 KB｜zip 文件本身 = 56.7 KB（压缩率 39%）
+
+---- 关键内含物核对 ----
+包内含 manifest.json（这次采集的元数据）      : true
+包内含 analysis/index.json（六清单入口）      : true
+包内含 evidence/index.json（证据包入口）      : true
+包内含 verify-report.json（核验报告）         : true
+核验报告结论 pass                             : false
+核验用的是哪一套                              : 14 assertEvidenceReachable（verify-lite，非 12 verify:v1 全套）
+截图 1 张 / 结构树 0 份 / ndjson 证据行文件 5 个
+
+---- 体积对照（本次实测，不做预算判定：工单 18 预算尚未定案）----
+A 类 raw/（原始档案，不外发）                 : 135.4 KB
+B 类 analysis/（六清单，未脱敏）              : 6.1 KB
+外发包解压后合计                              : 92.7 KB
+外发包 zip 文件                               : 56.7 KB
+zip 相对 raw 的比例                           : 42%
+
+---- 重复出包 ----
+第二次出包 exit=1｜条目 20 → 20｜zip 56.7 KB → 56.7 KB｜包内出现 .zip 套娃 = false
+
+== 总判定: 通过（出包齐全） ==
+   子发现: 内置 verify-lite pass = false（失败原因见演示报告/Q5：09/14 输出引用 raw/timeline.ndjson，与 14 自包含断言冲突，属跨工单问题，非 21 可修）

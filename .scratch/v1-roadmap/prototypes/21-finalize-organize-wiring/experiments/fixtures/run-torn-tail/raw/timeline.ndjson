@@ -1,0 +1,13 @@
+{"kind":"meta.session","ts":1788723141237,"page":{"url":"http://127.0.0.1:13594/list"},"runId":"run-2026-09-06T19-32-20-4814","targetUrl":"http://127.0.0.1:13594/list","tool":{"capture":"v0.1-prototype-21-wiring"},"v":1,"seq":1,"recv":1788723141237}
+{"kind":"page-open","ts":1788723141239,"page":{"url":"about:blank","title":""},"v":1,"seq":2,"recv":1788723141239}
+{"kind":"nav","ts":1788723141279,"page":{"url":"http://127.0.0.1:13594/list","title":""},"v":1,"seq":3,"recv":1788723141279}
+{"v":1,"kind":"focus","ts":1788723141343,"page":{"url":"http://127.0.0.1:13594/list","title":"业务查询"},"target":{"tag":"input","name":"输入查询条件","ctrlType":"text","path":"input#kw"},"seq":4,"recv":1788723141350}
+{"v":1,"kind":"input","ts":1788723141780,"page":{"url":"http://127.0.0.1:13594/list","title":"业务查询"},"target":{"tag":"input","name":"输入查询条件","ctrlType":"text","path":"input#kw","value":"DEMO_业务查询词"},"seq":5,"recv":1788723141781}
+{"v":1,"kind":"click","ts":1788723141781,"page":{"url":"http://127.0.0.1:13594/list","title":"业务查询"},"target":{"tag":"button","name":"查询","path":"button#btn-query"},"seq":6,"recv":1788723141783}
+{"v":1,"kind":"click","ts":1788723142804,"page":{"url":"http://127.0.0.1:13594/list","title":"业务查询"},"target":{"tag":"div","role":"button","name":"采集控件","path":"div.ac-tab < div#ac-float"},"seq":7,"recv":1788723142804}
+{"v":1,"kind":"click","ts":1788723142822,"page":{"url":"http://127.0.0.1:13594/list","title":"业务查询"},"target":{"tag":"button","name":"手动保存（快照）","path":"button.ac-act < div.ac-panel < div#ac-float"},"seq":8,"recv":1788723142823}
+{"kind":"snap.mark","ts":1788723142822,"page":{"url":"http://127.0.0.1:13594/list","title":"业务查询"},"why":"manual-save","shot":{"file":"raw/blobs/shot/snap-00009.png"},"v":1,"seq":9,"recv":1788723142912}
+{"v":1,"kind":"click","ts":1788723143740,"page":{"url":"http://127.0.0.1:13594/list","title":"业务查询"},"target":{"tag":"button","name":"手动保存（快照）","path":"button.ac-act < div.ac-panel < div#ac-float"},"seq":10,"recv":1788723143741}
+{"kind":"snap.mark","ts":1788723143741,"page":{"url":"http://127.0.0.1:13594/list","title":"业务查询"},"why":"manual-save","shot":{"file":"raw/blobs/shot/snap-00011.png"},"v":1,"seq":11,"recv":1788723143829}
+{"v":1,"kind":"meta.integrity","ts":1788867893650,"page":{"url":""},"issue":"torn-tail-line","detail":"【21 接线兜底】时间线最后一行是半截记录（采集进程被强制杀死时写入被打断）。坏掉的字节已原样保存在 raw/timeline.torn-tail.bin，本文件已截到最后一条完整记录。","tornBytes":131,"quarantine":"raw/timeline.torn-tail.bin","repairedAt":1788867893650}
+{"v":1,"kind":"meta.seal","ts":1788867893653,"page":{"url":""},"reason":"seal-repaired-crash","count":12,"note":"【21 接线兜底】采集进程异常退出（无正常 seal 末行），由 seal-repair 扫描补写；本行为补写，非采集进程原笔。补写时刻见 repairedAt。","repairedAt":1788867893653}

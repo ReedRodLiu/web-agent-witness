@@ -1,0 +1,11 @@
+{
+  "name": "p21-finalize-organize-wiring",
+  "version": "0.1.0",
+  "private": true,
+  "description": "工单21：收尾→自动整理→外发包接线与一键体验（throwaway 原型，复用 05/09/13/14 资产）",
+  "scripts": {
+    "start": "node src/run-session.js",
+    "session": "node src/run-session.js",
+    "organize": "node src/organize-cli.js"
+  }
+}

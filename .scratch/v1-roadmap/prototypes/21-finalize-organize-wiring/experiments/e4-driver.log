@@ -1,0 +1,49 @@
+[e4] 靶场: http://127.0.0.1:13844/
+[e4] 采集子进程 pid=7556
+==============================================================
+工单21 接线原型 · 采集子进程（复用 05 收尾 + 01/05 注入）
+  runId     : run-2026-09-08T11-45-06-6f8b
+  timeline  : D:\development\网页采集\out\run-2026-09-08T11-45-06-6f8b\raw\timeline.ndjson
+  stopMode  : manual + demo-actions
+==============================================================
+[ok] 两段注入已就绪（01 捕获 + 05 悬浮控件）
+[ok] meta.session 已写，runId=run-2026-09-08T11-45-06-6f8b
+[ok] 采集就绪（manifest.capture.ready=true）
+  #   4 click   业务查询 @ http://127.0.0.1:13844/
+  #   6 focus   输入查询条件 @ http://127.0.0.1:13844/list
+  #   7 input   输入查询条件 @ http://127.0.0.1:13844/list
+  #   8 click   查询 @ http://127.0.0.1:13844/list
+[driver] ensurePanelOpen: open=false
+  #   9 click   采集控件 @ http://127.0.0.1:13844/list
+  #  10 click   手动保存（快照） @ http://127.0.0.1:13844/list
+  #  11 snap.mark (手动保存) shot=snap-00011.png
+[e4] 已采到 11 行且含快照，准备强杀
+  #  12 click   手动保存（快照） @ http://127.0.0.1:13844/list
+[e4] 执行 taskkill /F /T /PID 7556（TerminateProcess，进程无法拦截）
+成功: 已终止 PID 38972 (属于 PID 16392 子进程)的进程。
+成功: 已终止 PID 35032 (属于 PID 16392 子进程)的进程。
+成功: 已终止 PID 25676 (属于 PID 16392 子进程)的进程。
+成功: 已终止 PID 14472 (属于 PID 16392 子进程)的进程。
+成功: 已终止 PID 37788 (属于 PID 16392 子进程)的进程。
+成功: 已终止 PID 34360 (属于 PID 16392 子进程)的进程。
+成功: 已终止 PID 49984 (属于 PID 16392 子进程)的进程。
+成功: 已终止 PID 10400 (属于 PID 16392 子进程)的进程。
+成功: 已终止 PID 13248 (属于 PID 16392 子进程)的进程。
+成功: 已终止 PID 16392 (属于 PID 7556 子进程)的进程。
+成功: 已终止 PID 7556 (属于 PID 34072 子进程)的进程。
+  #  13 snap.mark (手动保存) shot=snap-00013.png
+[e4] ① 崩溃状态: 行数=13 尾行完整=true 有seal=false 坏行=0
+[e4] ② 启动扫描: {
+ "repairedCount": 1,
+ "tornTailCount": 0,
+ "mine": {
+  "runId": "run-2026-09-08T11-45-06-6f8b",
+  "sealed": false,
+  "repaired": true
+ }
+}
+[e4] ② 补封口: reason=seal-repaired-crash
+[e4] ③ 降级整理: exit=0 B类完整=true degraded=true
+
+[e4] 三段证据已落盘: e4a-crash-raw.json / e4b-after-repair.json / e4c-degraded-organize.{json,log}
+[e4] runId = run-2026-09-08T11-45-06-6f8b

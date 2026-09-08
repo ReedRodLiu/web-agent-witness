@@ -1,0 +1,27 @@
+== 幂等性判定 ==
+判定口径: B 类七份产物字节完全一致（不排除任何字段）
+run     : idem-run
+轮次    : 3
+
+第 1 轮 结论指纹 = 76ba0696b6d4179a
+第 2 轮 结论指纹 = 76ba0696b6d4179a
+第 3 轮 结论指纹 = 76ba0696b6d4179a
+
+逐文件比对（第 1 轮 vs 各后续轮）：
+  SAME  R1 vs R2  index.json        1a2e059603359de1  1a2e059603359de1
+  SAME  R1 vs R2  pages.json        74c49e3cb437ae0f  74c49e3cb437ae0f
+  SAME  R1 vs R2  flows.json        01f3908d51c52540  01f3908d51c52540
+  SAME  R1 vs R2  endpoints.json    2e3760346f111515  2e3760346f111515
+  SAME  R1 vs R2  correlation.json  33ba0fca7a3c8cea  33ba0fca7a3c8cea
+  SAME  R1 vs R2  snapshots.json    705785c9710e9664  705785c9710e9664
+  SAME  R1 vs R2  coverage.json     0cdab83fc2be3d44  0cdab83fc2be3d44
+  SAME  R1 vs R3  index.json        1a2e059603359de1  1a2e059603359de1
+  SAME  R1 vs R3  pages.json        74c49e3cb437ae0f  74c49e3cb437ae0f
+  SAME  R1 vs R3  flows.json        01f3908d51c52540  01f3908d51c52540
+  SAME  R1 vs R3  endpoints.json    2e3760346f111515  2e3760346f111515
+  SAME  R1 vs R3  correlation.json  33ba0fca7a3c8cea  33ba0fca7a3c8cea
+  SAME  R1 vs R3  snapshots.json    705785c9710e9664  705785c9710e9664
+  SAME  R1 vs R3  coverage.json     0cdab83fc2be3d44  0cdab83fc2be3d44
+
+结论: 幂等 —— 同一份原始记录整理 3 次，七份产物字节完全一致，结论指纹恒为 76ba0696b6d4179a
+报告已落盘: experiments/e2b-idem-report.json

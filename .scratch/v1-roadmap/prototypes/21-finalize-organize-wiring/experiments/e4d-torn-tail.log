@@ -1,0 +1,37 @@
+== E4④ 构造用例：时间线尾行只写了一半（kill -9 打断写入的可能后果）==
+说明：这是**人为构造**的坏尾行，不是 e4a 那次真实强杀观测到的现象（那次尾行恰好完整）。
+
+构造结果: 完整记录 11 行 + 1 个半截尾行（131 字节，故意不带结尾换行）
+半截尾行内容: {"v":1,"kind":"click","ts":1788723144659,"page":{"url":"http://127.0.0.1:13594/list","title":"业务查询"},"target":{"tag":"bu …（JSON 未闭合）
+
+---- ① 关掉兜底（--no-repair）----
+exit = 1
+  [organize] run=run-torn-tail
+  [organize] seal 进入时: sealed=false｜收尾标记来源=(无)｜降级=true
+  [organize] 失败: Unterminated string in JSON at position 123 (line 1 column 124)
+  [organize] A 类原始档案完好（organize 只读 raw，未做任何改动）。
+  [organize] 补救命令: npm run organize -- run-torn-tail
+判定: 整理失败=true｜给了补救命令=true｜说明了 raw 完好=true｜是否泄漏调用栈=false
+
+---- ② 打开兜底（默认）----
+exit = 0
+  [organize] 已隔离时间线的半截尾行（131 字节 → raw/timeline.torn-tail.bin），原始字节未丢弃
+  [organize] run=run-torn-tail
+  [organize] seal 进入时: sealed=false（本次补写 seal-repaired-crash）｜收尾标记来源=seal-repaired-crash｜降级=true
+  [organize] 完成: status=ok, 耗时=16ms, 产物=D:\development\网页采集\.scratch\v1-roadmap\prototypes\21-finalize-organize-wiring\experiments\fixtures\run-torn-tail\analysis
+  [organize] 文件: index.json, pages.json, flows.json, endpoints.json, correlation.json, snapshots.json, coverage.json
+  [organize] 确定性: generatedAt 1788867893656 → 1788723143829（由 raw 推导）｜结论指纹=5399846c754f97c0
+  [organize] 本次为降级产物，已在 index.json 与 manifest 中如实标注
+
+修复后时间线: 13 行，全部可解析=true
+隔离文件 raw/timeline.torn-tail.bin 存在=true，字节数=131
+③ 字节无损核对: 隔离内容 === 原半截尾行 ? true
+时间线内留痕: meta.integrity=true｜meta.seal.reason=seal-repaired-crash
+B 类产物: correlation.json, coverage.json, endpoints.json, flows.json, index.json, pages.json, snapshots.json
+manifest.organize.degraded=true｜degradedReason=采集进程异常退出（无正常收尾标记）；时间线尾行被写入中断，已隔离
+manifest.organize.integrity={"tornTail":true,"tornBytes":131,"quarantine":"raw/timeline.torn-tail.bin"}
+
+index.json 里给读者的说明（redaction 字段）：
+  未脱敏、仅验证用（脱敏归工单 10）；工单21 接线原型产出。｜【21 降级标注】本次采集不是正常结束的（采集进程异常退出，没有写下正常的收尾标记；现有收尾标记是接线层补写的，reason=seal-repaired-crash）。因此本份 B 类档案是降级产物：只反映崩溃前已经落盘的那部分记录，覆盖率与统计不代表用户完整的操作过程。｜【21 完整性标注】时间线最后一行是半截记录（写入被强制中断），已原样隔离到 raw/timeline.torn-tail.bin 并在时间线内留 meta.integrity 说明；该条事件不计入本次统计。
+
+== 总判定: 通过 ==

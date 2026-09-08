@@ -1,0 +1,1804 @@
+{
+ "v": 1,
+ "kind": "coverage-draft",
+ "generator": "prototypes/11-coverage-model/src/extract-coverage.js (throwaway, 工单 11 演示)",
+ "runId": "run-2026-09-05T11-04-04-a9ce",
+ "stats": {
+  "discovered": 38,
+  "interactedElements": 8,
+  "discoveredOnly": 30,
+  "interactionRows": 26,
+  "pageLevelSubmits": 3,
+  "matchedInteractions": 18,
+  "unmatchedInteractions": 8,
+  "collectorUiExcluded": 3,
+  "byKindDiscovered": {
+   "input": 6,
+   "link": 21,
+   "select": 1,
+   "button": 10
+  },
+  "byKindDiscoveredOnly": {
+   "select": 1,
+   "link": 20,
+   "button": 9
+  },
+  "byPage": {
+   "pg-001": 3,
+   "pg-003": 24,
+   "pg-004": 3,
+   "pg-005": 8
+  }
+ },
+ "discovery": [
+  {
+   "key": "pg-001|input#user-name",
+   "pageId": "pg-001",
+   "pagePath": "/",
+   "dialogOpen": false,
+   "kind": "input",
+   "zone": "content",
+   "name": "Username",
+   "path": "input#user-name",
+   "normPath": "input#user-name",
+   "href": null,
+   "ref": "e2",
+   "firstSeenSnap": 6,
+   "seenInSnaps": [
+    6
+   ],
+   "status": "interacted",
+   "interactions": [
+    {
+     "seq": 8,
+     "kind": "input",
+     "how": "exact-path"
+    }
+   ]
+  },
+  {
+   "key": "pg-001|input#password",
+   "pageId": "pg-001",
+   "pagePath": "/",
+   "dialogOpen": false,
+   "kind": "input",
+   "zone": "content",
+   "name": "Password",
+   "path": "input#password",
+   "normPath": "input#password",
+   "href": null,
+   "ref": "e3",
+   "firstSeenSnap": 6,
+   "seenInSnaps": [
+    6
+   ],
+   "status": "interacted",
+   "interactions": [
+    {
+     "seq": 10,
+     "kind": "input",
+     "how": "exact-path"
+    },
+    {
+     "seq": 11,
+     "kind": "change",
+     "how": "exact-path"
+    }
+   ]
+  },
+  {
+   "key": "pg-001|input#login-button",
+   "pageId": "pg-001",
+   "pagePath": "/",
+   "dialogOpen": false,
+   "kind": "input",
+   "zone": "content",
+   "name": "Login",
+   "path": "input#login-button",
+   "normPath": "input#login-button",
+   "href": null,
+   "ref": "e4",
+   "firstSeenSnap": 6,
+   "seenInSnaps": [
+    6
+   ],
+   "status": "interacted",
+   "interactions": [
+    {
+     "seq": 13,
+     "kind": "click",
+     "how": "exact-path"
+    }
+   ]
+  },
+  {
+   "key": "pg-003|div#shopping_cart_container>a:nth(1)",
+   "pageId": "pg-003",
+   "pagePath": "/inventory.html",
+   "dialogOpen": false,
+   "kind": "link",
+   "zone": "content",
+   "name": "1",
+   "path": "div#shopping_cart_container>a:nth-of-type(1)",
+   "normPath": "div#shopping_cart_container>a:nth(1)",
+   "href": null,
+   "ref": "e1",
+   "firstSeenSnap": 18,
+   "seenInSnaps": [
+    18,
+    57,
+    66,
+    69
+   ],
+   "status": "interacted",
+   "interactions": [
+    {
+     "seq": 22,
+     "kind": "click",
+     "how": "path-relaxed"
+    },
+    {
+     "seq": 58,
+     "kind": "click",
+     "how": "path-relaxed"
+    }
+   ]
+  },
+  {
+   "key": "pg-003|div#header_container>div:nth(2)>div:nth(1)>span:nth(1)>select:nth(1)",
+   "pageId": "pg-003",
+   "pagePath": "/inventory.html",
+   "dialogOpen": false,
+   "kind": "select",
+   "zone": "content",
+   "name": "Name (A to Z) Name (Z to A) Price (low to high) Price (high to low)",
+   "path": "div#header_container>div:nth-of-type(2)>div:nth-of-type(1)>span:nth-of-type(1)>select:nth-of-type(1)",
+   "normPath": "div#header_container>div:nth(2)>div:nth(1)>span:nth(1)>select:nth(1)",
+   "href": null,
+   "ref": "e2",
+   "firstSeenSnap": 18,
+   "seenInSnaps": [
+    18,
+    57,
+    66,
+    69
+   ],
+   "status": "discovered-only",
+   "interactions": []
+  },
+  {
+   "key": "pg-003|a#item_4_img_link",
+   "pageId": "pg-003",
+   "pagePath": "/inventory.html",
+   "dialogOpen": false,
+   "kind": "link",
+   "zone": "content",
+   "name": "",
+   "path": "a#item_4_img_link",
+   "normPath": "a#item_4_img_link",
+   "href": "https://www.saucedemo.com/inventory.html#",
+   "ref": "e3",
+   "firstSeenSnap": 18,
+   "seenInSnaps": [
+    18,
+    57,
+    66,
+    69
+   ],
+   "status": "discovered-only",
+   "interactions": []
+  },
+  {
+   "key": "pg-003|a#item_4_title_link",
+   "pageId": "pg-003",
+   "pagePath": "/inventory.html",
+   "dialogOpen": false,
+   "kind": "link",
+   "zone": "content",
+   "name": "Sauce Labs Backpack",
+   "path": "a#item_4_title_link",
+   "normPath": "a#item_4_title_link",
+   "href": "https://www.saucedemo.com/inventory.html#",
+   "ref": "e4",
+   "firstSeenSnap": 18,
+   "seenInSnaps": [
+    18,
+    57,
+    66,
+    69
+   ],
+   "status": "discovered-only",
+   "interactions": []
+  },
+  {
+   "key": "pg-003|button#add-to-cart-sauce-labs-backpack",
+   "pageId": "pg-003",
+   "pagePath": "/inventory.html",
+   "dialogOpen": false,
+   "kind": "button",
+   "zone": "content",
+   "name": "Add to cart",
+   "path": "button#add-to-cart-sauce-labs-backpack",
+   "normPath": "button#add-to-cart-sauce-labs-backpack",
+   "href": null,
+   "ref": "e5",
+   "firstSeenSnap": 18,
+   "seenInSnaps": [
+    18
+   ],
+   "status": "interacted",
+   "interactions": [
+    {
+     "seq": 21,
+     "kind": "click",
+     "how": "exact-path"
+    }
+   ]
+  },
+  {
+   "key": "pg-003|a#item_0_img_link",
+   "pageId": "pg-003",
+   "pagePath": "/inventory.html",
+   "dialogOpen": false,
+   "kind": "link",
+   "zone": "content",
+   "name": "",
+   "path": "a#item_0_img_link",
+   "normPath": "a#item_0_img_link",
+   "href": "https://www.saucedemo.com/inventory.html#",
+   "ref": "e6",
+   "firstSeenSnap": 18,
+   "seenInSnaps": [
+    18,
+    57,
+    66,
+    69
+   ],
+   "status": "discovered-only",
+   "interactions": []
+  },
+  {
+   "key": "pg-003|a#item_0_title_link",
+   "pageId": "pg-003",
+   "pagePath": "/inventory.html",
+   "dialogOpen": false,
+   "kind": "link",
+   "zone": "content",
+   "name": "Sauce Labs Bike Light",
+   "path": "a#item_0_title_link",
+   "normPath": "a#item_0_title_link",
+   "href": "https://www.saucedemo.com/inventory.html#",
+   "ref": "e7",
+   "firstSeenSnap": 18,
+   "seenInSnaps": [
+    18,
+    57,
+    66,
+    69
+   ],
+   "status": "discovered-only",
+   "interactions": []
+  },
+  {
+   "key": "pg-003|button#add-to-cart-sauce-labs-bike-light",
+   "pageId": "pg-003",
+   "pagePath": "/inventory.html",
+   "dialogOpen": false,
+   "kind": "button",
+   "zone": "content",
+   "name": "Add to cart",
+   "path": "button#add-to-cart-sauce-labs-bike-light",
+   "normPath": "button#add-to-cart-sauce-labs-bike-light",
+   "href": null,
+   "ref": "e8",
+   "firstSeenSnap": 18,
+   "seenInSnaps": [
+    18,
+    57,
+    66,
+    69
+   ],
+   "status": "discovered-only",
+   "interactions": []
+  },
+  {
+   "key": "pg-003|a#item_1_img_link",
+   "pageId": "pg-003",
+   "pagePath": "/inventory.html",
+   "dialogOpen": false,
+   "kind": "link",
+   "zone": "content",
+   "name": "",
+   "path": "a#item_1_img_link",
+   "normPath": "a#item_1_img_link",
+   "href": "https://www.saucedemo.com/inventory.html#",
+   "ref": "e9",
+   "firstSeenSnap": 18,
+   "seenInSnaps": [
+    18,
+    57,
+    66,
+    69
+   ],
+   "status": "discovered-only",
+   "interactions": []
+  },
+  {
+   "key": "pg-003|a#item_1_title_link",
+   "pageId": "pg-003",
+   "pagePath": "/inventory.html",
+   "dialogOpen": false,
+   "kind": "link",
+   "zone": "content",
+   "name": "Sauce Labs Bolt T-Shirt",
+   "path": "a#item_1_title_link",
+   "normPath": "a#item_1_title_link",
+   "href": "https://www.saucedemo.com/inventory.html#",
+   "ref": "e10",
+   "firstSeenSnap": 18,
+   "seenInSnaps": [
+    18,
+    57,
+    66,
+    69
+   ],
+   "status": "discovered-only",
+   "interactions": []
+  },
+  {
+   "key": "pg-003|button#add-to-cart-sauce-labs-bolt-t-shirt",
+   "pageId": "pg-003",
+   "pagePath": "/inventory.html",
+   "dialogOpen": false,
+   "kind": "button",
+   "zone": "content",
+   "name": "Add to cart",
+   "path": "button#add-to-cart-sauce-labs-bolt-t-shirt",
+   "normPath": "button#add-to-cart-sauce-labs-bolt-t-shirt",
+   "href": null,
+   "ref": "e11",
+   "firstSeenSnap": 18,
+   "seenInSnaps": [
+    18,
+    57,
+    66,
+    69
+   ],
+   "status": "discovered-only",
+   "interactions": []
+  },
+  {
+   "key": "pg-003|a#item_5_img_link",
+   "pageId": "pg-003",
+   "pagePath": "/inventory.html",
+   "dialogOpen": false,
+   "kind": "link",
+   "zone": "content",
+   "name": "",
+   "path": "a#item_5_img_link",
+   "normPath": "a#item_5_img_link",
+   "href": "https://www.saucedemo.com/inventory.html#",
+   "ref": "e12",
+   "firstSeenSnap": 18,
+   "seenInSnaps": [
+    18,
+    57,
+    66,
+    69
+   ],
+   "status": "discovered-only",
+   "interactions": []
+  },
+  {
+   "key": "pg-003|a#item_5_title_link",
+   "pageId": "pg-003",
+   "pagePath": "/inventory.html",
+   "dialogOpen": false,
+   "kind": "link",
+   "zone": "content",
+   "name": "Sauce Labs Fleece Jacket",
+   "path": "a#item_5_title_link",
+   "normPath": "a#item_5_title_link",
+   "href": "https://www.saucedemo.com/inventory.html#",
+   "ref": "e13",
+   "firstSeenSnap": 18,
+   "seenInSnaps": [
+    18,
+    57,
+    66,
+    69
+   ],
+   "status": "discovered-only",
+   "interactions": []
+  },
+  {
+   "key": "pg-003|button#add-to-cart-sauce-labs-fleece-jacket",
+   "pageId": "pg-003",
+   "pagePath": "/inventory.html",
+   "dialogOpen": false,
+   "kind": "button",
+   "zone": "content",
+   "name": "Add to cart",
+   "path": "button#add-to-cart-sauce-labs-fleece-jacket",
+   "normPath": "button#add-to-cart-sauce-labs-fleece-jacket",
+   "href": null,
+   "ref": "e14",
+   "firstSeenSnap": 18,
+   "seenInSnaps": [
+    18,
+    57,
+    66,
+    69
+   ],
+   "status": "discovered-only",
+   "interactions": []
+  },
+  {
+   "key": "pg-003|a#item_2_img_link",
+   "pageId": "pg-003",
+   "pagePath": "/inventory.html",
+   "dialogOpen": false,
+   "kind": "link",
+   "zone": "content",
+   "name": "",
+   "path": "a#item_2_img_link",
+   "normPath": "a#item_2_img_link",
+   "href": "https://www.saucedemo.com/inventory.html#",
+   "ref": "e15",
+   "firstSeenSnap": 18,
+   "seenInSnaps": [
+    18,
+    57,
+    66,
+    69
+   ],
+   "status": "discovered-only",
+   "interactions": []
+  },
+  {
+   "key": "pg-003|a#item_2_title_link",
+   "pageId": "pg-003",
+   "pagePath": "/inventory.html",
+   "dialogOpen": false,
+   "kind": "link",
+   "zone": "content",
+   "name": "Sauce Labs Onesie",
+   "path": "a#item_2_title_link",
+   "normPath": "a#item_2_title_link",
+   "href": "https://www.saucedemo.com/inventory.html#",
+   "ref": "e16",
+   "firstSeenSnap": 18,
+   "seenInSnaps": [
+    18,
+    57,
+    66,
+    69
+   ],
+   "status": "discovered-only",
+   "interactions": []
+  },
+  {
+   "key": "pg-003|button#add-to-cart-sauce-labs-onesie",
+   "pageId": "pg-003",
+   "pagePath": "/inventory.html",
+   "dialogOpen": false,
+   "kind": "button",
+   "zone": "content",
+   "name": "Add to cart",
+   "path": "button#add-to-cart-sauce-labs-onesie",
+   "normPath": "button#add-to-cart-sauce-labs-onesie",
+   "href": null,
+   "ref": "e17",
+   "firstSeenSnap": 18,
+   "seenInSnaps": [
+    18,
+    57,
+    66,
+    69
+   ],
+   "status": "discovered-only",
+   "interactions": []
+  },
+  {
+   "key": "pg-003|a#item_3_img_link",
+   "pageId": "pg-003",
+   "pagePath": "/inventory.html",
+   "dialogOpen": false,
+   "kind": "link",
+   "zone": "content",
+   "name": "",
+   "path": "a#item_3_img_link",
+   "normPath": "a#item_3_img_link",
+   "href": "https://www.saucedemo.com/inventory.html#",
+   "ref": "e18",
+   "firstSeenSnap": 18,
+   "seenInSnaps": [
+    18,
+    57,
+    66,
+    69
+   ],
+   "status": "discovered-only",
+   "interactions": []
+  },
+  {
+   "key": "pg-003|a#item_3_title_link",
+   "pageId": "pg-003",
+   "pagePath": "/inventory.html",
+   "dialogOpen": false,
+   "kind": "link",
+   "zone": "content",
+   "name": "Test.allTheThings() T-Shirt (Red)",
+   "path": "a#item_3_title_link",
+   "normPath": "a#item_3_title_link",
+   "href": "https://www.saucedemo.com/inventory.html#",
+   "ref": "e19",
+   "firstSeenSnap": 18,
+   "seenInSnaps": [
+    18,
+    57,
+    66,
+    69
+   ],
+   "status": "discovered-only",
+   "interactions": []
+  },
+  {
+   "key": "pg-003|button#add-to-cart-test",
+   "pageId": "pg-003",
+   "pagePath": "/inventory.html",
+   "dialogOpen": false,
+   "kind": "button",
+   "zone": "content",
+   "name": "Add to cart",
+   "path": "button#add-to-cart-test.allthethings()-t-shirt-(red)",
+   "normPath": "button#add-to-cart-test",
+   "href": null,
+   "ref": "e20",
+   "firstSeenSnap": 18,
+   "seenInSnaps": [
+    18,
+    57,
+    66,
+    69
+   ],
+   "status": "discovered-only",
+   "interactions": []
+  },
+  {
+   "key": "pg-003|div#page_wrapper>footer:nth(1)>ul:nth(1)>li:nth(1)>a:nth(1)",
+   "pageId": "pg-003",
+   "pagePath": "/inventory.html",
+   "dialogOpen": false,
+   "kind": "link",
+   "zone": "footer",
+   "name": "Twitter",
+   "path": "div#page_wrapper>footer:nth-of-type(1)>ul:nth-of-type(1)>li:nth-of-type(1)>a:nth-of-type(1)",
+   "normPath": "div#page_wrapper>footer:nth(1)>ul:nth(1)>li:nth(1)>a:nth(1)",
+   "href": "https://twitter.com/saucelabs",
+   "ref": "e24",
+   "firstSeenSnap": 18,
+   "seenInSnaps": [
+    18,
+    57,
+    66,
+    69
+   ],
+   "status": "discovered-only",
+   "interactions": []
+  },
+  {
+   "key": "pg-003|div#page_wrapper>footer:nth(1)>ul:nth(1)>li:nth(2)>a:nth(1)",
+   "pageId": "pg-003",
+   "pagePath": "/inventory.html",
+   "dialogOpen": false,
+   "kind": "link",
+   "zone": "footer",
+   "name": "Facebook",
+   "path": "div#page_wrapper>footer:nth-of-type(1)>ul:nth-of-type(1)>li:nth-of-type(2)>a:nth-of-type(1)",
+   "normPath": "div#page_wrapper>footer:nth(1)>ul:nth(1)>li:nth(2)>a:nth(1)",
+   "href": "https://www.facebook.com/saucelabs",
+   "ref": "e26",
+   "firstSeenSnap": 18,
+   "seenInSnaps": [
+    18,
+    57,
+    66,
+    69
+   ],
+   "status": "discovered-only",
+   "interactions": []
+  },
+  {
+   "key": "pg-003|div#page_wrapper>footer:nth(1)>ul:nth(1)>li:nth(3)>a:nth(1)",
+   "pageId": "pg-003",
+   "pagePath": "/inventory.html",
+   "dialogOpen": false,
+   "kind": "link",
+   "zone": "footer",
+   "name": "LinkedIn",
+   "path": "div#page_wrapper>footer:nth-of-type(1)>ul:nth-of-type(1)>li:nth-of-type(3)>a:nth-of-type(1)",
+   "normPath": "div#page_wrapper>footer:nth(1)>ul:nth(1)>li:nth(3)>a:nth(1)",
+   "href": "https://www.linkedin.com/company/sauce-labs/",
+   "ref": "e28",
+   "firstSeenSnap": 18,
+   "seenInSnaps": [
+    18,
+    57,
+    66,
+    69
+   ],
+   "status": "discovered-only",
+   "interactions": []
+  },
+  {
+   "key": "pg-004|input#user-name",
+   "pageId": "pg-004",
+   "pagePath": "/",
+   "dialogOpen": false,
+   "kind": "input",
+   "zone": "content",
+   "name": "Username",
+   "path": "input#user-name",
+   "normPath": "input#user-name",
+   "href": null,
+   "ref": "e2",
+   "firstSeenSnap": 27,
+   "seenInSnaps": [
+    27,
+    36
+   ],
+   "status": "interacted",
+   "interactions": [
+    {
+     "seq": 29,
+     "kind": "input",
+     "how": "exact-path"
+    },
+    {
+     "seq": 44,
+     "kind": "click",
+     "how": "exact-path"
+    },
+    {
+     "seq": 46,
+     "kind": "click",
+     "how": "exact-path"
+    },
+    {
+     "seq": 47,
+     "kind": "input",
+     "how": "exact-path"
+    },
+    {
+     "seq": 48,
+     "kind": "input",
+     "how": "exact-path"
+    },
+    {
+     "seq": 49,
+     "kind": "input",
+     "how": "exact-path"
+    },
+    {
+     "seq": 50,
+     "kind": "input",
+     "how": "exact-path"
+    }
+   ]
+  },
+  {
+   "key": "pg-004|input#password",
+   "pageId": "pg-004",
+   "pagePath": "/",
+   "dialogOpen": false,
+   "kind": "input",
+   "zone": "content",
+   "name": "Password",
+   "path": "input#password",
+   "normPath": "input#password",
+   "href": null,
+   "ref": "e4",
+   "firstSeenSnap": 27,
+   "seenInSnaps": [
+    27,
+    36
+   ],
+   "status": "interacted",
+   "interactions": [
+    {
+     "seq": 31,
+     "kind": "input",
+     "how": "exact-path"
+    },
+    {
+     "seq": 32,
+     "kind": "change",
+     "how": "exact-path"
+    }
+   ]
+  },
+  {
+   "key": "pg-004|input#login-button",
+   "pageId": "pg-004",
+   "pagePath": "/",
+   "dialogOpen": false,
+   "kind": "input",
+   "zone": "content",
+   "name": "Login",
+   "path": "input#login-button",
+   "normPath": "input#login-button",
+   "href": null,
+   "ref": "e7",
+   "firstSeenSnap": 27,
+   "seenInSnaps": [
+    27,
+    36
+   ],
+   "status": "interacted",
+   "interactions": [
+    {
+     "seq": 34,
+     "kind": "click",
+     "how": "exact-path"
+    },
+    {
+     "seq": 52,
+     "kind": "click",
+     "how": "exact-path"
+    }
+   ]
+  },
+  {
+   "key": "pg-003|button#remove-sauce-labs-backpack",
+   "pageId": "pg-003",
+   "pagePath": "/inventory.html",
+   "dialogOpen": false,
+   "kind": "button",
+   "zone": "content",
+   "name": "Remove",
+   "path": "button#remove-sauce-labs-backpack",
+   "normPath": "button#remove-sauce-labs-backpack",
+   "href": null,
+   "ref": "e5",
+   "firstSeenSnap": 57,
+   "seenInSnaps": [
+    57,
+    66,
+    69
+   ],
+   "status": "discovered-only",
+   "interactions": []
+  },
+  {
+   "key": "pg-005|div#shopping_cart_container>a:nth(1)",
+   "pageId": "pg-005",
+   "pagePath": "/cart.html",
+   "dialogOpen": false,
+   "kind": "link",
+   "zone": "content",
+   "name": "1",
+   "path": "div#shopping_cart_container>a:nth-of-type(1)",
+   "normPath": "div#shopping_cart_container>a:nth(1)",
+   "href": null,
+   "ref": "e1",
+   "firstSeenSnap": 61,
+   "seenInSnaps": [
+    61
+   ],
+   "status": "discovered-only",
+   "interactions": []
+  },
+  {
+   "key": "pg-005|a#item_4_title_link",
+   "pageId": "pg-005",
+   "pagePath": "/cart.html",
+   "dialogOpen": false,
+   "kind": "link",
+   "zone": "content",
+   "name": "Sauce Labs Backpack",
+   "path": "a#item_4_title_link",
+   "normPath": "a#item_4_title_link",
+   "href": "https://www.saucedemo.com/cart.html#",
+   "ref": "e2",
+   "firstSeenSnap": 61,
+   "seenInSnaps": [
+    61
+   ],
+   "status": "discovered-only",
+   "interactions": []
+  },
+  {
+   "key": "pg-005|button#remove-sauce-labs-backpack",
+   "pageId": "pg-005",
+   "pagePath": "/cart.html",
+   "dialogOpen": false,
+   "kind": "button",
+   "zone": "content",
+   "name": "Remove",
+   "path": "button#remove-sauce-labs-backpack",
+   "normPath": "button#remove-sauce-labs-backpack",
+   "href": null,
+   "ref": "e3",
+   "firstSeenSnap": 61,
+   "seenInSnaps": [
+    61
+   ],
+   "status": "discovered-only",
+   "interactions": []
+  },
+  {
+   "key": "pg-005|button#continue-shopping",
+   "pageId": "pg-005",
+   "pagePath": "/cart.html",
+   "dialogOpen": false,
+   "kind": "button",
+   "zone": "content",
+   "name": "Continue Shopping",
+   "path": "button#continue-shopping",
+   "normPath": "button#continue-shopping",
+   "href": null,
+   "ref": "e4",
+   "firstSeenSnap": 61,
+   "seenInSnaps": [
+    61
+   ],
+   "status": "discovered-only",
+   "interactions": []
+  },
+  {
+   "key": "pg-005|button#checkout",
+   "pageId": "pg-005",
+   "pagePath": "/cart.html",
+   "dialogOpen": false,
+   "kind": "button",
+   "zone": "content",
+   "name": "Checkout",
+   "path": "button#checkout",
+   "normPath": "button#checkout",
+   "href": null,
+   "ref": "e5",
+   "firstSeenSnap": 61,
+   "seenInSnaps": [
+    61
+   ],
+   "status": "discovered-only",
+   "interactions": []
+  },
+  {
+   "key": "pg-005|div#page_wrapper>footer:nth(1)>ul:nth(1)>li:nth(1)>a:nth(1)",
+   "pageId": "pg-005",
+   "pagePath": "/cart.html",
+   "dialogOpen": false,
+   "kind": "link",
+   "zone": "footer",
+   "name": "Twitter",
+   "path": "div#page_wrapper>footer:nth-of-type(1)>ul:nth-of-type(1)>li:nth-of-type(1)>a:nth-of-type(1)",
+   "normPath": "div#page_wrapper>footer:nth(1)>ul:nth(1)>li:nth(1)>a:nth(1)",
+   "href": "https://twitter.com/saucelabs",
+   "ref": "e9",
+   "firstSeenSnap": 61,
+   "seenInSnaps": [
+    61
+   ],
+   "status": "discovered-only",
+   "interactions": []
+  },
+  {
+   "key": "pg-005|div#page_wrapper>footer:nth(1)>ul:nth(1)>li:nth(2)>a:nth(1)",
+   "pageId": "pg-005",
+   "pagePath": "/cart.html",
+   "dialogOpen": false,
+   "kind": "link",
+   "zone": "footer",
+   "name": "Facebook",
+   "path": "div#page_wrapper>footer:nth-of-type(1)>ul:nth-of-type(1)>li:nth-of-type(2)>a:nth-of-type(1)",
+   "normPath": "div#page_wrapper>footer:nth(1)>ul:nth(1)>li:nth(2)>a:nth(1)",
+   "href": "https://www.facebook.com/saucelabs",
+   "ref": "e11",
+   "firstSeenSnap": 61,
+   "seenInSnaps": [
+    61
+   ],
+   "status": "discovered-only",
+   "interactions": []
+  },
+  {
+   "key": "pg-005|div#page_wrapper>footer:nth(1)>ul:nth(1)>li:nth(3)>a:nth(1)",
+   "pageId": "pg-005",
+   "pagePath": "/cart.html",
+   "dialogOpen": false,
+   "kind": "link",
+   "zone": "footer",
+   "name": "LinkedIn",
+   "path": "div#page_wrapper>footer:nth-of-type(1)>ul:nth-of-type(1)>li:nth-of-type(3)>a:nth-of-type(1)",
+   "normPath": "div#page_wrapper>footer:nth(1)>ul:nth(1)>li:nth(3)>a:nth(1)",
+   "href": "https://www.linkedin.com/company/sauce-labs/",
+   "ref": "e13",
+   "firstSeenSnap": 61,
+   "seenInSnaps": [
+    61
+   ],
+   "status": "discovered-only",
+   "interactions": []
+  }
+ ],
+ "interactions": [
+  {
+   "seq": 8,
+   "kind": "input",
+   "pageId": "pg-001",
+   "target": {
+    "tag": "input",
+    "name": "user-name",
+    "path": "input#user-name.input_error"
+   },
+   "matched": {
+    "key": "pg-001|input#user-name",
+    "how": "exact-path"
+   },
+   "excluded": null
+  },
+  {
+   "seq": 10,
+   "kind": "input",
+   "pageId": "pg-001",
+   "target": {
+    "tag": "input",
+    "name": "password",
+    "path": "input#password.input_error"
+   },
+   "matched": {
+    "key": "pg-001|input#password",
+    "how": "exact-path"
+   },
+   "excluded": null
+  },
+  {
+   "seq": 11,
+   "kind": "change",
+   "pageId": "pg-001",
+   "target": {
+    "tag": "input",
+    "name": "password",
+    "path": "input#password.input_error"
+   },
+   "matched": {
+    "key": "pg-001|input#password",
+    "how": "exact-path"
+   },
+   "excluded": null
+  },
+  {
+   "seq": 13,
+   "kind": "click",
+   "pageId": "pg-001",
+   "target": {
+    "tag": "input",
+    "name": "login-button",
+    "path": "input#login-button.submit-button"
+   },
+   "matched": {
+    "key": "pg-001|input#login-button",
+    "how": "exact-path"
+   },
+   "excluded": null
+  },
+  {
+   "seq": 14,
+   "kind": "submit",
+   "pageId": "pg-001",
+   "target": {
+    "name": "",
+    "path": ""
+   },
+   "matched": null,
+   "excluded": null
+  },
+  {
+   "seq": 19,
+   "kind": "click",
+   "pageId": "pg-003",
+   "target": {
+    "tag": "button",
+    "name": "Open Menu",
+    "path": "button#react-burger-menu-btn"
+   },
+   "matched": null,
+   "excluded": null
+  },
+  {
+   "seq": 20,
+   "kind": "click",
+   "pageId": "pg-003",
+   "target": {
+    "tag": "button",
+    "name": "Close Menu",
+    "path": "button#react-burger-cross-btn"
+   },
+   "matched": null,
+   "excluded": null
+  },
+  {
+   "seq": 21,
+   "kind": "click",
+   "pageId": "pg-003",
+   "target": {
+    "tag": "button",
+    "name": "Add to cart",
+    "path": "button#add-to-cart-sauce-labs-backpack.btn"
+   },
+   "matched": {
+    "key": "pg-003|button#add-to-cart-sauce-labs-backpack",
+    "how": "exact-path"
+   },
+   "excluded": null
+  },
+  {
+   "seq": 22,
+   "kind": "click",
+   "pageId": "pg-003",
+   "target": {
+    "tag": "a",
+    "name": "",
+    "path": "a.shopping_cart_link < div#shopping_cart_container.shopping_cart_container"
+   },
+   "matched": {
+    "key": "pg-003|div#shopping_cart_container>a:nth(1)",
+    "how": "path-relaxed"
+   },
+   "excluded": null
+  },
+  {
+   "seq": 29,
+   "kind": "input",
+   "pageId": "pg-004",
+   "target": {
+    "tag": "input",
+    "name": "user-name",
+    "path": "input#user-name.input_error"
+   },
+   "matched": {
+    "key": "pg-004|input#user-name",
+    "how": "exact-path"
+   },
+   "excluded": null
+  },
+  {
+   "seq": 31,
+   "kind": "input",
+   "pageId": "pg-004",
+   "target": {
+    "tag": "input",
+    "name": "password",
+    "path": "input#password.input_error"
+   },
+   "matched": {
+    "key": "pg-004|input#password",
+    "how": "exact-path"
+   },
+   "excluded": null
+  },
+  {
+   "seq": 32,
+   "kind": "change",
+   "pageId": "pg-004",
+   "target": {
+    "tag": "input",
+    "name": "password",
+    "path": "input#password.input_error"
+   },
+   "matched": {
+    "key": "pg-004|input#password",
+    "how": "exact-path"
+   },
+   "excluded": null
+  },
+  {
+   "seq": 34,
+   "kind": "click",
+   "pageId": "pg-004",
+   "target": {
+    "tag": "input",
+    "name": "login-button",
+    "path": "input#login-button.submit-button"
+   },
+   "matched": {
+    "key": "pg-004|input#login-button",
+    "how": "exact-path"
+   },
+   "excluded": null
+  },
+  {
+   "seq": 35,
+   "kind": "submit",
+   "pageId": "pg-004",
+   "target": {
+    "name": "",
+    "path": ""
+   },
+   "matched": null,
+   "excluded": null
+  },
+  {
+   "seq": 37,
+   "kind": "click",
+   "pageId": "pg-004",
+   "target": {
+    "tag": "form",
+    "name": "",
+    "path": "form < div.login-box < div#login_button_container.form_column"
+   },
+   "matched": null,
+   "excluded": null
+  },
+  {
+   "seq": 39,
+   "kind": "click",
+   "pageId": "pg-004",
+   "target": {
+    "tag": "form",
+    "name": "",
+    "path": "form < div.login-box < div#login_button_container.form_column"
+   },
+   "matched": null,
+   "excluded": null
+  },
+  {
+   "seq": 40,
+   "kind": "click",
+   "pageId": "pg-004",
+   "target": {
+    "tag": "h3",
+    "name": "",
+    "path": "h3 < div.error-message-container < form < div.login-box < div#login_button_container.form_column"
+   },
+   "matched": null,
+   "excluded": null
+  },
+  {
+   "seq": 42,
+   "kind": "click",
+   "pageId": "pg-004",
+   "target": {
+    "tag": "h3",
+    "name": "",
+    "path": "h3 < div.error-message-container < form < div.login-box < div#login_button_container.form_column"
+   },
+   "matched": null,
+   "excluded": null
+  },
+  {
+   "seq": 44,
+   "kind": "click",
+   "pageId": "pg-004",
+   "target": {
+    "tag": "input",
+    "name": "user-name",
+    "path": "input#user-name.input_error"
+   },
+   "matched": {
+    "key": "pg-004|input#user-name",
+    "how": "exact-path"
+   },
+   "excluded": null
+  },
+  {
+   "seq": 46,
+   "kind": "click",
+   "pageId": "pg-004",
+   "target": {
+    "tag": "input",
+    "name": "user-name",
+    "path": "input#user-name.input_error"
+   },
+   "matched": {
+    "key": "pg-004|input#user-name",
+    "how": "exact-path"
+   },
+   "excluded": null
+  },
+  {
+   "seq": 47,
+   "kind": "input",
+   "pageId": "pg-004",
+   "target": {
+    "tag": "input",
+    "name": "user-name",
+    "path": "input#user-name.input_error"
+   },
+   "matched": {
+    "key": "pg-004|input#user-name",
+    "how": "exact-path"
+   },
+   "excluded": null
+  },
+  {
+   "seq": 48,
+   "kind": "input",
+   "pageId": "pg-004",
+   "target": {
+    "tag": "input",
+    "name": "user-name",
+    "path": "input#user-name.input_error"
+   },
+   "matched": {
+    "key": "pg-004|input#user-name",
+    "how": "exact-path"
+   },
+   "excluded": null
+  },
+  {
+   "seq": 49,
+   "kind": "input",
+   "pageId": "pg-004",
+   "target": {
+    "tag": "input",
+    "name": "user-name",
+    "path": "input#user-name.input_error"
+   },
+   "matched": {
+    "key": "pg-004|input#user-name",
+    "how": "exact-path"
+   },
+   "excluded": null
+  },
+  {
+   "seq": 50,
+   "kind": "input",
+   "pageId": "pg-004",
+   "target": {
+    "tag": "input",
+    "name": "user-name",
+    "path": "input#user-name.input_error"
+   },
+   "matched": {
+    "key": "pg-004|input#user-name",
+    "how": "exact-path"
+   },
+   "excluded": null
+  },
+  {
+   "seq": 52,
+   "kind": "click",
+   "pageId": "pg-004",
+   "target": {
+    "tag": "input",
+    "name": "login-button",
+    "path": "input#login-button.submit-button"
+   },
+   "matched": {
+    "key": "pg-004|input#login-button",
+    "how": "exact-path"
+   },
+   "excluded": null
+  },
+  {
+   "seq": 53,
+   "kind": "submit",
+   "pageId": "pg-004",
+   "target": {
+    "name": "",
+    "path": ""
+   },
+   "matched": null,
+   "excluded": null
+  },
+  {
+   "seq": 58,
+   "kind": "click",
+   "pageId": "pg-003",
+   "target": {
+    "tag": "a",
+    "name": "",
+    "path": "a.shopping_cart_link < div#shopping_cart_container.shopping_cart_container"
+   },
+   "matched": {
+    "key": "pg-003|div#shopping_cart_container>a:nth(1)",
+    "how": "path-relaxed"
+   },
+   "excluded": null
+  },
+  {
+   "seq": 62,
+   "kind": "click",
+   "pageId": "pg-005",
+   "target": {
+    "tag": "button",
+    "name": "Open Menu",
+    "path": "button#react-burger-menu-btn"
+   },
+   "matched": null,
+   "excluded": null
+  },
+  {
+   "seq": 63,
+   "kind": "click",
+   "pageId": "pg-005",
+   "target": {
+    "tag": "a",
+    "name": "All Items",
+    "path": "a#inventory_sidebar_link.bm-item"
+   },
+   "matched": null,
+   "excluded": null
+  },
+  {
+   "seq": 67,
+   "kind": "click",
+   "pageId": null,
+   "target": {
+    "tag": "div",
+    "name": "采集控件",
+    "path": "div.ac-tab < div#ac-float"
+   },
+   "matched": null,
+   "excluded": "collector-ui"
+  },
+  {
+   "seq": 68,
+   "kind": "click",
+   "pageId": null,
+   "target": {
+    "tag": "button",
+    "name": "手动保存（快照）",
+    "path": "button.ac-act < div.ac-panel < div#ac-float"
+   },
+   "matched": null,
+   "excluded": "collector-ui"
+  },
+  {
+   "seq": 70,
+   "kind": "click",
+   "pageId": null,
+   "target": {
+    "tag": "button",
+    "name": "结束采集",
+    "path": "button.ac-act < div.ac-panel < div#ac-float"
+   },
+   "matched": null,
+   "excluded": "collector-ui"
+  }
+ ],
+ "unmatched": [
+  {
+   "seq": 19,
+   "kind": "click",
+   "pageId": "pg-003",
+   "target": {
+    "tag": "button",
+    "name": "Open Menu",
+    "path": "button#react-burger-menu-btn"
+   },
+   "reason": "element-not-in-any-snap"
+  },
+  {
+   "seq": 20,
+   "kind": "click",
+   "pageId": "pg-003",
+   "target": {
+    "tag": "button",
+    "name": "Close Menu",
+    "path": "button#react-burger-cross-btn"
+   },
+   "reason": "element-not-in-any-snap"
+  },
+  {
+   "seq": 37,
+   "kind": "click",
+   "pageId": "pg-004",
+   "target": {
+    "tag": "form",
+    "name": "",
+    "path": "form < div.login-box < div#login_button_container.form_column"
+   },
+   "reason": "region-click-no-interactive-ancestor"
+  },
+  {
+   "seq": 39,
+   "kind": "click",
+   "pageId": "pg-004",
+   "target": {
+    "tag": "form",
+    "name": "",
+    "path": "form < div.login-box < div#login_button_container.form_column"
+   },
+   "reason": "region-click-no-interactive-ancestor"
+  },
+  {
+   "seq": 40,
+   "kind": "click",
+   "pageId": "pg-004",
+   "target": {
+    "tag": "h3",
+    "name": "",
+    "path": "h3 < div.error-message-container < form < div.login-box < div#login_button_container.form_column"
+   },
+   "reason": "region-click-no-interactive-ancestor"
+  },
+  {
+   "seq": 42,
+   "kind": "click",
+   "pageId": "pg-004",
+   "target": {
+    "tag": "h3",
+    "name": "",
+    "path": "h3 < div.error-message-container < form < div.login-box < div#login_button_container.form_column"
+   },
+   "reason": "region-click-no-interactive-ancestor"
+  },
+  {
+   "seq": 62,
+   "kind": "click",
+   "pageId": "pg-005",
+   "target": {
+    "tag": "button",
+    "name": "Open Menu",
+    "path": "button#react-burger-menu-btn"
+   },
+   "reason": "element-not-in-any-snap"
+  },
+  {
+   "seq": 63,
+   "kind": "click",
+   "pageId": "pg-005",
+   "target": {
+    "tag": "a",
+    "name": "All Items",
+    "path": "a#inventory_sidebar_link.bm-item"
+   },
+   "reason": "element-not-in-any-snap"
+  }
+ ],
+ "reportView": {
+  "menus": {
+   "visited": [],
+   "discoveredNotVisited": []
+  },
+  "buttons": {
+   "clicked": [
+    "Add to cart"
+   ],
+   "appearedNotClicked": [
+    "Add to cart",
+    "Add to cart",
+    "Add to cart",
+    "Add to cart",
+    "Add to cart",
+    "Remove",
+    "Remove",
+    "Continue Shopping",
+    "Checkout"
+   ]
+  },
+  "links": {
+   "visited": [
+    {
+     "zone": "content",
+     "name": "1"
+    }
+   ],
+   "discoveredNotVisited": [
+    {
+     "zone": "content",
+     "name": "a#item_4_img_link"
+    },
+    {
+     "zone": "content",
+     "name": "Sauce Labs Backpack"
+    },
+    {
+     "zone": "content",
+     "name": "a#item_0_img_link"
+    },
+    {
+     "zone": "content",
+     "name": "Sauce Labs Bike Light"
+    },
+    {
+     "zone": "content",
+     "name": "a#item_1_img_link"
+    },
+    {
+     "zone": "content",
+     "name": "Sauce Labs Bolt T-Shirt"
+    },
+    {
+     "zone": "content",
+     "name": "a#item_5_img_link"
+    },
+    {
+     "zone": "content",
+     "name": "Sauce Labs Fleece Jacket"
+    },
+    {
+     "zone": "content",
+     "name": "a#item_2_img_link"
+    },
+    {
+     "zone": "content",
+     "name": "Sauce Labs Onesie"
+    },
+    {
+     "zone": "content",
+     "name": "a#item_3_img_link"
+    },
+    {
+     "zone": "content",
+     "name": "Test.allTheThings() T-Shirt (Red)"
+    },
+    {
+     "zone": "footer",
+     "name": "Twitter"
+    },
+    {
+     "zone": "footer",
+     "name": "Facebook"
+    },
+    {
+     "zone": "footer",
+     "name": "LinkedIn"
+    },
+    {
+     "zone": "content",
+     "name": "1"
+    },
+    {
+     "zone": "content",
+     "name": "Sauce Labs Backpack"
+    },
+    {
+     "zone": "footer",
+     "name": "Twitter"
+    },
+    {
+     "zone": "footer",
+     "name": "Facebook"
+    },
+    {
+     "zone": "footer",
+     "name": "LinkedIn"
+    }
+   ]
+  },
+  "formControls": {
+   "used": [
+    "Username",
+    "Password",
+    "Login",
+    "Username",
+    "Password",
+    "Login"
+   ],
+   "appearedNotUsed": [
+    "Name (A to Z) Name (Z to A) Price (low to high) Price (high to low)"
+   ]
+  },
+  "pagesVisited": [
+   {
+    "id": "pg-001",
+    "path": "/",
+    "category": "unclassified"
+   },
+   {
+    "id": "pg-002",
+    "path": "/",
+    "category": "unclassified"
+   },
+   {
+    "id": "pg-003",
+    "path": "/inventory.html",
+    "category": "module"
+   },
+   {
+    "id": "pg-004",
+    "path": "/",
+    "category": "detail"
+   },
+   {
+    "id": "pg-005",
+    "path": "/cart.html",
+    "category": "detail"
+   }
+  ],
+  "dialogsOpened": "引用 09：dialogOpen 异态身份组（本样例 0）",
+  "unexploredEntries": [
+   {
+    "kind": "link",
+    "zone": "content",
+    "name": "(未命名 link)",
+    "path": "a#item_4_img_link",
+    "pageId": "pg-003"
+   },
+   {
+    "kind": "link",
+    "zone": "content",
+    "name": "Sauce Labs Backpack",
+    "path": "a#item_4_title_link",
+    "pageId": "pg-003"
+   },
+   {
+    "kind": "link",
+    "zone": "content",
+    "name": "(未命名 link)",
+    "path": "a#item_0_img_link",
+    "pageId": "pg-003"
+   },
+   {
+    "kind": "link",
+    "zone": "content",
+    "name": "Sauce Labs Bike Light",
+    "path": "a#item_0_title_link",
+    "pageId": "pg-003"
+   },
+   {
+    "kind": "button",
+    "zone": "content",
+    "name": "Add to cart",
+    "path": "button#add-to-cart-sauce-labs-bike-light",
+    "pageId": "pg-003"
+   },
+   {
+    "kind": "link",
+    "zone": "content",
+    "name": "(未命名 link)",
+    "path": "a#item_1_img_link",
+    "pageId": "pg-003"
+   },
+   {
+    "kind": "link",
+    "zone": "content",
+    "name": "Sauce Labs Bolt T-Shirt",
+    "path": "a#item_1_title_link",
+    "pageId": "pg-003"
+   },
+   {
+    "kind": "button",
+    "zone": "content",
+    "name": "Add to cart",
+    "path": "button#add-to-cart-sauce-labs-bolt-t-shirt",
+    "pageId": "pg-003"
+   },
+   {
+    "kind": "link",
+    "zone": "content",
+    "name": "(未命名 link)",
+    "path": "a#item_5_img_link",
+    "pageId": "pg-003"
+   },
+   {
+    "kind": "link",
+    "zone": "content",
+    "name": "Sauce Labs Fleece Jacket",
+    "path": "a#item_5_title_link",
+    "pageId": "pg-003"
+   },
+   {
+    "kind": "button",
+    "zone": "content",
+    "name": "Add to cart",
+    "path": "button#add-to-cart-sauce-labs-fleece-jacket",
+    "pageId": "pg-003"
+   },
+   {
+    "kind": "link",
+    "zone": "content",
+    "name": "(未命名 link)",
+    "path": "a#item_2_img_link",
+    "pageId": "pg-003"
+   },
+   {
+    "kind": "link",
+    "zone": "content",
+    "name": "Sauce Labs Onesie",
+    "path": "a#item_2_title_link",
+    "pageId": "pg-003"
+   },
+   {
+    "kind": "button",
+    "zone": "content",
+    "name": "Add to cart",
+    "path": "button#add-to-cart-sauce-labs-onesie",
+    "pageId": "pg-003"
+   },
+   {
+    "kind": "link",
+    "zone": "content",
+    "name": "(未命名 link)",
+    "path": "a#item_3_img_link",
+    "pageId": "pg-003"
+   },
+   {
+    "kind": "link",
+    "zone": "content",
+    "name": "Test.allTheThings() T-Shirt (Red)",
+    "path": "a#item_3_title_link",
+    "pageId": "pg-003"
+   },
+   {
+    "kind": "button",
+    "zone": "content",
+    "name": "Add to cart",
+    "path": "button#add-to-cart-test.allthethings()-t-shirt-(red)",
+    "pageId": "pg-003"
+   },
+   {
+    "kind": "link",
+    "zone": "footer",
+    "name": "Twitter",
+    "path": "div#page_wrapper>footer:nth-of-type(1)>ul:nth-of-type(1)>li:nth-of-type(1)>a:nth-of-type(1)",
+    "pageId": "pg-003"
+   },
+   {
+    "kind": "link",
+    "zone": "footer",
+    "name": "Facebook",
+    "path": "div#page_wrapper>footer:nth-of-type(1)>ul:nth-of-type(1)>li:nth-of-type(2)>a:nth-of-type(1)",
+    "pageId": "pg-003"
+   },
+   {
+    "kind": "link",
+    "zone": "footer",
+    "name": "LinkedIn",
+    "path": "div#page_wrapper>footer:nth-of-type(1)>ul:nth-of-type(1)>li:nth-of-type(3)>a:nth-of-type(1)",
+    "pageId": "pg-003"
+   },
+   {
+    "kind": "button",
+    "zone": "content",
+    "name": "Remove",
+    "path": "button#remove-sauce-labs-backpack",
+    "pageId": "pg-003"
+   },
+   {
+    "kind": "link",
+    "zone": "content",
+    "name": "Sauce Labs Backpack",
+    "path": "a#item_4_title_link",
+    "pageId": "pg-005"
+   },
+   {
+    "kind": "button",
+    "zone": "content",
+    "name": "Remove",
+    "path": "button#remove-sauce-labs-backpack",
+    "pageId": "pg-005"
+   },
+   {
+    "kind": "button",
+    "zone": "content",
+    "name": "Continue Shopping",
+    "path": "button#continue-shopping",
+    "pageId": "pg-005"
+   },
+   {
+    "kind": "button",
+    "zone": "content",
+    "name": "Checkout",
+    "path": "button#checkout",
+    "pageId": "pg-005"
+   },
+   {
+    "kind": "link",
+    "zone": "footer",
+    "name": "Twitter",
+    "path": "div#page_wrapper>footer:nth-of-type(1)>ul:nth-of-type(1)>li:nth-of-type(1)>a:nth-of-type(1)",
+    "pageId": "pg-005"
+   },
+   {
+    "kind": "link",
+    "zone": "footer",
+    "name": "Facebook",
+    "path": "div#page_wrapper>footer:nth-of-type(1)>ul:nth-of-type(1)>li:nth-of-type(2)>a:nth-of-type(1)",
+    "pageId": "pg-005"
+   },
+   {
+    "kind": "link",
+    "zone": "footer",
+    "name": "LinkedIn",
+    "path": "div#page_wrapper>footer:nth-of-type(1)>ul:nth-of-type(1)>li:nth-of-type(3)>a:nth-of-type(1)",
+    "pageId": "pg-005"
+   }
+  ]
+ }
+}

@@ -1,0 +1,208 @@
+{
+ "v": 1,
+ "kind": "e5-export-bundle",
+ "runId": "run-2026-09-08T11-52-44-acff",
+ "zipPath": "D:\\development\\网页采集\\out\\run-2026-09-08T11-52-44-acff\\bundle\\run-2026-09-08T11-52-44-acff-bundle.zip",
+ "budgetNote": "工单 18（体积预算）状态 open、数值未定案，故本报告只给实测数字，不做超预算判定。",
+ "entries": [
+  {
+   "name": "analysis\\correlation.json",
+   "len": 489,
+   "clen": 324
+  },
+  {
+   "name": "analysis\\coverage.json",
+   "len": 806,
+   "clen": 573
+  },
+  {
+   "name": "analysis\\endpoints.json",
+   "len": 114,
+   "clen": 89
+  },
+  {
+   "name": "analysis\\evidence\\actions.ndjson",
+   "len": 1916,
+   "clen": 490
+  },
+  {
+   "name": "analysis\\evidence\\body-digests.ndjson",
+   "len": 0,
+   "clen": 0
+  },
+  {
+   "name": "analysis\\evidence\\index.json",
+   "len": 3369,
+   "clen": 1737
+  },
+  {
+   "name": "analysis\\evidence\\net-ws.ndjson",
+   "len": 0,
+   "clen": 0
+  },
+  {
+   "name": "analysis\\evidence\\network.ndjson",
+   "len": 0,
+   "clen": 0
+  },
+  {
+   "name": "analysis\\evidence\\page-states.ndjson",
+   "len": 374,
+   "clen": 181
+  },
+  {
+   "name": "analysis\\evidence\\screenshots\\undefined.png",
+   "len": 66933,
+   "clen": 42747
+  },
+  {
+   "name": "analysis\\evidence\\structs\\",
+   "len": 0,
+   "clen": 0
+  },
+  {
+   "name": "analysis\\flows.json",
+   "len": 1148,
+   "clen": 371
+  },
+  {
+   "name": "analysis\\index.json",
+   "len": 3381,
+   "clen": 1837
+  },
+  {
+   "name": "analysis\\pages.json",
+   "len": 1335,
+   "clen": 453
+  },
+  {
+   "name": "analysis\\redaction\\log.json",
+   "len": 428,
+   "clen": 357
+  },
+  {
+   "name": "analysis\\redaction\\review-checklist.md",
+   "len": 770,
+   "clen": 590
+  },
+  {
+   "name": "analysis\\redaction\\rules.json",
+   "len": 8794,
+   "clen": 3103
+  },
+  {
+   "name": "analysis\\snapshots.json",
+   "len": 1005,
+   "clen": 440
+  },
+  {
+   "name": "analysis\\verify-report.json",
+   "len": 1997,
+   "clen": 1003
+  },
+  {
+   "name": "manifest.json",
+   "len": 2030,
+   "clen": 1132
+  }
+ ],
+ "totals": {
+  "entryCount": 20,
+  "uncompressedBytes": 94889,
+  "zipBytes": 58067,
+  "rawBytes": 138643,
+  "analysisBytes": 6201
+ },
+ "contains": {
+  "manifestJson": true,
+  "analysisIndex": true,
+  "evidenceIndex": true,
+  "verifyReport": true,
+  "screenshots": 1,
+  "structs": 0,
+  "ndjsonFiles": [
+   "analysis\\evidence\\actions.ndjson",
+   "analysis\\evidence\\body-digests.ndjson",
+   "analysis\\evidence\\net-ws.ndjson",
+   "analysis\\evidence\\network.ndjson",
+   "analysis\\evidence\\page-states.ndjson"
+  ]
+ },
+ "verifyReport": {
+  "v": 1,
+  "kind": "bundle-verify-lite",
+  "runId": "run-2026-09-08T11-52-44-acff",
+  "generatedAt": 1788868369902,
+  "generatedAtBasis": "deterministic-from-raw：本字段取 raw/timeline.ndjson 中的最大时间戳（本次采集原始记录的截止时刻），不是「整理程序运行的时刻」。这样做是为了让同一份原始记录整理两次得到字节完全一致的产物，从而可以直接用哈希核验「结论没变」。整理程序的真实运行时刻记录在 run 根目录 manifest.json 的 organize 段。",
+  "tool": "14 assertEvidenceReachable（verify-lite，非 12 verify:v1 全套）",
+  "result": {
+   "available": true,
+   "pass": false,
+   "note": "verify-lite = 14 自包含断言，非 12 verify:v1 全套",
+   "danglingRefs": 0,
+   "rawPointerHits": 2,
+   "checks": [
+    {
+     "name": "A.selfContained-true",
+     "pass": true,
+     "detail": "selfContained=true"
+    },
+    {
+     "name": "A.entries-evidence",
+     "pass": true,
+     "detail": "entries.evidence=\"evidence/index.json\""
+    },
+    {
+     "name": "A.evidence-decl",
+     "pass": true,
+     "detail": "evidence.index=\"evidence/index.json\""
+    },
+    {
+     "name": "A.evidence-index-exists",
+     "pass": true,
+     "detail": "D:\\development\\网页采集\\out\\run-2026-09-08T11-52-44-acff\\bundle\\analysis\\evidence\\index.json"
+    },
+    {
+     "name": "B.double-write-reachable",
+     "pass": true,
+     "detail": "引用总数=6，悬空=0"
+    },
+    {
+     "name": "C.page-state-anchors",
+     "pass": true,
+     "detail": "锚点缺失=0"
+    },
+    {
+     "name": "D.review-checklist-covers",
+     "pass": true,
+     "detail": "screenshots/ 共 1 个，清单未覆盖=0"
+    },
+    {
+     "name": "E.no-raw-pointers",
+     "pass": false,
+     "detail": "实指 raw 路径命中=2"
+    },
+    {
+     "name": "G.redaction-completeness",
+     "pass": true,
+     "detail": "JWT/Bearer/sugsid 原值形态命中=0"
+    },
+    {
+     "name": "F.seq-index-consistent",
+     "pass": true,
+     "detail": "不一致=0"
+    }
+   ]
+  }
+ },
+ "verifyLitePass": false,
+ "rerun": {
+  "exit": 1,
+  "entryCount": 20,
+  "zipBytes": 58067,
+  "nestedZip": false,
+  "note": "第二次出包（同会话内累计删除计数越过 WorkBuddy 沙箱 safe-delete bulk 护栏阈值 50 → 该次 zip 删除被 broker fail-closed 拒绝，exit=1）；但 bundle/analysis 已在第一次出包生成且完整，且 .zip 未被套娃（nestedZip:false、zip 字节与第一次一致）。单独重新执行 export-bundle 可成功重建（实测 57.4 KB）。此护栏为环境机制（AppData/.../vendor/shim/safe-delete-bulk-guard.cjs），非 21 接线缺陷，V1 需在出包编排显式处理重建或约定单次会话出包次数。"
+ },
+ "pass": true,
+ "verifyLiteNote": "内置 verify-lite 使用 14 assertEvidenceReachable（A–G 自包含断言，非 12 verify:v1 全套）。当前 FAIL，唯一不通过项 E.no-raw-pointers：09 的 analysis/index.json 与 14 的 evidence/index.json 均引用 raw/timeline.ndjson（09 要求溯源指针、14 要求自包含，二者设计张力），属跨工单冲突，21 侧不修改冻结的 09/14 故无解；该失败结论已如实写入包内 verify-report.json。"
+}

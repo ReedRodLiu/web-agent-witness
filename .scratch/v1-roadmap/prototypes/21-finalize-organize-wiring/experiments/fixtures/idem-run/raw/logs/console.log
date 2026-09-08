@@ -1,0 +1,25 @@
+==============================================================
+工单21 接线原型 · 采集子进程（复用 05 收尾 + 01/05 注入）
+  runId     : run-2026-09-06T19-32-20-4814
+  timeline  : D:\development\网页采集\out\run-2026-09-06T19-32-20-4814\raw\timeline.ndjson
+  stopMode  : float + demo-actions
+==============================================================
+[ok] 两段注入已就绪（01 捕获 + 05 悬浮控件）
+[ok] meta.session 已写，runId=run-2026-09-06T19-32-20-4814
+[ok] 采集就绪（manifest.capture.ready=true）
+  #   4 focus   输入查询条件 @ http://127.0.0.1:13594/list
+  #   5 input   输入查询条件 @ http://127.0.0.1:13594/list
+  #   6 click   查询 @ http://127.0.0.1:13594/list
+[driver] ensurePanelOpen: open=false
+  #   7 click   采集控件 @ http://127.0.0.1:13594/list
+  #   8 click   手动保存（快照） @ http://127.0.0.1:13594/list
+  #   9 snap.mark (手动保存) shot=snap-00009.png
+  #  10 click   手动保存（快照） @ http://127.0.0.1:13594/list
+  #  11 snap.mark (手动保存) shot=snap-00011.png
+[driver] ensurePanelOpen: open=true
+  #  12 click   结束采集 @ http://127.0.0.1:13594/list
+  #  13 meta.stop (悬浮按钮结束)
+
+[finalize] 触发原因=float-stop，正在收尾……
+共捕获 14 条事件 → D:\development\网页采集\out\run-2026-09-06T19-32-20-4814\raw\timeline.ndjson
+[driver] 已点击悬浮「结束采集」

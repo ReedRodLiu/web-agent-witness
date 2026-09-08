@@ -1,0 +1,985 @@
+{
+ "v": 1,
+ "kind": "coverage-draft",
+ "generator": "prototypes/11-coverage-model/src/extract-coverage.js (throwaway, 工单 11 演示)",
+ "runId": "delta-run",
+ "stats": {
+  "discovered": 28,
+  "interactedElements": 5,
+  "discoveredOnly": 23,
+  "interactionRows": 5,
+  "pageLevelSubmits": 0,
+  "matchedInteractions": 5,
+  "unmatchedInteractions": 0,
+  "collectorUiExcluded": 0,
+  "byKindDiscovered": {
+   "button": 7,
+   "link": 16,
+   "select": 1,
+   "menuitem": 4
+  },
+  "byKindDiscoveredOnly": {
+   "link": 15,
+   "button": 5,
+   "menuitem": 3
+  },
+  "byPage": {
+   "dg-001": 28
+  }
+ },
+ "discovery": [
+  {
+   "key": "dg-001|button#react-burger-menu-btn",
+   "pageId": "dg-001",
+   "pagePath": "/inventory.html",
+   "dialogOpen": false,
+   "kind": "button",
+   "zone": "content",
+   "name": "Open Menu",
+   "path": "button#react-burger-menu-btn",
+   "normPath": "button#react-burger-menu-btn",
+   "href": null,
+   "ref": "e90",
+   "firstSeenSnap": 103,
+   "seenInSnaps": [
+    103,
+    105,
+    110
+   ],
+   "status": "interacted",
+   "interactions": [
+    {
+     "seq": 104,
+     "kind": "click",
+     "how": "exact-path"
+    }
+   ]
+  },
+  {
+   "key": "dg-001|div#shopping_cart_container>a:nth(1)",
+   "pageId": "dg-001",
+   "pagePath": "/inventory.html",
+   "dialogOpen": false,
+   "kind": "link",
+   "zone": "content",
+   "name": "",
+   "path": "div#shopping_cart_container>a:nth-of-type(1)",
+   "normPath": "div#shopping_cart_container>a:nth(1)",
+   "href": null,
+   "ref": "e1",
+   "firstSeenSnap": 103,
+   "seenInSnaps": [
+    103,
+    105,
+    110
+   ],
+   "status": "discovered-only",
+   "interactions": []
+  },
+  {
+   "key": "dg-001|div#header_container>div:nth(2)>div:nth(1)>span:nth(1)>select:nth(1)",
+   "pageId": "dg-001",
+   "pagePath": "/inventory.html",
+   "dialogOpen": false,
+   "kind": "select",
+   "zone": "content",
+   "name": "Name (A to Z) Name (Z to A) Price (low to high) Price (high to low)",
+   "path": "div#header_container>div:nth-of-type(2)>div:nth-of-type(1)>span:nth-of-type(1)>select:nth-of-type(1)",
+   "normPath": "div#header_container>div:nth(2)>div:nth(1)>span:nth(1)>select:nth(1)",
+   "href": null,
+   "ref": "e2",
+   "firstSeenSnap": 103,
+   "seenInSnaps": [
+    103,
+    105,
+    110
+   ],
+   "status": "interacted",
+   "interactions": [
+    {
+     "seq": 108,
+     "kind": "change",
+     "how": "exact-path"
+    }
+   ]
+  },
+  {
+   "key": "dg-001|a#item_4_img_link",
+   "pageId": "dg-001",
+   "pagePath": "/inventory.html",
+   "dialogOpen": false,
+   "kind": "link",
+   "zone": "content",
+   "name": "",
+   "path": "a#item_4_img_link",
+   "normPath": "a#item_4_img_link",
+   "href": "https://www.saucedemo.com/inventory.html#",
+   "ref": "e3",
+   "firstSeenSnap": 103,
+   "seenInSnaps": [
+    103,
+    105,
+    110
+   ],
+   "status": "discovered-only",
+   "interactions": []
+  },
+  {
+   "key": "dg-001|a#item_4_title_link",
+   "pageId": "dg-001",
+   "pagePath": "/inventory.html",
+   "dialogOpen": false,
+   "kind": "link",
+   "zone": "content",
+   "name": "Sauce Labs Backpack",
+   "path": "a#item_4_title_link",
+   "normPath": "a#item_4_title_link",
+   "href": "https://www.saucedemo.com/inventory.html#",
+   "ref": "e4",
+   "firstSeenSnap": 103,
+   "seenInSnaps": [
+    103,
+    105,
+    110
+   ],
+   "status": "discovered-only",
+   "interactions": []
+  },
+  {
+   "key": "dg-001|button#add-to-cart-sauce-labs-backpack",
+   "pageId": "dg-001",
+   "pagePath": "/inventory.html",
+   "dialogOpen": false,
+   "kind": "button",
+   "zone": "content",
+   "name": "Add to cart",
+   "path": "button#add-to-cart-sauce-labs-backpack",
+   "normPath": "button#add-to-cart-sauce-labs-backpack",
+   "href": null,
+   "ref": "e5",
+   "firstSeenSnap": 103,
+   "seenInSnaps": [
+    103,
+    105,
+    110
+   ],
+   "status": "discovered-only",
+   "interactions": []
+  },
+  {
+   "key": "dg-001|a#item_0_img_link",
+   "pageId": "dg-001",
+   "pagePath": "/inventory.html",
+   "dialogOpen": false,
+   "kind": "link",
+   "zone": "content",
+   "name": "",
+   "path": "a#item_0_img_link",
+   "normPath": "a#item_0_img_link",
+   "href": "https://www.saucedemo.com/inventory.html#",
+   "ref": "e6",
+   "firstSeenSnap": 103,
+   "seenInSnaps": [
+    103,
+    105,
+    110
+   ],
+   "status": "discovered-only",
+   "interactions": []
+  },
+  {
+   "key": "dg-001|a#item_0_title_link",
+   "pageId": "dg-001",
+   "pagePath": "/inventory.html",
+   "dialogOpen": false,
+   "kind": "link",
+   "zone": "content",
+   "name": "Sauce Labs Bike Light",
+   "path": "a#item_0_title_link",
+   "normPath": "a#item_0_title_link",
+   "href": "https://www.saucedemo.com/inventory.html#",
+   "ref": "e7",
+   "firstSeenSnap": 103,
+   "seenInSnaps": [
+    103,
+    105,
+    110
+   ],
+   "status": "discovered-only",
+   "interactions": []
+  },
+  {
+   "key": "dg-001|button#add-to-cart-sauce-labs-bike-light",
+   "pageId": "dg-001",
+   "pagePath": "/inventory.html",
+   "dialogOpen": false,
+   "kind": "button",
+   "zone": "content",
+   "name": "Add to cart",
+   "path": "button#add-to-cart-sauce-labs-bike-light",
+   "normPath": "button#add-to-cart-sauce-labs-bike-light",
+   "href": null,
+   "ref": "e8",
+   "firstSeenSnap": 103,
+   "seenInSnaps": [
+    103,
+    105,
+    110
+   ],
+   "status": "interacted",
+   "interactions": [
+    {
+     "seq": 107,
+     "kind": "click",
+     "how": "exact-path"
+    }
+   ]
+  },
+  {
+   "key": "dg-001|a#item_1_img_link",
+   "pageId": "dg-001",
+   "pagePath": "/inventory.html",
+   "dialogOpen": false,
+   "kind": "link",
+   "zone": "content",
+   "name": "",
+   "path": "a#item_1_img_link",
+   "normPath": "a#item_1_img_link",
+   "href": "https://www.saucedemo.com/inventory.html#",
+   "ref": "e9",
+   "firstSeenSnap": 103,
+   "seenInSnaps": [
+    103,
+    105,
+    110
+   ],
+   "status": "discovered-only",
+   "interactions": []
+  },
+  {
+   "key": "dg-001|a#item_1_title_link",
+   "pageId": "dg-001",
+   "pagePath": "/inventory.html",
+   "dialogOpen": false,
+   "kind": "link",
+   "zone": "content",
+   "name": "Sauce Labs Bolt T-Shirt",
+   "path": "a#item_1_title_link",
+   "normPath": "a#item_1_title_link",
+   "href": "https://www.saucedemo.com/inventory.html#",
+   "ref": "e10",
+   "firstSeenSnap": 103,
+   "seenInSnaps": [
+    103,
+    105,
+    110
+   ],
+   "status": "discovered-only",
+   "interactions": []
+  },
+  {
+   "key": "dg-001|button#add-to-cart-sauce-labs-bolt-t-shirt",
+   "pageId": "dg-001",
+   "pagePath": "/inventory.html",
+   "dialogOpen": false,
+   "kind": "button",
+   "zone": "content",
+   "name": "Add to cart",
+   "path": "button#add-to-cart-sauce-labs-bolt-t-shirt",
+   "normPath": "button#add-to-cart-sauce-labs-bolt-t-shirt",
+   "href": null,
+   "ref": "e11",
+   "firstSeenSnap": 103,
+   "seenInSnaps": [
+    103,
+    105,
+    110
+   ],
+   "status": "discovered-only",
+   "interactions": []
+  },
+  {
+   "key": "dg-001|a#item_5_img_link",
+   "pageId": "dg-001",
+   "pagePath": "/inventory.html",
+   "dialogOpen": false,
+   "kind": "link",
+   "zone": "content",
+   "name": "",
+   "path": "a#item_5_img_link",
+   "normPath": "a#item_5_img_link",
+   "href": "https://www.saucedemo.com/inventory.html#",
+   "ref": "e12",
+   "firstSeenSnap": 103,
+   "seenInSnaps": [
+    103,
+    105,
+    110
+   ],
+   "status": "discovered-only",
+   "interactions": []
+  },
+  {
+   "key": "dg-001|a#item_5_title_link",
+   "pageId": "dg-001",
+   "pagePath": "/inventory.html",
+   "dialogOpen": false,
+   "kind": "link",
+   "zone": "content",
+   "name": "Sauce Labs Fleece Jacket",
+   "path": "a#item_5_title_link",
+   "normPath": "a#item_5_title_link",
+   "href": "https://www.saucedemo.com/inventory.html#",
+   "ref": "e13",
+   "firstSeenSnap": 103,
+   "seenInSnaps": [
+    103,
+    105,
+    110
+   ],
+   "status": "discovered-only",
+   "interactions": []
+  },
+  {
+   "key": "dg-001|button#add-to-cart-sauce-labs-fleece-jacket",
+   "pageId": "dg-001",
+   "pagePath": "/inventory.html",
+   "dialogOpen": false,
+   "kind": "button",
+   "zone": "content",
+   "name": "Add to cart",
+   "path": "button#add-to-cart-sauce-labs-fleece-jacket",
+   "normPath": "button#add-to-cart-sauce-labs-fleece-jacket",
+   "href": null,
+   "ref": "e14",
+   "firstSeenSnap": 103,
+   "seenInSnaps": [
+    103,
+    105,
+    110
+   ],
+   "status": "discovered-only",
+   "interactions": []
+  },
+  {
+   "key": "dg-001|a#item_2_img_link",
+   "pageId": "dg-001",
+   "pagePath": "/inventory.html",
+   "dialogOpen": false,
+   "kind": "link",
+   "zone": "content",
+   "name": "",
+   "path": "a#item_2_img_link",
+   "normPath": "a#item_2_img_link",
+   "href": "https://www.saucedemo.com/inventory.html#",
+   "ref": "e15",
+   "firstSeenSnap": 103,
+   "seenInSnaps": [
+    103,
+    105,
+    110
+   ],
+   "status": "discovered-only",
+   "interactions": []
+  },
+  {
+   "key": "dg-001|a#item_2_title_link",
+   "pageId": "dg-001",
+   "pagePath": "/inventory.html",
+   "dialogOpen": false,
+   "kind": "link",
+   "zone": "content",
+   "name": "Sauce Labs Onesie",
+   "path": "a#item_2_title_link",
+   "normPath": "a#item_2_title_link",
+   "href": "https://www.saucedemo.com/inventory.html#",
+   "ref": "e16",
+   "firstSeenSnap": 103,
+   "seenInSnaps": [
+    103,
+    105,
+    110
+   ],
+   "status": "discovered-only",
+   "interactions": []
+  },
+  {
+   "key": "dg-001|button#add-to-cart-sauce-labs-onesie",
+   "pageId": "dg-001",
+   "pagePath": "/inventory.html",
+   "dialogOpen": false,
+   "kind": "button",
+   "zone": "content",
+   "name": "Add to cart",
+   "path": "button#add-to-cart-sauce-labs-onesie",
+   "normPath": "button#add-to-cart-sauce-labs-onesie",
+   "href": null,
+   "ref": "e17",
+   "firstSeenSnap": 103,
+   "seenInSnaps": [
+    103,
+    105,
+    110
+   ],
+   "status": "discovered-only",
+   "interactions": []
+  },
+  {
+   "key": "dg-001|a#item_3_img_link",
+   "pageId": "dg-001",
+   "pagePath": "/inventory.html",
+   "dialogOpen": false,
+   "kind": "link",
+   "zone": "content",
+   "name": "",
+   "path": "a#item_3_img_link",
+   "normPath": "a#item_3_img_link",
+   "href": "https://www.saucedemo.com/inventory.html#",
+   "ref": "e18",
+   "firstSeenSnap": 103,
+   "seenInSnaps": [
+    103,
+    105,
+    110
+   ],
+   "status": "discovered-only",
+   "interactions": []
+  },
+  {
+   "key": "dg-001|a#item_3_title_link",
+   "pageId": "dg-001",
+   "pagePath": "/inventory.html",
+   "dialogOpen": false,
+   "kind": "link",
+   "zone": "content",
+   "name": "Test.allTheThings() T-Shirt (Red)",
+   "path": "a#item_3_title_link",
+   "normPath": "a#item_3_title_link",
+   "href": "https://www.saucedemo.com/inventory.html#",
+   "ref": "e19",
+   "firstSeenSnap": 103,
+   "seenInSnaps": [
+    103,
+    105,
+    110
+   ],
+   "status": "discovered-only",
+   "interactions": []
+  },
+  {
+   "key": "dg-001|button#add-to-cart-test",
+   "pageId": "dg-001",
+   "pagePath": "/inventory.html",
+   "dialogOpen": false,
+   "kind": "button",
+   "zone": "content",
+   "name": "Add to cart",
+   "path": "button#add-to-cart-test.allthethings()-t-shirt-(red)",
+   "normPath": "button#add-to-cart-test",
+   "href": null,
+   "ref": "e20",
+   "firstSeenSnap": 103,
+   "seenInSnaps": [
+    103,
+    105,
+    110
+   ],
+   "status": "discovered-only",
+   "interactions": []
+  },
+  {
+   "key": "dg-001|div#page_wrapper>footer:nth(1)>ul:nth(1)>li:nth(1)>a:nth(1)",
+   "pageId": "dg-001",
+   "pagePath": "/inventory.html",
+   "dialogOpen": false,
+   "kind": "link",
+   "zone": "footer",
+   "name": "Twitter",
+   "path": "div#page_wrapper>footer:nth-of-type(1)>ul:nth-of-type(1)>li:nth-of-type(1)>a:nth-of-type(1)",
+   "normPath": "div#page_wrapper>footer:nth(1)>ul:nth(1)>li:nth(1)>a:nth(1)",
+   "href": "https://twitter.com/saucelabs",
+   "ref": "e24",
+   "firstSeenSnap": 103,
+   "seenInSnaps": [
+    103,
+    105,
+    110
+   ],
+   "status": "interacted",
+   "interactions": [
+    {
+     "seq": 109,
+     "kind": "click",
+     "how": "exact-path"
+    }
+   ]
+  },
+  {
+   "key": "dg-001|div#page_wrapper>footer:nth(1)>ul:nth(1)>li:nth(2)>a:nth(1)",
+   "pageId": "dg-001",
+   "pagePath": "/inventory.html",
+   "dialogOpen": false,
+   "kind": "link",
+   "zone": "footer",
+   "name": "Facebook",
+   "path": "div#page_wrapper>footer:nth-of-type(1)>ul:nth-of-type(1)>li:nth-of-type(2)>a:nth-of-type(1)",
+   "normPath": "div#page_wrapper>footer:nth(1)>ul:nth(1)>li:nth(2)>a:nth(1)",
+   "href": "https://www.facebook.com/saucelabs",
+   "ref": "e26",
+   "firstSeenSnap": 103,
+   "seenInSnaps": [
+    103,
+    105,
+    110
+   ],
+   "status": "discovered-only",
+   "interactions": []
+  },
+  {
+   "key": "dg-001|div#page_wrapper>footer:nth(1)>ul:nth(1)>li:nth(3)>a:nth(1)",
+   "pageId": "dg-001",
+   "pagePath": "/inventory.html",
+   "dialogOpen": false,
+   "kind": "link",
+   "zone": "footer",
+   "name": "LinkedIn",
+   "path": "div#page_wrapper>footer:nth-of-type(1)>ul:nth-of-type(1)>li:nth-of-type(3)>a:nth-of-type(1)",
+   "normPath": "div#page_wrapper>footer:nth(1)>ul:nth(1)>li:nth(3)>a:nth(1)",
+   "href": "https://www.linkedin.com/company/sauce-labs/",
+   "ref": "e28",
+   "firstSeenSnap": 103,
+   "seenInSnaps": [
+    103,
+    105,
+    110
+   ],
+   "status": "discovered-only",
+   "interactions": []
+  },
+  {
+   "key": "dg-001|nav:nth(1)>a#inventory_sidebar_link",
+   "pageId": "dg-001",
+   "pagePath": "/inventory.html",
+   "dialogOpen": false,
+   "kind": "menuitem",
+   "zone": "nav",
+   "name": "All Items",
+   "path": "nav:nth-of-type(1)>a#inventory_sidebar_link",
+   "normPath": "nav:nth(1)>a#inventory_sidebar_link",
+   "href": null,
+   "ref": "e92",
+   "firstSeenSnap": 105,
+   "seenInSnaps": [
+    105
+   ],
+   "status": "discovered-only",
+   "interactions": []
+  },
+  {
+   "key": "dg-001|nav:nth(1)>a#about_sidebar_link",
+   "pageId": "dg-001",
+   "pagePath": "/inventory.html",
+   "dialogOpen": false,
+   "kind": "menuitem",
+   "zone": "nav",
+   "name": "About",
+   "path": "nav:nth-of-type(1)>a#about_sidebar_link",
+   "normPath": "nav:nth(1)>a#about_sidebar_link",
+   "href": null,
+   "ref": "e93",
+   "firstSeenSnap": 105,
+   "seenInSnaps": [
+    105
+   ],
+   "status": "discovered-only",
+   "interactions": []
+  },
+  {
+   "key": "dg-001|nav:nth(1)>a#logout_sidebar_link",
+   "pageId": "dg-001",
+   "pagePath": "/inventory.html",
+   "dialogOpen": false,
+   "kind": "menuitem",
+   "zone": "nav",
+   "name": "Logout",
+   "path": "nav:nth-of-type(1)>a#logout_sidebar_link",
+   "normPath": "nav:nth(1)>a#logout_sidebar_link",
+   "href": null,
+   "ref": "e94",
+   "firstSeenSnap": 105,
+   "seenInSnaps": [
+    105
+   ],
+   "status": "discovered-only",
+   "interactions": []
+  },
+  {
+   "key": "dg-001|nav:nth(1)>a#reset_sidebar_link",
+   "pageId": "dg-001",
+   "pagePath": "/inventory.html",
+   "dialogOpen": false,
+   "kind": "menuitem",
+   "zone": "nav",
+   "name": "Reset App State",
+   "path": "nav:nth-of-type(1)>a#reset_sidebar_link",
+   "normPath": "nav:nth(1)>a#reset_sidebar_link",
+   "href": null,
+   "ref": "e95",
+   "firstSeenSnap": 105,
+   "seenInSnaps": [
+    105
+   ],
+   "status": "interacted",
+   "interactions": [
+    {
+     "seq": 106,
+     "kind": "click",
+     "how": "name"
+    }
+   ]
+  }
+ ],
+ "interactions": [
+  {
+   "seq": 104,
+   "kind": "click",
+   "pageId": "dg-001",
+   "target": {
+    "tag": "button",
+    "name": "Open Menu",
+    "path": "button#react-burger-menu-btn"
+   },
+   "matched": {
+    "key": "dg-001|button#react-burger-menu-btn",
+    "how": "exact-path"
+   },
+   "excluded": null
+  },
+  {
+   "seq": 106,
+   "kind": "click",
+   "pageId": "dg-001",
+   "target": {
+    "tag": "a",
+    "name": "Reset App State",
+    "path": "a#reset_sidebar_link < nav.bm_item_list"
+   },
+   "matched": {
+    "key": "dg-001|nav:nth(1)>a#reset_sidebar_link",
+    "how": "name"
+   },
+   "excluded": null
+  },
+  {
+   "seq": 107,
+   "kind": "click",
+   "pageId": "dg-001",
+   "target": {
+    "tag": "button",
+    "name": "Add to cart",
+    "path": "button#add-to-cart-sauce-labs-bike-light"
+   },
+   "matched": {
+    "key": "dg-001|button#add-to-cart-sauce-labs-bike-light",
+    "how": "exact-path"
+   },
+   "excluded": null
+  },
+  {
+   "seq": 108,
+   "kind": "change",
+   "pageId": "dg-001",
+   "target": {
+    "tag": "select",
+    "name": "Name (A to Z) Name (Z to A) Price (low to high) Price (high to low)",
+    "path": "select:nth-of-type(1) < span:nth-of-type(1) < div:nth-of-type(1) < div:nth-of-type(2) < div#header_container"
+   },
+   "matched": {
+    "key": "dg-001|div#header_container>div:nth(2)>div:nth(1)>span:nth(1)>select:nth(1)",
+    "how": "exact-path"
+   },
+   "excluded": null
+  },
+  {
+   "seq": 109,
+   "kind": "click",
+   "pageId": "dg-001",
+   "target": {
+    "tag": "a",
+    "name": "Twitter",
+    "path": "a:nth-of-type(1) < li:nth-of-type(1) < ul:nth-of-type(1) < footer:nth-of-type(1) < div#page_wrapper"
+   },
+   "matched": {
+    "key": "dg-001|div#page_wrapper>footer:nth(1)>ul:nth(1)>li:nth(1)>a:nth(1)",
+    "how": "exact-path"
+   },
+   "excluded": null
+  }
+ ],
+ "unmatched": [],
+ "reportView": {
+  "menus": {
+   "visited": [
+    "Reset App State"
+   ],
+   "discoveredNotVisited": [
+    "All Items",
+    "About",
+    "Logout"
+   ]
+  },
+  "buttons": {
+   "clicked": [
+    "Open Menu",
+    "Add to cart"
+   ],
+   "appearedNotClicked": [
+    "Add to cart",
+    "Add to cart",
+    "Add to cart",
+    "Add to cart",
+    "Add to cart"
+   ]
+  },
+  "links": {
+   "visited": [
+    {
+     "zone": "footer",
+     "name": "Twitter"
+    }
+   ],
+   "discoveredNotVisited": [
+    {
+     "zone": "content",
+     "name": "div#shopping_cart_container>a:nth-of-type(1)"
+    },
+    {
+     "zone": "content",
+     "name": "a#item_4_img_link"
+    },
+    {
+     "zone": "content",
+     "name": "Sauce Labs Backpack"
+    },
+    {
+     "zone": "content",
+     "name": "a#item_0_img_link"
+    },
+    {
+     "zone": "content",
+     "name": "Sauce Labs Bike Light"
+    },
+    {
+     "zone": "content",
+     "name": "a#item_1_img_link"
+    },
+    {
+     "zone": "content",
+     "name": "Sauce Labs Bolt T-Shirt"
+    },
+    {
+     "zone": "content",
+     "name": "a#item_5_img_link"
+    },
+    {
+     "zone": "content",
+     "name": "Sauce Labs Fleece Jacket"
+    },
+    {
+     "zone": "content",
+     "name": "a#item_2_img_link"
+    },
+    {
+     "zone": "content",
+     "name": "Sauce Labs Onesie"
+    },
+    {
+     "zone": "content",
+     "name": "a#item_3_img_link"
+    },
+    {
+     "zone": "content",
+     "name": "Test.allTheThings() T-Shirt (Red)"
+    },
+    {
+     "zone": "footer",
+     "name": "Facebook"
+    },
+    {
+     "zone": "footer",
+     "name": "LinkedIn"
+    }
+   ]
+  },
+  "formControls": {
+   "used": [
+    "Name (A to Z) Name (Z to A) Price (low to high) Price (high to low)"
+   ],
+   "appearedNotUsed": []
+  },
+  "pagesVisited": [
+   {
+    "id": "dg-001",
+    "path": "/inventory.html",
+    "category": "module"
+   }
+  ],
+  "dialogsOpened": "引用 09：dialogOpen 异态身份组（本样例 0）",
+  "unexploredEntries": [
+   {
+    "kind": "link",
+    "zone": "content",
+    "name": "(未命名 link)",
+    "path": "a#item_4_img_link",
+    "pageId": "dg-001"
+   },
+   {
+    "kind": "link",
+    "zone": "content",
+    "name": "Sauce Labs Backpack",
+    "path": "a#item_4_title_link",
+    "pageId": "dg-001"
+   },
+   {
+    "kind": "button",
+    "zone": "content",
+    "name": "Add to cart",
+    "path": "button#add-to-cart-sauce-labs-backpack",
+    "pageId": "dg-001"
+   },
+   {
+    "kind": "link",
+    "zone": "content",
+    "name": "(未命名 link)",
+    "path": "a#item_0_img_link",
+    "pageId": "dg-001"
+   },
+   {
+    "kind": "link",
+    "zone": "content",
+    "name": "Sauce Labs Bike Light",
+    "path": "a#item_0_title_link",
+    "pageId": "dg-001"
+   },
+   {
+    "kind": "link",
+    "zone": "content",
+    "name": "(未命名 link)",
+    "path": "a#item_1_img_link",
+    "pageId": "dg-001"
+   },
+   {
+    "kind": "link",
+    "zone": "content",
+    "name": "Sauce Labs Bolt T-Shirt",
+    "path": "a#item_1_title_link",
+    "pageId": "dg-001"
+   },
+   {
+    "kind": "button",
+    "zone": "content",
+    "name": "Add to cart",
+    "path": "button#add-to-cart-sauce-labs-bolt-t-shirt",
+    "pageId": "dg-001"
+   },
+   {
+    "kind": "link",
+    "zone": "content",
+    "name": "(未命名 link)",
+    "path": "a#item_5_img_link",
+    "pageId": "dg-001"
+   },
+   {
+    "kind": "link",
+    "zone": "content",
+    "name": "Sauce Labs Fleece Jacket",
+    "path": "a#item_5_title_link",
+    "pageId": "dg-001"
+   },
+   {
+    "kind": "button",
+    "zone": "content",
+    "name": "Add to cart",
+    "path": "button#add-to-cart-sauce-labs-fleece-jacket",
+    "pageId": "dg-001"
+   },
+   {
+    "kind": "link",
+    "zone": "content",
+    "name": "(未命名 link)",
+    "path": "a#item_2_img_link",
+    "pageId": "dg-001"
+   },
+   {
+    "kind": "link",
+    "zone": "content",
+    "name": "Sauce Labs Onesie",
+    "path": "a#item_2_title_link",
+    "pageId": "dg-001"
+   },
+   {
+    "kind": "button",
+    "zone": "content",
+    "name": "Add to cart",
+    "path": "button#add-to-cart-sauce-labs-onesie",
+    "pageId": "dg-001"
+   },
+   {
+    "kind": "link",
+    "zone": "content",
+    "name": "(未命名 link)",
+    "path": "a#item_3_img_link",
+    "pageId": "dg-001"
+   },
+   {
+    "kind": "link",
+    "zone": "content",
+    "name": "Test.allTheThings() T-Shirt (Red)",
+    "path": "a#item_3_title_link",
+    "pageId": "dg-001"
+   },
+   {
+    "kind": "button",
+    "zone": "content",
+    "name": "Add to cart",
+    "path": "button#add-to-cart-test.allthethings()-t-shirt-(red)",
+    "pageId": "dg-001"
+   },
+   {
+    "kind": "link",
+    "zone": "footer",
+    "name": "Facebook",
+    "path": "div#page_wrapper>footer:nth-of-type(1)>ul:nth-of-type(1)>li:nth-of-type(2)>a:nth-of-type(1)",
+    "pageId": "dg-001"
+   },
+   {
+    "kind": "link",
+    "zone": "footer",
+    "name": "LinkedIn",
+    "path": "div#page_wrapper>footer:nth-of-type(1)>ul:nth-of-type(1)>li:nth-of-type(3)>a:nth-of-type(1)",
+    "pageId": "dg-001"
+   },
+   {
+    "kind": "menuitem",
+    "zone": "nav",
+    "name": "All Items",
+    "path": "nav:nth-of-type(1)>a#inventory_sidebar_link",
+    "pageId": "dg-001"
+   },
+   {
+    "kind": "menuitem",
+    "zone": "nav",
+    "name": "About",
+    "path": "nav:nth-of-type(1)>a#about_sidebar_link",
+    "pageId": "dg-001"
+   },
+   {
+    "kind": "menuitem",
+    "zone": "nav",
+    "name": "Logout",
+    "path": "nav:nth-of-type(1)>a#logout_sidebar_link",
+    "pageId": "dg-001"
+   }
+  ]
+ }
+}

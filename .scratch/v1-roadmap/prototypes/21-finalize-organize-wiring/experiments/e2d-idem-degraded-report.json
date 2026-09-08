@@ -1,0 +1,46 @@
+{
+ "v": 1,
+ "kind": "p21-idempotency-report",
+ "runId": "run-2026-09-08T11-45-06-6f8b",
+ "criterion": "B 类七份产物字节完全一致（不排除任何字段）",
+ "rounds": 2,
+ "pass": true,
+ "fingerprints": [
+  {
+   "round": 1,
+   "fingerprint": "659ab0cd39c37715"
+  },
+  {
+   "round": 2,
+   "fingerprint": "659ab0cd39c37715"
+  }
+ ],
+ "perFileHashes": [
+  {
+   "round": 1,
+   "hashes": {
+    "index.json": "faf54b0fa8a4c929",
+    "pages.json": "d29f4d8077bb4292",
+    "flows.json": "712d0f2f0778aa6c",
+    "endpoints.json": "09d13cbc62a747f2",
+    "correlation.json": "89076173437d4b35",
+    "snapshots.json": "3dda81b3d034cab9",
+    "coverage.json": "4986151c9c9f740d"
+   }
+  },
+  {
+   "round": 2,
+   "hashes": {
+    "index.json": "faf54b0fa8a4c929",
+    "pages.json": "d29f4d8077bb4292",
+    "flows.json": "712d0f2f0778aa6c",
+    "endpoints.json": "09d13cbc62a747f2",
+    "correlation.json": "89076173437d4b35",
+    "snapshots.json": "3dda81b3d034cab9",
+    "coverage.json": "4986151c9c9f740d"
+   }
+  }
+ ],
+ "diffs": [],
+ "snapshotDir": "C:\\Users\\lyx37\\AppData\\Local\\Temp\\p21-idem-r6TxDq"
+}

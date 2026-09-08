@@ -1,0 +1,11 @@
+# E5 重复出包：验证不会把上一次的 zip 套娃进新包
+# exit=1
+
+[export] 生成证据包（复用 14 buildEvidenceBundle，裁剪档 rep-important）…
+[export] 运行 verify-lite（14 assertEvidenceReachable A–G）…
+[export] verify-lite: pass=false
+[export] 失败: [safe-delete][SAFE_DELETE_BULK_CONFIRM_REQUIRED] {"count":91,"threshold":50,"scope":"turn","targets":["D:\\development\\网页采集\\out\\run-2026-09-08T11-52-44-acff\\bundle\\run-2026-09-08T11-52-44-acff-bundle.zip"],"targetCount":1}
+
+第一次: 条目 20，zip 58067 字节
+第二次: 条目 20，zip 58067 字节
+包内是否出现 .zip 套娃: false

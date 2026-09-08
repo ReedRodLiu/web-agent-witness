@@ -32,3 +32,10 @@ secrets/
 
 # Cua Driver 临时截图/状态散落文件（仓库根目录）
 .cua_*
+
+# 原型运行产物（out/：证据包/采集输出/整理结果，量大且可由脚本从 samples 重建，默认不入库）
+.scratch/v1-roadmap/prototypes/*/out/
+.scratch/v1-roadmap/prototypes/*/_superseded/output/
+
+# 根目录 Cua Driver 调试截图（desktop*.png / edge*.png，非项目素材）
+/*.png
