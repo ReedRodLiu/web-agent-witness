@@ -14,6 +14,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const { readManifest, updateManifest } = require('./manifest.js');
 
 /**
  * 【21 追加·E4 发现】坏尾行隔离（torn tail）
@@ -122,6 +123,25 @@ function scanAndRepairSeals(outRoot, { dryRun = false } = {}) {
       fs.appendFileSync(tl, JSON.stringify(sealRow) + '\n');
       repaired = true;
       result.repairedCount++;
+      // 【21 修复·决策3】补写 seal 的同时，把 manifest 的采集状态从「running」纠正为「crash-recovered」，
+      // 并在 manifest 里如实标注「这次封口是补写的」，否则会与 organize.degraded=true 自相矛盾
+      // （一边说降级，一边 capture.status 还停在采集未结束的 running）。
+      try {
+        const m = readManifest(runDir);
+        if (m) {
+          updateManifest(runDir, {
+            capture: {
+              status: 'crash-recovered',
+              // 【21 修复·复测 NOTE】sealReason 也一并纠正：若残留补写前的旧值（例如 float-stop），
+              // 会出现「状态=crash-recovered 但封口原因=正常结束」的自相矛盾。
+              sealReason: 'seal-repaired-crash',
+              sealRepaired: true,
+              sealRepairNote: '由 seal-repair 扫描补写（采集进程异常退出，无正常收尾标记）；本状态为补写后纠正，非采集进程原笔。',
+              sealedAt: sealRow.ts,
+            },
+          });
+        }
+      } catch (e) { /* manifest 缺失或不可写不阻断封口本身 */ }
     }
     result.runs.push({ runId: name, sealed, repaired, tornTail: tornFix.repaired ? tornFix : undefined });
     if (tornFix.repaired) result.tornTailCount = (result.tornTailCount || 0) + 1;

@@ -1,0 +1,54 @@
+{
+ "v": 1,
+ "kind": "b-archive.snapshots",
+ "runId": "run-2026-09-08T11-52-44-acff",
+ "params": {
+  "identTh": 0.92,
+  "carrierNote": "struct-v0.1 离线指纹（06 活 DOM 口径移植），阈值待独立校准"
+ },
+ "greyZone": [],
+ "groups": [
+  {
+   "id": "pg-001",
+   "repSeq": 11,
+   "path": null,
+   "title": null,
+   "dialogOpen": false,
+   "occurrences": 1,
+   "firstTs": 1788868368024,
+   "lastTs": 1788868368024,
+   "members": [
+    {
+     "seq": 11,
+     "ts": 1788868368024,
+     "why": "manual-save",
+     "important": true,
+     "simToRep": null,
+     "slimmed": false,
+     "staleContent": 0
+    }
+   ]
+  },
+  {
+   "id": "pg-002",
+   "repSeq": 13,
+   "path": null,
+   "title": null,
+   "dialogOpen": false,
+   "occurrences": 1,
+   "firstTs": 1788868368948,
+   "lastTs": 1788868368948,
+   "members": [
+    {
+     "seq": 13,
+     "ts": 1788868368948,
+     "why": "manual-save",
+     "important": true,
+     "simToRep": null,
+     "slimmed": false,
+     "staleContent": 0
+    }
+   ]
+  }
+ ]
+}

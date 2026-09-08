@@ -123,6 +123,7 @@ async function main() {
   const total = Date.now() - t0;
   const m = readManifest(path.join(ROOT_OUT, runId));
   const zipBytes = m && m.export && m.export.zipBytes;
+  const verifyPass = m && m.export && m.export.verifyLite && m.export.verifyLite.pass;
   console.log('\n[5/5] 打包完成。');
   console.log('--------------------------------------------------------------');
   console.log(' 完成！本次采集档案：');
@@ -132,6 +133,8 @@ async function main() {
     (zipBytes != null ? '（' + (zipBytes / 1024).toFixed(0) + ' KB）' : ''));
   console.log(' 各阶段耗时 : 采集 ' + fmtSec(timings.capture) + '｜整理 ' + fmtSec(timings.organize) +
     '｜证据包+打包 ' + fmtSec(timings.export) + '｜总计 ' + fmtSec(total));
+  // 决策2：包内核验未过，绝不能只打印「完成！」让业务人员误以为万事大吉。
+  for (const line of verifyLiteNotice(verifyPass, runId)) console.log(line);
   console.log('--------------------------------------------------------------');
 
   openDir(path.join(ROOT_OUT, runId));
@@ -145,9 +148,55 @@ function spawnSyncInherit(cmd, args) {
   return r.status;
 }
 
+/**
+ * 包内核验（verify-lite）结果提示（决策2）：失败时用中文告警并在汇总里标注，
+ * 绝不让业务人员在「完成！」的错觉下把未过核验的包发出去。抽成纯函数便于单测。
+ * @returns {string[]}
+ */
+function verifyLiteNotice(verifyPass, runId) {
+  if (verifyPass === undefined || verifyPass === null) {
+    // 【21 修复·三轮复测 NOTE】manifest 缺 verifyLite 记录时不能当「通过」处理——
+    // 没核验 ≠ 核验通过，如实说「未能确认」，提醒人工看一眼包内报告。
+    return [
+      '--------------------------------------------------------------',
+      ' ⚠️ 提示：本次未能确认包内核验结果（记录缺失，可能来自旧版产物或异常中断）。',
+      '    • 请打开包内 verify-report.json 人工确认后再外发；',
+      '    • 如需重做整理/出包：在原型目录下执行  npm run organize -- ' + runId,
+    ];
+  }
+  if (verifyPass === false) {
+    return [
+      '--------------------------------------------------------------',
+      ' ⚠️ 重要提示：外发包内的「核验报告（verify-lite）」未通过！',
+      '    • 包里已附 verify-report.json，写明具体哪一项没过；',
+      '    • 在把这份包发给同事或交给 AI 分析之前，请先打开它确认风险；',
+      '    • 核验未通过通常意味着包里仍残留指向原始档案的路径或脱敏遗漏，本工具原型阶段不自动拦截。',
+      '    • 如需重做整理/出包：在原型目录下执行  npm run organize -- ' + runId,
+    ];
+  }
+  return [' 包内核验（verify-lite）：通过 ✅'];
+}
+
 function openDir(dir) {
   if (NO_OPEN) return;
   try { execFileSync('explorer.exe', [dir], { stdio: 'ignore' }); } catch (e) { /* 打开失败不阻塞 */ }
 }
 
-main().catch((e) => { console.error('[编排出错]', e); process.exit(1); });
+module.exports = { verifyLiteNotice };
+if (require.main === module) {
+  main().catch((e) => {
+    // 【21 修复·复测 NOTE】顶层出错不再向业务人员终端漏英文堆栈：
+    // 终端只打中文提示 + 补救办法；完整技术细节（英文堆栈）追加写入内网诊断日志。
+    const stack = (e && e.stack) || String(e);
+    const logFile = path.join('D:/development/网页采集/out', 'p21-diagnostic.log');
+    try {
+      fs.appendFileSync(logFile, '\n==== ' + new Date().toISOString() + ' 一键会话出错 ====\n' + stack + '\n');
+    } catch (e2) { /* 日志写不进去也不阻塞退出 */ }
+    console.error('');
+    console.error(' ❌ 本次采集会话未能完成：' + ((e && e.message) || String(e)));
+    console.error('    • 已经录到的原始数据不会丢（按已落盘内容留存，可单独补救整理）；');
+    console.error('    • 补救：在原型目录执行  npm run organize -- <runId>  重新整理；');
+    console.error('    • 技术细节（给开发看）已记录到：' + logFile);
+    process.exit(1);
+  });
+}

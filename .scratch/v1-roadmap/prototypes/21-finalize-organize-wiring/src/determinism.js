@@ -32,9 +32,49 @@ const ARCHIVE_FILES = [
 ];
 
 const BASIS_NOTE =
-  'deterministic-from-raw：本字段取 raw/timeline.ndjson 中的最大时间戳（本次采集原始记录的截止时刻），' +
+  '从原始时间轴（A 类，内网留存）确定性推导：本字段取「原始记录中出现的全部时间戳的最大值」作为本次采集的截止时刻，' +
   '不是「整理程序运行的时刻」。这样做是为了让同一份原始记录整理两次得到字节完全一致的产物，' +
   '从而可以直接用哈希核验「结论没变」。整理程序的真实运行时刻记录在 run 根目录 manifest.json 的 organize 段。';
+
+// ── 【21 修复·B-1】外发包禁用字面量：指向 A 类原始档案的实指路径 ──────────────
+// 判据与 14 assert-evidence-reachable.js:142 的 E 项断言完全一致，避免两套口径。
+// 上一轮只改了 BASIS_NOTE 一处就收工，organize-cli.js 里还有一处同类自伤（撕裂尾行说明），
+// 所以这里既改源头文案，也留一道「出包前统一清洗」的兜底。
+const RAW_POINTER_RE = /raw\/(?:blobs|timeline|meta|logs)[^\s"']*/g;
+const RAW_POINTER_LABEL = 'A 类原始档案（内网留存，不在本包内）';
+
+/**
+ * 递归清掉对象里所有指向 A 类原始档案的实指路径（原地修改，字符串整体替换）。
+ * 用于「旧版整理产物」：归一化上线前生成的 index.json 可能残留带路径的旧说明文字。
+ * @returns {number} 被替换的处数
+ */
+function sanitizeRawPointers(node) {
+  let hits = 0;
+  const replaceIn = (s) => {
+    const m = s.match(RAW_POINTER_RE);
+    if (!m) return null;
+    hits += m.length;
+    return s.replace(RAW_POINTER_RE, RAW_POINTER_LABEL);
+  };
+  const walk = (n) => {
+    if (Array.isArray(n)) {
+      for (let i = 0; i < n.length; i++) {
+        if (typeof n[i] === 'string') { const r = replaceIn(n[i]); if (r !== null) n[i] = r; }
+        else walk(n[i]);
+      }
+      return;
+    }
+    if (n && typeof n === 'object') {
+      for (const k of Object.keys(n)) {
+        const v = n[k];
+        if (typeof v === 'string') { const r = replaceIn(v); if (r !== null) n[k] = r; }
+        else walk(v);
+      }
+    }
+  };
+  walk(node);
+  return hits;
+}
 
 /**
  * 从 raw 推导确定时钟。
@@ -64,11 +104,60 @@ function deriveRawClock(runDir) {
   return { rawCompletedAt, sealTs, rows, badRows, repairedRows };
 }
 
+/**
+ * 推导「原始记录截止时刻」并做缺失兜底（顺带修）。
+ *
+ * 根因：raw 为空或不含任何时间戳时，deriveRawClock 会得到 rawCompletedAt = 0（即 1970 年），
+ * 原实现既不告警也不标注，会静默产出一份「1970 年」的产物，极其误导。
+ *
+ * 处置（兜底 + 显式告警，绝不静默）：
+ *   1. raw 能推导出最大时间戳 → 直接用（确定性值）；
+ *   2. 推导为 0 但 manifest.startedAt 存在 → 回退到 startedAt，并打印中文告警（值非由原始记录推导）；
+ *   3. 两者都没有 → 仍记为 0，但在产物与日志里显式标注「时间基准缺失」，不静默当有效时间用。
+ *
+ * @returns {rawCompletedAt, sealTs, rows, badRows, repairedRows, fallbackUsed:'manifest.startedAt'|'missing'|null}
+ */
+function resolveRawClock(runDir) {
+  const clock = deriveRawClock(runDir);
+  let fallbackUsed = null;
+  if (clock.rawCompletedAt === 0) {
+    let startedAt = null;
+    try {
+      const m = JSON.parse(fs.readFileSync(path.join(runDir, 'manifest.json'), 'utf8'));
+      startedAt = m && m.startedAt;
+    } catch (e) { /* 无 manifest 也算缺失 */ }
+    if (typeof startedAt === 'number' && startedAt > 0) {
+      clock.rawCompletedAt = startedAt;
+      fallbackUsed = 'manifest.startedAt';
+    } else {
+      fallbackUsed = 'missing';
+    }
+  }
+  clock.fallbackUsed = fallbackUsed;
+  return clock;
+}
+
+/** 把时间基准兜底情况渲染成中文告警（调用方在日志里打印；missing 为最严重）。 */
+function timeBasisWarning(clock, where) {
+  if (clock.fallbackUsed === 'manifest.startedAt') {
+    return '[21 时间基准] ⚠️ 原始时间轴为空或不含任何时间戳，无法从原始记录推导「截止时刻」；' +
+      '已回退使用 manifest.startedAt=' + clock.rawCompletedAt + '（非原始记录推导值，结论指纹仍可用，但时间戳含义已偏移）。';
+  }
+  if (clock.fallbackUsed === 'missing') {
+    return '[21 时间基准] ❌ 时间基准缺失：原始时间轴为空，且无 manifest.startedAt 可回退，「原始记录截止时刻」无法确定' +
+      '（generatedAt=0，即 1970 年）。已显式标注「时间基准缺失」，请勿静默当作有效时间使用。';
+  }
+  return null;
+}
+
 /** 内存态归一化 09 的 index 文档（写盘前调用）。返回 {before, after} 供日志留痕。 */
 function normalizeArchiveIndex(indexDoc, clock) {
   const before = indexDoc.generatedAt;
   indexDoc.generatedAt = clock.rawCompletedAt;      // 赋值到已存在的键 → 键顺序不变
   indexDoc.generatedAtBasis = BASIS_NOTE;           // 新增键追加在末尾 → 顺序仍确定
+  // 决策4（additive，不动冻结的 generatedAt 语义）：并列新增 rawCompletedAt（同值），避免键名误读
+  indexDoc.rawCompletedAt = clock.rawCompletedAt;
+  if (clock.fallbackUsed === 'missing') indexDoc.timeBasisMissing = true;  // 顺带修：显式标注
   return { field: 'generatedAt', before, after: indexDoc.generatedAt };
 }
 
@@ -80,8 +169,28 @@ function normalizeGeneratedAtInFile(file, clock) {
   const before = obj.generatedAt;
   obj.generatedAt = clock.rawCompletedAt;
   obj.generatedAtBasis = BASIS_NOTE;
+  obj.rawCompletedAt = clock.rawCompletedAt;       // 决策4 additive
+  if (clock.fallbackUsed === 'missing') obj.timeBasisMissing = true;
   fs.writeFileSync(file, JSON.stringify(obj, null, 1), 'utf8');   // 与 09/14 的写法一致（null,1）
   return { file, before, after: obj.generatedAt };
+}
+
+/**
+ * 【21 修复·B-1 保险】落盘后的 index.json 归一化（出包前调用，见 export-bundle.js）。
+ * 复用 normalizeArchiveIndex，一次性做完两件事：
+ *   1) generatedAt → 由 raw 推导的确定值，并补 generatedAtBasis / rawCompletedAt / timeBasisMissing；
+ *   2) 清掉残留的 A 类实指路径（旧版产物、或任何人手改过的说明文字）。
+ * 幂等：已经归一化的产物再跑一遍，字节不变。
+ * @returns {{file:string, before:*, after:*, sanitized:number, skipped?:string}}
+ */
+function normalizeArchiveIndexFile(file, clock) {
+  if (!fs.existsSync(file)) return { file, skipped: 'not-found', sanitized: 0 };
+  const obj = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const before = obj.generatedAt;
+  normalizeArchiveIndex(obj, clock);
+  const sanitized = sanitizeRawPointers(obj);
+  fs.writeFileSync(file, JSON.stringify(obj, null, 1), 'utf8');   // 与 09 写盘格式一致（null,1）
+  return { file, before, after: obj.generatedAt, sanitized };
 }
 
 function shortHash(buf) {
@@ -120,7 +229,8 @@ function listFiles(dir, base) {
 }
 
 module.exports = {
-  ARCHIVE_FILES, BASIS_NOTE,
-  deriveRawClock, normalizeArchiveIndex, normalizeGeneratedAtInFile,
+  ARCHIVE_FILES, BASIS_NOTE, RAW_POINTER_RE, RAW_POINTER_LABEL,
+  deriveRawClock, resolveRawClock, timeBasisWarning, normalizeArchiveIndex, normalizeArchiveIndexFile,
+  normalizeGeneratedAtInFile, sanitizeRawPointers,
   hashArchive, shortHash, listFiles,
 };

@@ -1,0 +1,52 @@
+{
+ "v": 1,
+ "kind": "e5c-torn-tail-bundle",
+ "generatedAt": 1788879763333,
+ "tornTailChain": {
+  "step": "e5c-torn-tail-full-chain",
+  "runId": "run-e5c-torn-1788879756285",
+  "sealState": {
+   "captureStatus": "crash-recovered",
+   "sealReason": "seal-repaired-crash",
+   "sealRepaired": true,
+   "organizeStatus": "ok",
+   "organizeDegraded": true
+  },
+  "bundleManifestCaptureStatus": "crash-recovered",
+  "zip": {
+   "bytes": 14413,
+   "kb": 14.1
+  },
+  "verify": {
+   "pass": true,
+   "rawPointerHits": 0,
+   "danglingRefs": 0
+  },
+  "independentLiteralScan": {
+   "filesScannedNonZip": 18,
+   "hits": []
+  },
+  "verdict": "PASS：撕裂尾行崩溃 run 整链出包通过——包内核验 pass、原始档案指针命中 0、独立文本扫描 0 命中；manifest 状态与封口原因均已如实纠正，且与 organize.degraded=true 一致。"
+ },
+ "staleArtifact": {
+  "step": "e5c-stale-artifact-insurance",
+  "runId": "run-e5c-torn-1788879756285",
+  "injectedBeforeHits": 2,
+  "afterVerify": {
+   "pass": true,
+   "rawPointerHits": 0
+  },
+  "insuranceApplied": {
+   "indexSanitized": 1,
+   "generatedAtRebuilt": {
+    "beforeInjected": 1788879759472,
+    "after": 1788876000400,
+    "changed": true
+   },
+   "rawCompletedAtRestored": true,
+   "manifestSanitized": 0
+  },
+  "independentLiteralScanHits": 0,
+  "verdict": "PASS：归一化保险有效——旧形态产物（墙上时钟 + 残留路径字面量）在出包前被洗净：generatedAt 重新由原始记录推导、rawCompletedAt 恢复、命中字面量清除（index sanitize=1，manifest sanitize=0），包内核验通过、命中 0。"
+ }
+}

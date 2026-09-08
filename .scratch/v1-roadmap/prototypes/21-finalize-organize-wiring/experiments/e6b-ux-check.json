@@ -22,11 +22,20 @@
  ],
  "missingTokens": [],
  "forbiddenLeaks": [
-  "英文绝对路径 (D:\\development…)"
+  "开发日志 [driver] ensurePanelOpen",
+  "开发日志 [ok] meta.session 已写",
+  "开发日志 [organize] seal 进入时…降级",
+  "开发日志 [organize] 确定性: generatedAt…结论指纹",
+  "开发日志 [export] verify-lite: pass"
  ],
+ "englishAbsolutePath": {
+  "shown": true,
+  "judgment": "NOTE",
+  "reason": "业务人员确需知道产出位置，且已自动打开文件夹；决策2 撤回「判失败」，仅作提示（note），不计入 forbiddenLeaks。"
+ },
  "showsAbsolutePath": true,
  "remedyInSource": true,
  "organizeFailReachable": true,
  "pass": false,
- "note": "命中禁止项：英文绝对路径 (D:\\development…)。其中「英文绝对路径」为路径展示，业务人员确需知道产出位置，建议 V1 用「自动打开文件夹」代替直接打印路径。"
+ "note": "命中禁止项（开发术语真实泄漏）：开发日志 [driver] ensurePanelOpen、开发日志 [ok] meta.session 已写、开发日志 [organize] seal 进入时…降级、开发日志 [organize] 确定性: generatedAt…结论指纹、开发日志 [export] verify-lite: pass。其中 [driver]/[ok] 来自冻结的 05 采集子进程日志，需 V1 由 05 收敛；21 侧 [organize]/[export] 为开发诊断信息，V1 应由接线层改为业务友好文案。 英文绝对路径已改为 NOTE（不再判失败，决策2）。"
 }

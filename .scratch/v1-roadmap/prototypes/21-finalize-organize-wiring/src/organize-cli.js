@@ -20,10 +20,13 @@ const PROTOS = path.join(__dirname, '..', '..');
 const { runPipeline, writeDocs } = require(path.join(PROTOS, '09-organize-pipeline', 'src', 'organize.js'));
 const { inspectSeal, scanAndRepairSeals, repairTornTail } = require('./seal-repair.js');
 const { readManifest, updateManifest } = require('./manifest.js');
-const { deriveRawClock, normalizeArchiveIndex, hashArchive } = require('./determinism.js');
+const { deriveRawClock, resolveRawClock, timeBasisWarning, normalizeArchiveIndex, hashArchive } = require('./determinism.js');
 
 const ROOT_OUT = 'D:/development/网页采集/out';
 const BASE_NOTE = '未脱敏、仅验证用（脱敏归工单 10）；工单21 接线原型产出。';
+// 【21 修复·B-1】隔离去向一律用中文表述，不写 `raw/...` 实指路径：
+// manifest.json 会被 export-bundle 复制进外发包，写路径等于把内网档案位置告诉收包人。
+const TORN_TAIL_QUARANTINE = '已隔离为独立字节文件（A 类，内网留存，不随本包外发）';
 
 function resolveRunDir(arg) {
   if (!arg) return null;
@@ -69,6 +72,8 @@ function main() {
   if (!noRepair) {
     try { tornFix = repairTornTail(runDir); } catch (e) { tornFix = { repaired: false, reason: 'error:' + e.message }; }
     if (tornFix.repaired) {
+      // 注：这行只打到终端（内网运维可见），不写进任何产物，故保留完整路径便于定位；
+      // 会进包的说明文字一律用中文表述（见 TORN_TAIL_QUARANTINE 与下方 note）。
       console.log('[organize] 已隔离时间线的半截尾行（' + tornFix.tornBytes + ' 字节 → raw/timeline.torn-tail.bin），原始字节未丢弃');
     }
   }
@@ -102,9 +107,12 @@ function main() {
       '）。因此本份 B 类档案是降级产物：只反映崩溃前已经落盘的那部分记录，覆盖率与统计不代表用户完整的操作过程。';
   }
   if (tornFix.repaired) {
+    // 【21 修复·B-1】原写法在这里写了 `raw/timeline.torn-tail.bin`；这段说明会进 index.json，
+    // 于是崩溃 run 一出撕裂尾行，包内核验必 FAIL。改为不含路径字面量的中文表述，业务含义不丢：
+    // 坏字节没丢 / 原样留存 / 该条不计入统计。
     note += '｜【21 完整性标注】时间线最后一行是半截记录（写入被强制中断），' +
-      '已原样隔离到 raw/timeline.torn-tail.bin 并在时间线内留 meta.integrity 说明；' +
-      '该条事件不计入本次统计。';
+      '坏掉的字节一个都没丢，已原样隔离为独立字节文件（A 类，内网留存，不随本包外发），' +
+      '并在原始时间线内留有完整性说明（meta.integrity）；该条事件不计入本次统计。';
   }
 
   console.log('[organize] run=' + runId);
@@ -118,7 +126,9 @@ function main() {
     // 见 determinism.js 顶部说明；真实整理时刻改记在 manifest.organize.finishedAt。
     // 环境变量 P21_DISABLE_DETERMINISM=1 可关掉归一化，用来复现「修复前」的不幂等现象，
     // 证明幂等性判定脚本真的抓得住这个缺陷（不是一条永远为真的空断言）。
-    const clock = deriveRawClock(runDir);
+    const clock = resolveRawClock(runDir);
+    const basisWarn = timeBasisWarning(clock, 'organize');
+    if (basisWarn) console.warn(basisWarn);
     const skipNorm = process.env.P21_DISABLE_DETERMINISM === '1';
     const norm = skipNorm
       ? { field: 'generatedAt', before: docs.index.generatedAt, after: docs.index.generatedAt, skipped: true }
@@ -148,10 +158,11 @@ function main() {
           : null,
         seal: { sealedAtEntry: sealBefore.sealed, reason: sealAfter.reason, repaired, crashSeal },
         integrity: tornFix.repaired
-          ? { tornTail: true, tornBytes: tornFix.tornBytes, quarantine: 'raw/timeline.torn-tail.bin' }
+          ? { tornTail: true, tornBytes: tornFix.tornBytes, quarantine: TORN_TAIL_QUARANTINE }
           : { tornTail: false },
         determinism: {
           rawCompletedAt: clock.rawCompletedAt,
+          timeBasisFallback: clock.fallbackUsed || null,   // 顺带修：记录兜底口径（manifest.startedAt / missing / null）
           generatedAtNormalizedFrom: norm.before,
           timelineRows: clock.rows,
           badRows: clock.badRows,

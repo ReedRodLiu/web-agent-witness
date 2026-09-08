@@ -1,0 +1,19 @@
+{
+ "v": 1,
+ "kind": "fix21b-dec4-rawcompletedat",
+ "runId": "run-fix21b-n1-1788873773755",
+ "analysisIndex": {
+  "generatedAt": 1788868369902,
+  "rawCompletedAt": 1788868369902
+ },
+ "evidenceIndex": {
+  "generatedAt": 1788868369902,
+  "rawCompletedAt": 1788868369902
+ },
+ "verifyReport": {
+  "generatedAt": 1788868369902,
+  "rawCompletedAt": 1788868369902
+ },
+ "allEqual": true,
+ "conclusion": "PASS（additive）：analysis/index.json、evidence/index.json、verify-report.json 三处 generatedAt 与新增的 rawCompletedAt 同值，generatedAt 冻结语义未改。"
+}

@@ -1,0 +1,21 @@
+{
+ "step": "e5c-stale-artifact-insurance",
+ "runId": "run-e5c-torn-1788879756285",
+ "injectedBeforeHits": 2,
+ "afterVerify": {
+  "pass": true,
+  "rawPointerHits": 0
+ },
+ "insuranceApplied": {
+  "indexSanitized": 1,
+  "generatedAtRebuilt": {
+   "beforeInjected": 1788879759472,
+   "after": 1788876000400,
+   "changed": true
+  },
+  "rawCompletedAtRestored": true,
+  "manifestSanitized": 0
+ },
+ "independentLiteralScanHits": 0,
+ "verdict": "PASS：归一化保险有效——旧形态产物（墙上时钟 + 残留路径字面量）在出包前被洗净：generatedAt 重新由原始记录推导、rawCompletedAt 恢复、命中字面量清除（index sanitize=1，manifest sanitize=0），包内核验通过、命中 0。"
+}

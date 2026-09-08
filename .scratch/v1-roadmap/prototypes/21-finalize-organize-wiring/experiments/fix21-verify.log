@@ -1,0 +1,58 @@
+===== 决策1 + 决策4：正常 run 出包（首次 / 复跑）=====
+organize exit=0
+{
+ "runId": "run-fix21-n1-1788871188639",
+ "organizedIndex": {
+  "generatedAt": 1788868369902,
+  "rawCompletedAt": 1788868369902,
+  "hasRawCompletedAt": true,
+  "generatedAtBasisNoRawLiteral": true,
+  "generatedAtBasis": "从原始时间轴（A 类，内网留存）确定性推导：本字段取「原始记录中出现的全部时间戳的最大值」作为本次采集的截止时刻，不是「整理程序运行的时刻」。这样做是为了让同一份原始记录整理两次得到字节完全一致的产物，从而可以直接用哈希核验「结论没变」。整理程序的真实运行时刻记录在 run 根目录 manifest.json 的 organize 段。"
+ },
+ "export1": {
+  "exit": 0,
+  "rawPointerHits": 0,
+  "verifyPass": true,
+  "reportRawCompletedAt": 1788868369902,
+  "timeBasisMissing": false
+ },
+ "export2_rerun": {
+  "exit": 0,
+  "rawPointerHits": 0,
+  "verifyPass": true
+ },
+ "conclusion": "PASS：首次与复跑 raw 指针命中均为 0，且 BASIS_NOTE 已不含 raw/ 路径字面量（决策1 修复生效）；index.json 已并列新增 rawCompletedAt（决策4 additive）。"
+}
+
+===== 决策3：崩溃/降级 run 出包 + 补写封口纠正 capture.status =====
+organize exit=0
+export exit=0
+{
+ "runId": "run-fix21-deg-1788871192672",
+ "beforeRepair_captureStatus": "running",
+ "afterRepair_captureStatus": "crash-recovered",
+ "captureSealRepaired": true,
+ "captureSealRepairNote": "由 seal-repair 扫描补写（采集进程异常退出，无正常收尾标记）；本状态为补写后纠正，非采集进程原笔。",
+ "organizeDegraded": true,
+ "organizeDegradedReason": "采集进程异常退出（无正常收尾标记）",
+ "exportExit": 0,
+ "bundleZipBytes": 58518,
+ "verifyPass": true,
+ "conclusion": "PASS：补写封口后 capture.status 已由 running 纠正为 crash-recovered 并标注补写；organize 标 degraded=true，不再自相矛盾；已出降级包。"
+}
+
+===== 顺带修：raw 为空 → 兜底到 manifest.startedAt / 缺失标注 =====
+{
+ "emptyRaw_withStartedAt": {
+  "rawCompletedAt": 1700000000000,
+  "fallbackUsed": "manifest.startedAt",
+  "warning": "[21 时间基准] ⚠️ 原始时间轴为空或不含任何时间戳，无法从原始记录推导「截止时刻」；已回退使用 manifest.startedAt=1700000000000（非原始记录推导值，结论指纹仍可用，但时间戳含义已偏移）。"
+ },
+ "emptyRaw_withoutStartedAt": {
+  "rawCompletedAt": 0,
+  "fallbackUsed": "missing",
+  "warning": "[21 时间基准] ❌ 时间基准缺失：原始时间轴为空，且无 manifest.startedAt 可回退，「原始记录截止时刻」无法确定（generatedAt=0，即 1970 年）。已显式标注「时间基准缺失」，请勿静默当作有效时间使用。",
+  "docTimeBasisMissing": true
+ },
+ "conclusion": "PASS：空 raw 兜底到 startedAt 并打印告警；连 startedAt 都没有时显式标注 timeBasisMissing，不再静默产出 1970。"
+}

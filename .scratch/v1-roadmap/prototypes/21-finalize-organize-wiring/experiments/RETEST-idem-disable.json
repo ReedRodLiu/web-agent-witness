@@ -1,0 +1,59 @@
+{
+ "v": 1,
+ "kind": "p21-idempotency-report",
+ "runId": "t21-idem-rich",
+ "criterion": "B 类七份产物字节完全一致（不排除任何字段）",
+ "rounds": 2,
+ "pass": false,
+ "fingerprints": [
+  {
+   "round": 1,
+   "fingerprint": "08678dbb97df85d4"
+  },
+  {
+   "round": 2,
+   "fingerprint": "a36a456975368b2c"
+  }
+ ],
+ "perFileHashes": [
+  {
+   "round": 1,
+   "hashes": {
+    "index.json": "1f8ad901815852db",
+    "pages.json": "a6a12bf6b95983b6",
+    "flows.json": "273cedb81ab3bf47",
+    "endpoints.json": "36c95e48c5a243b0",
+    "correlation.json": "5b43101c5ff037d1",
+    "snapshots.json": "07fe5fb2a347a984",
+    "coverage.json": "f654f093086bd3cf"
+   }
+  },
+  {
+   "round": 2,
+   "hashes": {
+    "index.json": "0cfcb4bf1f21dd0f",
+    "pages.json": "a6a12bf6b95983b6",
+    "flows.json": "273cedb81ab3bf47",
+    "endpoints.json": "36c95e48c5a243b0",
+    "correlation.json": "5b43101c5ff037d1",
+    "snapshots.json": "07fe5fb2a347a984",
+    "coverage.json": "f654f093086bd3cf"
+   }
+  }
+ ],
+ "diffs": [
+  {
+   "file": "index.json",
+   "round": 2,
+   "diff": [
+    {
+     "path": "/generatedAt",
+     "type": "value-changed",
+     "a": "1788874378492",
+     "b": "1788874380255"
+    }
+   ]
+  }
+ ],
+ "snapshotDir": "C:\\Users\\lyx37\\AppData\\Local\\Temp\\p21-idem-7DGu7B"
+}

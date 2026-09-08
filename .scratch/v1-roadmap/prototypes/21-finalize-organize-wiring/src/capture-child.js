@@ -297,7 +297,17 @@ if (require.main === module) {
 
     await new Promise((resolve) => { stopResolve = resolve; });
   })().catch((err) => {
-    console.error('\n[prototype 出错]', err);
+    // 【21 修复·复测 NOTE】子进程出错同样不向业务人员终端漏英文堆栈：
+    // 终端打中文一行 + 补救；英文技术细节写入内网诊断日志（out/p21-diagnostic.log）。
+    const stack = (err && err.stack) || String(err);
+    try {
+      fs.appendFileSync('D:/development/网页采集/out/p21-diagnostic.log',
+        '\n==== ' + new Date().toISOString() + ' 采集子进程出错 ====\n' + stack + '\n');
+    } catch (e2) { /* 日志失败不阻塞 */ }
+    console.error('\n ❌ 采集过程出现问题：' + ((err && err.message) || String(err)));
+    console.error('    • 已经录到的原始数据不会丢（按已落盘内容留存）；');
+    console.error('    • 补救：在原型目录执行  npm run organize -- <runId>  可对已录内容单独整理；');
+    console.error('    • 技术细节（给开发看）已记录到 out/p21-diagnostic.log');
     try { updateManifest(RUN_ROOT, { capture: { status: 'error', error: String(err && err.message || err) } }); } catch (e) {}
     process.exit(1);
   });

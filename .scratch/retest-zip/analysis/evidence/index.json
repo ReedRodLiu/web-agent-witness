@@ -1,0 +1,111 @@
+{
+ "v": 1,
+ "kind": "b-archive.evidence.index",
+ "runId": "run-2026-09-08T11-52-44-acff",
+ "generatedAt": 1788868369902,
+ "selfContained": true,
+ "note": "本证据包为 A 类（raw/）的已脱敏副本，不依赖 raw/ 即可独立复核六清单结论；视觉介质（截图）走人工复核清单（redaction/review-checklist.md）。",
+ "session": {
+  "targetUrl": "http://127.0.0.1:6330/",
+  "startedAt": 1788868365121,
+  "sealedAt": 1788868369880,
+  "timelineRows": 17
+ },
+ "navigation": [
+  "读档路径：analysis/index.json → 六清单条目 evidencePack 引用（如 evidence/page-states.ndjson#159）→ 直接打开对应文件按 seq 定位（两跳以内）。",
+  "actions.ndjson=操作事件行；network.ndjson=请求/响应元数据行；net-ws.ndjson=WebSocket；page-states.ndjson=页面状态（每快照一行，含截图/结构树引用）；structs/=<结构树 JSON>；screenshots/=页面截图。",
+  "某 seq 属于哪个文件不确定时：本文件 seqIndex 段给出各文件覆盖的 kind 与 seq 区间。"
+ ],
+ "media": {
+  "actions.ndjson": {
+   "rows": 11,
+   "kinds": [
+    "click",
+    "focus",
+    "key",
+    "paste",
+    "input",
+    "nav",
+    "route",
+    "page-open"
+   ],
+   "required": "必选（回答「点击/输入了什么」）"
+  },
+  "network.ndjson": {
+   "rows": 0,
+   "required": "必选（回答「网络发生了什么」）"
+  },
+  "net-ws.ndjson": {
+   "rows": 0,
+   "required": "按需（本样例 WS 为日志/推送通道，payload 默认截断 200 字符）"
+  },
+  "body-digests.ndjson": {
+   "rows": 0,
+   "required": "按需（本样例 capture 期未落任何 net.body——02 白名单 xhr/fetch 且本站未命中；行形态见 shapes）"
+  },
+  "page-states.ndjson": {
+   "rows": 2,
+   "required": "必选（页面状态与截图/结构树的锚点行）"
+  },
+  "structs/": {
+   "files": 0,
+   "required": "必选（回答「页面有哪些组件」；07 struct-v0.1，文本已过脱敏规则）"
+  },
+  "screenshots/": {
+   "files": 1,
+   "policy": "rep-important",
+   "required": "必选（回答「页面看起来怎样」；身份代表 + important 全留；视觉介质走人工复核）"
+  }
+ },
+ "shapes": {
+  "body-digests.ndjson": {
+   "note": "本样例零真实 net.body 行；以下为形态示例（DEMO_ 假值，非本 run 数据）。",
+   "demoRow": {
+    "seq": 0,
+    "demo": true,
+    "for": 123,
+    "kind": "net.body",
+    "digest": {
+     "keys": [
+      "code",
+      "data.list[]",
+      "data.total"
+     ],
+     "sample": {
+      "code": 0,
+      "data.total": 42
+     },
+     "truncated": true,
+     "origBytes": 8912,
+     "sampleBytes": 512
+    }
+   }
+  }
+ },
+ "seqIndex": {
+  "actions.ndjson": {
+   "kinds": [
+    "click",
+    "focus",
+    "input",
+    "nav",
+    "page-open"
+   ],
+   "seqRange": [
+    2,
+    14
+   ]
+  },
+  "page-states.ndjson": {
+   "kinds": [
+    "snap.mark"
+   ],
+   "seqRange": [
+    11,
+    13
+   ]
+  }
+ },
+ "generatedAtBasis": "从原始时间轴（A 类，内网留存）确定性推导：本字段取「原始记录中出现的全部时间戳的最大值」作为本次采集的截止时刻，不是「整理程序运行的时刻」。这样做是为了让同一份原始记录整理两次得到字节完全一致的产物，从而可以直接用哈希核验「结论没变」。整理程序的真实运行时刻记录在 run 根目录 manifest.json 的 organize 段。",
+ "rawCompletedAt": 1788868369902
+}

@@ -1,0 +1,14 @@
+{
+ "emptyRaw_withStartedAt": {
+  "rawCompletedAt": 1700000000000,
+  "fallbackUsed": "manifest.startedAt",
+  "warning": "[21 时间基准] ⚠️ 原始时间轴为空或不含任何时间戳，无法从原始记录推导「截止时刻」；已回退使用 manifest.startedAt=1700000000000（非原始记录推导值，结论指纹仍可用，但时间戳含义已偏移）。"
+ },
+ "emptyRaw_withoutStartedAt": {
+  "rawCompletedAt": 0,
+  "fallbackUsed": "missing",
+  "warning": "[21 时间基准] ❌ 时间基准缺失：原始时间轴为空，且无 manifest.startedAt 可回退，「原始记录截止时刻」无法确定（generatedAt=0，即 1970 年）。已显式标注「时间基准缺失」，请勿静默当作有效时间使用。",
+  "docTimeBasisMissing": true
+ },
+ "conclusion": "PASS：空 raw 兜底到 startedAt 并打印告警；连 startedAt 都没有时显式标注 timeBasisMissing，不再静默产出 1970。"
+}

@@ -52,14 +52,21 @@ function audit(out) {
   const forbidden = [
     { k: 'JS 堆栈 (at …)', re: /\n\s+at\s+[\w./]/ },
     { k: 'node 内部路径 (node:internal)', re: /node:internal/ },
-    { k: '英文绝对路径 (D:\\development…)', re: /[A-Z]:\\[^\n]*(development|Users|AppData)/ },
     { k: '开发术语 spawnSync', re: /spawnSync/ },
     { k: '开发术语 Promise/process.exit', re: /Promise|process\.exit/ },
+    // 决策2 扩充：以下为真实泄漏（原 forbidden 仅 5 条，漏报导致「开发术语未命中」假通过）
+    { k: '开发日志 [driver] ensurePanelOpen', re: /\[driver\]\s*ensurePanelOpen/ },
+    { k: '开发日志 [ok] meta.session 已写', re: /\[ok\]\s*meta\.session\s*已写/ },
+    { k: '开发日志 [organize] seal 进入时…降级', re: /\[organize\]\s*seal 进入时/ },
+    { k: '开发日志 [organize] 确定性: generatedAt…结论指纹', re: /\[organize\]\s*确定性:\s*generatedAt/ },
+    { k: '开发日志 [export] verify-lite: pass', re: /\[export\]\s*verify-lite:\s*pass/ },
   ];
   const leaks = [];
   for (const f of forbidden) if (f.re.test(out)) leaks.push(f.k);
+  // 英文绝对路径：决策2 撤回「判失败」→ 改为 NOTE（业务人员确需知道产出位置，且已自动打开文件夹）
   const showsPath = /[A-Z]:\\[^\n]*(网页采集|out)/.test(out);
-  return { needTokens, missing, forbidden, leaks, showsPath };
+  const englishPath = /[A-Z]:\\[^\n]*(development|Users|AppData)/.test(out);
+  return { needTokens, missing, forbidden, leaks, showsPath, englishPath };
 }
 
 function run() {
@@ -85,7 +92,7 @@ function run() {
     say('');
     say('---- 禁止泄漏项（业务人员不应看到）----');
     for (const f of a.forbidden) say((f.re.test(out) ? '  ❌ 命中 ' : '  ✅ 未命中 ') + f.k);
-    say('观察：终端直接打印了本地绝对路径（含盘符）？ ' + a.showsPath + '（业务人员视角建议：靠自动打开文件夹代替打印路径）');
+    say('观察：终端直接打印了本地绝对路径（含盘符）？ ' + a.showsPath + '（NOTE：业务人员确需知道产出位置，且已自动打开文件夹，故英文路径不再判失败，仅作提示）');
     say('');
 
     // ---- 4) 失败补救文案：源码静态核对 ----
@@ -122,11 +129,17 @@ function run() {
       needTokens: a.needTokens.map((t) => ({ k: t.k, ok: t.re.test(out) })),
       missingTokens: a.missing,
       forbiddenLeaks: a.leaks,
+      englishAbsolutePath: {
+        shown: a.englishPath,
+        judgment: 'NOTE',
+        reason: '业务人员确需知道产出位置，且已自动打开文件夹；决策2 撤回「判失败」，仅作提示（note），不计入 forbiddenLeaks。',
+      },
       showsAbsolutePath: a.showsPath,
       remedyInSource: hasRemedy,
       organizeFailReachable: orgReachable,
       pass: uxOk,
-      note: a.leaks.length ? '命中禁止项：' + a.leaks.join('、') + '。其中「英文绝对路径」为路径展示，业务人员确需知道产出位置，建议 V1 用「自动打开文件夹」代替直接打印路径。' : '',
+      note: (a.leaks.length ? '命中禁止项（开发术语真实泄漏）：' + a.leaks.join('、') + '。其中 [driver]/[ok] 来自冻结的 05 采集子进程日志，需 V1 由 05 收敛；21 侧 [organize]/[export] 为开发诊断信息，V1 应由接线层改为业务友好文案。' : '') +
+        ' 英文绝对路径已改为 NOTE（不再判失败，决策2）。',
     }, null, 1), 'utf8');
     process.exit(uxOk ? 0 : 1);
   }).catch((e) => {
@@ -135,4 +148,8 @@ function run() {
     process.exit(1);
   });
 }
-run();
+
+// 允许被其他脚本 require 以单独测试 audit 逻辑（如 experiments/e6c-audit-check.js），
+// 避免在 CI/无浏览器环境下也要拉起采集子进程。
+module.exports = { audit };
+if (require.main === module) run();

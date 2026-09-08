@@ -1,0 +1,11 @@
+{"seq":2,"ts":1788868365123,"kind":"page-open","page":{"url":"about:blank"}}
+{"seq":3,"ts":1788868365163,"kind":"nav","page":{"url":"http://127.0.0.1:6330/"}}
+{"seq":4,"ts":1788868365302,"kind":"click","page":{"url":"http://127.0.0.1:6330/","title":"靶场首页"},"target":{"tag":"a","path":"a#menu-list","name":"业务查询","href":"http://127.0.0.1:6330/list"}}
+{"seq":5,"ts":1788868365325,"kind":"nav","page":{"url":"http://127.0.0.1:6330/list"}}
+{"seq":6,"ts":1788868366553,"kind":"focus","page":{"url":"http://127.0.0.1:6330/list","title":"业务查询"},"target":{"tag":"input","path":"input#kw","ctrlType":"text","name":"输入查询条件"}}
+{"seq":7,"ts":1788868366980,"kind":"input","page":{"url":"http://127.0.0.1:6330/list","title":"业务查询"},"target":{"tag":"input","path":"input#kw","ctrlType":"text","name":"输入查询条件","value":"DEMO_业务查询词"}}
+{"seq":8,"ts":1788868366980,"kind":"click","page":{"url":"http://127.0.0.1:6330/list","title":"业务查询"},"target":{"tag":"button","path":"button#btn-query","name":"查询"}}
+{"seq":9,"ts":1788868368005,"kind":"click","page":{"url":"http://127.0.0.1:6330/list","title":"业务查询"},"target":{"tag":"div","path":"div.ac-tab < div#ac-float","name":"采集控件"}}
+{"seq":10,"ts":1788868368024,"kind":"click","page":{"url":"http://127.0.0.1:6330/list","title":"业务查询"},"target":{"tag":"button","path":"button.ac-act < div.ac-panel < div#ac-float","name":"手动保存（快照）"}}
+{"seq":12,"ts":1788868368948,"kind":"click","page":{"url":"http://127.0.0.1:6330/list","title":"业务查询"},"target":{"tag":"button","path":"button.ac-act < div.ac-panel < div#ac-float","name":"手动保存（快照）"}}
+{"seq":14,"ts":1788868369875,"kind":"click","page":{"url":"http://127.0.0.1:6330/list","title":"业务查询"},"target":{"tag":"button","path":"button.ac-act < div.ac-panel < div#ac-float","name":"结束采集"}}

@@ -1,0 +1,24 @@
+{
+ "v": 1,
+ "kind": "e6-audit-check",
+ "needTokensAllPresent": true,
+ "missingTokens": [],
+ "devTermLeaksExpected": [
+  "开发日志 [driver] ensurePanelOpen",
+  "开发日志 [ok] meta.session 已写",
+  "开发日志 [organize] seal 进入时…降级",
+  "开发日志 [organize] 确定性: generatedAt…结论指纹",
+  "开发日志 [export] verify-lite: pass"
+ ],
+ "devTermLeaksCaught": [
+  "开发日志 [driver] ensurePanelOpen",
+  "开发日志 [ok] meta.session 已写",
+  "开发日志 [organize] seal 进入时…降级",
+  "开发日志 [organize] 确定性: generatedAt…结论指纹",
+  "开发日志 [export] verify-lite: pass"
+ ],
+ "devTermLeaksMissed": [],
+ "englishPathShown": true,
+ "englishPathStillFails": false,
+ "conclusion": "PASS：forbidden 已扩充并命中全部 5 类真实开发术语泄漏；英文绝对路径已降级为 NOTE（不计入 forbiddenLeaks），不再判失败。原「开发术语未命中」的假通过已纠正为诚实命中。"
+}

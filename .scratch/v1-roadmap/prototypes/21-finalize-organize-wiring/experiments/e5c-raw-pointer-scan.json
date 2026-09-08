@@ -1,0 +1,256 @@
+{
+ "v": 1,
+ "kind": "raw-pointer-global-scan",
+ "regex": "raw\\/(?:blobs|timeline|meta|logs)[^\\s\"']*",
+ "scannedRunDirs": [
+  "D:\\development\\网页采集\\out\\run-retest-crash-1788874874114",
+  "D:\\development\\网页采集\\out\\run-retest-crash-1788874903272",
+  "D:\\development\\网页采集\\out\\run-retest-crash-1788874918593",
+  "D:\\development\\网页采集\\out\\run-retest-crash-1788874959854",
+  "D:\\development\\网页采集\\out\\run-retest-crash-1788875022469",
+  "D:\\development\\网页采集\\out\\run-retest-tb-A-empty-with-startedAt-1788875440325",
+  "D:\\development\\网页采集\\out\\run-retest-tb-B-empty-no-startedAt-1788875441142",
+  "D:\\development\\网页采集\\out\\run-retest-tb-C-rows-no-ts-1788875441749",
+  "D:\\development\\网页采集\\out\\run-retest-torn-1788875589262",
+  "D:\\development\\网页采集\\out\\run-retest-torn-1788875624894"
+ ],
+ "sources": {
+  "total": 12,
+  "shipCount": 3,
+  "hits": [
+   {
+    "file": "src/capture-child.js",
+    "line": 135,
+    "literals": [
+     "raw/blobs/shot/"
+    ],
+    "context": "const ref = { file: 'raw/blobs/shot/' + shotName };",
+    "isComment": false,
+    "writeTarget": "raw/timeline.ndjson（A 类原始档案，内网留存）",
+    "ship": false,
+    "why": "时间线内的截图引用，属于原始档案内部指针，不外发"
+   },
+   {
+    "file": "src/determinism.js",
+    "line": 14,
+    "literals": [
+     "raw/timeline.ndjson"
+    ],
+    "context": "* 推导口径：generatedAt := raw/timeline.ndjson 中出现过的最大时间戳（ts / recv 取大者），",
+    "isComment": true,
+    "writeTarget": "analysis/index.json、evidence/index.json、verify-report.json（经 BASIS_NOTE 注入）",
+    "ship": false,
+    "why": "注释行，不产生任何输出"
+   },
+   {
+    "file": "src/organize-cli.js",
+    "line": 72,
+    "literals": [
+     "raw/timeline.torn-tail.bin），原始字节未丢弃"
+    ],
+    "context": "console.log('[organize] 已隔离时间线的半截尾行（' + tornFix.tornBytes + ' 字节 → raw/timeline.torn-tail.bin），原始字节未丢弃');",
+    "isComment": false,
+    "writeTarget": "analysis/index.json 的 redaction 说明 + run 根 manifest.json（manifest 会被复制进包）",
+    "ship": true,
+    "why": "这两个文件都会进外发包：index.json 直接是包内六清单入口，manifest.json 由 export-bundle 复制进 bundle/"
+   },
+   {
+    "file": "src/organize-cli.js",
+    "line": 106,
+    "literals": [
+     "raw/timeline.torn-tail.bin"
+    ],
+    "context": "'已原样隔离到 raw/timeline.torn-tail.bin 并在时间线内留 meta.integrity 说明；' +",
+    "isComment": false,
+    "writeTarget": "analysis/index.json 的 redaction 说明 + run 根 manifest.json（manifest 会被复制进包）",
+    "ship": true,
+    "why": "这两个文件都会进外发包：index.json 直接是包内六清单入口，manifest.json 由 export-bundle 复制进 bundle/"
+   },
+   {
+    "file": "src/organize-cli.js",
+    "line": 153,
+    "literals": [
+     "raw/timeline.torn-tail.bin"
+    ],
+    "context": "? { tornTail: true, tornBytes: tornFix.tornBytes, quarantine: 'raw/timeline.torn-tail.bin' }",
+    "isComment": false,
+    "writeTarget": "analysis/index.json 的 redaction 说明 + run 根 manifest.json（manifest 会被复制进包）",
+    "ship": true,
+    "why": "这两个文件都会进外发包：index.json 直接是包内六清单入口，manifest.json 由 export-bundle 复制进 bundle/"
+   },
+   {
+    "file": "src/seal-repair.js",
+    "line": 69,
+    "literals": [
+     "raw/timeline.torn-tail.bin，本文件已截到最后一条完整记录。"
+    ],
+    "context": "'坏掉的字节已原样保存在 raw/timeline.torn-tail.bin，本文件已截到最后一条完整记录。',",
+    "isComment": false,
+    "writeTarget": "raw/timeline.ndjson（A 类原始档案，内网留存）",
+    "ship": false,
+    "why": "写的是 A 类原始档案本身；14 证据包明确排除 meta.* 行，实测包内无命中"
+   },
+   {
+    "file": "src/seal-repair.js",
+    "line": 71,
+    "literals": [
+     "raw/timeline.torn-tail.bin"
+    ],
+    "context": "quarantine: 'raw/timeline.torn-tail.bin',",
+    "isComment": false,
+    "writeTarget": "raw/timeline.ndjson（A 类原始档案，内网留存）",
+    "ship": false,
+    "why": "写的是 A 类原始档案本身；14 证据包明确排除 meta.* 行，实测包内无命中"
+   },
+   {
+    "file": "scripts/e4d-torn-tail.js",
+    "line": 96,
+    "literals": [
+     "raw/timeline.torn-tail.bin"
+    ],
+    "context": "say('隔离文件 raw/timeline.torn-tail.bin 存在=' + !!quarantined + '，字节数=' + (quarantined ? Buffer.byteLength(quarantined, 'utf",
+    "isComment": false,
+    "writeTarget": "（实验脚本：仅打印到终端与 experiments/ 日志）",
+    "ship": false,
+    "why": "不进包"
+   },
+   {
+    "file": "scripts/e5-export-bundle.js",
+    "line": 144,
+    "literals": [
+     "raw/timeline.ndjson，与"
+    ],
+    "context": "(verifyLitePass ? '' : '（失败原因见演示报告/Q5：09/14 输出引用 raw/timeline.ndjson，与 14 自包含断言冲突，属跨工单问题，非 21 可修）'));",
+    "isComment": false,
+    "writeTarget": "（实验脚本：仅打印到终端与 experiments/ 日志）",
+    "ship": false,
+    "why": "不进包"
+   },
+   {
+    "file": "scripts/scan-raw-pointers.js",
+    "line": 7,
+    "literals": [
+     "raw/timeline.torn-tail.bin`"
+    ],
+    "context": "*   同样把 `raw/timeline.torn-tail.bin` 写进 index.json 的说明文字 —— 崩溃 run 一出撕裂尾行，",
+    "isComment": true,
+    "writeTarget": "（实验脚本：仅打印到终端与 experiments/ 日志）",
+    "ship": false,
+    "why": "注释行，不产生任何输出"
+   },
+   {
+    "file": "scripts/scan-raw-pointers.js",
+    "line": 58,
+    "literals": [
+     "raw/timeline.ndjson（A"
+    ],
+    "context": "target: 'raw/timeline.ndjson（A 类原始档案，内网留存）',",
+    "isComment": false,
+    "writeTarget": "（实验脚本：仅打印到终端与 experiments/ 日志）",
+    "ship": false,
+    "why": "不进包"
+   },
+   {
+    "file": "scripts/scan-raw-pointers.js",
+    "line": 63,
+    "literals": [
+     "raw/timeline.ndjson（A"
+    ],
+    "context": "target: 'raw/timeline.ndjson（A 类原始档案，内网留存）',",
+    "isComment": false,
+    "writeTarget": "（实验脚本：仅打印到终端与 experiments/ 日志）",
+    "ship": false,
+    "why": "不进包"
+   }
+  ]
+ },
+ "products": [
+  {
+   "runId": "run-retest-crash-1788874874114",
+   "analysis": [],
+   "bundle": [],
+   "bundleAnalysis": []
+  },
+  {
+   "runId": "run-retest-crash-1788874903272",
+   "analysis": [],
+   "bundle": [],
+   "bundleAnalysis": []
+  },
+  {
+   "runId": "run-retest-crash-1788874918593",
+   "analysis": [],
+   "bundle": [],
+   "bundleAnalysis": []
+  },
+  {
+   "runId": "run-retest-crash-1788874959854",
+   "analysis": [],
+   "bundle": [],
+   "bundleAnalysis": []
+  },
+  {
+   "runId": "run-retest-crash-1788875022469",
+   "analysis": [],
+   "bundle": [],
+   "bundleAnalysis": []
+  },
+  {
+   "runId": "run-retest-tb-A-empty-with-startedAt-1788875440325",
+   "analysis": [],
+   "bundle": [],
+   "bundleAnalysis": []
+  },
+  {
+   "runId": "run-retest-tb-B-empty-no-startedAt-1788875441142",
+   "analysis": [],
+   "bundle": [],
+   "bundleAnalysis": []
+  },
+  {
+   "runId": "run-retest-tb-C-rows-no-ts-1788875441749",
+   "analysis": [],
+   "bundle": [],
+   "bundleAnalysis": []
+  },
+  {
+   "runId": "run-retest-torn-1788875589262",
+   "analysis": [],
+   "bundle": [],
+   "bundleAnalysis": []
+  },
+  {
+   "runId": "run-retest-torn-1788875624894",
+   "analysis": [
+    {
+     "file": "index.json",
+     "hits": [
+      "raw/timeline.torn-tail.bin"
+     ]
+    }
+   ],
+   "bundle": [
+    {
+     "file": "analysis/index.json",
+     "hits": [
+      "raw/timeline.torn-tail.bin"
+     ]
+    },
+    {
+     "file": "manifest.json",
+     "hits": [
+      "raw/timeline.torn-tail.bin"
+     ]
+    }
+   ],
+   "bundleAnalysis": [
+    {
+     "file": "index.json",
+     "hits": [
+      "raw/timeline.torn-tail.bin"
+     ]
+    }
+   ]
+  }
+ ]
+}

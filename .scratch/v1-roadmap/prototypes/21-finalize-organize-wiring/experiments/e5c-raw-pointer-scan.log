@@ -1,0 +1,41 @@
+== 全局扫描：指向 A 类原始档案的实指路径字面量 ==
+口径（与 14 assert-evidence-reachable.js:142 同一条正则）: raw\/(?:blobs|timeline|meta|logs)[^\s"']*
+
+---- A. 源码静态扫描（src/ + scripts/）----
+命中行数: 12　其中**会写进外发包**: 3
+
+| 位置 | 字面量 | 写到哪 | 进包？ | 理由 |
+|---|---|---|---|---|
+| `src/capture-child.js:135` | `raw/blobs/shot/` | raw/timeline.ndjson（A 类原始档案，内网留存） | 否 | 时间线内的截图引用，属于原始档案内部指针，不外发 |
+| `src/determinism.js:14` | `raw/timeline.ndjson` | analysis/index.json、evidence/index.json、verify-report.json（经 BASIS_NOTE 注入） | 否 | 注释行，不产生任何输出 |
+| `src/organize-cli.js:72` | `raw/timeline.torn-tail.bin），原始字节未丢弃` | analysis/index.json 的 redaction 说明 + run 根 manifest.json（manifest 会被复制进包） | **是** | 这两个文件都会进外发包：index.json 直接是包内六清单入口，manifest.json 由 export-bundle 复制进 bundle/ |
+| `src/organize-cli.js:106` | `raw/timeline.torn-tail.bin` | analysis/index.json 的 redaction 说明 + run 根 manifest.json（manifest 会被复制进包） | **是** | 这两个文件都会进外发包：index.json 直接是包内六清单入口，manifest.json 由 export-bundle 复制进 bundle/ |
+| `src/organize-cli.js:153` | `raw/timeline.torn-tail.bin` | analysis/index.json 的 redaction 说明 + run 根 manifest.json（manifest 会被复制进包） | **是** | 这两个文件都会进外发包：index.json 直接是包内六清单入口，manifest.json 由 export-bundle 复制进 bundle/ |
+| `src/seal-repair.js:69` | `raw/timeline.torn-tail.bin，本文件已截到最后一条完整记录。` | raw/timeline.ndjson（A 类原始档案，内网留存） | 否 | 写的是 A 类原始档案本身；14 证据包明确排除 meta.* 行，实测包内无命中 |
+| `src/seal-repair.js:71` | `raw/timeline.torn-tail.bin` | raw/timeline.ndjson（A 类原始档案，内网留存） | 否 | 写的是 A 类原始档案本身；14 证据包明确排除 meta.* 行，实测包内无命中 |
+| `scripts/e4d-torn-tail.js:96` | `raw/timeline.torn-tail.bin` | （实验脚本：仅打印到终端与 experiments/ 日志） | 否 | 不进包 |
+| `scripts/e5-export-bundle.js:144` | `raw/timeline.ndjson，与` | （实验脚本：仅打印到终端与 experiments/ 日志） | 否 | 不进包 |
+| `scripts/scan-raw-pointers.js:7` | `raw/timeline.torn-tail.bin`` | （实验脚本：仅打印到终端与 experiments/ 日志） | 否 | 注释行，不产生任何输出 |
+| `scripts/scan-raw-pointers.js:58` | `raw/timeline.ndjson（A` | （实验脚本：仅打印到终端与 experiments/ 日志） | 否 | 不进包 |
+| `scripts/scan-raw-pointers.js:63` | `raw/timeline.ndjson（A` | （实验脚本：仅打印到终端与 experiments/ 日志） | 否 | 不进包 |
+
+会进外发包的（必须清掉）：
+  - src/organize-cli.js:72  →  console.log('[organize] 已隔离时间线的半截尾行（' + tornFix.tornBytes + ' 字节 → raw/timeline.torn-tail.bin），原始字节未丢弃');
+  - src/organize-cli.js:106  →  '已原样隔离到 raw/timeline.torn-tail.bin 并在时间线内留 meta.integrity 说明；' +
+  - src/organize-cli.js:153  →  ? { tornTail: true, tornBytes: tornFix.tornBytes, quarantine: 'raw/timeline.torn-tail.bin' }
+
+---- B. 产物实测扫描 ----
+run=run-retest-crash-1788874874114：analysis/ 命中 0 处｜bundle/（整包，含 manifest 副本）命中 0 处
+run=run-retest-crash-1788874903272：analysis/ 命中 0 处｜bundle/（整包，含 manifest 副本）命中 0 处
+run=run-retest-crash-1788874918593：analysis/ 命中 0 处｜bundle/（整包，含 manifest 副本）命中 0 处
+run=run-retest-crash-1788874959854：analysis/ 命中 0 处｜bundle/（整包，含 manifest 副本）命中 0 处
+run=run-retest-crash-1788875022469：analysis/ 命中 0 处｜bundle/（整包，含 manifest 副本）命中 0 处
+run=run-retest-tb-A-empty-with-startedAt-1788875440325：analysis/ 命中 0 处｜bundle/（整包，含 manifest 副本）命中 0 处
+run=run-retest-tb-B-empty-no-startedAt-1788875441142：analysis/ 命中 0 处｜bundle/（整包，含 manifest 副本）命中 0 处
+run=run-retest-tb-C-rows-no-ts-1788875441749：analysis/ 命中 0 处｜bundle/（整包，含 manifest 副本）命中 0 处
+run=run-retest-torn-1788875589262：analysis/ 命中 0 处｜bundle/（整包，含 manifest 副本）命中 0 处
+run=run-retest-torn-1788875624894：analysis/ 命中 1 处｜bundle/（整包，含 manifest 副本）命中 2 处
+    · bundle/analysis/index.json → raw/timeline.torn-tail.bin
+    · bundle/manifest.json → raw/timeline.torn-tail.bin
+    · analysis/index.json → raw/timeline.torn-tail.bin
+

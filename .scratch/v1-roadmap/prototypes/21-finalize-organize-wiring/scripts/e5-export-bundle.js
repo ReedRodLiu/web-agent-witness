@@ -141,7 +141,7 @@ async function main() {
   const pass = bundleOk;
   say('== 总判定: ' + (pass ? '通过（出包齐全）' : '未通过') + ' ==');
   say('   子发现: 内置 verify-lite pass = ' + verifyLitePass +
-    (verifyLitePass ? '' : '（失败原因见演示报告/Q5：09/14 输出引用 raw/timeline.ndjson，与 14 自包含断言冲突，属跨工单问题，非 21 可修）'));
+    (verifyLitePass ? '' : '（未通过时看包内 verify-report.json 的 checks 明细；常见原因是包内残留指向 A 类原始档案的路径字面量或脱敏遗漏。历史备注：本实验曾把 FAIL 误归因为 09/14 跨工单冲突，实为 21 自身说明文字所致，已修复并撤回该结论）'));
 
   fs.writeFileSync(path.join(EXP, 'e5-bundle-report.json'), JSON.stringify({
     v: 1, kind: 'e5-export-bundle', runId, zipPath,

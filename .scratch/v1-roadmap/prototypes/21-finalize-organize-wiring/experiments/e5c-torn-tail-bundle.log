@@ -1,0 +1,39 @@
+==== E5c：撕裂尾行 run 整链出包（补写封口 → 整理 → 出包 → 包内核验）====
+合成崩溃 run: run-e5c-torn-1788879756285（完整行 5 行 + 半截尾行）
+
+-- 步骤 1：整理（organize-cli 内部含坏尾行隔离 + seal 补写）--
+[organize] 已隔离时间线的半截尾行（77 字节 → raw/timeline.torn-tail.bin），原始字节未丢弃
+[organize] run=run-e5c-torn-1788879756285
+[organize] seal 进入时: sealed=false（本次补写 seal-repaired-crash）｜收尾标记来源=seal-repaired-crash｜降级=true
+[organize] 完成: status=ok, 耗时=272ms, 产物=D:\development\网页采集\out\run-e5c-torn-1788879756285\analysis
+[organize] 文件: index.json, pages.json, flows.json, endpoints.json, correlation.json, snapshots.json, coverage.json
+[organize] 确定性: generatedAt 1788879756704 → 1788876000400（由 raw 推导）｜结论指纹=48c2e3970d4c3483
+[organize] 本次为降级产物，已在 index.json 与 manifest 中如实标注
+
+manifest 状态核对: {
+ "captureStatus": "crash-recovered",
+ "sealReason": "seal-repaired-crash",
+ "sealRepaired": true,
+ "organizeStatus": "ok",
+ "organizeDegraded": true
+}
+
+-- 步骤 2：出包（export-bundle，含归一化/清洗双保险）--
+[export] 生成证据包（复用 14 buildEvidenceBundle，裁剪档 rep-important）…
+[export] 运行 verify-lite（14 assertEvidenceReachable A–G）…
+[export] verify-lite: pass=true
+[export] 打包 zip…
+[export] 完成: D:\development\网页采集\out\run-e5c-torn-1788879756285\bundle\run-e5c-torn-1788879756285-bundle.zip (14.1 KB)，耗时 2349ms
+
+== E5c 判定: 通过 ✅ ==
+
+==== E5c-b：真·旧产物直接出包（归一化保险兜底实测）====
+人为注入旧形态后，index.json 中 A 类原始档案路径字面量命中: 2 处（如 raw/timeline.ndjson（旧版说明文字，含）
+[export] 【B-1 保险】analysis/index.json 检出并清除了 1 处指向 A 类原始档案的实指路径（旧整理产物残留）
+[export] 生成证据包（复用 14 buildEvidenceBundle，裁剪档 rep-important）…
+[export] 运行 verify-lite（14 assertEvidenceReachable A–G）…
+[export] verify-lite: pass=true
+[export] 打包 zip…
+[export] 完成: D:\development\网页采集\out\run-e5c-torn-1788879756285\bundle\run-e5c-torn-1788879756285-bundle.zip (14.7 KB)，耗时 3583ms
+
+== E5c-b 判定: 通过 ✅ ==

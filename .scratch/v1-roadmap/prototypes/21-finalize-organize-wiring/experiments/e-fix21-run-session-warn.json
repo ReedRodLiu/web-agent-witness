@@ -1,0 +1,16 @@
+{
+ "v": 1,
+ "kind": "run-session-verify-warning",
+ "whenVerifyFail": {
+  "lineCount": 6,
+  "hasChineseWarning": true,
+  "mentionsVerifyReport": true,
+  "mentionsRemedy": true,
+  "doesNotSayPlainComplete": true
+ },
+ "whenVerifyPass": {
+  "lineCount": 1,
+  "saysPass": true
+ },
+ "conclusion": "PASS：核验失败时打印中文告警并提示 verify-report.json 与补救命令；核验通过时正常提示。原「失败也打印完成！」已修正。"
+}

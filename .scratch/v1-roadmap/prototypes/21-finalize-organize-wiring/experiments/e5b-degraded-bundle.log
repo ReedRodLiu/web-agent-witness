@@ -1,0 +1,8 @@
+降级 run 出包补测（experiments/e5b-degraded-bundle.zip）
+runId=run-fix21b-deg-1788873773755
+capture.status：补写前 running → 补写后 crash-recovered（sealRepaired=true）
+organize.degraded=true｜原因=采集进程异常退出（无正常收尾标记）
+organize exit=0｜export exit=0
+zip 条目数=20｜zip 体积=58522 字节｜解压后=95737 字节
+verify-lite pass=true｜raw 指针命中=0
+PASS：补写封口后 capture.status 由 running 纠正为 crash-recovered 并如实标注「本状态为补写」，与 organize.degraded=true 不再自相矛盾；降级 run 首次跑通完整出包。

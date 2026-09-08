@@ -1,0 +1,62 @@
+{
+ "v": 1,
+ "kind": "p21-idempotency-report",
+ "runId": "t21-idem-rich",
+ "criterion": "B 类七份产物字节完全一致（不排除任何字段）",
+ "rounds": 3,
+ "pass": true,
+ "fingerprints": [
+  {
+   "round": 1,
+   "fingerprint": "ccdee7b0d5cade09"
+  },
+  {
+   "round": 2,
+   "fingerprint": "ccdee7b0d5cade09"
+  },
+  {
+   "round": 3,
+   "fingerprint": "ccdee7b0d5cade09"
+  }
+ ],
+ "perFileHashes": [
+  {
+   "round": 1,
+   "hashes": {
+    "index.json": "633c7616a282aee6",
+    "pages.json": "a6a12bf6b95983b6",
+    "flows.json": "273cedb81ab3bf47",
+    "endpoints.json": "36c95e48c5a243b0",
+    "correlation.json": "5b43101c5ff037d1",
+    "snapshots.json": "07fe5fb2a347a984",
+    "coverage.json": "f654f093086bd3cf"
+   }
+  },
+  {
+   "round": 2,
+   "hashes": {
+    "index.json": "633c7616a282aee6",
+    "pages.json": "a6a12bf6b95983b6",
+    "flows.json": "273cedb81ab3bf47",
+    "endpoints.json": "36c95e48c5a243b0",
+    "correlation.json": "5b43101c5ff037d1",
+    "snapshots.json": "07fe5fb2a347a984",
+    "coverage.json": "f654f093086bd3cf"
+   }
+  },
+  {
+   "round": 3,
+   "hashes": {
+    "index.json": "633c7616a282aee6",
+    "pages.json": "a6a12bf6b95983b6",
+    "flows.json": "273cedb81ab3bf47",
+    "endpoints.json": "36c95e48c5a243b0",
+    "correlation.json": "5b43101c5ff037d1",
+    "snapshots.json": "07fe5fb2a347a984",
+    "coverage.json": "f654f093086bd3cf"
+   }
+  }
+ ],
+ "diffs": [],
+ "snapshotDir": "C:\\Users\\lyx37\\AppData\\Local\\Temp\\p21-idem-FFomHF"
+}

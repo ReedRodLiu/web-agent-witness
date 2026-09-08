@@ -1,0 +1,23 @@
+{
+ "runId": "run-fix21-n1-1788871188639",
+ "organizedIndex": {
+  "generatedAt": 1788868369902,
+  "rawCompletedAt": 1788868369902,
+  "hasRawCompletedAt": true,
+  "generatedAtBasisNoRawLiteral": true,
+  "generatedAtBasis": "从原始时间轴（A 类，内网留存）确定性推导：本字段取「原始记录中出现的全部时间戳的最大值」作为本次采集的截止时刻，不是「整理程序运行的时刻」。这样做是为了让同一份原始记录整理两次得到字节完全一致的产物，从而可以直接用哈希核验「结论没变」。整理程序的真实运行时刻记录在 run 根目录 manifest.json 的 organize 段。"
+ },
+ "export1": {
+  "exit": 0,
+  "rawPointerHits": 0,
+  "verifyPass": true,
+  "reportRawCompletedAt": 1788868369902,
+  "timeBasisMissing": false
+ },
+ "export2_rerun": {
+  "exit": 0,
+  "rawPointerHits": 0,
+  "verifyPass": true
+ },
+ "conclusion": "PASS：首次与复跑 raw 指针命中均为 0，且 BASIS_NOTE 已不含 raw/ 路径字面量（决策1 修复生效）；index.json 已并列新增 rawCompletedAt（决策4 additive）。"
+}

@@ -34,6 +34,10 @@
 - **业务备注（action.note）**：用户在采集过程中添加的文字备注，落 `action.*` 命名空间、复用信封与全局 seq，与操作流同线、可被后续关联（05 定案）。
 - **正常结束（float-stop）**：用户点悬浮「结束采集」触发的采集收尾；关最后一个浏览器窗口（context-close）与终端回车（stdin-enter）为兜底入口，三者同路收尾（05 定案）。
 - **收尾（finalize）**：结束入口统一走的落盘流程——flush 未发事件 → 写 `meta.seal` 末行（含 reason 与 count）→ 关闭 context → 退出进程。
+- **编排进程（run-session）**：一键链路的「总指挥」进程（21 定案）——`start.cmd → node src/run-session.js` 依次拉起三个**独立子进程**：采集子进程（capture-child，05 finalize）→ 整理子进程（organize-cli）→ 出包子进程（export-bundle）。选独立进程不选同进程内联，理由=崩溃隔离（采集崩则 raw 已落盘可整理、整理崩则 raw 不受影响）+ 各步可独立重跑补救；每步向业务人员输出中文分步提示，结束时自动打开产出文件夹。
+- **降级产物（degraded）**：采集进程未正常结束（异常退出/强杀）时整理出的 B 类档案——完整性劣于正常产物，但**照常产出完整六清单**，并在 index.json 与 manifest 里如实写明「降级」与原因，统计不代表用户完整操作过程（21 定案）。
+- **补写封口（seal-repair）**：启动时扫描未封口 run 的接线层兜底（21 定案）——补写 `reason=seal-repaired-crash` 的 seal 行并**如实标注「非采集进程原笔」**；撕裂尾行（写入被强杀打断的半截行）先原样隔离到独立字节文件（字节零丢失）并留 `meta.integrity`；manifest 的 capture.status/sealReason 同步纠正，不与降级标注自相矛盾。organize 管线本体保持只读 raw 不变。
+- **确定性整理时钟（rawCompletedAt）**：B 类 `index.json` 的 `generatedAt` 改由原始时间线最大时间戳**确定性推导**（21 定案，方案甲）——同一 raw 整理 N 次七份产物字节一致，可用哈希核验「结论没变」；`generatedAt` 冻结键名保留、并列新增 `rawCompletedAt` 同值（additive）；接线层补写行的 repairedAt 不参与推导；真实整理时刻只记 manifest 过程段。
 - **语义结构树（struct-v0.1）**：页面结构记录的定案格式（07 定案，语义树单留、DOM 不默认落盘）——以 body 为根的树状摘要：区域（landmark 索引）/交互控件（role/name/value）/表格与列表采样/文本块 {t} 按文档序混排（相邻关系即顺序）；每节点带 ref/path/bbox 三重定位。格式冻结仅 additive。
 - **节点三重定位（ref/path/bbox）**：结构树节点的三种定位途径——ref=树内短 id；path=CSS 短路径（tag#id 锚点或 :nth-of-type，可 querySelector 回环唯一定位原元素，§5.2 操作对象定位复用）；bbox=[x,y,w,h] 视口坐标（07 定案）。
 - **跨域 frame 合并（frames/frameRef）**：跨域 iframe 页内 contentDocument 读不到（正常），页内标 `crossOrigin=1`，由 Node 侧 Playwright `page.frames()` 枚举各 frame 独立成树放入顶层 `frames[]`，与页内 iframe 节点经 `frameRef` 关联（07 定案）。

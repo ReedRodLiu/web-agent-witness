@@ -1,0 +1,37 @@
+{
+ "v": 1,
+ "kind": "fix21b-dec2-ux",
+ "input": "experiments/e6a-ux.log（一键全链实跑的真实终端输出）",
+ "needTokensMissing": [],
+ "devTermLeaksExpected": [
+  "开发日志 [driver] ensurePanelOpen",
+  "开发日志 [ok] meta.session 已写",
+  "开发日志 [organize] seal 进入时…降级",
+  "开发日志 [organize] 确定性: generatedAt…结论指纹",
+  "开发日志 [export] verify-lite: pass"
+ ],
+ "devTermLeaksCaught": [
+  "开发日志 [driver] ensurePanelOpen",
+  "开发日志 [ok] meta.session 已写",
+  "开发日志 [organize] seal 进入时…降级",
+  "开发日志 [organize] 确定性: generatedAt…结论指纹",
+  "开发日志 [export] verify-lite: pass"
+ ],
+ "devTermLeaksMissed": [],
+ "englishPath": {
+  "shown": true,
+  "countedAsFailure": false,
+  "judgment": "NOTE"
+ },
+ "verifyFailNotice": {
+  "lineCount": 6,
+  "hasChineseWarning": true,
+  "mentionsVerifyReport": true,
+  "mentionsRemedy": true,
+  "doesNotSayPlainComplete": true
+ },
+ "verifyPassNotice": {
+  "text": " 包内核验（verify-lite）：通过 ✅"
+ },
+ "conclusion": "PASS：以真实终端输出复核——5 类开发术语泄漏全部被新口径抓住（原「未命中」确为假通过）；英文绝对路径已降级为 NOTE 不再判失败；包内核验失败时打印中文告警 + verify-report.json + 补救命令，不再只说「完成！」。"
+}

@@ -1,0 +1,15 @@
+===== 决策1：raw 指针命中数（连跑 3 次出包）+ 决策4：rawCompletedAt =====
+organize exit=0
+  第 1 次出包: exit=0 rawPointerHits=0 verifyPass=true
+  第 2 次出包: exit=0 rawPointerHits=0 verifyPass=true
+  第 3 次出包: exit=0 rawPointerHits=0 verifyPass=true
+PASS：连跑 3 次出包，包内核验的「原始档案指针命中数」恒为 0（首次/复跑一致），核验结论 pass=true；说明文字已不含 raw/ 路径字面量（决策1 修复生效、可复现）。
+PASS（additive）：analysis/index.json、evidence/index.json、verify-report.json 三处 generatedAt 与新增的 rawCompletedAt 同值，generatedAt 冻结语义未改。
+
+===== 决策3：降级 run 出包 + 补写封口后 capture.status 纠正 =====
+organize exit=0
+zip 条目数=20｜zip=58522 字节｜解压后=95737 字节
+PASS：补写封口后 capture.status 由 running 纠正为 crash-recovered 并如实标注「本状态为补写」，与 organize.degraded=true 不再自相矛盾；降级 run 首次跑通完整出包。
+
+===== 顺带修：时间基准兜底（空 raw / 无 startedAt）=====
+PASS：空 raw 时回退到 manifest.startedAt 并打印中文告警；连 startedAt 都没有时显式标注「时间基准缺失」（timeBasisMissing=true + 日志告警），不再静默产出 1970。
