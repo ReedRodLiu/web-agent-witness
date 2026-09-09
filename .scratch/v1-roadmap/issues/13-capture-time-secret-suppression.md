@@ -84,3 +84,8 @@ Blocked by: 02, 04, 10
 
 **需要用户拍板的点（已拍板 2026-09-06）**：body 上限 128KB；其余五项全部按推荐项定案（白名单沿用 02 / 视觉介质边界沿用 ADR-0002 决策③ / A 类语义按 ADR 落地 / 误伤样本不扩充 / Cookie 补捕获通道接受）；审查 7 条非阻塞建议 = 2 条当场修复（fixtures 死值删除 + 报告注明性能波动与重跑前置），5 条归 22。
 - 本票**不推翻** 10 的四档动作与规则三件套——规则库的键名/形态规则直接复用，只是调用时机提前到 capture 期。
+
+## Comments 追加（2026-09-09，工单 16 审查发现的引擎缺口登记）
+
+- **storage 通道 password 键漏拦（KR10 靶向缺口）**：工单 16 原型审查独立复现（直接调用冻结 `rules-capture-time.js` 的 `suppressStorage`）：`{'password': <值>}` 返回**原值明文**，而 `{'access_token': …}` 正常落 `sha256:4f322c66`。根因 = KR10 的 target 是 `jsonKey`（mediums 虽含 storage），引擎按 `r.target` 建索引、storage 通道只查 `storageKeyRe`（KR20 词根不含 password）→ 命中失败落入 `applyValueRules` 兜底，密码类值不匹配 VR05–08 高置信形态 → 明文落盘。与 ADR-0002「命中判据三层 OR + mediums 含 storage」的书面语义不一致。16 原型已在自身 `capture-lib.js` 特判 password 键落 `<password>` + `note:'13-gap:KR10-jsonKey-not-in-storage-target'` 补正（只读复用引擎、未改冻结原型）。
+- **去向**：登记为 13 补样/遗留（V1 实现期将 KR10 加入 storageKey 目标或让 suppressStorage 同时查 jsonKey 规则）；工单 22 的 raw 全量零明文字节扫描须覆盖 storage 通道（V1 storage 采集落地后复核）。

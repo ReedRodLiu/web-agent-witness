@@ -1,0 +1,8 @@
+{
+  "source": "local range /long (500区块×40px, DEMO 假文本)",
+  "docHeightPx": 20563,
+  "fullPageJpgBytes": 2857739,
+  "fullPageJpgKB": 2790.8,
+  "viewportPngBytes": 70249,
+  "note": "单点实测；长图体积随页面像素高度线性增长，重页面(大表格/长列表)会显著更大。"
+}

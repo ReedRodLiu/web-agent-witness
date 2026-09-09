@@ -1,0 +1,49 @@
+{
+  "source": "local range /xhr?size=N (DEMO 假负载)",
+  "frozenPolicy": "02: 白名单 xhr/fetch + 逐请求 10MB + 256KB 内联阈值 + requestfinished 后异步读",
+  "perRequestCapBytes": 10485760,
+  "inlineThresholdBytes": 262144,
+  "samples": [
+    {
+      "idx": 0,
+      "size": 102400,
+      "storedBytes": 102454,
+      "capped": false,
+      "error": null
+    },
+    {
+      "idx": 1,
+      "size": 512000,
+      "storedBytes": 512054,
+      "capped": false,
+      "error": null
+    },
+    {
+      "idx": 2,
+      "size": 1048576,
+      "storedBytes": 1048630,
+      "capped": false,
+      "error": null
+    },
+    {
+      "idx": 3,
+      "size": 5242880,
+      "storedBytes": 5242934,
+      "capped": false,
+      "error": null
+    },
+    {
+      "idx": 4,
+      "size": 10485760,
+      "capped": false,
+      "error": "body-read-fail:response.body: Protocol error (Network.getResponseBody): Request content was evicted from inspector cache\nResponse body is not available for a response that was navigated away from. Read response.body() before triggering any navigation."
+    },
+    {
+      "idx": 5,
+      "size": 15728640,
+      "capped": false,
+      "error": "body-read-fail:response.body: Protocol error (Network.getResponseBody): Request content was evicted from inspector cache\nResponse body is not available for a response that was navigated away from. Read response.body() before triggering any navigation."
+    }
+  ],
+  "storedFileBytes": 3
+}

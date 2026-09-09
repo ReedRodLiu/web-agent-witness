@@ -68,3 +68,7 @@ Blocked by: 05, 09, 13, 14
 7. **stdin-enter 收尾（Q7）= 实测通过**：`e1c-stdin-enter.log` 证明终端回车与悬浮按钮（`e1a`）、关窗（`e1b`）三入口同路 finalize → 自动进入整理出包。05 遗留「stdin-enter 未实测」就此补齐。
 
 **跨工单衔接与遗留（均登记去向）**：`assertEvidenceReachable`（14）作为包内核验 lite 内置进链路（FAIL 不拦挡、如实进包，全套 `verify:v1` 归 22）；开发术语收敛归 V1（05+21）；`undefined.png` 命名归 14；重复出包在 WorkBuddy 沙箱护栏下的重建方式归 V1 约定（实测仅环境护栏非 21 缺陷）；体积预算阈值回填归 18。
+
+## Comments 追加（2026-09-09，工单 18 回填登记）
+
+- **体积预算阈值回填**：21 Answer「体积只报实测（小样 56.7KB/降级 57.2KB），不做预算判定——归工单 18」→ 18 已 resolve 回填：视频单段 300MB / 会话 2GiB 软上限弹提醒 / body 200MB 软配额提醒 / 长图 10MB 提醒不丢 / 磁盘水位不做自动分级 / degrade[] 14 码（含 session.crash-recovered / session.seal-repaired 两码记录 21 封口事件，additive 落点=degrade[] 不重写 21 的 capture.status/sealReason）。21 出包体积（56.7KB）远低于各通道预算量级，无冲突。21 的 degrade 码先例（crash-recovered / seal-repaired-crash / degraded）已纳入 capture.degrade 命名空间（18 定案）。

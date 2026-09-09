@@ -1,0 +1,15 @@
+{
+  "source": "local range / (DEMO 重形态页, 1280x720 q80, 含滚动+canvas动画)",
+  "frozenTier": "03: 1280x720 / quality 80, 默认档约 ≤300MB/30min",
+  "durationSec": 45.2,
+  "bytes": 5380249,
+  "bytesPerSec": 119082,
+  "kbps": 930.3,
+  "extrapolate": {
+    "per10minMB": 68.1,
+    "per30minMB": 204.4,
+    "per2hMB": 817.7,
+    "per2hGB": 0.8
+  },
+  "note": "静态页 bitrate 极低；本测试含持续视觉变化，更接近真人操作上界。"
+}

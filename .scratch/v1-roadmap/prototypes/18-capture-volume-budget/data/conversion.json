@@ -1,0 +1,162 @@
+{
+  "assumptions": {
+    "pngP50KB": 65.4,
+    "pngP95KB": 378.1,
+    "stP50KB": 8.4,
+    "stP95KB": 17,
+    "vidMBper30min": 204.4,
+    "bodyAvgKB": 200,
+    "bodyReliableCapMB": 5,
+    "longShotMBper": 2.8
+  },
+  "intensityDef": {
+    "light": {
+      "video": false,
+      "snapPerHr": 10,
+      "bodyPerHr": 5,
+      "longFrac": 0.1
+    },
+    "medium": {
+      "video": true,
+      "snapPerHr": 40,
+      "bodyPerHr": 40,
+      "longFrac": 0.2
+    },
+    "heavy": {
+      "video": true,
+      "snapPerHr": 60,
+      "bodyPerHr": 120,
+      "longFrac": 0.3
+    }
+  },
+  "perHourRows": [
+    {
+      "intensity": "light",
+      "useP95": false,
+      "perHrGB": 0.004,
+      "videoMBHr": 0,
+      "shotMBHr": 0.76,
+      "longMBHr": 2.8,
+      "bodyMBHr": 0.98
+    },
+    {
+      "intensity": "light",
+      "useP95": true,
+      "perHrGB": 0.007,
+      "videoMBHr": 0,
+      "shotMBHr": 3.9,
+      "longMBHr": 2.8,
+      "bodyMBHr": 0.98
+    },
+    {
+      "intensity": "medium",
+      "useP95": false,
+      "perHrGB": 0.432,
+      "videoMBHr": 408.8,
+      "shotMBHr": 3.04,
+      "longMBHr": 22.4,
+      "bodyMBHr": 7.81
+    },
+    {
+      "intensity": "medium",
+      "useP95": true,
+      "perHrGB": 0.444,
+      "videoMBHr": 408.8,
+      "shotMBHr": 15.59,
+      "longMBHr": 22.4,
+      "bodyMBHr": 7.81
+    },
+    {
+      "intensity": "heavy",
+      "useP95": false,
+      "perHrGB": 0.476,
+      "videoMBHr": 408.8,
+      "shotMBHr": 4.56,
+      "longMBHr": 50.4,
+      "bodyMBHr": 23.44
+    },
+    {
+      "intensity": "heavy",
+      "useP95": true,
+      "perHrGB": 0.494,
+      "videoMBHr": 408.8,
+      "shotMBHr": 23.38,
+      "longMBHr": 50.4,
+      "bodyMBHr": 23.44
+    }
+  ],
+  "sessionTotals": [
+    {
+      "session": "10min",
+      "intensity": "light",
+      "video": false,
+      "totalMB": 1.2,
+      "totalGB": 0.001,
+      "mainContributor": "screenshot/struct/body"
+    },
+    {
+      "session": "10min",
+      "intensity": "medium",
+      "video": true,
+      "totalMB": 75.8,
+      "totalGB": 0.074,
+      "mainContributor": "video"
+    },
+    {
+      "session": "10min",
+      "intensity": "heavy",
+      "video": true,
+      "totalMB": 84.3,
+      "totalGB": 0.082,
+      "mainContributor": "video"
+    },
+    {
+      "session": "30min",
+      "intensity": "light",
+      "video": false,
+      "totalMB": 3.6,
+      "totalGB": 0.004,
+      "mainContributor": "screenshot/struct/body"
+    },
+    {
+      "session": "30min",
+      "intensity": "medium",
+      "video": true,
+      "totalMB": 227.3,
+      "totalGB": 0.222,
+      "mainContributor": "video"
+    },
+    {
+      "session": "30min",
+      "intensity": "heavy",
+      "video": true,
+      "totalMB": 252.9,
+      "totalGB": 0.247,
+      "mainContributor": "video"
+    },
+    {
+      "session": "2h",
+      "intensity": "light",
+      "video": false,
+      "totalMB": 14.3,
+      "totalGB": 0.014,
+      "mainContributor": "screenshot/struct/body"
+    },
+    {
+      "session": "2h",
+      "intensity": "medium",
+      "video": true,
+      "totalMB": 909.3,
+      "totalGB": 0.888,
+      "mainContributor": "video"
+    },
+    {
+      "session": "2h",
+      "intensity": "heavy",
+      "video": true,
+      "totalMB": 1011.7,
+      "totalGB": 0.988,
+      "mainContributor": "video"
+    }
+  ]
+}

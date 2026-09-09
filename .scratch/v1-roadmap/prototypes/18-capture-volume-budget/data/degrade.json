@@ -1,0 +1,108 @@
+{
+  "scenarios": [
+    {
+      "freeMB": 800,
+      "action": "ok",
+      "code": "disk.ok",
+      "reason": "空间充足"
+    },
+    {
+      "freeMB": 500,
+      "action": "ok",
+      "code": "disk.ok",
+      "reason": "空间充足"
+    },
+    {
+      "freeMB": 300,
+      "action": "warn",
+      "code": "disk.warn",
+      "reason": "剩余空间<500MB，报警提示"
+    },
+    {
+      "freeMB": 200,
+      "action": "warn",
+      "code": "disk.warn",
+      "reason": "剩余空间<500MB，报警提示"
+    },
+    {
+      "freeMB": 150,
+      "action": "stop-video",
+      "code": "disk.stop-video",
+      "reason": "剩余空间<200MB，停止视频录制，保留快照/网络"
+    },
+    {
+      "freeMB": 100,
+      "action": "stop-video",
+      "code": "disk.stop-video",
+      "reason": "剩余空间<200MB，停止视频录制，保留快照/网络"
+    },
+    {
+      "freeMB": 60,
+      "action": "stop-capture",
+      "code": "disk.stop-capture",
+      "reason": "剩余空间<100MB，停止采集但保留 Session 可读"
+    },
+    {
+      "freeMB": 30,
+      "action": "readonly-archive",
+      "code": "disk.readonly",
+      "reason": "剩余空间<50MB，进入只读归档保护，停止一切写入"
+    },
+    {
+      "freeMB": 0,
+      "action": "readonly-archive",
+      "code": "disk.readonly",
+      "reason": "剩余空间<50MB，进入只读归档保护，停止一切写入"
+    }
+  ],
+  "real200MB": {
+    "used50MB": {
+      "freeMB": 150,
+      "decision": {
+        "action": "stop-video",
+        "code": "disk.stop-video",
+        "reason": "剩余空间<200MB，停止视频录制，保留快照/网络"
+      }
+    },
+    "used150MB": {
+      "freeMB": 50,
+      "decision": {
+        "action": "stop-capture",
+        "code": "disk.stop-capture",
+        "reason": "剩余空间<100MB，停止采集但保留 Session 可读"
+      }
+    },
+    "used180MB": {
+      "freeMB": 20,
+      "decision": {
+        "action": "readonly-archive",
+        "code": "disk.readonly",
+        "reason": "剩余空间<50MB，进入只读归档保护，停止一切写入"
+      }
+    },
+    "used195MB": {
+      "freeMB": 5,
+      "decision": {
+        "action": "readonly-archive",
+        "code": "disk.readonly",
+        "reason": "剩余空间<50MB，进入只读归档保护，停止一切写入"
+      }
+    }
+  },
+  "oversizedBody": {
+    "requestedBytes": 15728640,
+    "capBytes": 10485760,
+    "observedCode": "body.evicted"
+  },
+  "overlongPage": {
+    "page": "local heavy (10k行表格/2k列表)",
+    "domNodeCount": 72035,
+    "maxNodesFrozen": 1200,
+    "budgetHitExpected": true,
+    "decision": {
+      "code": "struct.budget-hit",
+      "action": "truncate-and-flag",
+      "reason": "节点数超 maxNodes=1200，结构树截断并置 budgetHit"
+    }
+  }
+}

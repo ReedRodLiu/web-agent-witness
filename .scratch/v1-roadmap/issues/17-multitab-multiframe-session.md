@@ -1,7 +1,7 @@
 # 17 多标签页 / 多窗口 / 多 frame 的归属与门禁
 
 Type: prototype
-Status: open
+Status: resolved
 Blocked by: 01, 04
 
 ## 背景（为什么要开这张票）
@@ -37,3 +37,28 @@ Blocked by: 01, 04
 - popup 与页内模态的区分口径；
 - 多 page 下的视频/截图预算口径（交 18 汇总）；
 - 11 覆盖率在多页下的统计口径补充。
+
+## Comments
+
+- 2026-09-09：15–22 编排会话认领（18 已 resolve 后接续），派发执行子代理做原型验证（`prototypes/17-multitab-multiframe-session/`）。
+
+- 2026-09-09：15–22 编排会话认领（18 已 resolve 后接续），派发执行子代理做原型验证（`prototypes/17-multitab-multiframe-session/`）。
+- 2026-09-09：执行完成（6 场景 run-S1~S6：多标签归属/门禁 off/门禁 on/视频单页/视频双页/timer 节流，本地双端口靶场 7124+7125）；主审 trust-but-verify 通过（S1 timeline 32 行 seq 连续、断言 pass、产物与报告一致、冻结原型零改动）；双轴审查 **PASS WITH NON-BLOCKING NOTES**（5 条：N1 framegate 末尾断言 harness 误报已披露、N2 01「跨域注入失败」表述注记已加、N3 iframeClickSample 跨域无样本行已注明、N4 术语归拍板后回写、N5 节流降级如实）；**用户 HITL 四项拍板（全按推荐）**：后台页=只拍活动页（默认）；popup=按 page 生命周期判别；frame 门禁=顶层渲染门禁；覆盖率=全局主视图+页明细。报告 #5（结束语义维持 05）与 #7（切页 stop/start ≤1s）随 Answer 一并确认。
+
+## Answer（2026-09-09 定案，用户 HITL 四项拍板 + 两项随案确认）
+
+**一句话（大白话）：实测证明「开两个业务窗口对照操作」不会乱——时间线各记各的、0 行串页，截图只拍你正在操作的那个页面（您拍板：后台页不拍不录，想省事省体积）；「关最后一个窗才收尾」规则实测成立、没有幽灵页；之前发现的 bug——含 iframe 的页面会冒出 3 个采集控件按钮——加一行「只在最外层页面渲染」的门禁就修好了（控件剩 1 个，iframe 里点的按钮照样记录）；浏览器弹窗（window.open）按独立页面记、页内模态框按弹窗态记，实测两种永不混淆。**（另发现：Playwright 注入脚本其实能覆盖跨域 iframe，与 01 旧注记不同，已在 01 工单加注）**
+
+逐条定案（证据锚点：`prototypes/17-multitab-multiframe-session/演示报告.md` + `out/run-S1~S6/`，审查 PASS WITH NOTES 复跑一致）：
+
+1. **归属（Q1，用户拍板=只拍活动页）**：多页并存时间线按 `page.url`/`pageId` 各行归属，**0 行串页**（实测 crossContam=0、ownershipChecks 12 项全过）；快照**只拍触发页/活动页**，后台页默认不拍不录（体积优先，与 18「体积≈视频预算」一致）；提供「全拍」开关作可选。后台标签 setTimeout 节流 headless 无法复现 OS 级后台化（实测前台/后台均 ~63ms，文档值 ~1000ms），真实有头环境复测归 V1（对快照稳定判据与探针节奏的潜在影响待评估）。
+2. **视频取舍（Q2，随案确认）**：多 page 同录体积≈按页数线性（实测 2 页/1 页 ≈1.65×，因各页画面变化量浮动）；**只录活动页**把后台体积降为 0。切页衔接（03 联动）= 活动页切换时旧页 `stop()`、新页 `start()`，两段时间差 ≤1s（03「相邻段 ≤1s」扩展至多 page 维度，V1 实现口径）。
+3. **popup 判别（Q3，用户拍板=按 page 生命周期）**：`window.open` 业务弹窗 = 独立 page（`page-open` + opener 关系）；页内模态框 = `dialog.open`/`dialog.close`（06 语义，纯 DOM 可见性变化）。**实测误判 0**——两者触发不同 kind 天然不混，不加额外启发式。
+4. **frame 门禁（Q4，用户拍板=顶层渲染门禁）**：`buildFloatUi` 顶端加 `if (window !== window.top) return;`——**只限制控件渲染在顶层 frame**（实测控件 3→1：主视口 1 + 同源 1 + 跨域 1 → 顶层 1）；**事件监听保持全 frame 注入**（01 语义不变），同源/跨域 iframe 内点击照常进时间线（实测 3/1）。
+5. **结束语义（Q5，随案确认=维持 05）**：多标签「关最后窗（context close）才 seal」实测成立——关中间窗只记 `page-close` 不 seal（sealAfterClosingOnlyB=false）、关末窗 `meta.seal` 即末行；page-open:page-close = 4:4 配对、无幽灵页（断言 pass）。05 S8「float-stop 路径 seal 非严格末行」由 V1 finalizing 门禁覆盖（06 S1 先例可复用，保住「seal=末行」契约）。
+6. **覆盖率口径（Q6，用户拍板=全局主+页明细）**：报告主视图 = **站点级全局合并**（避免共享控件重复计数）；保留**按页面身份明细**视图；采集工具自身 UI（`#ac-float` 等）一律排除（11 定案）。实测真实控件两口径一致（本靶场各页不重叠 7=7），差异仅在浮动控件每页各算 1 次的问题——全局主视图 + 排除工具 UI 消除之。
+7. **additive 观察（审查 N2）**：Playwright `context.addInitScript` 走隔离 world 能注入**跨域 frame** 并捕获其内点击（实测 crossClicksCaptured=1）——与 01 Answer「跨域 frame 注入失败」保守表述（指页内 contentDocument 直读受限）语境不同；**V1 以 17 观察为准**（addInitScript 覆盖跨域 frame）、保留视觉层兜底（CSP 严格站点归 V1 复核）。已加 01 Comments additive 注记。
+
+验证方式四条执行结果：多端口靶场（7124 A/B/popup + 7125 跨域 iframe）双标签来回切换 → window.open 弹窗 C → 关 B → 关末窗全链路（S1，32 行 seq 连续）；归属/截图/视频/快照身份逐项检查（ownershipChecks 12/12 过）；iframe 同源+跨域控件计数（S2 门禁 off=3 vs S3 门禁 on=1）与点击捕获（同源 3、跨域 1）；seal 自洽断言 pass（4:4 配对、countMatch、sealIsLast）。
+
+遗留去向：真实有头环境后台节流复测归 V1；公开站含跨域 iframe/CSP 边界补一轮归 V1（本票本地靶场为主证据、未接入公开站）；「活动页/后台页/前台页」术语入 CONTEXT glossary（本票已回写）；多 page 视频切页衔接（≤1s）实现口径归 V1（03 联动）。schema additive 登记（CHANGELOG 工单 17 追记）+ 验收清单 §2.2/§4 表②行 + 11 Comments 联动注记。

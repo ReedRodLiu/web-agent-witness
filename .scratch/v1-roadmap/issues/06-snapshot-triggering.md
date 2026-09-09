@@ -69,3 +69,9 @@ Blocked by: 01
 - **E2 驱动缺口**（登记）：原生 select 弹层 HWND 对 Cua 驱动面不可达（8 条路线全败），属测试驱动能力边界而非 glue 缺陷；dropdown-change 触发逻辑已由 fixture 键盘路径确定性覆盖。
 - **参数补样**（拍板：本工单不补跑，标注遗留）：静默/限流/上限四参数缺「半渲染/漏拍」反例数据；重 canvas / 重表格 / 长列表等站点形态未覆盖 → 已登记 map 雾区，V1 实现期按需毕业。
 - **S3**（submit-before 跨文档提交时序滞后，R2 seq67 实证）与 **S5**（edge:// 内部页 dom-change 噪声混入，snap-00008/00050 实证）按 INFO 登记 README 已知边界，V1 处理。
+
+## Comments 追加（2026-09-09，工单 20 参数校准结果登记）
+
+- **MAX_WAIT_MS 冻结值被挑战修订（→ ADR-0004）**：工单 20 真实样本（55 run / 319 snap，p95=2467 / max=7302，4 例>3000 全为百度结果页）+ 形态靶场实测（longList/chunked 三档 QUIET_SIG 下全部命中 MAX_WAIT=3000 截断提前拍照，证明漏拍由 MAX_WAIT 决定）→ 用户 HITL 拍板：**MAX_WAIT_MS 默认 3000 → 8000**（探索区间 5000–8000，V1 长会话标定后可配置下调，无需再走 ADR）。稳定判据机制不变，只改上限数值。详见 docs/adr/0004-max-wait-revision.md。
+- **其余三参数维持冻结（20 实测安全）**：QUIET_SIG_MS=800（QS=400 骨架屏半渲染反例实证 402ms 拍到骨架）、QUIET_ANY_MS=300、MIN_INTERVAL_MS=2000 均无反例，维持冻结，不再属「待补样」。
+- 参数可配置化（20 Q4 拍板）：四参数入 config/params.json + manifest.params（source/schemaVersion），20 追记入 schema CHANGELOG。

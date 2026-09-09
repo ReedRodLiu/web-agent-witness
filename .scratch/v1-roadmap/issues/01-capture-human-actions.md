@@ -75,3 +75,7 @@ Blocked by:
 | page-open / page-close | `page.url` | 标签页/窗口开闭（多标签归属锚点） |
 
 术语：以上 `kind` 集合与 `valueLen`/`ctxText`/`path` 等字段名以本表为 V1 基线，供 04 Schema V0.1 采纳修订；领域词条由 domain-modeling 在 04 阶段统一回写 CONTEXT.md glossary。
+
+## Comments 追加（2026-09-09，工单 17 审查发现的表述精确化注记）
+
+- **跨域 frame 注入表述精确化（additive 注记，不改 Answer 冻结语义）**：工单 17 原型实测（S2/S3 framegate，跨域 iframe 走 127.0.0.1:7125 第二端口）证实 **Playwright `context.addInitScript` 能注入跨域 frame 并捕获其内点击**（crossClicksCaptured=1，走隔离 world），与 Answer 中「跨域 frame 注入失败」的保守表述字面冲突。两者语境不同：Answer 的保守表述指页内 `contentDocument` 直读受跨域限制；`addInitScript` 隔离 world 注入是另一机制。**V1 实现以 17 观察为准**（addInitScript 覆盖跨域 frame），保留视觉层兜底（CSP 严格站点仍可能失败，归 V1 复核）。

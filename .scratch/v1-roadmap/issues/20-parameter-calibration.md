@@ -1,7 +1,7 @@
 # 20 参数校准补样（快照 / 归因 / 整理三组参数）
 
 Type: prototype
-Status: open
+Status: resolved
 Blocked by: 06, 08, 09
 
 ## 背景（为什么要开这张票）
@@ -43,3 +43,26 @@ Blocked by: 06, 08, 09
 
 - 本票**可以挑战** `SIM_THRESHOLD=0.92` / `IDENT_TH=0.92` 两个已冻结值——冻结不等于不可修订，但需要新证据 + 正式修订（ADR），不能悄悄改。
 - 与 19 有交叉（值变化型去重），19 定案后本票再校准，避免重复劳动。
+
+- 2026-09-09：15–22 编排会话认领（17 已 resolve 后接续；19 已 resolve 交叉已清——19 定案 D1 值指纹/bypass 与 20 快照四参数校准共存），派发执行子代理做原型验证（`prototypes/20-parameter-calibration/`）。
+
+- 2026-09-09：15–22 编排会话认领（17 已 resolve 后接续；19 已 resolve 交叉已清），派发执行子代理做原型验证（`prototypes/20-parameter-calibration/`）。
+- 2026-09-09：执行完成（离线 55 run/319 snap + 形态靶场五形态 + Playwright 实测 + IDENT_TH 混淆矩阵 269 对）；主审 trust-but-verify 通过（数据复算一致、冻结值零改动、挑战以 ADR 输入呈现）；双轴审查 **PASS WITH NON-BLOCKING NOTES**（7 条：N1 run 数口径、N2 **IDENT_TH GT 口径关键修正**（21 跨关键词对按 09 语义本应分离，0.92 正确）、N3 MAX_WAIT 反例早于 19 定案、N4 区间外推、N5 Q2 措辞、N6 数值抖动、N7 降级 OK——N1/N5/N6 当场修，N2/N3/N4 披露进报告）；**用户 HITL 四项拍板**：MAX_WAIT=上调至 5000–8000（**冻结值挑战成功，走 ADR-0004**，默认取 8000）；IDENT_TH=维持 0.92（FP=0 安全锚，接受身份偏多）；参数可配置化=采纳；其余 9 项=全部维持冻结。
+
+## Answer（2026-09-09 定案，用户 HITL 四项拍板）
+
+**一句话（大白话）：用 55 个真实 run 的 319 张快照 + 靶场实测给三组参数做了「体检」——大部分参数实测安全、维持冻结，但揪出一个真问题：快照的「最长等待上限」MAX_WAIT=3 秒对重页面太小（百度真实搜索结果页稳定要 7.3 秒，会提前拍照拍在半渲染状态）——您拍板把它**上调到 5–8 秒（默认 8 秒）**，这是整张地图第一个被真实数据挑战成功的冻结值，已走 ADR-0004 正式修订；另一个被挑出来的 IDENT_TH=0.92 经审查澄清是「误伤」（它拆开的其实多是不同关键词的搜索页，本来就该分开），维持不动。顺带把三组 11 个参数做成了可配置文件（config/params.json + 每次 run 生效值落 manifest），以后补样审计方便。**
+
+逐条定案（证据锚点：`prototypes/20-parameter-calibration/演示报告.md` + `out/`，审查 PASS WITH NOTES 复跑一致）：
+
+1. **快照四参数（Q1）**：QUIET_SIG_MS=800 维持（QS=400 骨架屏半渲染反例实证：402ms 拍到骨架；QS=800 五形态 0 例半渲染）；QUIET_ANY_MS=300 维持；MIN_INTERVAL_MS=2000 维持（19 兜底三件套已接管风暴体积，限流职责不变）；**MAX_WAIT_MS 3000 → 修订为默认 8000**（用户拍板，ADR-0004）——真实反例 4 例>3000（baidu 3169/3256/3296/7302，p95=2467）、形态靶场 longList/chunked 三档 QUIET_SIG 全命中 3000 截断（漏拍由 MAX_WAIT 决定）、探索区间 5000–8000（V1 长会话标定后可配置下调）。**与 19 交叉**：19 after-response 作响应驱动场景第一道兜底（前瞻推断、本数据未验证——反例 run 采集于 19 定案前），MAX_WAIT 修订兜非响应/整页改写场景，互补不冲突。
+2. **归因三参数（Q2）**：PRE_MS=150 / POST_MS=1500 / 300ms 分界**全部维持**——真实 baidu 样本窗口内候选因果 8 例 Δ 全 ≤24ms（≤150，PRE 充分）；白名单响应 n=40 p95=1097ms max=2288ms（样本内无 >3s 慢接口，慢响应由 08 反向窗 + 19 after-response 兜住、不被 POST_MS 正向窗漏）；300ms 分界无漏判证据。**待补样**：真实 >3s 慢接口压力测试（登记 V1）。
+3. **整理参数（Q3）**：
+   - **IDENT_TH=0.92 维持**（用户拍板）——审查 N2 关键修正：269 对中 138 个 sim<0.92「FN」含 **21 对百度跨关键词搜索**（diff title），按 09 语义「同 URL 不同结构=不同身份」**本应分离，0.92 分开是正确行为**；真过分割 = 同标题同 path 跨状态配对（248 对中 117 对 47%）——同业务页多次快照（滚动/局部刷新/dialog 开合）被拆多身份，B 类 pages.json 身份偏多（A 类不丢）。FP=0 安全锚成立。缓解方向 = 身份合并补充启发式（标题+path 相同+无 dialog 相邻快照优先合组），需 ADR/新工单，**非阈值改动**（降阈/改主键均会把跨关键词搜索错误合并，审查裁定有害，不采用）。
+   - FLOW_GAP_MS=300000 / ENTER_NEAR_MS=10000 / STEP_ACTION_BACK_MS=60000 **维持**（无反例；真实多段长停顿待补样）；
+   - path 归一 {n}/{uuid}/{hash} **维持定案**（身份层用 raw path 不误吞业务 id 实证；{hash} 分支真实 0 命中，登记待补样）。
+4. **统一口径（Q4，用户拍板=采纳）**：三组 11 参数集中 `config/params.json`（V1 实现期落地，运行期可覆盖，不硬编码常量）；每个 run 实际生效值落 `manifest.params`（`{snapshot{QUIET_SIG_MS,QUIET_ANY_MS,MIN_INTERVAL_MS,MAX_WAIT_MS}, attribution{PRE_MS,POST_MS,TIME_ADJACENCY_MS}, organize{IDENT_TH,FLOW_GAP_MS,ENTER_NEAR_MS,STEP_ACTION_BACK_MS}}` + `source: default/override` + `schemaVersion`）——便于补样复算与冻结值审计。
+
+验证方式执行结果：离线 76 run 目录（含 timeline 65、含 snap.mark 55）319 snap 统计；形态靶场五形态（重表格/长列表/懒加载/骨架屏/半渲染）+ Playwright 真实测量；QUIET_SIG 400/800/1500 敏感性扫描（分离度：漏拍恒=3 与 QUIET_SIG 无关）；IDENT_TH 110 条真实指纹 269 对混淆矩阵（@0.92 tp131/fn138/tn125/fp0，可复算）；Q2 归因时序复算（08 baidu run 211e）。
+
+遗留去向：>3s 慢接口压力测试、{hash} 真实命中补样、FLOW_GAP/ENTER_NEAR/STEP_BACK 真实多段长停顿、IDENT_TH 同页跨状态合并启发式（ADR/新工单候选）、MAX_WAIT V1 长会话标定（5000–8000 内下调不需 ADR）——均登记 V1。schema additive 登记（CHANGELOG 工单 20 追记）+ ADR-0004 + 06/验收清单/CONTEXT 同步。

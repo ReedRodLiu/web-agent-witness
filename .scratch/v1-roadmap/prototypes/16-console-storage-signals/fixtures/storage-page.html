@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head><meta charset="utf-8"><title>DEMO-storage-page</title></head>
+<body>
+<h1>DEMO storage fixture（合成，全假值，仅原型用）</h1>
+<p>本页在 localStorage / sessionStorage / Cookie 写入各类键，用于验证三时点采集方案、13 零明文联动、以及对「页面身份/状态」有用的键比例。</p>
+<script>
+// 高危秘密类（必须 capture-time 只落指纹）
+localStorage.setItem('access_token', 'DEMO_AT_8f3a2b9c1d4e5f60');
+localStorage.setItem('refresh_token', 'DEMO_RT_1a2b3c4d5e6f7081');
+sessionStorage.setItem('id_token', 'DEMO_IT_9z8y7x6w5v4u3t2s');
+localStorage.setItem('session_id', 'DEMO_SESS_aa11bb22');
+localStorage.setItem('password', 'DEMO_PW_qwe123rty456');
+
+// 身份 / 状态线索类（对页面识别有用，非明文高危但属敏感键名空间）
+localStorage.setItem('tenant_id', 'DEMO_TENANT_acme_corp');
+localStorage.setItem('current_user', 'DEMO_USER_li_ming');
+localStorage.setItem('role', 'DEMO_ROLE_admin');
+localStorage.setItem('feature_flags', JSON.stringify({ newDashboard: true, betaSearch: false, darkMode: true }));
+localStorage.setItem('locale', 'zh-CN');
+localStorage.setItem('theme', 'dark');
+
+// 业务缓存类（体积大户，常用于撑爆档案；验证截断/采样）
+localStorage.setItem('demo_dict_cache', JSON.stringify(Array.from({ length: 800 }, (_, i) => ({ id: 'DEMO_ITEM_' + i, name: 'Demo Item ' + i, val: Math.random() }))));
+localStorage.setItem('demo_big_html', '<div class="DEMO">' + 'x'.repeat(120000) + '</div>'); // ~120KB 业务缓存
+
+// 匿名/无关键名（判读用）
+localStorage.setItem('__last_visit', String(Date.now()));
+sessionStorage.setItem('__scroll_pos', '0,120');
+localStorage.setItem('ga_client_id', 'DEMO_GA_555-666-777-8'); // 埋点类
+
+// Cookie（含一个 HttpOnly 形态——浏览器端 document.cookie 写不出 HttpOnly，这里用普通 cookie 模拟；CDP 读取对照由脚本另造）
+document.cookie = 'demo_session=DEMO_COOKIE_xyz789; path=/; max-age=3600';
+document.cookie = 'demo_pref=dark; path=/; max-age=3600';
+
+// 模拟一次运行期写入（验证 patch 通道能抓到）
+setTimeout(function () {
+  localStorage.setItem('demo_runtime_token', 'DEMO_RT_aa00bb11cc22');
+}, 100);
+
+window.__DEMO_STORAGE_DONE__ = true;
+</script>
+</body>
+</html>

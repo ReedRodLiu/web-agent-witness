@@ -1,0 +1,39 @@
+{
+  "source": "local range 重形态页(大表格10k行/长列表2k/canvas动画)",
+  "frozenRef": "03 视频编码 + 02 全量网络 + 06 注入监听",
+  "baseline": {
+    "label": "baseline",
+    "instrumented": false,
+    "durationSec": 21.9,
+    "evalLatencyAvgMs": 2.45,
+    "evalLatencyP95Ms": 4,
+    "evalSamples": 49,
+    "browserWsMB_start": 2187,
+    "browserWsMB_end": 2268.9,
+    "browserWsMB_delta": 81.9,
+    "browserCpuSec_start": 161.4,
+    "browserCpuSec_end": 165.9,
+    "browserCpuSec_total": 4.5
+  },
+  "instrumented": {
+    "label": "instrumented",
+    "instrumented": true,
+    "durationSec": 21.5,
+    "evalLatencyAvgMs": 2.84,
+    "evalLatencyP95Ms": 8,
+    "evalSamples": 49,
+    "browserWsMB_start": 2280.2,
+    "browserWsMB_end": 2257.2,
+    "browserWsMB_delta": -23,
+    "browserCpuSec_start": 166,
+    "browserCpuSec_end": 186,
+    "browserCpuSec_total": 20
+  },
+  "delta": {
+    "evalLatencyAvgMs": 0.39,
+    "evalLatencyP95Ms": 4,
+    "browserCpuSec_total": 15.5,
+    "browserWsMB_delta": -104.9
+  },
+  "verdict": "由 eval 延迟增量 + CPU/内存增量判断「不影响原业务系统」守不守得住（见报告）"
+}

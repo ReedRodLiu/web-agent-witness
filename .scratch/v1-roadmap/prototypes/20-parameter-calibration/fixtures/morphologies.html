@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<!--
+  morphologies.html — Q1 形态靶场（合成，DEMO_* 假值，无真实凭证，127.0.0.1 本地）
+  每个形态在页面内以 MutationObserver + PerformanceObserver(longtask) + 网络在途
+  复刻 06 稳定判据（双静默窗 + MAX_WAIT 硬上限），真实测量「触发→拍照」captureT。
+  由 src/measure-settle-playwright.js 驱动；window.runMorphology(name) 返回 captureT(ms)。
+-->
+<html lang="zh">
+<head><meta charset="utf-8"><title>DEMO_MORPH_TARGET</title>
+<style>
+  body{font-family:sans-serif;margin:0;padding:8px}
+  #stage{min-height:600px}
+  .row{border:1px solid #ccc;padding:2px 6px;margin:1px}
+  .skel{height:16px;background:linear-gradient(90deg,#eee,#f5f5f5,#eee);margin:3px 0;border-radius:3px}
+  #log{position:fixed;right:4px;top:4px;font-size:11px;background:#0008;color:#0f0;padding:4px;max-width:240px}
+</style>
+</head>
+<body>
+<h2>DEMO 采集靶场 · 形态页</h2>
+<div id="stage"></div>
+<div id="log"></div>
+<script>
+const QUIET_SIG = 800, QUIET_ANY = 300, MAX_WAIT = 3000; // 冻结默认值，仅用于真实测量对照
+const log = (...a)=>{ const el=document.getElementById('log'); if(el) el.textContent=a.join(' '); };
+
+// ---------- 真实稳定判据复刻 ----------
+function measureSettle(triggerFn, opts){
+  opts = opts || {};
+  const qs = opts.QUIET_SIG ?? QUIET_SIG, qa = opts.QUIET_ANY ?? QUIET_ANY, mw = opts.MAX_WAIT ?? MAX_WAIT;
+  return new Promise((resolve)=>{
+    const start = performance.now();
+    let lastSig = start, lastAny = start, lastLong = start;
+    let pending = 0;
+    const mo = new MutationObserver((muts)=>{
+      const t = performance.now();
+      // 显著变化（结构/属性）vs 任意变化（text 也计）；这里简化为同窗
+      lastAny = t; lastSig = t;
+    });
+    mo.observe(document.getElementById('stage'), {childList:true, subtree:true, attributes:true, characterData:true});
+    const po = new PerformanceObserver((list)=>{ for(const e of list.getEntries()){ if(e.entryType==='longtask'){ lastLong = performance.now(); } } });
+    try{ po.observe({entryTypes:['longtask']}); }catch(e){}
+    // 网络在途（仅演示：本页无真实网络，pending 由 triggerFn 自管）
+    const origFetch = window.fetch;
+    window.fetch = function(){ pending++; const p=origFetch.apply(this,arguments); p.finally(()=>pending--); return p; };
+    const tick = ()=>{
+      const now = performance.now() - start;
+      const sigOk = (now - (lastSig-start)) >= qs;
+      const anyOk = (now - (lastAny-start)) >= qa;
+      const longOk = (now - (lastLong-start)) >= qa;
+      const netOk = pending === 0;
+      if((sigOk && anyOk && longOk && netOk) || now >= mw){
+        mo.disconnect(); po.disconnect();
+        resolve({captureT: Math.round(now), hitMax: now>=mw});
+      } else { requestAnimationFrame(tick); }
+    };
+    triggerFn(()=>{ /* mutation producer hook */ });
+    requestAnimationFrame(tick);
+  });
+}
+
+// ---------- 形态构造器（均产生可观测的 MutationObserver burst） ----------
+const builders = {
+  // 重表格：10000 行分块同步渲染（rAF 批），持续到 ~4000ms
+  heavyTable(){
+    const stage=document.getElementById('stage'); stage.innerHTML='';
+    let n=0; const total=10000;
+    const chunk=()=>{ const frag=document.createDocumentFragment(); for(let i=0;i<200;i++){const d=document.createElement('div');d.className='row';d.textContent='DEMO_ROW_'+n++;frag.appendChild(d);} stage.appendChild(frag); if(n<total) setTimeout(chunk, 20); };
+    chunk();
+  },
+  // 长列表懒加载：初始 2000ms 内加载，停顿后再 2200-4000ms 续加载（模拟滚动触发的连续加载）
+  longList(){
+    const stage=document.getElementById('stage'); stage.innerHTML=''; let n=0;
+    const load=()=>{ const frag=document.createDocumentFragment(); for(let i=0;i<150;i++){const d=document.createElement('div');d.className='row';d.textContent='DEMO_ITEM_'+n++;frag.appendChild(d);} stage.appendChild(frag); };
+    let t=0; const iv=setInterval(()=>{ load(); t+=60; if(t>=2000){clearInterval(iv); setTimeout(()=>{const iv2=setInterval(()=>{load(); if(++t>=4000/60) clearInterval(iv2);},80);},200);} },60);
+  },
+  // 骨架屏：先渲染骨架占位（静默），1000ms 后替换为真实内容（burst）
+  skeleton(){
+    const stage=document.getElementById('stage'); stage.innerHTML='';
+    for(let i=0;i<30;i++){const s=document.createElement('div');s.className='skel';stage.appendChild(s);}
+    setTimeout(()=>{ stage.innerHTML=''; for(let i=0;i<30;i++){const d=document.createElement('div');d.className='row';d.textContent='DEMO_CONTENT_'+i;stage.appendChild(d);} }, 1000);
+  },
+  // 半渲染分块：>MAX_WAIT 仍在变更（模拟超长流式渲染）
+  chunked(){
+    const stage=document.getElementById('stage'); stage.innerHTML=''; let n=0;
+    const iv=setInterval(()=>{ const d=document.createElement('div');d.className='row';d.textContent='DEMO_CHUNK_'+n++; stage.appendChild(d); if(n>=400) clearInterval(iv); }, 15);
+  },
+  // DOM 变更后仍有视觉稳定延迟（+600ms 图片解码/过渡）：结构在 2000ms 停，但视觉 2600ms 才稳
+  lateSettle(){
+    const stage=document.getElementById('stage'); stage.innerHTML=''; let n=0;
+    const iv=setInterval(()=>{ const d=document.createElement('div');d.className='row';d.textContent='DEMO_LATE_'+n++; stage.appendChild(d); if(++n>=40) clearInterval(iv); }, 50);
+    // 末行追加一个 600ms CSS 过渡元素，制造"结构停但视觉未稳"
+    setTimeout(()=>{ const e=document.createElement('div'); e.className='row'; e.style.transition='opacity 600ms'; e.textContent='DEMO_FINAL'; stage.appendChild(e); e.style.opacity='0'; requestAnimationFrame(()=>e.style.opacity='1'); }, 2000);
+  }
+};
+
+window.runMorphology = async (name, params)=>{
+  const b = builders[name]; if(!b) return {error:'unknown '+name};
+  document.getElementById('stage').innerHTML='';
+  const res = await measureSettle(b, params||{});
+  return res;
+};
+window.__ready = true;
+</script>
+</body>
+</html>

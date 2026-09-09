@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head><meta charset="utf-8"><title>DEMO-console-storm</title></head>
+<body>
+<h1>DEMO console storm fixture（合成，全假值，仅原型用）</h1>
+<p>本页用于复现「某 SPA 疯狂打日志把档案撑爆」的极端风险，并验证量体上限与级别分布。</p>
+<script>
+// 控制台风暴：默认 N=3000 条框架噪声，外加少量 warn/error 与一次带 token 日志、一次 pageerror。
+(function () {
+  const params = new URLSearchParams(location.search);
+  const N = Math.max(0, parseInt(params.get('n') || '3000', 10) || 3000);
+  const t0 = performance.now();
+  for (let i = 0; i < N; i++) {
+    // 模拟 Vue/React dev 框架噪声：路由、组件渲染、埋点
+    const kind = i % 7;
+    if (kind === 0) console.log('[DEMO-vue-router] navigated to /list seq=' + i + ' took=' + (Math.random() * 3).toFixed(2) + 'ms');
+    else if (kind === 1) console.info('[DEMO-react] render component DemoWidget id=' + i + ' seq=' + i);
+    else if (kind === 2) console.debug('[DEMO-trace] perf mark widget_mount seq=' + i + ' dt=' + (Math.random() * 5).toFixed(2));
+    else if (kind === 3) console.log('[DEMO-analytics] track event=view item=' + i + ' seq=' + i);
+    else if (kind === 4) console.warn('[DEMO-vue] Component emitted event but no listener seq=' + i);
+    else if (kind === 5) console.log('[DEMO-state] store patch users[' + i + '] = {name:"DEMO_USER_' + i + '", role:"guest"}');
+    else console.log('[DEMO-scheduler] tick seq=' + i);
+  }
+  // 少量业务相关 error（模拟接口失败，无真实网络）
+  for (let j = 0; j < 5; j++) {
+    console.error('[DEMO-api] GET /api/demo/items failed status=500 seq=' + j);
+  }
+  // 一条带 token 的控制台日志（验证 capture-time 抑制 VR08 key=value 形态）
+  console.log('access_token=DEMO_CT_7a6b5c4d3e2f1g0h session_id=DEMO_SESS_aa11bb22');
+  // 一条大对象参数（验证参数序列化深度上限）
+  console.log('[DEMO-debug] bigState', { a: 1, b: { c: 2, d: [1, 2, 3, { e: 'DEMO_NESTED', f: { g: { h: 'deep' } } }] }, name: 'DEMO_OBJ' });
+  // 一次 pageerror（验证 page.on('pageerror') 通道）
+  setTimeout(function () {
+    try { throw new Error('DEMO_UNCAUGHT ReferenceError: DEMO_VAR is not defined seq=pageerror-1'); } catch (e) { setTimeout(() => { throw e; }, 0); }
+  }, 50);
+  const dt = (performance.now() - t0).toFixed(1);
+  console.log('[DEMO-storm-done] emitted=' + N + ' dt=' + dt + 'ms');
+  window.__DEMO_STORM_DONE__ = N;
+})();
+</script>
+</body>
+</html>

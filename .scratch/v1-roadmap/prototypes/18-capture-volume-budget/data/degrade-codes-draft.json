@@ -1,0 +1,30 @@
+{
+  "$schema-note": "工单18 降级原因码词表（定案版）。用户 2026-09-09 HITL 拍板：①自动停/自动丢一律改『提醒 + 记 degrade 码 + 人工决策』；②磁盘水位不做自动分级降级。additive，进 manifest.json 与 schema-v0.1 §4 表18行；定案见 docs/schema-v0.1.md CHANGELOG 工单 18 追记。",
+  "namespace": "capture.degrade",
+  "convention": "code 形如 <namespace>.<channel>.<reason>；manifest 中每条降级/告警记录含 {code, atSeq?, reason, recoveredAt?, action}",
+  "codes": [
+    { "code": "disk.low-water", "channel": "disk", "semantic": "剩余空间低于提醒阈值", "trigger": "freeSpace < lowWaterFreeMB(建议500)", "action": "记录 degrade + UI 提醒，**不做任何自动停动作**（用户拍板：磁盘水位不做自动分级降级；写满风险由 21 崩溃三道安全网兜底：append-only 时间线 + 撕裂尾行隔离 + seal-repair）", "recovery": "人工清理空间后解除", "manifestField": "degrade[]" },
+
+    { "code": "video.seg-full", "channel": "video", "semantic": "单分段达到体积上限，正常轮转", "trigger": "当前分段 size >= segCapMB(定案 300)", "action": "stop() 落盘当前段，开启新段续录（03 stop() 分段机制，非降级，正常运维）", "recovery": "自动(分段轮转)", "manifestField": "channels.video.segCaps" },
+    { "code": "video.quota-exceeded", "channel": "video", "semantic": "会话视频总量达到软上限", "trigger": "会话累计视频 >= sessionSoftCapMB(定案 2GiB≈2048)", "action": "弹提醒 + 记 degrade，**不强制停录**（用户拍板：软上限提醒、人工决定是否继续录）", "recovery": "人工决定停录或继续", "manifestField": "channels.video.sessionSoftCapMB + degrade[]" },
+    { "code": "video.encoder-fail", "channel": "video", "semantic": "screencast 编码失败", "trigger": "page.screencast 抛错/段文件0字节", "action": "停录，记 degrade，其余通道继续；重试一次，仍失败本会话停录", "recovery": "重试成功后恢复", "manifestField": "degrade[]" },
+
+    { "code": "body.cap-10mb", "channel": "body", "semantic": "单请求 body 超过逐请求上限(策略上限声明)", "trigger": "response.body() 长度 > 10MB(02冻结逐请求上限)", "action": "截断至10MB落盘(02冻结上限)", "recovery": "无需(单请求上限)", "manifestField": "net.body[].truncated", "note": "实测(工单18 stats-body.json)：>=~10MB body 已被 inspector cache 逐出、response.body() 直接抛错，截断路径工程上不可达——本码仅作策略上限声明，实际工程路径走 body.evicted（V1 实现以 evicted 为准，本码可删或仅存档）" },
+    { "code": "body.evicted", "channel": "body", "semantic": "body 被 inspector cache 逐出，无法读取", "trigger": "response.body() 报 'evicted from inspector cache'(≈>=10MB)", "action": "放弃该 body，仅保留 net.request 元数据(url/method/status/size)", "recovery": "无；提示体量大响应本就不落盘", "manifestField": "degrade[]" },
+    { "code": "body.session-quota", "channel": "body", "semantic": "会话 body 累计达到软配额", "trigger": "会话累计 body >= sessionQuotaMB(定案 200)", "action": "弹提醒 + 记 degrade，**不强制丢数据**（用户拍板：软配额提醒、人工决策；02 悬空项回填）", "recovery": "人工决定", "manifestField": "net.bodyQuotaMB + degrade[]" },
+
+    { "code": "snap.long-oversize", "channel": "snap", "semantic": "长图超过单张提醒阈值", "trigger": "fullPage 截图 > longCapMB(建议10)", "action": "提醒 + 记 degrade，**仍完整落盘不丢**（用户拍板：提醒不丢）", "recovery": "无需", "manifestField": "snap.mark.longOversize + degrade[]" },
+    { "code": "snap.viewport-oversize", "channel": "snap", "semantic": "视口截图超过单张提醒阈值", "trigger": "viewport png > viewportCapMB(建议5；实测 P95 378KB 从未触发)", "action": "提醒 + 记 degrade，仍落盘不丢", "recovery": "无需", "manifestField": "snap.mark.viewportOversize + degrade[]" },
+
+    { "code": "struct.budget-hit", "channel": "struct", "semantic": "结构树节点数超过上限被截断", "trigger": "节点数 > maxNodes(07冻结 1200)", "action": "截断尾部并置 budgetHit=true（07 冻结机制，07 已定案不属本票拍板范围）", "recovery": "无需(单快照上限)", "manifestField": "snap.mark.struct.budgetHit" },
+
+    { "code": "net.quota", "channel": "net", "semantic": "网络元数据会话累计达提醒阈值", "trigger": "网络元数据累计 > netQuotaMB(建议50)", "action": "提醒 + 记 degrade，**不自动丢弃**（超限时是否降采样由 V1 结合 timeline 体积实测评估）", "recovery": "无", "manifestField": "degrade[]" },
+    { "code": "console.quota", "channel": "console", "semantic": "console 配额耗尽(16定案 1-2MB)", "trigger": "console 累计 > consoleQuotaMB(定案 2)", "action": "丢弃新 console / 降采样（**16 已拍板**：console 为噪声可丢，超限降采样，语义保留）", "recovery": "无", "manifestField": "degrade[]" },
+
+    { "code": "session.crash-recovered", "channel": "session", "semantic": "采集进程异常退出后被补封口(21 事件在 degrade[] 的记录)", "trigger": "run 无 meta.seal 启动时扫描发现", "action": "seal-repair 补写 seal(21定案)", "recovery": "已恢复可读", "manifestField": "degrade[]", "note": "21 拥有 capture.status=crash-recovered / sealReason=seal-repaired-crash 字段；本码与其关系 = 仅在新增 degrade[] 数组内记录该事件并引用既有字段值，不重写、不新增 21 已拥有的字段（additive 落点=degrade[]）" },
+    { "code": "session.seal-repaired", "channel": "session", "semantic": "封口由接线层补写，非采集进程原笔(21 事件在 degrade[] 的记录)", "trigger": "seal-repair 触发", "action": "如实标注非原笔", "recovery": "n/a", "manifestField": "degrade[]", "note": "码名 capture.degrade.session.seal-repaired 为本命名空间新枚举，语义对应 21 既有字段值 sealReason=seal-repaired-crash——两者不同层级（码=degrade[] 事件记录，字段值=21 manifest 既有枚举），V1 实现不得因本码改名 21 的字段值" }
+  ],
+  "priorArt": "21 先例: capture.status=crash-recovered / sealReason=seal-repaired-crash / degraded 标注；本词表将其在新增 degrade[] 数组中记录（additive，不重写 21 已有字段值）并扩展 disk/video/body/snap/net/console 通道。",
+  "additive": true,
+  "status": "DEFINED（用户 2026-09-09 HITL 拍板：自动停/自动丢→提醒+人工决策；磁盘水位不做自动分级）"
+}
