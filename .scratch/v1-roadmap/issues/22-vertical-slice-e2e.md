@@ -101,6 +101,8 @@ Blocked by: 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 11, 13, 14, 15, 19, 21
 
 ### 最终裁定：**PASS WITH NOTES（2026-09-10，真人 run `run-2026-09-10T15-44-34-5b96`）**
 
+> **状态更新（2026-09-11）**：`review-checklist.md` 已由用户人工复核回填——11 张截图**全部 PASS**，状态置「已复核（通过）」。至此 Ticket 22 的**全部人工项闭合**（§14-④ 目视、A9 真人操作、外发前复核台账），无遗留人工 gate。
+
 **真人项已完成**：
 - **§14-④ 截图目视（人工）**：用户完成——用「档案原件 vs 浏览器现场复现」并排审阅卡逐张比对（`out/_review-pack/`，生成器 `scripts/build-review-screenshots.js`），确认画面真实；唯一发现为采集器自身控件的对比度缺陷 D1（见下）。
 - **A9 真人操作一次**：用户本人双击 `start.cmd`、真人浏览器操作、悬浮「结束采集」收尾（manifest.capture：`stopMode=manual` + `demoActions=false` + `headless=false` + `sealReason=float-stop`）。时间线行为特征（Ctrl+V 粘贴、右键 contextmenu、两次手动保存/两次导出、长停顿、自定义备注「这次是人工做的！」）独立佐证为真人（demo 脚本 `page.fill` 产生不了）。**此 run 为 Human-run，非 Automated GUI rehearsal。**
@@ -119,6 +121,6 @@ Blocked by: 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 11, 13, 14, 15, 19, 21
 
 **Known Limitation / V2 Candidate**：重复截图（dialog-close 与结果态同帧，MD5 相同）缺「重复帧」标注；快照 snapshotId 与落盘文件编号错位（19 机制）；19 结果态白名单未含 `document` 提交；`net.sse.msg` 帧级未实现；网络层对「已配对 download 的 `ERR_ABORTED`」缺语义标注；`{hash}` path 归一待真实命中；>3s 慢接口待补样。
 
-**未验证（如实登记，不阻塞）**：四项附带复核——跨域 iframe / WS-SSE 帧级 / 多 run 补漏 / 多标签归属，各需一次专用 run；canvas 已得机器侧证据。`review-checklist.md` 的「复核结论」栏需用户最终回填后方可外发。
+**未验证（如实登记，不阻塞）**：四项附带复核——跨域 iframe / WS-SSE 帧级 / 多 run 补漏 / 多标签归属，各需一次专用 run；canvas 已得机器侧证据。**`review-checklist.md` 已由用户复核回填（2026-09-11，11 张截图全部 PASS，状态置「已复核（通过）」），外发前人工复核项已闭合。**
 
 **下一步**：Wayfinder / prototype 决策探索阶段**结束**。进入 `/to-spec → /to-tickets → /implement`，把上述 major carry-over 与 V1 缺口落成 spec 与实现票（不新开探索票）。
