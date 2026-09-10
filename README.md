@@ -4,11 +4,17 @@
 
 详见 [`内网业务平台完整信息采集器_开发计划.md`](./内网业务平台完整信息采集器_开发计划.md)（需求与阶段计划权威源：§12 开发 Agent 自主判断范围 / §13 Phase 1→5 / §14 V1 验收）。
 
-## 当前进度（2026-09-09）
+## 当前进度（2026-09-10）
 
-项目处于 **V1 技术路线决策阶段（pre-implementation / prototype validation）**：以 Wayfinder 决策地图（`.scratch/v1-roadmap/map.md`）逐张 resolve 决策工单，**plan-only——先定案后编码，原型均为 throwaway 验证件而非框架代码**。
+项目 **V1 技术路线决策阶段已收口**：Wayfinder 决策地图（`.scratch/v1-roadmap/map.md`）**全部 23 张工单 resolve**，放行闸（工单 22 端到端 Vertical Slice）已通过。
 
-决策工单 **01–21、23 共 22 张已 resolve**；**22（端到端 Vertical Slice）是当前唯一 open 的放行闸**。核心通道与契约决策（01–09）一句话如下：
+| 阶段 | 状态 |
+|---|---|
+| 决策探索（Wayfinder，01–21、23） | ✅ 全部 resolve |
+| **放行闸 · 22 端到端 Vertical Slice** | ✅ **PASS WITH NOTES**（真人 run `run-2026-09-10T15-44-34-5b96`：A1–A12 全 PASS、零明文命中 0、包内悬空 0、盲读八问 0 实质偏差、独立双轴终审 PASS、用户完成截图目视） |
+| 下一步 | **进入 `/to-spec → /to-tickets → /implement`**（把已验证方案实现为 V1 产品） |
+
+核心通道与契约决策（01–09）一句话如下：
 
 | # | 工单 | 定案一句话 |
 |---|---|---|
@@ -24,9 +30,9 @@
 
 **10–21、23（Post-Wayfinder 审计补票）已全部 resolve**：脱敏四档（10）/ 覆盖率与补漏（11）/ V1 验收清单（12）/ capture-time 高危秘密阻断 ADR-0002（13）/ 可外发证据包 ADR-0003（14）/ 下载记录（15）/ console·storage（16）/ 多标签多 frame 归属（17）/ 体积预算（18）/ 结果态保护（19）/ 参数校准 MAX_WAIT 8000 ADR-0004（20）/ 收尾→整理→出包接线（21）/ M3 resultUnobserved 联动（23）。逐票一句话见 [`map.md`](./.scratch/v1-roadmap/map.md)。
 
-**当前唯一放行闸 = 22 端到端 Vertical Slice**（[工单](./.scratch/v1-roadmap/issues/22-vertical-slice-e2e.md) / [执行手册](./.scratch/v1-roadmap/vertical-slice-plan.md)）：一次人工业务操作 → 完整多通道档案 → 无法访问原站的独立 AI 仅凭可外发 `analysis/` 包盲读八问 ≤1 项实质偏差 + 高危秘密零明文。
+**当前唯一放行闸 = 22 端到端 Vertical Slice**（[工单](./.scratch/v1-roadmap/issues/22-vertical-slice-e2e.md) / [执行手册](./.scratch/v1-roadmap/vertical-slice-plan.md)）：一次人工业务操作 → 完整多通道档案 → 无法访问原站的独立 AI 仅凭可外发 `analysis/` 包盲读八问 ≤1 项实质偏差 + 高危秘密零明文。**已 PASS（2026-09-10，真人 run）**。
 
-**下一步**：22 PASS → 正式进入 `/to-spec` → `/to-tickets` → `/implement`（每票内部 `/tdd` → 独立 `/code-review` → 主会话验收）。22 未过则回指具体工单修复后新开干净子代理重跑，不进入批量实现。
+**下一步**：进入 `/to-spec` → `/to-tickets` → `/implement`（每票内部 `/tdd` → 独立 `/code-review` → 主会话验收）。V1 blocker = 无；major carry-over（§14-⑪ 覆盖质量回指 11、flows 步骤归属回指 09、控件对比度回指 05）落 V1 实现期。
 
 ## 关键文档
 

@@ -43,10 +43,26 @@ function readSnapMeta() {
   }));
 }
 
-// ---- 档案 shot 文件名可能因 19 机制重写：用「时间戳最近的 snap.mark」找同 seq 的落盘文件 ----
-function findArchiveFile(files, id) {
-  const exact = files.find((f) => f === id + '.png');
-  return exact || null;
+// ---- 档案 shot 文件名可能因 19 结果态机制重写（编号比 snapshotId 错位 1）：
+// 优先取 snapshotId.png；否则退回「该 run 内实际存在的 .png」，按 snap.mark 时间序对齐。----
+function resolveArchiveFile(meta, files) {
+  // 返回 Map: snap.mark.seq -> 实际文件名
+  const used = new Set();
+  const bySeq = new Map();
+  // 第一遍：精确名（含 shot.ref 里给的名字）
+  for (const m of meta) {
+    const want = m.file || (m.id + '.png');
+    if (files.includes(want)) { bySeq.set(m.seq, want); used.add(want); }
+  }
+  // 第二遍：未命中的，取「尚未占用、编号最接近」的落盘文件
+  const nums = (f) => { const m = /(\d+)\.png$/.exec(f); return m ? parseInt(m[1], 10) : -1; };
+  for (const m of meta) {
+    if (bySeq.has(m.seq)) continue;
+    const idNum = nums(m.id + '.png');
+    const cands = files.filter((f) => !used.has(f)).sort((a, b) => Math.abs(nums(a) - idNum) - Math.abs(nums(b) - idNum));
+    if (cands.length) { bySeq.set(m.seq, cands[0]); used.add(cands[0]); }
+  }
+  return bySeq;
 }
 
 async function main() {
@@ -118,36 +134,49 @@ async function main() {
   collector.close();
 
   // ---------- 2) 组装审阅卡 ----------
-  // 档案快照 → 卡片定义（liveKey 为对应现场图；无对应则 null）
-  const cards = [
-    { n: '01', title: '起始页 / 登录页', archive: 'snap-00014.png', liveKey: '01-login', why: 'nav', seq: 15,
+  // 卡片按「快照语义」定义（不写死文件名，换 run 也能用）；实际文件名从本 run 的 timeline 解析。
+  // pick: 在该 why 的多张快照里选第几张（默认第一张）。
+  const fileBySeq = resolveArchiveFile(meta, shotFiles);
+  const pick = (why, n = 0) => {
+    const hits = meta.filter((m) => (why.startsWith('!') ? m.why !== why.slice(1) : m.why === why));
+    const m = hits[Math.min(n, hits.length - 1)];
+    if (!m) return null;
+    return { seq: m.seq, id: m.id, file: fileBySeq.get(m.seq) || (m.id + '.png'), why: m.why, important: m.important };
+  };
+  const cardDefs = [
+    { n: '01', title: '起始页 / 登录页', liveKey: '01-login', a: pick('nav'),
       points: ['是一张居中的登录卡片（标题「DEMO 业务平台登录」）', '含 用户名、密码、登录 三个控件', '页面无任何业务数据（符合"起始页"）', '画面不是黑屏 / 不是空白 / 不是别的页面'] },
-    { n: '02', title: '工作台首页', archive: 'snap-00031.png', liveKey: '02-home', why: 'nav', seq: 31,
+    { n: '02', title: '工作台首页', liveKey: '02-home', a: (() => { const a = meta.filter(m => m.why === 'nav' && /\/$/.test(m.url)); return a[0] ? { seq: a[0].seq, id: a[0].id, file: fileBySeq.get(a[0].seq) } : pick('nav', 1); })(),
       points: ['左侧菜单栏：首页看板 / 业务查询 / 关于', '顶部两个 Tab：视图一 / 视图二', '一张柱状图（canvas 图表）', '一条「实时推送（SSE 演示）」折叠条', '右下角有一个小的采集控件（折叠态圆点）'] },
-    { n: '03', title: '业务查询 · 空表（重要态 route）', archive: 'snap-00037.png', liveKey: '03-query-empty', why: 'route (important)', seq: 37,
+    { n: '03', title: '业务查询 · 空表（重要态 route）', liveKey: '03-query-empty', a: pick('route'),
       points: ['查询表单：订单号 / 客户 / 区域 / 查询 / 导出', '订单号框内有 32 位单号', '表格为空，提示「请点击查询加载数据」', '这是点了左侧菜单进入查询页后的状态'] },
-    { n: '04', title: '查询结果（结果态 after-response）', archive: 'snap-00047.png', liveKey: '04-query-result', why: 'after-response', seq: 47,
+    { n: '04', title: '查询结果（结果态 after-response）', liveKey: '04-query-result', a: pick('after-response'),
       points: ['表格出现了数据行（张三丰 / 李思思 / 王五）', '能看到 金额、区域 列的值', '与上一张「空表」对比 → 证明查询后表格刷新被拍到了（不是靠"没拍到就标注"）'] },
-    { n: '05', title: '订单详情弹窗（重要态 dialog-open）', archive: 'snap-00050.png', liveKey: '05-dialog-open', why: 'dialog-open (important)', seq: 50,
+    { n: '05', title: '订单详情弹窗（重要态 dialog-open）', liveKey: '05-dialog-open', a: pick('dialog-open'),
       points: ['弹出「订单详情」弹窗，含 订单号/客户/金额/区域 四行', '有「关闭」按钮', '弹窗背后有灰色遮罩，且底层列表仍可见', '画面确实是一个"弹窗打开"的状态'] },
-    { n: '06', title: '弹窗关闭后（重要态 dialog-close）', archive: 'snap-00059.png', liveKey: '06-dialog-close', why: 'dialog-close (important)', seq: 59,
+    { n: '06', title: '弹窗关闭后（重要态 dialog-close）', liveKey: '06-dialog-close', a: pick('dialog-close'),
       points: ['弹窗已消失', '回到查询结果列表页', '与上一张「弹窗开」对比 → 开/关两个状态都被单独记录'] },
-    { n: '07', title: '折叠面板展开（重要态 expand-open）', archive: 'snap-00066.png', liveKey: '07-expand', why: 'expand-open (important)', seq: 66,
+    { n: '07', title: '折叠面板展开（重要态 expand-open）', liveKey: '07-expand', a: pick('expand-open'),
       points: ['「实时推送（SSE 演示）」面板处于展开状态', '能看到推送内容（"收到推送…"一行）', '证明"展开"这个重要态被拍到了'] },
-    { n: '08', title: '手动保存（重要态 manual-save）', archive: 'snap-00071.png', liveKey: '08-manualsave', why: 'manual-save (important)', seq: 72,
+    { n: '08', title: '手动保存（重要态 manual-save）', liveKey: '08-manualsave', a: pick('manual-save'),
       points: ['画面是当时所在页面（工作台）', '右下采集控件面板处于展开状态', '无弹窗 / 无错位 / 无半渲染'],
-      note: '★ 注意：该快照的 snapshotId 是 snap-00072，但落盘文件名是 snap-00071.png（19 结果态机制导致的编号差异），内容对应 seq72 的手动保存画面。此错位本身是待确认的 minor 项。' },
-    { n: '09', title: '结束前最后一屏（after-action）', archive: 'snap-00075.png', liveKey: '09-final', why: 'after-action', seq: 75,
+      note: '★ 注意：本 run 手动保存快照的 snapshotId 与落盘文件名可能错位 1（19 结果态机制所致，如 snapshotId snap-00092 ↔ 落盘 snap-00091.png）。画面内容对应 seq 见卡片标题；此编号错位属待确认 minor 项。' },
+    { n: '09', title: '结束前最后一屏（会话末张快照）', liveKey: '09-final', a: (() => { const m = meta[meta.length - 1]; return m ? { seq: m.seq, id: m.id, file: fileBySeq.get(m.seq), why: m.why } : null; })(),
       points: ['画面是工作台（会话结束前的位置）', '右下采集控件面板可见（含备注输入框）', '这是会话最后一张快照，画面完整、非黑屏'] },
   ];
+  const cards = cardDefs.map((c) => ({
+    n: c.n, title: c.title, liveKey: c.liveKey, points: c.points, note: c.note,
+    archive: (c.a && c.a.file) || null,
+    why: (c.a && c.a.why) || '?', seq: (c.a && c.a.seq) || '?', id: (c.a && c.a.id) || '?',
+  }));
 
   // 复制档案原件到包内
   const files = {};
   for (const c of cards) {
-    const src = path.join(SHOTS, c.archive);
     const dst = path.join(PACK, 'a-' + c.n + '.png');
-    if (fs.existsSync(src)) { fs.copyFileSync(src, dst); files[c.n] = 'a-' + c.n + '.png'; }
-    else { files[c.n] = null; }
+    const src = c.archive ? path.join(SHOTS, c.archive) : null;
+    if (src && fs.existsSync(src)) { fs.copyFileSync(src, dst); files[c.n] = 'a-' + c.n + '.png'; }
+    else { files[c.n] = null; console.log('  [warn] card ' + c.n + ' 未匹配到档案截图（why=' + c.why + ' seq=' + c.seq + '）'); }
   }
   // 现场图复制/引用（已在 live/，HTML 用相对路径 live/xx.png）
 

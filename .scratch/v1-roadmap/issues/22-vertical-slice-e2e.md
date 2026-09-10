@@ -1,7 +1,7 @@
 # 22 端到端 Vertical Slice 验证（/implement 放行闸）
 
 Type: prototype
-Status: open
+Status: resolved（2026-09-10，真人 run PASS WITH NOTES——见文末「执行进度」§最终裁定）
 Blocked by: 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 11, 13, 14, 15, 19, 21
 
 ## 背景（为什么必须有这张票）
@@ -98,3 +98,27 @@ Blocked by: 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 11, 13, 14, 15, 19, 21
 **纪律**：全程未新开 Ticket / ADR / prototype；未写 ADR（ADR 门禁已冻结）；改动限于既有 14/22 接线，未改写 01–21 其他原型。
 
 **放行结论**：机器 + 盲读已具备进 `/to-spec` 的条件（整体 PASS WITH NOTES），但**放行闸正式完成仍待上述第 1、2 项真人核验**——完成后由主会话宣告并转入 `/to-spec → /to-tickets → /implement`。
+
+### 最终裁定：**PASS WITH NOTES（2026-09-10，真人 run `run-2026-09-10T15-44-34-5b96`）**
+
+**真人项已完成**：
+- **§14-④ 截图目视（人工）**：用户完成——用「档案原件 vs 浏览器现场复现」并排审阅卡逐张比对（`out/_review-pack/`，生成器 `scripts/build-review-screenshots.js`），确认画面真实；唯一发现为采集器自身控件的对比度缺陷 D1（见下）。
+- **A9 真人操作一次**：用户本人双击 `start.cmd`、真人浏览器操作、悬浮「结束采集」收尾（manifest.capture：`stopMode=manual` + `demoActions=false` + `headless=false` + `sealReason=float-stop`）。时间线行为特征（Ctrl+V 粘贴、右键 contextmenu、两次手动保存/两次导出、长停顿、自定义备注「这次是人工做的！」）独立佐证为真人（demo 脚本 `page.fill` 产生不了）。**此 run 为 Human-run，非 Automated GUI rehearsal。**
+
+**真人 run 结果**：A1–A12 **全部 PASS**（硬断言 FAIL=0）；raw/analysis/bundle 零明文命中 **0**（主会话与终审各自独立字节扫描）；包内悬空 **0**；无宿主路径；downloads 4 行（2 次下载各 finished/136B，可回指触发点击与请求）；视频 1 段覆盖 98%+。**盲读八问：正确 8 / 实质偏差 0 / 无法判定 0**（首次由具视觉能力读档方完成 Q3 判分），满足放行线「实质偏差 ≤1 且硬断言全过」。独立终审（双轴）：**PASS WITH NOTES**。
+
+**本次为放行闸修复的两处断言适配**（既有工单内实现修正，非架构决策）：① A11 原硬编码 demo 文案「DEMO 业务备注」，对真人 run 必误 FAIL → 改为从时间线 `action.note` 动态取实际文本；② A9 增加真人路径识别（读 manifest 三字段，仅改口径标签、未放宽门槛）。
+
+**V1 blocker：无。**
+
+**Major carry-over（回指既有工单，V1 实现期落地，不新开票）**：
+- **§14-⑪ 覆盖报告质量（回指 11，连带 01/07 路径归一）**：`coverage.reportView` 的 `buttons.appearedNotClicked` / `unexploredEntries` 会把用户**实际点过**的「查 询 / 导 出」又列为「出现未点击」——与同文件 `buttons.clicked` 自相矛盾；`dialogsOpened` 误列页面元素而非弹窗名；`menus`/`links` 空壳（左侧 `div.menu-item` 无 link 语义，11 `kindOf` 未识别 div）。属验收清单 §2.11 判据② 定义的「误报」方向，**V1 必须修**。
+- **flows 步骤-动作归属错位（回指 09）**：`STEP_ACTION_BACK_MS=60000` 动作窗把登录动作（seq12–23）罩进 step2（工作台），step1（登录页）`actions={}`。
+- **悬浮控件文字对比度（回指 05）**：见 HITL-CHECKLIST §D1（白字落近白底，对比度 1.07:1，根因=注入 UI 未声明 `color`、被宿主 `button{color:#fff}` 泄漏覆盖）。
+- **A9 真人门禁偏弱（回指 22 自身）**：真人身份目前靠时间线行为特征佐证，manifest 三字段可被 headful 手停的机器 run 伪造；V1 宜升级为真门禁（如非 demo 驱动的显式运行模式标记）。
+
+**Known Limitation / V2 Candidate**：重复截图（dialog-close 与结果态同帧，MD5 相同）缺「重复帧」标注；快照 snapshotId 与落盘文件编号错位（19 机制）；19 结果态白名单未含 `document` 提交；`net.sse.msg` 帧级未实现；网络层对「已配对 download 的 `ERR_ABORTED`」缺语义标注；`{hash}` path 归一待真实命中；>3s 慢接口待补样。
+
+**未验证（如实登记，不阻塞）**：四项附带复核——跨域 iframe / WS-SSE 帧级 / 多 run 补漏 / 多标签归属，各需一次专用 run；canvas 已得机器侧证据。`review-checklist.md` 的「复核结论」栏需用户最终回填后方可外发。
+
+**下一步**：Wayfinder / prototype 决策探索阶段**结束**。进入 `/to-spec → /to-tickets → /implement`，把上述 major carry-over 与 V1 缺口落成 spec 与实现票（不新开探索票）。

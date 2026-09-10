@@ -430,28 +430,53 @@ function runSeal(runDir, rows) {
 // ---------------------------------------------------------------- A9
 function runOneShot(runDir) {
   const m = readManifest(runDir);
+  const cap = (m && m.capture) || {};
+  // 真人路径判据（读 manifest 采集段）：stopMode=manual 且 demoActions=false 且 headless=false
+  // → 本次会话由真人手动结束/操作，非 demo 自动驱动；据此把 A9 从"仅机器口径"升级为"含真人路径"。
+  const humanPath = cap.stopMode === 'manual' && cap.demoActions === false && cap.headless === false;
   const numbers = {
-    scope: 'machine-only（机器一键编排，非真人 HITL）',
-    captureReady: !!(m && m.capture && m.capture.ready),
-    captureStatus: m && m.capture && m.capture.status,
-    sealReason: m && m.capture && m.capture.sealReason,
+    scope: humanPath ? 'human-path（真人操作路径已执行）' : 'machine-only（机器一键编排，非真人 HITL）',
+    stopMode: cap.stopMode, demoActions: cap.demoActions, headless: cap.headless,
+    captureReady: !!cap.ready,
+    captureStatus: cap.status,
+    sealReason: cap.sealReason,
     organizeStatus: m && m.organize && m.organize.status,
     exportStatus: m && m.export && m.export.status,
     degraded: m && m.organize && m.organize.degraded,
-    note: '【口径说明】本次为 run-session.js 一键编排（采集→整理→证据包→zip）单次调用完成，属**机器口径**；' +
-      '「真人双击 start.cmd + 人工操作一次」路径本次**未执行、未验证**（S4）。字段值全部读 manifest 机器自报，无独立证据。',
+    note: humanPath
+      ? '【口径说明】本次为**真人路径**：manifest.capture 记 stopMode=manual + demoActions=false + headless=false，' +
+        '会话由真人手动操作并由悬浮「结束采集」收尾（sealReason=' + cap.sealReason + '），随后 run-session 一键编排完成整理与出包。' +
+        '整理/出包状态读 manifest 机器自报。'
+      : '【口径说明】本次为 run-session.js 一键编排（采集→整理→证据包→zip）单次调用完成，属**机器口径**；' +
+        '「真人双击 start.cmd + 人工操作一次」路径本次**未执行、未验证**（S4）。字段值全部读 manifest 机器自报，无独立证据。',
   };
   const pass = numbers.captureReady && numbers.captureStatus === 'sealed' && numbers.organizeStatus === 'ok' && numbers.exportStatus === 'ok';
-  return { pass, numbers, scope: 'machine-only' };
+  return { pass, numbers, scope: humanPath ? 'human-path' : 'machine-only' };
 }
 
 // ---------------------------------------------------------------- A11
 function runBusinessPresent(runDir) {
   const scan = collectText(path.join(runDir, 'raw'));
   const list = BUSINESS_CHECKS.map((b) => ({ name: b.name, value: b.value, hits: countOccurrences(scan.text, b.value) }));
-  list.push({ name: '业务备注 note', value: 'DEMO 业务备注', hits: countOccurrences(scan.text, 'DEMO 业务备注') });
-  const pass = list.every((x) => x.hits >= 1);
-  return { pass, numbers: { filesScanned: scan.files, business: list } };
+  // 业务备注由操作者当场输入、内容不固定，**不能硬编码 demo 文案**（否则真人 run 必然误 FAIL）。
+  // 改为从时间线 action.note 行动态取实际文本，再回 raw 断言其原文仍在（反证未被过度拦截/改写）。
+  // 未添加备注不算失败——A11 的命题是"没有过度拦截"，而非"必须留备注"。
+  let noteRows = [];
+  try {
+    const tl = path.join(runDir, 'raw', 'timeline.ndjson');
+    noteRows = fs.readFileSync(tl, 'utf8').split('\n').filter(Boolean)
+      .map((l) => { try { return JSON.parse(l); } catch (e) { return null; } })
+      .filter((o) => o && o.kind === 'action.note' && typeof o.note === 'string' && o.note.trim());
+  } catch (e) { /* 读不到时间线则由下方 BUSINESS_CHECKS 结论决定 */ }
+  const noteChecks = noteRows.map((o, i) => ({
+    name: '业务备注 note#' + (i + 1), value: o.note, noteSeq: o.seq,
+    hits: countOccurrences(scan.text, o.note),
+  }));
+  list.push(...(noteChecks.length ? noteChecks
+    : [{ name: '业务备注 note', value: '(本次未添加，不判失败)', hits: null, optional: true }]));
+  const pass = BUSINESS_CHECKS.every((b) => countOccurrences(scan.text, b.value) >= 1)
+    && noteChecks.every((x) => x.hits >= 1);
+  return { pass, numbers: { filesScanned: scan.files, business: list, notesFound: noteChecks.length } };
 }
 
 // ---------------------------------------------------------------- A12

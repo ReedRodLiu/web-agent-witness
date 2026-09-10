@@ -13,6 +13,8 @@
 >
 > **⚠️ Post-Wayfinder Roadmap Audit（2026-09-06，审计后状态更新）**：回到原始《开发计划》逐条核对后，地图**前沿重新打开**——新增 10 张工单（13–22），其中 3 项与现有定案/ADR 冲突（高危秘密源头阻断、可外发脱敏证据、下载记录），1 项为原计划要求但地图零覆盖的接线（结束→整理→出包）。
 > **结论：暂不具备进入批量 `/implement` 的条件**；放行闸 = 工单 22 端到端 Vertical Slice 通过。审计报告见 [`docs/post-wayfinder-audit.md`](../../docs/post-wayfinder-audit.md)；新增 ADR：`docs/adr/0002-capture-time-secret-suppression.md`、`docs/adr/0003-exportable-evidence-bundle.md`（ADR-0001 已标注 Amended）。Vertical Slice 执行手册见 [`vertical-slice-plan.md`](vertical-slice-plan.md)。
+>
+> **✅ 放行闸通过（2026-09-10）**：工单 22 经四轮 Automated GUI rehearsal 闭环 + **一次真人操作 run**（`run-2026-09-10T15-44-34-5b96`，`stopMode=manual`/`demoActions=false`）验证——A1–A12 全 PASS、零明文命中 0、包内悬空 0、**盲读八问 0 实质偏差**、独立双轴终审 **PASS WITH NOTES**、用户完成截图目视。**Wayfinder / prototype 决策探索阶段结束**；进入 `/to-spec → /to-tickets → /implement`。V1 blocker = 无；major carry-over（§14-⑪ 覆盖质量回指 11、flows 步骤归属回指 09、控件对比度回指 05）落 V1 实现期。
 
 ## Notes
 
@@ -109,7 +111,7 @@
 | [19 采集侧结果态快照保护](issues/19-result-snapshot-protection.md) | 去重/限流不得吞结果 | prototype | resolved | 06, 08 | REVISE（§4.2 不漏采） |
 | [20 参数校准补样](issues/20-parameter-calibration.md) | 快照/归因/整理三组参数 | prototype | resolved | 06, 08, 09 | VERIFY（§12 先验证再决定） |
 | [21 收尾→整理→外发包接线与一键体验](issues/21-finalize-organize-wiring.md) | finalize→organize→export + 崩溃兜底 | prototype | resolved | 05, 09, 13, 14 | ADD（§3 第 7–9 步） |
-| [22 端到端 Vertical Slice（放行闸）](issues/22-vertical-slice-e2e.md) | 八问盲读 + 零明文硬断言 | prototype | open | 01–11, 13, 14, 15, 19, 21, 23 | ADD（审计要求） |
+| [22 端到端 Vertical Slice（放行闸）](issues/22-vertical-slice-e2e.md) | 八问盲读 + 零明文硬断言 | prototype | resolved（真人 run PASS WITH NOTES） | 01–11, 13, 14, 15, 19, 21, 23 | ADD（审计要求） |
 | [23 09 M3 resultUnobserved 判据联动](issues/23-resultunobserved-09-linkage.md) | 19 跨票扩展：09 M3 additive 联动 | prototype | resolved | 09, 19 | ADD（19 用户拍板立项） |
 
 **执行顺序（阻塞优先）**：13 → 14 → 21 → 15 → 19 → 16 → 18 → 17 → 20 → **23** → **22（闸）**。
