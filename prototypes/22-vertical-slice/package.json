@@ -1,0 +1,14 @@
+{
+  "name": "p22-vertical-slice",
+  "version": "0.1.0",
+  "private": true,
+  "description": "工单22 端到端 Vertical Slice（放行闸）：多通道完整采集 + 整理脱敏出包 + A1-A12 机器断言",
+  "scripts": {
+    "start": "node src/run-session.js",
+    "target": "node target/server.js",
+    "session": "node src/run-session.js",
+    "organize": "node src/organize-cli.js",
+    "capture": "node src/capture-child.js",
+    "assert": "node scripts/assert-a1-a12.js"
+  }
+}

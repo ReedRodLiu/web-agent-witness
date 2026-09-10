@@ -72,3 +72,29 @@ Blocked by: 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 11, 13, 14, 15, 19, 21
 
 - 本票**不是**把 01–21 重跑一遍，而是**只验证"接起来之后还成不成立"**——分模块已验证过的部分抽查，未验证过的接口处重点打。
 - 本票失败不意味着前面的定案错，通常意味着"接线处有洞"或"某个参数在真实形态下失效"，回指到具体工单修。
+
+### 执行进度（2026-09-10，主审编排 · 四轮闭环）
+
+**结论：机器硬断言侧 + 外发包盲读侧已闭环（0 实质偏差）；放行闸整体仍差 2 项真人项。**
+
+- **第 1 轮**（run `7e61`）：主审编排首次接通多通道链路。独立审查揪出 **blocker**——可外发 `evidence/actions.ndjson` 缺 `change/submit`，致包内 `submit.seq` 被 flows/correlation/endpoints **8 处悬空引用**（违反 ADR-0003 / 验收清单 §2.10 判据⑦）；另有宿主路径泄漏、coverage 缺 11 定案七类视图。**判定 FAIL**。
+- **修复 R1–R6**（既有工单 14/22 内，未新开票）：14 `build-evidence.js` ACTION_KINDS 补齐全部 `action.*` + `action.note`；14 断言增 B2/B3（时间线数字 seq 引用可达）；22 出包清洗扩至宿主绝对路径；22 A5 堵 N/A 逃逸口、A10 改中后段强杀；22 接 11 的 coverage 扩展（`discovery/reportView 七类/runs`）。反向用例证明断言非真空。
+- **第 3 轮**（run `fe51`）：干净重跑 A1–A12 全 PASS。终轮盲读又暴露**同类第二次**缺陷——raw 有 `download.record`、包内 0（违反 15 定案「元数据外发、文件内容不外发」+ 硬断言③），且 `page-states.ndjson` 丢 `kind`。
+- **修复 D1–D5**：14 新增 `evidence/downloads.ndjson` 介质 + 六清单可解析引用；新增 **H 项「raw kind → 包内覆盖」系统性守卫**（防"再丢一个 kind"）；`page-states` 补 `kind`。
+- **第 4 轮**（run `974a`）：干净重跑 A1–A12 全 PASS。终轮盲读 **0 实质偏差 / 1 无法判定（Q3 视觉）**，并**正确判定「成功下载」而非「导出失败」**（download 修复生效）。终轮独立审查 **PASS WITH NOTES**，新揪出 failureText 丢失 / 断言漏扫 coverage / 硬编码措辞 / stale 示例等机器项。
+- **修复 F-1–F-5**：包内恢复 `net.failed.failureText`；B2 扫描扩至全六清单 + index（89→123 引用，0 悬空）；清硬编码与 stale 示例；A6 加包内终态一致性。主审独立复算复验全部通过。
+
+**独立证据链**（均落盘）：`prototypes/22-vertical-slice/` 下 `RUN-REPORT.md`（第4轮）+ `RUN-REPORT-round2/3.md`、`REVIEW-REPORT.md`（首轮 FAIL）+ `REVIEW-REPORT-round4.md`（终轮 PASS WITH NOTES）、`FIX-REPORT(.md/-2/-3)`；盲读答卷 `%TEMP%\p22-blind-read{,2,3}\BLIND-READ-ANSWERS{,2,3}.md`；主 run `out/run-2026-09-10T12-16-36-974a/`。
+
+**主会话独立复核**（不依赖执行方脚本）：自写字节扫描 raw/analysis/bundle 对合成密码/JWT/签名命中 **0**；自写悬空扫描 **=0**；`failureText`/download/page-states kind/无宿主路径 均逐项确认。
+
+**剩余未达项（据实登记，不计 PASS）**：
+1. **§14-④ 截图目视抽样 ≥3 张**（T1）——本会话执行/盲读/审查三方模型**均无图像输入能力**，仅完成 PNG 程序化核验；须由**具视觉能力者或真人**补做并回填 `bundle/analysis/redaction/review-checklist.md`（现「待人工复核」、结论栏空）。**放行闸的必要人工判据，Agent 不得代答。**
+2. **A9 真人一次操作**——四轮均为 `Automated GUI rehearsal`（Playwright CDP 驱动），真人 `start.cmd` 双击路径**未执行**；须用户本人完成（《开发计划》§14 原文要求）。
+3. **四项附带复核未验证**（plan §6 允许据实记录）：跨域 iframe / WS-SSE 帧级 / 多 run 补漏 / 多标签，各需一次专用 run。canvas 已得机器侧证据。
+
+**Known Limitation / V2 候选（回指既有工单，不新开票）**：11 `kindOf` 对 `div` 型菜单/Tab 识别不足（`reportView.menus` 空壳，§14-⑪ 质量项）；`coverage/` 同 URL 多身份按 pageId 重复计；19 白名单未含 `document` 提交（辅靶场 `resultUnobserved=1` 即此边界）；网络层对「已配对 download 的 `ERR_ABORTED`」可标注 `expectedDownload`；`net.sse.msg` 帧级未实现。
+
+**纪律**：全程未新开 Ticket / ADR / prototype；未写 ADR（ADR 门禁已冻结）；改动限于既有 14/22 接线，未改写 01–21 其他原型。
+
+**放行结论**：机器 + 盲读已具备进 `/to-spec` 的条件（整体 PASS WITH NOTES），但**放行闸正式完成仍待上述第 1、2 项真人核验**——完成后由主会话宣告并转入 `/to-spec → /to-tickets → /implement`。

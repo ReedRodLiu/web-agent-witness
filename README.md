@@ -4,11 +4,11 @@
 
 详见 [`内网业务平台完整信息采集器_开发计划.md`](./内网业务平台完整信息采集器_开发计划.md)（需求与阶段计划权威源：§12 开发 Agent 自主判断范围 / §13 Phase 1→5 / §14 V1 验收）。
 
-## 当前进度（2026-09-06）
+## 当前进度（2026-09-09）
 
-项目处于 **V1 技术路线决策阶段**：以 Wayfinder 决策地图（`.scratch/v1-roadmap/map.md`）逐张 resolve 决策工单，**plan-only——先定案后编码，原型均为 throwaway 验证件而非框架代码**。
+项目处于 **V1 技术路线决策阶段（pre-implementation / prototype validation）**：以 Wayfinder 决策地图（`.scratch/v1-roadmap/map.md`）逐张 resolve 决策工单，**plan-only——先定案后编码，原型均为 throwaway 验证件而非框架代码**。
 
-12 张决策工单已定案 9 张：
+决策工单 **01–21、23 共 22 张已 resolve**；**22（端到端 Vertical Slice）是当前唯一 open 的放行闸**。核心通道与契约决策（01–09）一句话如下：
 
 | # | 工单 | 定案一句话 |
 |---|---|---|
@@ -22,19 +22,23 @@
 | 08 | 关联模型 | 正向归因 basis 三档（url-evidence ＞ window ＞ last-of-many）+ Δ≤300ms 才算「候选因果」；反向 single / multi:N / ws / other；**因果标注只有候选分级、不设「已确认因果」**（baidu 2611 行实证，自测 15/15） |
 | 09 | 整理管线 | 五模块离线管线：跨时间快照瘦身（不删数据）/ 页面身份四类归类 / 流程切片 / 接口组归一（1067 请求→212 组）；**B 类六清单布局定稿**（index / pages / flows / endpoints / correlation / snapshots / coverage，盲读双样本 PASS，自测 56/56） |
 
-**前沿（可认领）**：10 脱敏范围与策略、11 覆盖率模型与补漏采集。
-**被阻塞**：12 V1 验收核验清单（等 10+11 闭合）。
-**下一步**：地图走完（10/11/12）→ 进入 V1 编码交付阶段。
+**10–21、23（Post-Wayfinder 审计补票）已全部 resolve**：脱敏四档（10）/ 覆盖率与补漏（11）/ V1 验收清单（12）/ capture-time 高危秘密阻断 ADR-0002（13）/ 可外发证据包 ADR-0003（14）/ 下载记录（15）/ console·storage（16）/ 多标签多 frame 归属（17）/ 体积预算（18）/ 结果态保护（19）/ 参数校准 MAX_WAIT 8000 ADR-0004（20）/ 收尾→整理→出包接线（21）/ M3 resultUnobserved 联动（23）。逐票一句话见 [`map.md`](./.scratch/v1-roadmap/map.md)。
+
+**当前唯一放行闸 = 22 端到端 Vertical Slice**（[工单](./.scratch/v1-roadmap/issues/22-vertical-slice-e2e.md) / [执行手册](./.scratch/v1-roadmap/vertical-slice-plan.md)）：一次人工业务操作 → 完整多通道档案 → 无法访问原站的独立 AI 仅凭可外发 `analysis/` 包盲读八问 ≤1 项实质偏差 + 高危秘密零明文。
+
+**下一步**：22 PASS → 正式进入 `/to-spec` → `/to-tickets` → `/implement`（每票内部 `/tdd` → 独立 `/code-review` → 主会话验收）。22 未过则回指具体工单修复后新开干净子代理重跑，不进入批量实现。
 
 ## 关键文档
 
 | 文档 | 内容 |
 |---|---|
 | [`docs/schema-v0.1.md`](./docs/schema-v0.1.md) | **数据契约 V0.1**：时间线信封与 kind 词表、目录布局、additive 冻结规则、CHANGELOG |
-| [`docs/adr/0001-data-contract.md`](./docs/adr/0001-data-contract.md) | ADR：单时间线数据契约的取舍记录 |
+| [`docs/adr/`](./docs/adr/README.md) | 架构决策记录 0001–0004（数据契约 / capture-time 阻断 / 证据包 / MAX_WAIT 修订） |
 | [`CONTEXT.md`](./CONTEXT.md) | 领域术语表（glossary，随定案即时回写）+ 设计原则 + V1 约束 |
 | [`.scratch/v1-roadmap/map.md`](./.scratch/v1-roadmap/map.md) | Wayfinder 决策地图：工单决策索引、雾区（未毕业问题）、范围外清单 |
-| [`.scratch/v1-roadmap/issues/`](./.scratch/v1-roadmap/issues/) | 12 张决策工单全文（Question / 验证方式 / Answer / Comments 证据链） |
+| [`docs/post-wayfinder-audit.md`](./docs/post-wayfinder-audit.md) | Post-Wayfinder Roadmap Audit：七条不变量符合性 + KEEP/VERIFY/REVISE/ADD 分类 + 补票 13–23 依据 |
+| [`.scratch/v1-roadmap/vertical-slice-plan.md`](./.scratch/v1-roadmap/vertical-slice-plan.md) | 工单 22 执行手册：靶场 / 操作脚本 / 硬断言 A1–A12 / 盲读八问判分 |
+| [`.scratch/v1-roadmap/issues/`](./.scratch/v1-roadmap/issues/) | 23 张决策工单全文（Question / 验证方式 / Answer / Comments 证据链） |
 | [`.scratch/v1-roadmap/prototypes/`](./.scratch/v1-roadmap/prototypes/) | throwaway 原型与验证证据（01 捕获、04 Schema 草案、05–09 各含 fixture 自测与实跑数据） |
 
 ## 仓库布局
