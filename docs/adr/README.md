@@ -4,10 +4,11 @@
 
 建议格式：标题、状态（Proposed / Accepted / Deprecated）、背景、决策、后果。
 
-> ADR 由 `/domain-modeling` 等技能在决策明确后写入；目前尚未记录任何决策。
+> ADR 由 `/domain-modeling` 等技能在决策明确后即时写入；当前已记录 0001–0004。
 
 ## 已记录
 
 - [0001-data-contract.md](0001-data-contract.md)：档案数据契约 Schema V0.1 定案（Accepted，2026-09-06 Amended by 0002/0003）。
 - [0002-capture-time-secret-suppression.md](0002-capture-time-secret-suppression.md)：采集期高危秘密源头阻断（capture-time suppression 与 export-time redaction 分离；修订 ADR-0001/Schema F1 语义）。
 - [0003-exportable-evidence-bundle.md](0003-exportable-evidence-bundle.md)：可外发的脱敏证据包（B 类自包含，evidence 不得悬空指向 A 类）。
+- [0004-max-wait-revision.md](0004-max-wait-revision.md)：MAX_WAIT_MS 稳定判据硬上限修订（默认 3000 → 8000，探索区间 5000–8000；工单 20 挑战冻结值成功，Accepted）。

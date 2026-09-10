@@ -37,5 +37,12 @@ secrets/
 .scratch/v1-roadmap/prototypes/*/out/
 .scratch/v1-roadmap/prototypes/*/_superseded/output/
 
+# Ticket 22 Vertical Slice 原型（根级 prototypes/，含持久化浏览器 profile 与运行产物）
+# profile 可能残留 Cookie/localStorage 等运行时状态，一律不入库。
+/prototypes/*/profile/
+/prototypes/*/profile-debug/
+/prototypes/*/out/
+/prototypes/*/node_modules/
+
 # 根目录 Cua Driver 调试截图（desktop*.png / edge*.png，非项目素材）
 /*.png
