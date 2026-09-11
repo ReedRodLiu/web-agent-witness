@@ -1,0 +1,30 @@
+{
+  "name": "intranet-web-capture",
+  "version": "0.1.0",
+  "private": true,
+  "description": "内网业务平台完整信息采集器 V1 —— Node.js + TypeScript + Playwright 受控 Chromium 的采集框架（工单01：工程骨架与最小端到端闭环）",
+  "license": "SEE LICENSE IN LICENSE",
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "playwright": "1.63.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "pretest": "npm run build",
+    "test": "node --test \"dist/tests/*.test.js\"",
+    "start": "node dist/src/orchestrator/run-session.js",
+    "capture": "node dist/src/capture/capture-child.js",
+    "organize": "node dist/src/organize/organize-cli.js",
+    "export": "node dist/src/export/export-bundle.js",
+    "verify:archive": "node dist/src/verify/verify-archive.js",
+    "demo": "node dist/src/orchestrator/run-session.js --demo fixture/demo-driver.js --demo-stop float",
+    "fixture": "node fixture/server.js"
+  },
+  "devDependencies": {
+    "@types/node": "^24.13.4",
+    "typescript": "^5.9.2"
+  }
+}

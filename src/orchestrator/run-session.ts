@@ -1,0 +1,149 @@
+/**
+ * run-session.ts — 编排进程（工单01 一键链路「总指挥」，spec §Implementation Decisions 1 / 21 定案）
+ *
+ * 进程模型：编排进程依次拉起**三个独立子进程**（崩溃隔离 + 各步可独立重跑补救）：
+ *   ① 采集子进程 capture-child  → ② 整理子进程 organize-cli  → ③ 出包子进程 export-bundle
+ * 任一子进程失败不影响前一步已落盘产物（A 类 raw / B 类 analysis 完好），并在终端给出补救命令。
+ *
+ * 启动形态：start.cmd 双击 或 `npm start --url <目标>`；demo 路径 `npm run demo`（自动起本地靶场并驱动）。
+ * 硬编码纪律：框架不针对 fixture 写选择器/URL；仅当用户未给 --url 时，出于便利默认拉起本地靶场作为
+ * 被操作对象（靶场 URL 由其自身导出，非选择器假设）。
+ */
+import { spawn, SpawnOptions } from 'child_process';
+import fs from 'fs';
+import path from 'path';
+import { generateRunId } from '../run-id';
+import { resolveOutRoot, repoRoot } from '../paths';
+import { parseArgs, argValue, hasFlag, resolveTargetUrl } from '../cli-args';
+
+const STEP = { capture: 1, organize: 2, exportBundle: 3, done: 4 } as const;
+
+function resolveRunDirFallback(argv: string[]): string | undefined {
+  const i = argv.findIndex((a) => a === '--run-dir');
+  if (i >= 0 && argv[i + 1]) return argv[i + 1];
+  return undefined;
+}
+
+function openDir(dir: string): void {
+  try {
+    if (process.platform === 'win32') {
+      spawn('explorer.exe', [dir], { stdio: 'ignore', detached: true }).unref();
+    } else if (process.platform === 'darwin') {
+      spawn('open', [dir], { stdio: 'ignore' }).unref();
+    } else {
+      spawn('xdg-open', [dir], { stdio: 'ignore' }).unref();
+    }
+  } catch { /* 打开失败不阻塞主流程 */ }
+}
+
+function spawnInherit(scriptRel: string, args: string[], label: string): Promise<number> {
+  return new Promise((resolve) => {
+    const scriptPath = path.join(repoRoot(), 'dist', 'src', scriptRel);
+    const child = spawn(process.execPath, [scriptPath, ...args], { stdio: 'inherit' } as SpawnOptions);
+    child.on('exit', (code) => resolve(typeof code === 'number' ? code : 1));
+    child.on('error', (e) => {
+      console.error('[' + label + '] 启动失败：' + (e as Error).message);
+      resolve(1);
+    });
+  });
+}
+
+async function main(): Promise<void> {
+  const args = parseArgs(process.argv.slice(2));
+  const outRoot = resolveOutRoot(argValue(args, 'out'));
+  const targetUrl = resolveTargetUrl(args);
+  const demoDriver = hasFlag(args, 'demo') ? argValue(args, 'demo') : undefined;
+  const demoStop = argValue(args, 'demo-stop') || 'float';
+
+  const t0 = Date.now();
+  console.log('==============================================================');
+  console.log(' 网页采集器 · 一键采集与归档（工单01 工程骨架 · 最小端到端闭环）');
+  console.log('==============================================================');
+
+  // ---- 解析目标（未给 --url 时默认起本地靶场，便于双击/无参启动）----
+  let startUrl = targetUrl || '';
+  let fixtureClose: (() => void) | null = null;
+  if (!startUrl) {
+    try {
+      const { startFixture } = require(path.join(repoRoot(), 'fixture', 'server.js')) as {
+        startFixture: () => { mainBase: string; loginUrl: string; close: () => void };
+      };
+      const f = await startFixture();
+      fixtureClose = f.close;
+      startUrl = f.loginUrl;
+      console.log('[靶场] 未指定 --url，已默认启动本地最小靶场：' + f.mainBase);
+      console.log('[靶场] 登录页：' + startUrl + '（采集真实站点请用：npm start --url <站点>）');
+    } catch (e) {
+      console.error('[编排] 未指定 --url 且无法启动本地靶场：' + (e as Error).message);
+      console.error('[编排] 用法：npm start --url https://你的站点  或  npm run demo');
+      process.exit(2);
+    }
+  }
+
+  // ---- 生成 run 目录（run-<UTC紧凑>-<4hex>）----
+  const runId = generateRunId();
+  const runDir = path.join(outRoot, runId);
+  fs.mkdirSync(runDir, { recursive: true });
+  console.log('[编排] run 目录：' + runDir);
+
+  // ---- [1] 采集 ----
+  console.log('\n[' + STEP.capture + '/3] 正在启动受控浏览器与采集记录…（结束后用悬浮「结束采集」/ 关窗 / 终端回车）');
+  const capArgs = ['--run-dir', runDir, '--url', startUrl];
+  if (demoDriver) {
+    capArgs.push('--demo', demoDriver);
+    capArgs.push('--demo-stop', demoStop);
+  }
+  const capExit = await spawnInherit('capture/capture-child.js', capArgs, '采集');
+  console.log('[' + STEP.capture + '/3] 采集结束（原始档案已封存）。退出码=' + capExit);
+  if (capExit !== 0) {
+    console.error('[编排] 采集子进程异常退出（exit=' + capExit + '），原始档案按已落盘内容留存，可单独补救整理。');
+  }
+
+  // ---- [2] 整理 ----
+  console.log('\n[' + STEP.organize + '/3] 正在自动整理本次采集结果…');
+  const orgExit = await spawnInherit('organize/organize-cli.js', [runDir], '整理');
+  if (orgExit !== 0) {
+    console.error('[编排] 自动整理失败（exit=' + orgExit + '）。原始采集数据已安全保存：');
+    console.error('    ' + path.join(runDir, 'raw'));
+    console.error('   补救：npm run organize -- ' + runId);
+    if (fixtureClose) try { fixtureClose(); } catch { /* ignore */ }
+    openDir(runDir);
+    process.exit(1);
+  }
+  console.log('[' + STEP.organize + '/3] 整理完成。');
+
+  // ---- [3] 出包 ----
+  console.log('\n[' + STEP.exportBundle + '/3] 正在生成外发包目录…');
+  const expExit = await spawnInherit('export/export-bundle.js', [runDir], '出包');
+  if (expExit !== 0) {
+    console.error('[编排] 外发包生成失败（exit=' + expExit + '），整理结果（analysis/）已可用：');
+    console.error('    ' + path.join(runDir, 'analysis'));
+    if (fixtureClose) try { fixtureClose(); } catch { /* ignore */ }
+    openDir(runDir);
+    process.exit(1);
+  }
+  console.log('[' + STEP.exportBundle + '/3] 出包完成。');
+
+  // ---- 汇总 ----
+  const total = Date.now() - t0;
+  console.log('\n[' + STEP.done + '/3] 全部完成。');
+  console.log('--------------------------------------------------------------');
+  console.log(' 原始档案   : ' + path.join(runDir, 'raw'));
+  console.log(' 整理结果   : ' + path.join(runDir, 'analysis'));
+  console.log(' 外发包目录 : ' + path.join(runDir, 'bundle'));
+  console.log(' 各阶段耗时 : 采集与收尾 ' + ((capExit === 0 ? '成功' : '异常') + '，总计 ') + (total / 1000).toFixed(1) + ' 秒');
+  console.log('--------------------------------------------------------------');
+
+  if (fixtureClose) {
+    try { fixtureClose(); console.log('[靶场] 本地靶场已关闭。'); } catch { /* ignore */ }
+  }
+  // 产出文件夹由出包子进程负责打开（checklist ⑥）；编排进程不再重复打开。
+  process.exit(0);
+}
+
+if (require.main === module) {
+  main().catch((e) => {
+    console.error('[编排] 会话出错：' + ((e && (e as Error).message) || String(e)));
+    process.exit(1);
+  });
+}
