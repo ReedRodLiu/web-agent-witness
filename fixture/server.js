@@ -1,9 +1,23 @@
 /**
- * fixture/server.js — 工单01 本地最小靶场（自建模拟业务系统，零外部依赖）
+ * fixture/server.js — 本地最小靶场 + 采集实验台（工单01 靶场；票 03 扩展，**测试脚手架**）
  *
- * 定位：为「一次端到端采集」提供 登录 + 一个业务页 + 一个查询 的最小形态。纯 Node http 实现。
- * 本文件是**被测对象 / 测试脚手架**，不是框架代码——其中的选择器只服务于 demo 驱动与人工验证，
- * 框架（src/）不得引用、不得针对它硬编码任何选择器 / URL / DOM 结构假设。
+ * 定位：为「一次端到端采集」提供 登录 + 业务页 + 查询 的最小形态；票 03 追加**采集实验台**与
+ * 若干形态页，让 12 类操作事件在真实页面上都能被真实驱动出来（供端到端 run 与真实浏览器断言使用）。
+ * 纯 Node http 实现，零外部依赖。
+ *
+ * 本文件是**被测对象 / 测试脚手架**，不是框架代码——其中的选择器只服务于 demo 驱动与人工/自动验证，
+ * 框架（src/）不得引用、不得针对它硬编码任何选择器 / URL / DOM 结构 / 登录页形态假设。
+ *
+ * 页面清单：
+ *   /login          登录页（表单 submit → fetch /api/login → 回跳主站）
+ *   / /query /about 业务壳（SPA 菜单 + 查询表单 + 结果表格）
+ *   /lab            采集实验台：匿名图标按钮 / 右键区 / 下拉 / 勾选 / 匿名输入控件 / 粘贴目标 /
+ *                   可聚焦控件 / 弹窗按钮 / 原生表单 submit（全 12 类操作的驱动面）
+ *   /inner-same     同源 iframe 内容页
+ *   /frame-lab      含 iframe 的页面（1 个同源 + 1 个**跨域**，跨域内容由副服务器端口提供）
+ *   /csp-lab        CSP 严格页（default-src 'none'；script-src/style-src 全禁）
+ *   /host-css       宿主样式泄漏页（button{color/background:…!important} + 全局 color 覆盖）
+ *   副服务器 /inner 跨域 iframe 内容页（第二个端口 = 跨域）
  *
  * 业务假值全部为 DEMO_ 前缀，无真实凭证；即便被采集也只是占位样本。
  *
@@ -38,6 +52,7 @@ function shellHtml() {
     .menu-item{padding:12px 16px;cursor:pointer}
     .menu-item:hover{background:#2a3442;color:#fff}
     .menu-item.active{background:#2b6cff;color:#fff}
+    aside a{display:block;padding:12px 16px;color:#9cf;text-decoration:none}
     main{flex:1;padding:24px}
     .panel{background:#fff;border-radius:8px;padding:18px;box-shadow:0 1px 6px rgba(0,0,0,.05)}
     label{display:block;font-size:12px;color:#667;margin:12px 0 4px}
@@ -53,6 +68,7 @@ function shellHtml() {
       <div class="menu-item active" data-route="/">首页看板</div>
       <div class="menu-item" data-route="/query">业务查询</div>
       <div class="menu-item" data-route="/about">关于</div>
+      <a id="nav-lab" href="/lab">采集实验台</a>
     </aside>
     <main id="content"></main>
   </div>
@@ -130,18 +146,150 @@ function loginHtml() {
   </script></body></html>`;
 }
 
+/** 采集实验台：12 类操作的真实驱动面（票 03 扩展）。 */
+function labHtml() {
+  return `<!doctype html><html><head><meta charset="utf-8"><title>DEMO 业务平台 · 采集实验台</title>
+  <style>
+    body{font:14px system-ui;background:#f2f4f8;margin:0;padding:24px}
+    .panel{background:#fff;border-radius:8px;padding:18px;max-width:760px}
+    label{display:block;font-size:12px;color:#667;margin:12px 0 4px}
+    label.inline{display:inline-block;margin:12px 0}
+    input,select,textarea{padding:8px;border:1px solid #ccd;border-radius:6px;font-size:13px}
+    textarea{width:340px;height:60px;display:block}
+    button{padding:8px 14px;background:#2b6cff;color:#fff;border:0;border-radius:6px;cursor:pointer}
+    .ctx-zone{margin-top:16px;padding:18px;border:1px dashed #99a;border-radius:8px;background:#fafbff}
+    .icon-btn{width:34px;height:34px;border-radius:50%;background:#2b6cff;display:inline-block;margin-top:12px}
+    .key-zone{margin-top:14px;padding:10px;border:1px solid #ccd;border-radius:6px;display:inline-block}
+  </style></head><body>
+  <div class="panel">
+    <h2>采集实验台</h2>
+    <p><a id="lab-back" href="/">返回首页</a></p>
+    <form id="lab-form" action="/about" method="post">
+      <label for="lab-keyword">关键字</label>
+      <input id="lab-keyword" name="keyword" placeholder="如 DEMO2026">
+      <label for="lab-pwd">口令</label>
+      <input id="lab-pwd" name="pwd" type="password" placeholder="请输入口令">
+      <label for="lab-status">状态</label>
+      <select id="lab-status" name="status">
+        <option value="all">全部</option>
+        <option value="todo">待处理</option>
+        <option value="done">已完成</option>
+      </select>
+      <label class="inline"><input id="lab-urgent" name="urgent" type="checkbox"> 仅看紧急</label>
+      <textarea id="anonymousCode" class="editor"></textarea>
+      <div style="margin-top:14px"><button id="lab-submit" type="submit">提交表单</button></div>
+    </form>
+    <div class="ctx-zone" id="lab-ctx">在此处右键（区域操作）</div>
+    <div id="lab-icon" class="icon-btn" role="button" aria-label=""></div>
+    <div style="margin-top:14px">
+      <input id="lab-paste" placeholder="粘贴目标">
+      <input id="lab-focus-field" placeholder="聚焦我">
+    </div>
+    <div style="margin-top:14px"><button id="lab-popup" type="button">打开弹窗</button></div>
+    <div class="key-zone" id="lab-key-zone" tabindex="0">键盘操作区（Escape / 组合键）</div>
+  </div>
+  <script>
+    document.getElementById('lab-popup').addEventListener('click', function () {
+      window.open('/about', 'ac-lab-popup', 'width=420,height=320');
+    });
+  </script></body></html>`;
+}
+
+/** 同源 / 跨域 iframe 内容页。 */
+function innerHtml(id, title) {
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${title}</title>
+  <style>body{font:13px system-ui;margin:0;padding:12px;background:#fff}
+  button{padding:6px 10px;background:#2b6cff;color:#fff;border:0;border-radius:6px;cursor:pointer}</style>
+  </head><body>
+  <p>${title}</p>
+  <button id="${id}">iframe 内按钮</button>
+  </body></html>`;
+}
+
+/** 含 iframe 的框架页（同源 1 + 跨域 1）。 */
+function frameLabHtml(partnerBase) {
+  return `<!doctype html><html><head><meta charset="utf-8"><title>DEMO 业务平台 · 框架页</title>
+  <style>body{font:14px system-ui;margin:0;padding:20px}
+  iframe{width:340px;height:130px;border:1px solid #ccd;border-radius:6px;display:block;margin-top:12px}
+  button{padding:8px 14px;background:#2b6cff;color:#fff;border:0;border-radius:6px;cursor:pointer}</style>
+  </head><body>
+  <h2>框架页（同源 + 跨域 iframe）</h2>
+  <button id="top-btn">主框架按钮</button>
+  <iframe id="same-frame" src="/inner-same"></iframe>
+  <iframe id="cross-frame" src="${partnerBase}/inner"></iframe>
+  </body></html>`;
+}
+
+/** CSP 严格页：script-src/style-src 全禁（验证注入与视觉层兜底）。 */
+function cspLabHtml() {
+  return `<!doctype html><html><head><meta charset="utf-8"><title>DEMO 业务平台 · CSP 严格页</title>
+  <style>body{font:14px system-ui;margin:0;padding:20px}</style>
+  </head><body>
+  <h2>CSP 严格页</h2>
+  <button id="csp-btn">CSP 页按钮</button>
+  <p><a id="csp-back" href="/about">返回关于页</a></p>
+  </body></html>`;
+}
+
+/** 宿主样式泄漏页：button 与全局 color 被 !important 覆盖（验证注入 UI 不被宿主规则打败）。 */
+function hostCssHtml() {
+  return `<!doctype html><html><head><meta charset="utf-8"><title>DEMO 业务平台 · 宿主样式泄漏页</title>
+  <style>
+    html,body{color:#f4f7ff !important;background:#f4f7ff !important;font:14px system-ui;margin:0;padding:20px}
+    button{color:#f4f7ff !important;background:#f4f7ff !important;border:0;padding:8px 14px;border-radius:6px}
+    *{font-family:serif !important}
+  </style></head><body>
+  <h2>宿主样式泄漏页</h2>
+  <button id="leak-btn">宿主按钮（白字白底）</button>
+  </body></html>`;
+}
+
 function send(res, status, body, headers) {
   res.writeHead(status, Object.assign({ 'Content-Type': 'application/json; charset=utf-8' }, headers || {}));
   res.end(typeof body === 'string' ? body : JSON.stringify(body));
 }
 
-function startFixture() {
-  const server = http.createServer((req, res) => {
+function html(res, body, headers) {
+  res.writeHead(200, Object.assign({ 'Content-Type': 'text/html; charset=utf-8' }, headers || {}));
+  res.end(body);
+}
+
+function listen(handler) {
+  const server = http.createServer(handler);
+  return new Promise((resolve) => {
+    server.listen(0, '127.0.0.1', () => {
+      resolve({ server, port: server.address().port, base: 'http://127.0.0.1:' + server.address().port });
+    });
+  });
+}
+
+/**
+ * 启动靶场（主站 + 跨域副站）。
+ * @returns {Promise<{mainBase,loginUrl,labUrl,frameLabUrl,cspLabUrl,hostCssUrl,partnerBase,close}>}
+ */
+async function startFixture() {
+  // 副站（跨域 iframe 内容）：先起，便于主站页面引用其端口
+  const partner = await listen((req, res) => {
     const url = (req.url || '/').split('?')[0];
-    if (req.method === 'GET' && url === '/login') return send(res, 200, loginHtml(), { 'Content-Type': 'text/html; charset=utf-8' });
-    if (req.method === 'GET' && (url === '/' || url === '/query' || url === '/about')) {
-      return send(res, 200, shellHtml(), { 'Content-Type': 'text/html; charset=utf-8' });
+    if (req.method === 'GET' && url === '/inner') return html(res, innerHtml('cross-inner-btn', '跨域 iframe 内容'));
+    return send(res, 404, { error: 'not found' });
+  });
+
+  const main = await listen((req, res) => {
+    const url = (req.url || '/').split('?')[0];
+    if (req.method === 'GET' && url === '/login') return html(res, loginHtml());
+    if (req.method === 'GET' && (url === '/' || url === '/query' || url === '/about')) return html(res, shellHtml());
+    if (req.method === 'POST' && url === '/about') return html(res, shellHtml()); // 实验台表单提交落点（原生 submit → 跨文档导航）
+    if (req.method === 'GET' && url === '/lab') return html(res, labHtml());
+    if (req.method === 'GET' && url === '/inner-same') return html(res, innerHtml('same-inner-btn', '同源 iframe 内容'));
+    if (req.method === 'GET' && url === '/frame-lab') return html(res, frameLabHtml(partner.base));
+    if (req.method === 'GET' && url === '/csp-lab') {
+      // 最严：默认全禁（脚本/样式/连接/图片）——只有 CDP 级注入与 CSSOM 能活下来
+      return html(res, cspLabHtml(), {
+        'Content-Security-Policy': "default-src 'none'; script-src 'none'; style-src 'none'; img-src 'none'; connect-src 'none'",
+      });
     }
+    if (req.method === 'GET' && url === '/host-css') return html(res, hostCssHtml());
     if (req.method === 'POST' && url === '/api/login') {
       let buf = '';
       req.on('data', (c) => (buf += c));
@@ -167,13 +315,20 @@ function startFixture() {
     }
     return send(res, 404, { error: 'not found' });
   });
-  return new Promise((resolve) => {
-    server.listen(0, '127.0.0.1', () => {
-      const port = server.address().port;
-      const mainBase = 'http://127.0.0.1:' + port;
-      resolve({ mainBase, loginUrl: mainBase + '/login', close: () => server.close() });
-    });
-  });
+
+  return {
+    mainBase: main.base,
+    loginUrl: main.base + '/login',
+    labUrl: main.base + '/lab',
+    frameLabUrl: main.base + '/frame-lab',
+    cspLabUrl: main.base + '/csp-lab',
+    hostCssUrl: main.base + '/host-css',
+    partnerBase: partner.base,
+    close: () => {
+      try { main.server.close(); } catch (e) { /* ignore */ }
+      try { partner.server.close(); } catch (e) { /* ignore */ }
+    },
+  };
 }
 
 module.exports = { startFixture, DEMO };
@@ -183,6 +338,11 @@ if (require.main === module) {
     console.log('本地最小靶场已启动：');
     console.log('  主站：' + f.mainBase);
     console.log('  登录：' + f.loginUrl);
+    console.log('  实验台：' + f.labUrl);
+    console.log('  框架页：' + f.frameLabUrl);
+    console.log('  CSP 页：' + f.cspLabUrl);
+    console.log('  宿主样式泄漏页：' + f.hostCssUrl);
+    console.log('  跨域副站：' + f.partnerBase);
     console.log('按 Ctrl+C 退出。');
   });
 }
