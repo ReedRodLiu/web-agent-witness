@@ -46,3 +46,9 @@ secrets/
 
 # 根目录 Cua Driver 调试截图（desktop*.png / edge*.png，非项目素材）
 /*.png
+
+# V1 工程骨架（工单01 起）：TypeScript 构建产物
+dist/
+
+# V1 采集浏览器持久化用户目录（每次 run 前清空重建，运行时状态非源码）
+/profile/
