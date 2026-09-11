@@ -1,13 +1,23 @@
 /**
- * capture-child.ts — 采集子进程（工单01 最小端到端闭环；工单02 时钟校准与崩溃安全网接线）
+ * capture-child.ts — 采集子进程（工单01 最小端到端闭环；工单02 时钟校准与崩溃安全网接线；
+ *                    票 03 操作捕获全通道与悬浮控件接线）
  *
  * 职责（spec §Implementation Decisions 1 / 14 / §2.1）：
  *  - 受控 Chromium（headful、持久化用户目录）打开目标站点；
- *  - 创建 run 目录、写 `meta.session` 首行、采集最小操作集、收尾写 `meta.seal` 末行；
+ *  - 创建 run 目录、写 `meta.session` 首行、采集操作事件、收尾写 `meta.seal` 末行；
  *  - 三入口（float-stop / context-close / stdin-enter）**同路 finalize**（只走 requestFinalize）；
  *    stdin/信号入口在浏览器启动前就注册，故启动窗口内也能立刻收尾（D2 验证前提）。
  *  - demo 驱动路径：--demo <driver> 由 Node 侧用 Playwright 驱动页面执行操作（属「demo 驱动」不是
  *    「采集器接管输入」——采集器本身仍只观察；真人路径下采集器完全不碰输入）。
+ *
+ * 票 03 接线（操作捕获全通道，spec §2.1 / §2.2）：
+ *  - **语义层与传输层分离**：页内注入脚本只负责「取事件 + 拼记录」，记录经传输层送出；
+ *    传输层 = CDP `Runtime.addBinding`（`context.exposeBinding('__acSend')`）**优先**，
+ *    本地 fetch collector（`capture/transport.ts`，127.0.0.1 随机端口）**回退**。
+ *    两路到达数落 `manifest.capture.transport`，供「两路传输」实证。
+ *  - 12 个 `action.*` kind 的落线分工：页内注入 9 个（click/contextmenu/input/change/submit/focus/
+ *    key/paste/route），Node 侧 3 个（nav/page-open/page-close），另 `action.note` 由悬浮控件产生。
+ *  - 目标站点形态假设一律**不**进框架：demo 驱动只拿到 `url`，自行解释其登录页/base 形态（见 fixture/）。
  *
  * 工单02 接线（只动时钟/完整性相关区域，不改操作事件语义）：
  *  - 页面级时钟校准（§2.13）：页内 addInitScript 早捕 timeOrigin（inject-script 发 `meta.clock`）
@@ -30,17 +40,18 @@
  *  - seal 之后的行一律计数 + 告警，不静默丢弃；`writer.seal()` 返回 null（已封口）也不忽略。
  *
  * 本票不做（留给后续票，接缝已预留）：
- *  - net.* / 除上述外的 action.* 12 kind 其余 / 快照(snap.mark) / 结构(struct) / 视频 / console / storage /
+ *  - net.*（页面网络抓取，票 04）/ 快照(snap.mark)与手动保存 / 结构(struct) / 视频 / console / storage /
  *    download / capture-time 秘密阻断（setRowSanitizer 接缝留于 timeline/writer.ts）。
+ *    注意区分：本票的「传输层」只解决**采集器自身事件出口**（binding / fetch 回退），不是页面网络抓取。
  *
  * 硬约束：manifest 任何写入不携带宿主绝对路径（会被复制进外发包）；采集器不接管输入；
- * 框架代码（本文件与 inject-script）不针对 fixture 硬编码选择器/URL。
+ * 框架代码（本文件与 inject-script）不针对 fixture 硬编码选择器/URL/登录页形态。
  */
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { chromium, BrowserContext, Page } from 'playwright';
-import { TimelineWriter, ClockSample, TimelineRowInput } from '../timeline/writer';
+import { TimelineWriter, ClockSample, TimelinePage, TimelineRowInput } from '../timeline/writer';
 import { SessionBoot } from '../timeline/session-boot';
 import { writeLock, removeLock } from '../timeline/repair';
 import { createManifest, updateManifest } from '../manifest';
@@ -48,7 +59,8 @@ import { generateRunId } from '../run-id';
 import { resolveOutRoot, repoRoot } from '../paths';
 import { CAPTURE_TOOL_VERSION, nodeVersion, playwrightVersion } from '../version';
 import { parseArgs, argValue, hasFlag, resolveTargetUrl } from '../cli-args';
-import { INJECT_SCRIPT } from './inject-script';
+import { buildInjectScript } from './inject-script';
+import { startCollector, CollectorHandle } from './transport';
 
 interface ParsedCli {
   runDir: string;
@@ -92,6 +104,9 @@ async function run(opts: ParsedCli): Promise<void> {
   const done = new Promise<void>((resolve) => { resolveDone = resolve; });
   // 启动窗口缓冲 + 首行门（schema F2；D2 修复，实现见 timeline/session-boot.ts）。
   const boot = new SessionBoot(writer, { onWarn: (m) => log('[警告] ' + m) });
+  // 传输层（票 03）：binding 优先 + 本地 fetch collector 回退；两路到达数供 manifest/实证。
+  let collector: CollectorHandle | null = null;
+  let bindingArrivals = 0;
 
   /** 启动期被结束信号抢先时，meta.seal 上携带的降级标注（不伪装成正常收尾）。 */
   const SEAL_BOOT_PREEMPTED = {
@@ -138,6 +153,11 @@ async function run(opts: ParsedCli): Promise<void> {
       }
     } catch { /* ignore */ }
 
+    // 传输层收尾：先关 ctx（页内 keepalive 请求已结算），再关回退 collector，最后封口——
+    // 保证「两路到达数」在 seal 之前定格，且 seal 之后不再有任何传输回调写行。
+    const transport = { binding: bindingArrivals, fallback: collector ? collector.received() : 0 };
+    if (collector) { collector.close(); collector = null; }
+
     // 写 meta.seal 末行（含 reason 与 count）。writer.seal 之后任何写入都被丢弃（保证末行契约）。
     // 返回值可为 null（已封口）——不忽略，异常路径记日志。
     const sealRow = writer.seal(reason, gate.preempted ? SEAL_BOOT_PREEMPTED : undefined);
@@ -152,9 +172,11 @@ async function run(opts: ParsedCli): Promise<void> {
         // 启动期截断的事实也落到 manifest（与 meta.seal 的标注一致，不矛盾）
         bootPreempted: gate.preempted || undefined,
         droppedAfterSeal: boot.droppedAfterSealCount,
+        // 传输层两路到达数（票 03）：binding = CDP Runtime.addBinding 主通道，fallback = fetch collector。
+        transport,
         channels: {
           action: true,
-          // 本票最小集未启用的通道——如实标注（降级声明的雏形，完整 degrade[] 词表归工单18）
+          // 本票未启用的通道——如实标注（降级声明的雏形，完整 degrade[] 词表归工单18）
           network: false,
           snapshot: false,
           video: false,
@@ -163,7 +185,8 @@ async function run(opts: ParsedCli): Promise<void> {
         },
       },
     });
-    log('共捕获 ' + writer.count + ' 条事件 → ' + writer.timelineFile);
+    log('共捕获 ' + writer.count + ' 条事件 → ' + writer.timelineFile +
+      '（传输层：binding=' + transport.binding + ' / fallback=' + transport.fallback + '）');
     finalized = true;
     if (resolveDone) resolveDone();
   }
@@ -218,18 +241,27 @@ async function run(opts: ParsedCli): Promise<void> {
     writer.addClockSample(sample);
   }
 
+  /**
+   * 页内记录 → 时间线行（唯一入口）。
+   * 类型化构造而非 `as never` 逃逸：信封必填字段（kind/ts/page）在此显式归一，
+   * 其余该 kind 的内容字段（含 tPerf/frameDepth 等）原样透传（TimelineRowInput 带索引签名）。
+   */
   function handleRecord(rec: Record<string, unknown>): void {
     if (finalizing) return;
-    if (!rec || typeof rec.kind !== 'string') return;
+    if (!rec || typeof rec.kind !== 'string' || !rec.kind) return;
     if (rec.kind === 'meta.clock') {
-      registerClockSample(rec); // 页内早期捕获的 timeOrigin 校准样本
+      registerClockSample(rec); // 页内早期捕获的 timeOrigin 校准样本（校准记录，不是时间线行）
       return;
     }
     if (rec.kind === 'meta.stop') {
       void requestFinalize('float-stop');
       return;
     }
-    emitRow(rec as never);
+    const ts = Number(rec.ts);
+    if (!Number.isFinite(ts)) return; // 无有效时刻的行无法进时间线（如实丢弃，writer 也会拒收）
+    const page = (rec.page && typeof rec.page === 'object' ? rec.page : { url: '' }) as TimelinePage;
+    const row: TimelineRowInput = { ...rec, kind: rec.kind, ts, page };
+    emitRow(row);
   }
 
   // ---------------------------------------------------- 结束入口：stdin 回车 / 信号（三入口同路）
@@ -243,35 +275,46 @@ async function run(opts: ParsedCli): Promise<void> {
   process.on('SIGINT', () => { if (!finalizing) void requestFinalize('SIGINT'); });
   process.on('SIGTERM', () => { if (!finalizing) void requestFinalize('SIGTERM'); });
 
-  // ---------------------------------------------------- 浏览器
-  // 默认使用 Playwright 托管的浏览器；若本机网络无法拉取对应版本（如离线/内网），可设
-  // AC_CHROMIUM_EXECUTABLE 指向已安装的 chrome.exe 作为开发期兜底（不改变框架默认行为与产物契约）。
+  // ---------------------------------------------------- 传输层 + 浏览器
+  // 传输层（spec §2.1）：先起本地 fetch collector（回退通道），再建 context 并挂 CDP binding（主通道）。
+  // 注入脚本据此拿到回退端点；两条路径的记录都汇入同一个 handleRecord。
+  // 不设 executablePath 兜底：一律使用 Playwright **受管浏览器**（版本对齐由 Playwright 保证；
+  // 曾用于离线兜底的 env 覆盖已删除——它会让测试可能在非受管浏览器上「假通过」）。
+  try {
+    collector = await startCollector((rec) => {
+      try {
+        handleRecord(rec as Record<string, unknown>);
+      } catch { /* 单条损坏不影响整体 */ }
+    });
+    log('fetch collector 回退通道已就绪（回退端点端口 ' + new URL(collector.url).port + '）');
+  } catch (e) {
+    collector = null; // 回退通道不可用不影响主通道（binding），如实记录不静默
+    log('[警告] fetch collector 启动失败（回退通道不可用，仅走 CDP binding）：' + ((e as Error)?.message ?? e));
+  }
   const launchOpts: Parameters<typeof chromium.launchPersistentContext>[1] = {
     headless: false, // 工单01：headful（受控浏览器）
     viewport: null,
     args: ['--start-maximized', '--disable-blink-features=AutomationControlled'],
     acceptDownloads: true,
   };
-  const chromiumExe = process.env.AC_CHROMIUM_EXECUTABLE || '';
-  if (chromiumExe) {
-    (launchOpts as { executablePath?: string }).executablePath = chromiumExe;
-    log('使用 AC_CHROMIUM_EXECUTABLE 指定的浏览器：' + chromiumExe);
-  }
   const context = await chromium.launchPersistentContext(profileDir, launchOpts);
   ctx = context;
 
   // 启动窗口内可能已被结束信号抢先（结束入口在浏览器启动前已注册）——此时不再接线/导航，
   // 直接关掉刚起来的浏览器，避免残留进程；meta.session 已由首行门补落并如实标注。
   if (!finalizing) {
-    // 传输层（spec §2.1）：CDP Runtime.addBinding（bridge）优先。
-    // 接缝：CSP 严格站点若桥不可达，可改为 fetch collector 兜底——见 inject-script 注释，本票不实现。
+    // 传输层主通道（spec §2.1）：CDP Runtime.addBinding（bridge）优先。
+    // 回退通道 = 本地 fetch collector（上方已起）；两者共用 handleRecord，语义层不感知传输差异。
     await context.exposeBinding('__acSend', (_source: unknown, payload: unknown) => {
       try {
         const arr = Array.isArray(payload) ? payload : [payload];
-        for (const r of arr) handleRecord(r as Record<string, unknown>);
+        for (const r of arr) {
+          bindingArrivals++;
+          handleRecord(r as Record<string, unknown>);
+        }
       } catch { /* 单条损坏不影响整体 */ }
     });
-    await context.addInitScript(INJECT_SCRIPT);
+    await context.addInitScript(buildInjectScript({ collectorUrl: collector ? collector.url : '' }));
 
     // ---------------------------------------------------- 页面接线
     function wirePage(page: Page): void {
@@ -376,9 +419,10 @@ async function run(opts: ParsedCli): Promise<void> {
     const driverPath = path.isAbsolute(opts.demoDriver)
       ? opts.demoDriver
       : path.resolve(repoRoot(), opts.demoDriver);
-    const driver = require(driverPath) as (page: Page, d: { base: string; stopMode: string }) => Promise<void>;
-    const base = opts.url ? opts.url.replace(/\/login$/, '').replace(/\/$/, '') : '';
-    await driver(mainPage, { base, stopMode: opts.demoStop });
+    const driver = require(driverPath) as (page: Page, d: { url: string; stopMode: string }) => Promise<void>;
+    // 只把目标 url 交给驱动：「登录页在 /login」一类的站点形态假设一律留在脚手架（fixture/demo-driver.js），
+    // 不进框架代码——通用框架原则（框架不得针对靶场特判）。
+    await driver(mainPage, { url: opts.url || '', stopMode: opts.demoStop });
     // 驱动完成后按 --demo-stop 触发结束（三入口同路 requestFinalize）
     if (opts.demoStop === 'close') {
       await context.close(); // 触发 context-close
@@ -388,9 +432,17 @@ async function run(opts: ParsedCli): Promise<void> {
     } else {
       // float：点真实悬浮控件「结束采集」按钮，真正走 float-stop 入口
       try {
-        // 面板默认折叠，先展开（点 tab）再点真实按钮
-        const tab = await mainPage.$('#ac-float .ac-tab');
-        if (tab) await tab.click({ timeout: 2000 }).catch(() => {});
+        // 面板默认折叠；**已展开时不要再点 tab**（否则反而收起，stop 按钮不可见）。按页面状态判断，不盲点。
+        const panelOpen = await mainPage
+          .evaluate(() => {
+            const g = globalThis as unknown as {
+              document: { querySelector: (s: string) => { style?: { display?: string } } | null };
+            };
+            const p = g.document.querySelector('#ac-float .ac-panel');
+            return !!(p && p.style && p.style.display === 'block');
+          })
+          .catch(() => false);
+        if (!panelOpen) await mainPage.click('#ac-float .ac-tab', { timeout: 2000 }).catch(() => {});
         await mainPage.click('#ac-float [data-act="stop"]', { timeout: 5000 });
       } catch {
         // 兜底：若悬浮控件未渲染，直接走 float-stop 收尾
