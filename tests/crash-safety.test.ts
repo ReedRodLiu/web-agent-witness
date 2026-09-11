@@ -14,6 +14,7 @@ import crypto from 'crypto';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import { spawnSync } from 'child_process';
 import {
   TimelineWriter,
   TimelineRow,
@@ -472,6 +473,79 @@ test('⑦b 启动扫描：只对「本工具中断」的未封口 run 补封口�
     false,
     '误伤未监管 run 应判 FAIL',
   );
+});
+
+// ============================================================ ⑦c 启动扫描收窄的两个副作用（票02 3c）
+test('⑦c 无时间线的不可恢复 run：清理残留死锁 + 不虚报补封口数 + manifest 纠偏；活锁 run 一律不碰', () => {
+  const outRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'ac-scan-'));
+  const lockOf = (runDir: string) => path.join(runDir, 'raw', 'meta', '.capture.lock');
+
+  // (a) 崩溃 run：写了锁 + manifest（capture.status=running），但一个时间线行都没写出
+  const crashed = path.join(outRoot, generateRunId());
+  fs.mkdirSync(path.join(crashed, 'raw', 'meta'), { recursive: true });
+  createManifest(crashed, { capture: { status: 'running', mode: 'human' } });
+  const deadPid = spawnSync(process.execPath, ['-e', '0']).pid ?? 1; // 来自一个已退出的子进程 → 确定已死
+  fs.writeFileSync(lockOf(crashed), String(deadPid), 'utf8');
+
+  // (b) 活锁 run（锁中 pid = 当前测试进程，确定存活）→ 不得被处理
+  const live = path.join(outRoot, generateRunId());
+  fs.mkdirSync(path.join(live, 'raw'), { recursive: true });
+  createManifest(live, { capture: { status: 'running' } });
+  writeLock(live);
+  const liveManifestBefore = crypto.createHash('sha256').update(fs.readFileSync(path.join(live, 'manifest.json'))).digest('hex');
+
+  const repaired = scanAndRepairAll(outRoot);
+  assert.deepEqual(repaired.map((r) => r.runId), [], '不可恢复 run 不得计入「已补写崩溃封口」数（修复前日志与事实不符）');
+  assert.equal(fs.existsSync(lockOf(crashed)), false, '残留 .capture.lock 必须被清理（否则永久残留、每次启动重扫）');
+  assert.equal(
+    ((readManifest(crashed)!.capture as Record<string, unknown>).status as string),
+    'crash-recovered',
+    'manifest 纠偏为 crash-recovered，后续启动不再重复命中',
+  );
+  // 幂等：再扫一次不再命中、不再改写
+  const crashedManifestAfter = crypto.createHash('sha256').update(fs.readFileSync(path.join(crashed, 'manifest.json'))).digest('hex');
+  assert.deepEqual(scanAndRepairAll(outRoot).map((r) => r.runId), [], '二次扫描不再命中');
+  assert.equal(
+    crypto.createHash('sha256').update(fs.readFileSync(path.join(crashed, 'manifest.json'))).digest('hex'),
+    crashedManifestAfter,
+    '二次扫描不再改写 manifest',
+  );
+
+  // 活锁 run 完好无损
+  assert.ok(fs.existsSync(lockOf(live)), '活锁 run 的锁不得被删（采集可能正在进行）');
+  assert.equal(
+    crypto.createHash('sha256').update(fs.readFileSync(path.join(live, 'manifest.json'))).digest('hex'),
+    liveManifestBefore,
+    '活锁 run 的 manifest 不得被改写',
+  );
+
+  // 反向 fixture：把「虚报补封口数」当缺陷 → 判据必须判 FAIL
+  const countMatchesDisk = (reported: number, actuallySealed: number): boolean => reported === actuallySealed;
+  assert.equal(countMatchesDisk(1, 0), false, '返回值把「什么都没写」的 run 计入应判 FAIL');
+});
+
+// ============================================================ ⑦d quarantine 路径基准（票02 3d）
+test('⑦d quarantine / tornTail.fileRel 显式声明基准 = raw（时间线内行 + integrity.json 双落点）', () => {
+  const runDir = tmpRunDir();
+  const rawDir = path.join(runDir, 'raw');
+  fs.mkdirSync(rawDir, { recursive: true });
+  fs.writeFileSync(path.join(rawDir, 'timeline.ndjson'), validRow(1) + validRow(2) + '{"v":1,"seq":3,"kind":"action.cli');
+
+  const report = repairRun(runDir, { now: 1788417000000 });
+  assert.ok(report.tornTail, '应隔离撕裂尾行');
+
+  const integ = JSON.parse(fs.readFileSync(path.join(rawDir, 'meta', 'integrity.json'), 'utf8'));
+  assert.equal(integ.tornTail.quarantineBase, 'raw', 'integrity.json 必须显式声明基准 raw');
+  assert.equal(integ.tornTail.fileRel, `meta/torn-tail-${String(1).padStart(6, '0')}.bin`, '隔离文件相对 raw/');
+
+  const integRow = readTimelineRows(rawDir).find((r) => r.kind === 'meta.integrity')!;
+  assert.equal(integRow.quarantineBase, 'raw', 'meta.integrity 行必须显式声明基准 raw');
+  assert.equal(integRow.quarantine, integ.tornTail.fileRel, '行与 json 指向同一隔离文件、同一基准');
+
+  // 反向 fixture：基准缺失 / 基准写错都必须判失败（非恒真）
+  const baseDeclared = (doc: Record<string, unknown> | undefined): boolean => !!doc && doc.quarantineBase === 'raw';
+  assert.equal(baseDeclared({ fileRel: 'meta/torn-tail-000001.bin' }), false, '未声明基准应判失败');
+  assert.equal(baseDeclared({ fileRel: 'meta/torn-tail-000001.bin', quarantineBase: 'run' }), false, '基准写成 run 应判失败');
 });
 
 // ============================================================ ⑧ organize 只读 raw + analysis 非空档 + 降级如实

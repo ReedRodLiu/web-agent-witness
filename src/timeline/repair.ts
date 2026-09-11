@@ -11,6 +11,8 @@
  *    （「补写、非采集进程原笔」）；
  *  - 同步纠正 manifest 的 `capture.status`/`sealReason`（**仅当确实补写了 seal**），并追加 `degrade[]`
  *    （`session.seal-repaired` / `session.crash-recovered`），使补封口与降级标注不矛盾。
+ *  - 【票02 3c】不可恢复 run（写了锁 + manifest 但**未写出任何时间线行**）：无可封口内容，
+ *    但必须清理残留活动锁并把 manifest 标回可审计状态，否则 `.capture.lock` 永久残留、每次启动被重扫。
  *
  * 不变量：本模块只读取 raw 并写入 raw/meta 与 manifest；不删除任何完整行、不重写历史事件。
  * **已正常封口的 run 不碰 manifest**（不重写别人写的 capture.status/sealReason）。
@@ -19,6 +21,9 @@
  *
  * degrade 词表（spec §18 / schema CHANGELOG 工单18）：命名空间 `capture.degrade`，本票用到其中两码，
  * `code` 取值按冻结词表原样 = `session.seal-repaired` / `session.crash-recovered`。
+ *
+ * 路径基准（票02 3d）：`quarantine` / `tornTail.fileRel` 一律**相对 run 目录下的 `raw/`**，
+ * 字段旁显式声明 `quarantineBase: "raw"`（工单21 原型用的是相对 run 目录的写法，同名不同基准会误导消费方）。
  */
 import fs from 'fs';
 import path from 'path';
@@ -27,6 +32,9 @@ import { readManifest, updateManifest, Manifest } from '../manifest';
 
 const LOCK_FILE = '.capture.lock';
 const REPAIR_REASON = 'seal-repaired-crash';
+const SCHEMA = 'docs/schema-v0.1.md §2.14（崩溃恢复）';
+/** 隔离文件 / quarantine 路径的显式基准（票02 3d）。 */
+const QUARANTINE_BASE = 'raw';
 /** degrade 码（`capture.degrade` 命名空间下的冻结词表取值；14 码集中化归工单18）。 */
 const DEGRADE_SEAL_REPAIRED = 'session.seal-repaired';
 const DEGRADE_CRASH_RECOVERED = 'session.crash-recovered';
@@ -41,6 +49,8 @@ export interface IntegrityReport {
   integritySeq?: number; // 时间线内 meta.integrity 留痕行的 seq（撕裂尾行隔离时写入）
   tornTail?: { fileRel: string; fileAbs: string; bytes: number; originalShard: string };
   badJsonRows: number; // 完整行中仍无法解析的行数（撕裂尾行已移出，此处应为 0）
+  /** 【票02 3c】不可恢复 run（无时间线行）清理了崩溃残留的活动锁。 */
+  lockCleaned?: boolean;
   degradeCodes: string[];
   note: string;
 }
@@ -161,6 +171,7 @@ function maybeWriteRepairSeal(
         '本行之前的完整记录逐字节未改动。',
       tornBytes: tornTail.bytes,
       quarantine: tornTail.fileRel, // 相对 raw/ 的路径（不得携带宿主绝对路径）
+      quarantineBase: QUARANTINE_BASE, // 显式声明基准，杜绝「同名不同基准」误读（票02 3d）
       badJsonRows: 0, // 隔离后完整行全部可解析
       repairedAt: now,
     });
@@ -235,17 +246,59 @@ export function repairRun(runDir: string, opts?: { now?: number }): IntegrityRep
   const hasTimeline = listTimelineShards(rawDir).length > 0;
 
   if (!hasTimeline) {
-    const report: IntegrityReport = {
+    // 无时间线分片 = 采集进程还没写出首行就退出了。**无可封口内容**（写不出 seal 也写不出 integrity），
+    // 但这类 run（写了锁 + manifest、一个时间线行都没有）会留下永久残留的 `.capture.lock`，
+    // 且每次启动扫描都会被命中（票02 3c 修）。
+    const lockFile = lockPath(runDir);
+    const hasLock = fs.existsSync(lockFile);
+    if (hasLock && isLockAlive(runDir)) {
+      // 锁中 pid 仍存活 = 采集正在进行（首行尚未落盘）→ 绝不碰（既不删锁也不改 manifest）。
+      return {
+        runId,
+        schema: SCHEMA,
+        repairedAt: now,
+        sealed: false,
+        repairedSeal: false,
+        badJsonRows: 0,
+        lockCleaned: false,
+        degradeCodes: [],
+        note: '无时间线文件；检测到活动采集锁（采集进行中），不处理。',
+      };
+    }
+
+    const manifest = readManifest(runDir);
+    const captureStatus = manifest ? ((manifest.capture as Record<string, unknown> | undefined)?.status as string | undefined) : undefined;
+    // 「本工具监管过的 run」判据同 isSupervisedCapture：残留锁（正常 finalize 才删）或 capture.status==='running'。
+    const supervised = hasLock || captureStatus === 'running';
+    let lockCleaned = false;
+    if (hasLock) {
+      removeLock(runDir);
+      lockCleaned = true;
+    }
+    if (supervised && manifest) {
+      // 纠偏为 crash-recovered：该 run 已被本工具识别并处理（无可恢复内容），
+      // 之后启动扫描不再重复命中（capture 段不再是过时的 'running'）。
+      updateManifest(runDir, {
+        capture: {
+          status: 'crash-recovered',
+          note: '启动扫描：该 run 在写出任何时间线行之前即退出（无 meta.session / 无 seal），无可恢复内容；已清理残留活动锁。',
+        },
+      });
+    }
+    return {
       runId,
-      schema: 'docs/schema-v0.1.md §2.14（崩溃恢复）',
+      schema: SCHEMA,
       repairedAt: now,
       sealed: false,
       repairedSeal: false,
       badJsonRows: 0,
+      lockCleaned,
       degradeCodes: [],
-      note: '无时间线文件，无可恢复内容。',
+      note:
+        '无时间线文件，无可恢复内容。' +
+        (lockCleaned ? '已清理崩溃残留的活动锁（否则每次启动被重扫）。' : '') +
+        (supervised ? 'manifest.capture.status 已纠偏为 crash-recovered。' : ''),
     };
-    return report;
   }
 
   const tornTail = isolateTornTail(rawDir);
@@ -257,7 +310,7 @@ export function repairRun(runDir: string, opts?: { now?: number }): IntegrityRep
 
   const report: IntegrityReport = {
     runId,
-    schema: 'docs/schema-v0.1.md §2.14（崩溃恢复）',
+    schema: SCHEMA,
     repairedAt: now,
     sealed: true,
     repairedSeal: sealInfo.wrote,
@@ -289,6 +342,8 @@ export function repairRun(runDir: string, opts?: { now?: number }): IntegrityRep
   if (report.tornTail) {
     onDisk.tornTail = {
       fileRel: report.tornTail.fileRel,
+      // 显式声明基准：fileRel 相对 run 目录下的 raw/（票02 3d；与时间线内 meta.integrity.quarantine 同基准）
+      quarantineBase: QUARANTINE_BASE,
       bytes: report.tornTail.bytes,
       originalShard: report.tornTail.originalShard,
     };
@@ -345,6 +400,10 @@ function isSupervisedCapture(runDir: string): boolean {
 /**
  * 扫描 out 根下所有 run，对「未封口 + 无活锁 + 确属本工具中断」的 run 补封口。
  * excludeRunDir 用于排除当前正在启动的 run（编排进程在创建新 run 之前调用本函数）。
+ *
+ * 返回值只包含**真正写入过**的 run（即补写了 seal 的）——编排进程据此打印
+ * 「已为 N 个未封口 run 补写崩溃封口」，N 必须与事实相符（票02 3c 修：修复前把「什么都没写」的
+ * 不可恢复 run 也计入，日志与磁盘事实不符）。这类 run 的锁清理/状态纠偏照常执行，只是不进返回值。
  */
 export function scanAndRepairAll(outRoot: string, excludeRunDir?: string): IntegrityReport[] {
   if (!fs.existsSync(outRoot)) return [];
@@ -363,7 +422,8 @@ export function scanAndRepairAll(outRoot: string, excludeRunDir?: string): Integ
       (readManifest(runDir) && (readManifest(runDir) as Manifest).capture != null);
     if (!hasStartMarker) continue; // 未真正开始采集的空目录不碰
     if (!isSupervisedCapture(runDir)) continue; // 非本工具中断的 run（历史/遗留目录）不碰
-    results.push(repairRun(runDir));
+    const report = repairRun(runDir);
+    if (report.repairedSeal) results.push(report); // 只统计真正补写了 seal 的 run
   }
   return results;
 }

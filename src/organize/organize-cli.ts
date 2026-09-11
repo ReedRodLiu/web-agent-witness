@@ -137,8 +137,10 @@ export function runOrganize(runDir: string): OrganizeResult {
     rows.filter((r) => r.kind.startsWith('action.')).map((r) => String(r.page?.url ?? '')).filter(Boolean),
   );
   const mode = manifest && typeof manifest.mode === 'string' ? manifest.mode : null;
-  // 降级判据：未封口 / 有坏行 / 末行 seal 由崩溃安全网补写（非采集进程原笔）/ 完整性记录不可读。
-  const degraded = !sealRow || badJsonRows > 0 || sealRepaired || integrityUnreadable;
+  // 降级判据：未封口 / 有坏行 / 末行 seal 由崩溃安全网补写（非采集进程原笔）/ 完整性记录不可读 /
+  // 采集进程如实标注的启动期截断（票02 D2：首行门补落 meta.session，seal 带 degraded=true）。
+  const sealDegraded = !!sealRow && sealRow.degraded === true;
+  const degraded = !sealRow || badJsonRows > 0 || sealRepaired || integrityUnreadable || sealDegraded;
   const firstTs = session && typeof session.ts === 'number' ? session.ts : null;
   const durationMs = firstTs != null && rawCompletedAt >= firstTs ? rawCompletedAt - firstTs : null;
 
@@ -161,10 +163,13 @@ export function runOrganize(runDir: string): OrganizeResult {
         sealed: !!sealRow,
         reason: sealRow ? String(sealRow.reason ?? null) : null,
         repaired: sealRepaired || undefined,
+        degraded: sealDegraded || undefined,
         note: sealRepaired
           ? '时间线由崩溃安全网补写封口（reason=seal-repaired-crash，非采集进程原笔）；原始完整性见 raw/meta/integrity.json'
           : sealRow
-            ? undefined
+            ? (sealDegraded
+                ? String(sealRow.note ?? '时间线被采集进程如实标注为降级（启动期截断）。')
+                : undefined)
             : '时间线没有 meta.seal 末行：采集进程未正常收尾（或收尾行被补写前的崩溃打断）',
       },
       integrity: integrity
