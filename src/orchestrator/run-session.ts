@@ -15,6 +15,7 @@ import path from 'path';
 import { generateRunId } from '../run-id';
 import { resolveOutRoot, repoRoot } from '../paths';
 import { parseArgs, argValue, hasFlag, resolveTargetUrl } from '../cli-args';
+import { scanAndRepairAll } from '../timeline/repair';
 
 const STEP = { capture: 1, organize: 2, exportBundle: 3, done: 4 } as const;
 
@@ -51,6 +52,16 @@ function spawnInherit(scriptRel: string, args: string[], label: string): Promise
 async function main(): Promise<void> {
   const args = parseArgs(process.argv.slice(2));
   const outRoot = resolveOutRoot(argValue(args, 'out'));
+  // 启动时扫描未封口 run 并补写 seal-repaired-crash（崩溃恢复第三道安全网，spec §2.14）。
+  // 在生成本次 run 目录之前执行，避免误伤正要创建的 run。
+  try {
+    const repaired = scanAndRepairAll(outRoot);
+    if (repaired.length > 0) {
+      console.log('[编排] 已为 ' + repaired.length + ' 个未封口 run 补写崩溃封口（seal-repaired-crash）。');
+    }
+  } catch (e) {
+    console.error('[编排] 启动扫描补封口失败（不阻断本次采集）：' + ((e as Error)?.message ?? e));
+  }
   const targetUrl = resolveTargetUrl(args);
   const demoDriver = hasFlag(args, 'demo') ? argValue(args, 'demo') : undefined;
   const demoStop = argValue(args, 'demo-stop') || 'float';

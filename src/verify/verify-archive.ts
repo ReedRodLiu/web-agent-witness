@@ -2,7 +2,8 @@
  * verify-archive.ts — 档案完整性核验（工单01 最小版 verify:archive）
  *
  * 职责（spec §3 / acceptance-checklist §2 / 工单01 checklist ⑨）：对一次 run 目录做机器事实检查——
- *   ① 目录结构（raw/timeline.ndjson + manifest.json + analysis/index.json 齐备）；
+ *   ① 目录结构（raw/timeline-*.ndjson 分片（工单02 起；兼容遗留单文件 timeline.ndjson）+ manifest.json
+ *      + analysis/index.json 齐备）；
  *   ② 时间线首行为 meta.session（含 runId / targetUrl / startedAt / tool）；
  *   ③ seq 全局单调、自 1 连续无缺口；
  *   ④ manifest 必备字段（runId / startedAt / targetUrl / tool / capture.status）。
@@ -15,6 +16,7 @@
 import fs from 'fs';
 import path from 'path';
 import { repoRoot } from '../paths';
+import { listTimelineShards } from '../timeline/writer';
 
 export interface CheckResult {
   name: string;
@@ -40,27 +42,27 @@ export function verifyArchive(runDir: string): VerifyResult {
   const checks: CheckResult[] = [];
   const push = (name: string, ok: boolean, detail: string) => checks.push({ name, ok, detail });
 
-  const timelineFile = path.join(runDir, 'raw', 'timeline.ndjson');
+  const timelineShards = listTimelineShards(path.join(runDir, 'raw'));
   const manifestFile = path.join(runDir, 'manifest.json');
   const indexFile = path.join(runDir, 'analysis', 'index.json');
 
   // ① 目录结构
-  const structOk = fs.existsSync(timelineFile) && fs.existsSync(manifestFile) && fs.existsSync(indexFile);
+  const structOk = timelineShards.length > 0 && fs.existsSync(manifestFile) && fs.existsSync(indexFile);
   push(
     '目录结构',
     structOk,
     structOk
-      ? 'raw/timeline.ndjson + manifest.json + analysis/index.json 齐备'
+      ? 'raw/timeline-*.ndjson 分片 + manifest.json + analysis/index.json 齐备'
       : '缺失：' +
-          [!fs.existsSync(timelineFile) && 'raw/timeline.ndjson', !fs.existsSync(manifestFile) && 'manifest.json', !fs.existsSync(indexFile) && 'analysis/index.json']
+          [timelineShards.length === 0 && 'raw/timeline-*.ndjson', !fs.existsSync(manifestFile) && 'manifest.json', !fs.existsSync(indexFile) && 'analysis/index.json']
             .filter(Boolean)
             .join(' / '),
   );
 
-  // 读取时间线
+  // 读取时间线（全部分片，按序拼接）
   let rows: Record<string, unknown>[] = [];
-  if (fs.existsSync(timelineFile)) {
-    const text = fs.readFileSync(timelineFile, 'utf8');
+  for (const shard of timelineShards) {
+    const text = fs.readFileSync(shard, 'utf8');
     for (const line of text.split('\n')) {
       if (!line.trim()) continue;
       try {

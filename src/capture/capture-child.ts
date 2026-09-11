@@ -1,5 +1,5 @@
 /**
- * capture-child.ts — 采集子进程（工单01 最小端到端闭环）
+ * capture-child.ts — 采集子进程（工单01 最小端到端闭环；工单02 时钟校准与崩溃安全网接线）
  *
  * 职责（spec §Implementation Decisions 1 / 14 / §2.1）：
  *  - 受控 Chromium（headful、持久化用户目录）打开目标站点；
@@ -8,8 +8,24 @@
  *  - demo 驱动路径：--demo <driver> 由 Node 侧用 Playwright 驱动页面执行操作（属「demo 驱动」不是
  *    「采集器接管输入」——采集器本身仍只观察；真人路径下采集器完全不碰输入）。
  *
+ * 工单02 接线（只动时钟/完整性相关区域，不改操作事件语义）：
+ *  - 页面级时钟校准（§2.13）：页内 addInitScript 早捕 timeOrigin（inject-script 发 `meta.clock`）
+ *    + Node 侧首步 `evaluate` 同步一次；两类样本都写 `raw/meta/clock.json`，主页面快照内嵌
+ *    `meta.session.clock`。`meta.clock` 是**校准记录**，不是时间线行。
+ *  - 活动采集锁（repair.ts）：启动写 `.capture.lock`（含 pid），finalize 删除；崩溃残留的锁
+ *    由启动扫描识别并补封口（`reason=seal-repaired-crash`）。
+ *
+ * 时钟纪律（schema §3 / spec §2.13 判据⑤）：信封 `ts` 是裸 epoch 毫秒主轴；事件自带刻度
+ * （页内 `tPerf`、CDP `tCDP{mono,wall}`）平铺在独立字段，**绝不塞进 `ts`**；`recv` 只是 Node 到达
+ * 时刻，**禁止**用它代替事件自带时钟做精确关联。本文件写 `ts: Date.now()` 仅限 Node 侧观察到的
+ * 生命周期事件（page-open/nav/close）与 meta.* 行——这些事件没有更精细的自带刻度。
+ *
+ * 首行纪律（schema F2 冻结）：时间线首行**必须**是 `meta.session`。因 meta.session 要内嵌首步校准
+ * 快照，只能等主页面导航完成；启动窗口内浏览器已派发的 page-open/nav 先入 `preSessionRows` 缓冲，
+ * meta.session 落盘后按到达顺序补写（见 emitRow）。
+ *
  * 本票不做（留给后续票，接缝已预留）：
- *  - net.* / sn行动外的 action.* 12 kind 其余 / 快照(snap.mark) / 结构(struct) / 视频 / console / storage /
+ *  - net.* / 除上述外的 action.* 12 kind 其余 / 快照(snap.mark) / 结构(struct) / 视频 / console / storage /
  *    download / capture-time 秘密阻断（setRowSanitizer 接缝留于 timeline/writer.ts）。
  *
  * 硬约束：manifest 任何写入不携带宿主绝对路径（会被复制进外发包）；采集器不接管输入；
@@ -19,7 +35,8 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { chromium, BrowserContext, Page } from 'playwright';
-import { TimelineWriter } from '../timeline/writer';
+import { TimelineWriter, ClockSample, TimelineRowInput } from '../timeline/writer';
+import { writeLock, removeLock } from '../timeline/repair';
 import { createManifest, updateManifest } from '../manifest';
 import { generateRunId } from '../run-id';
 import { resolveOutRoot, repoRoot } from '../paths';
@@ -53,6 +70,8 @@ async function run(opts: ParsedCli): Promise<void> {
   const runDir = opts.runDir;
   const rawDir = path.join(runDir, 'raw');
   fs.mkdirSync(rawDir, { recursive: true });
+  // 活动采集锁：写入 pid；finalize 时删除；崩溃残留的死锁由启动时扫描补封口识别。
+  writeLock(runDir);
   // 持久化用户目录：每次正式 run 用全新 profile，避免残留下载设置等干扰（复用于调试可保留）
   const profileDir = path.join(repoRoot(), 'profile', path.basename(runDir));
   fs.rmSync(profileDir, { recursive: true, force: true });
@@ -94,6 +113,7 @@ async function run(opts: ParsedCli): Promise<void> {
 
     // 写 meta.seal 末行（含 reason 与 count）。writer.seal 之后任何写入都被丢弃（保证末行契约）。
     writer.seal(reason);
+    removeLock(runDir); // 正常收尾删除活动锁；崩溃残留的死锁由启动时扫描补封口识别
     updateManifest(runDir, {
       capture: {
         status: 'sealed',
@@ -117,14 +137,55 @@ async function run(opts: ParsedCli): Promise<void> {
   }
 
   // ---------------------------------------------------- 桥：页内事件 → 时间线
+  /**
+   * meta.session 尚未落盘前的行缓冲。
+   * 硬约束（schema F2 冻结）：时间线**首行必须是 meta.session**；而 meta.session 要内嵌首步时钟
+   * 校准快照（§2.13），只能等主页面导航完成并 evaluate 之后才可写。期间（context 建立 / 首步 goto）
+   * 浏览器已经会派发 `action.page-open` / `action.nav`，若直接 append 就会抢在 meta.session 之前。
+   * 因此本缓冲把这段窗口内的行暂存，**保持到达顺序**，待 meta.session 落盘后按序补写（seq 在补写时才分配，
+   * 故首行恒为 meta.session 且首行 seq=1）。缓冲只在启动窗口内生效，容量为个位数行，不引入持久队列。
+   */
+  const preSessionRows: TimelineRowInput[] = [];
+  let sessionRowWritten = false;
+
+  /** 统一出口：meta.session 之前入缓冲，之后直写 writer（顺序不变）。 */
+  function emitRow(input: TimelineRowInput): void {
+    if (!sessionRowWritten) preSessionRows.push(input);
+    else writer.write(input);
+  }
+
+  /** 主页面时钟校准快照（供 meta.session 内嵌精简快照）。 */
+  let mainClockSnapshot: Record<string, unknown> | null = null;
+
+  /** 由页内 meta.clock 样本构建 ClockSample 并写 raw/meta/clock.json（不算时间线行）。 */
+  function registerClockSample(rec: Record<string, unknown>): void {
+    const timeOrigin = Number(rec.timeOrigin);
+    const perfNow = Number(rec.perfNow);
+    if (!Number.isFinite(timeOrigin) || !Number.isFinite(perfNow)) return;
+    const nodeNow = Date.now();
+    const sample: ClockSample = {
+      pageId: String((rec.page as Record<string, unknown> | undefined)?.url ?? 'unknown'),
+      timeOrigin,
+      syncedAt: nodeNow,
+      nodeNow,
+      perfNow,
+      offsetSamples: [nodeNow - (timeOrigin + perfNow)],
+    };
+    writer.addClockSample(sample);
+  }
+
   function handleRecord(rec: Record<string, unknown>): void {
     if (finalizing) return;
     if (!rec || typeof rec.kind !== 'string') return;
+    if (rec.kind === 'meta.clock') {
+      registerClockSample(rec); // 页内早期捕获的 timeOrigin 校准样本
+      return;
+    }
     if (rec.kind === 'meta.stop') {
       void requestFinalize('float-stop');
       return;
     }
-    writer.write(rec as never);
+    emitRow(rec as never);
   }
 
   // ---------------------------------------------------- 浏览器
@@ -154,22 +215,7 @@ async function run(opts: ParsedCli): Promise<void> {
   });
   await context.addInitScript(INJECT_SCRIPT);
 
-  // meta.session 首行（schema F2/F3：首行 = meta.session）
-  writer.write({
-    kind: 'meta.session',
-    ts: Date.now(),
-    page: { url: opts.url || 'about:blank' },
-    runId: path.basename(runDir),
-    targetUrl: opts.url || '',
-    startedAt: Date.now(),
-    tool: {
-      capture: CAPTURE_TOOL_VERSION,
-      playwright: playwrightVersion(),
-      node: nodeVersion(),
-    },
-    mode: opts.mode,
-  });
-  log('meta.session 已写，runId=' + path.basename(runDir));
+  // meta.session 首行在「首步时钟同步」之后写（见下方 goto 之后），内嵌精简校准快照。
 
   // ---------------------------------------------------- 页面接线
   function wirePage(page: Page): void {
@@ -179,17 +225,17 @@ async function run(opts: ParsedCli): Promise<void> {
       return;
     }
     if (!finalizing) {
-      writer.write({ kind: 'action.page-open', ts: Date.now(), page: { url: cur || '(new)', title: '' } });
+      emitRow({ kind: 'action.page-open', ts: Date.now(), page: { url: cur || '(new)', title: '' } });
     }
     page.on('framenavigated', (frame) => {
       if (finalizing) return;
       if (frame !== page.mainFrame()) return;
       const url = frame.url() || '';
-      writer.write({ kind: 'action.nav', ts: Date.now(), page: { url, title: '' } });
+      emitRow({ kind: 'action.nav', ts: Date.now(), page: { url, title: '' } });
     });
     page.on('close', () => {
       if (finalizing) return;
-      writer.write({ kind: 'action.page-close', ts: Date.now(), page: { url: '(closed)' } });
+      emitRow({ kind: 'action.page-close', ts: Date.now(), page: { url: '(closed)' } });
     });
   }
 
@@ -205,6 +251,65 @@ async function run(opts: ParsedCli): Promise<void> {
   if (opts.url) {
     await mainPage.goto(opts.url, { waitUntil: 'domcontentloaded' });
   }
+
+  // ---------------------------------------------------- 首步时钟同步（spec §2.13 / schema §3）
+  // 每 page 的 timeOrigin 由 addInitScript 早期捕获（见 inject-script 的 meta.clock 发送）；
+  // 此处 Node 侧对主页面首步 evaluate 同步一次，写 raw/meta/clock.json 并内嵌精简快照进 meta.session。
+  try {
+    const c = await mainPage.evaluate(() => {
+      const g = globalThis as unknown as { performance: { timeOrigin: number; now: () => number }; location: { href: string } };
+      return {
+        timeOrigin: g.performance.timeOrigin,
+        perfNow: g.performance.now(),
+        wall: Date.now(),
+        url: g.location.href,
+      };
+    });
+    const timeOrigin = Number(c.timeOrigin);
+    const perfNow = Number(c.perfNow);
+    const wall = Number(c.wall);
+    const sample: ClockSample = {
+      pageId: String(c.url),
+      timeOrigin,
+      syncedAt: wall,
+      nodeNow: wall,
+      perfNow,
+      offsetSamples: [wall - (timeOrigin + perfNow)],
+    };
+    writer.addClockSample(sample);
+    mainClockSnapshot = {
+      timeOrigin,
+      syncedAt: wall,
+      nodeNow: wall,
+      perfNow,
+      offsetMs: wall - (timeOrigin + perfNow),
+    };
+  } catch {
+    mainClockSnapshot = null; // 时钟同步失败不阻塞采集；calibration 缺失会在 integrity/organize 如实标注
+  }
+
+  // meta.session 首行（schema F2/F3：首行 = meta.session，内嵌精简校准快照）
+  writer.write({
+    kind: 'meta.session',
+    ts: Date.now(),
+    page: { url: opts.url || 'about:blank' },
+    runId: path.basename(runDir),
+    targetUrl: opts.url || '',
+    startedAt: Date.now(),
+    clock: mainClockSnapshot,
+    tool: {
+      capture: CAPTURE_TOOL_VERSION,
+      playwright: playwrightVersion(),
+      node: nodeVersion(),
+    },
+    mode: opts.mode,
+  });
+  log('meta.session 已写，runId=' + path.basename(runDir));
+
+  // 首行已落盘 → 按到达顺序补写启动窗口内缓冲的行（seq 续接 meta.session 之后，顺序不变）。
+  sessionRowWritten = true;
+  for (const buffered of preSessionRows) writer.write(buffered);
+  preSessionRows.length = 0;
 
   // ---------------------------------------------------- 结束入口：stdin 回车 / 信号
   const readline = require('readline');

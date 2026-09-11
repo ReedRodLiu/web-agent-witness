@@ -1,7 +1,7 @@
 /**
  * run 目录契约测试（V1 唯一验收接缝 = 「一个 run 目录」产物契约，Spec Testing Decisions）
  *
- * 断言对象：run 目录里的外部可观察产物（timeline.ndjson 行、manifest.json），
+ * 断言对象：run 目录里的外部可观察产物（raw/timeline-*.ndjson 分片（工单02 起）的行、manifest.json），
  * 不 mock 内部模块、不断言私有实现。
  */
 import { test } from 'node:test';
@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { TimelineWriter, TimelineRow } from '../src/timeline/writer';
+import { TimelineWriter, TimelineRow, readTimelineRows } from '../src/timeline/writer';
 import { createManifest, readManifest, updateManifest, manifestPath } from '../src/manifest';
 import { generateRunId } from '../src/run-id';
 
@@ -18,11 +18,7 @@ function tmpDir(): string {
 }
 
 function readRows(runDir: string): TimelineRow[] {
-  const text = fs.readFileSync(path.join(runDir, 'raw', 'timeline.ndjson'), 'utf8');
-  return text
-    .split('\n')
-    .filter((l) => l.trim())
-    .map((l) => JSON.parse(l) as TimelineRow);
+  return readTimelineRows(path.join(runDir, 'raw')) as TimelineRow[];
 }
 
 test('信封字段 v/seq/kind/ts/recv/page 齐备且 seq 全局单调从 1 连续（F2/F3）', () => {
