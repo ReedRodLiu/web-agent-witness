@@ -19,6 +19,7 @@ import fs from 'fs';
 import path from 'path';
 import { readManifest, updateManifest } from '../manifest';
 import { resolveOutRoot } from '../paths';
+import { readTimelineRowsWithBad, listTimelineShards } from '../timeline/writer';
 
 export interface OrganizeResult {
   indexFile: string;
@@ -34,6 +35,7 @@ interface ParsedRow {
   recv?: number;
   page?: { url?: string; title?: string };
   repairedAt?: number;
+  repaired?: boolean;
   [key: string]: unknown;
 }
 
@@ -42,21 +44,10 @@ const GENERATED_AT_BASIS =
   '作为本次采集的截止时刻，不是「整理程序运行的时刻」。同一份原始记录整理两次得到字节完全一致的产物，' +
   '可直接用哈希核验「结论没变」。整理程序的真实运行时刻记录在 run 根目录 manifest.json 的 organize 段。';
 
-/** 读 raw/timeline.ndjson（只读），返回可解析行与坏行计数。 */
+/** 读 raw 全部分片（只读），返回可解析行与坏行计数。 */
 function readTimeline(runDir: string): { rows: ParsedRow[]; badJsonRows: number } {
-  const file = path.join(runDir, 'raw', 'timeline.ndjson');
-  const text = fs.readFileSync(file, 'utf8');
-  const rows: ParsedRow[] = [];
-  let badJsonRows = 0;
-  for (const line of text.split('\n')) {
-    if (!line.trim()) continue;
-    try {
-      rows.push(JSON.parse(line) as ParsedRow);
-    } catch {
-      badJsonRows++;
-    }
-  }
-  return { rows, badJsonRows };
+  const { rows, badJsonRows } = readTimelineRowsWithBad(path.join(runDir, 'raw'));
+  return { rows: rows as ParsedRow[], badJsonRows };
 }
 
 function deriveRawCompletedAt(rows: ParsedRow[]): number {
@@ -85,6 +76,7 @@ const VOCABULARY: Record<string, string> = {
   page: '行归属页面 {url,title}（多标签各行归属不串页，工单17）',
   'meta.session': '会话首行：runId / targetUrl / startedAt / tool（外部 AI 的第一眼）',
   'meta.seal': '收尾末行：reason（结束入口）与 count（总行数，与文件行数自洽）',
+  'meta.integrity': '崩溃恢复留痕行（工单02）：撕裂尾行被强杀截断、坏字节已原样隔离；quarantine 指向相对 raw/ 的隔离文件',
   'action.click/input/change/submit': '用户业务操作（点击/键入/改值/提交）；工单01 最小集只记控件定位与 valueLen，值记录与掩码归工单03/11',
   'action.nav': '跨文档页面导航（Node 侧 framenavigated）',
   'action.route': 'SPA 路由变化（pushState/replaceState/popstate 钩子，hook=true 为非可信合成事件）',
@@ -99,9 +91,10 @@ const VOCABULARY: Record<string, string> = {
 export function runOrganize(runDir: string): OrganizeResult {
   const runId = path.basename(runDir);
   const manifest = readManifest(runDir);
-  const timelineFile = path.join(runDir, 'raw', 'timeline.ndjson');
-  if (!fs.existsSync(timelineFile)) {
-    throw new Error(`找不到时间线：${timelineFile}（raw 未采集或 run 目录不完整）`);
+  const rawDir = path.join(runDir, 'raw');
+  const shards = listTimelineShards(rawDir);
+  if (shards.length === 0) {
+    throw new Error(`找不到时间线：${path.join(rawDir, 'timeline-*.ndjson')}（raw 未采集或 run 目录不完整）`);
   }
 
   const { rows, badJsonRows } = readTimeline(runDir);
@@ -122,6 +115,19 @@ export function runOrganize(runDir: string): OrganizeResult {
   // ---- 概览 / 统计 ----
   const session = rows.find((r) => r.kind === 'meta.session');
   const sealRow = [...rows].reverse().find((r) => r.kind === 'meta.seal');
+  const sealRepaired = !!sealRow && sealRow.repaired === true;
+  // 崩溃恢复产物：raw/meta/integrity.json（撕裂尾行隔离 + 补封口标注），整理侧只读不写。
+  // 该文件由崩溃安全网写入，理论上可能自身被强杀写坏 —— 读不动时**如实标注不可读**，不让整理整链失败。
+  const integrityPath = path.join(runDir, 'raw', 'meta', 'integrity.json');
+  let integrity: Record<string, unknown> | null = null;
+  let integrityUnreadable = false;
+  if (fs.existsSync(integrityPath)) {
+    try {
+      integrity = JSON.parse(fs.readFileSync(integrityPath, 'utf8')) as Record<string, unknown>;
+    } catch {
+      integrityUnreadable = true;
+    }
+  }
   const byKind: Record<string, number> = {};
   for (const row of rows) byKind[row.kind] = (byKind[row.kind] ?? 0) + 1;
   const firstNav = rows.find(
@@ -131,7 +137,8 @@ export function runOrganize(runDir: string): OrganizeResult {
     rows.filter((r) => r.kind.startsWith('action.')).map((r) => String(r.page?.url ?? '')).filter(Boolean),
   );
   const mode = manifest && typeof manifest.mode === 'string' ? manifest.mode : null;
-  const degraded = !sealRow || badJsonRows > 0;
+  // 降级判据：未封口 / 有坏行 / 末行 seal 由崩溃安全网补写（非采集进程原笔）/ 完整性记录不可读。
+  const degraded = !sealRow || badJsonRows > 0 || sealRepaired || integrityUnreadable;
   const firstTs = session && typeof session.ts === 'number' ? session.ts : null;
   const durationMs = firstTs != null && rawCompletedAt >= firstTs ? rawCompletedAt - firstTs : null;
 
@@ -153,8 +160,25 @@ export function runOrganize(runDir: string): OrganizeResult {
       seal: {
         sealed: !!sealRow,
         reason: sealRow ? String(sealRow.reason ?? null) : null,
-        note: sealRow ? undefined : '时间线没有 meta.seal 末行：采集进程未正常收尾（或收尾行被补写前的崩溃打断）',
+        repaired: sealRepaired || undefined,
+        note: sealRepaired
+          ? '时间线由崩溃安全网补写封口（reason=seal-repaired-crash，非采集进程原笔）；原始完整性见 raw/meta/integrity.json'
+          : sealRow
+            ? undefined
+            : '时间线没有 meta.seal 末行：采集进程未正常收尾（或收尾行被补写前的崩溃打断）',
       },
+      integrity: integrity
+        ? {
+            repairedAt: integrity.repairedAt,
+            badJsonRows: integrity.badJsonRows,
+            tornTail: (integrity.tornTail as { fileRel?: string } | undefined)?.fileRel ?? null,
+            repairedSeal: integrity.repairedSeal,
+            // 时间线内 meta.integrity 留痕行的 seq（证据指针，可直接回查该行）
+            timelineSeq: integrity.integritySeq ?? null,
+            degradeCodes: integrity.degradeCodes ?? [],
+          }
+        : null,
+      integrityUnreadable: integrityUnreadable || undefined,
       degraded,
       degradedNote: degraded
         ? '本档案是降级产物：只反映已落盘的那部分记录，统计不代表用户完整的操作过程。'

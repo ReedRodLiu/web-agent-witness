@@ -25,6 +25,24 @@ export const INJECT_SCRIPT = `
       if (typeof window.__acSend === 'function') { window.__acSend(rec); return; }
     } catch (e) {}
   }
+
+  // ---- 时钟校准：addInitScript 早期捕获 timeOrigin（spec §2.13 / schema §3）----
+  // 页面级 timeOrigin 在脚本最早执行时即已就绪；此处捕获并送给 Node 侧（meta.clock → clock.json）。
+  // 不改变任何操作事件语义：仅补充校准样本，不拦截/改写业务事件。
+  try {
+    if (typeof performance !== 'undefined' && typeof performance.timeOrigin === 'number') {
+      var _perf0 = performance.now();
+      var _wall0 = Date.now();
+      send({
+        kind: 'meta.clock',
+        ts: _wall0,
+        page: { url: location.href, title: (document && document.title) || '' },
+        timeOrigin: performance.timeOrigin,
+        perfNow: _perf0,
+        wall: _wall0,
+      });
+    }
+  } catch (e) {}
   function pathOf(el) {
     if (!el || !el.tagName) return '';
     var parts = [];
