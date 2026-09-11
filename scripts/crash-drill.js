@@ -1,7 +1,7 @@
 /**
  * crash-drill.js — 崩溃安全网实测驱动（**脚手架，非框架代码**；不针对 fixture 做任何选择器/URL 假设）。
  *
- * 两段实测（对应票 02 判据⑥⑦⑨）：
+ * 三段实测（对应票 02 判据⑥⑦⑨ + D2 修复）：
  *
  *  Part A【真实强杀】真实 `taskkill /F /T /PID <真实 Windows PID>`（Windows 下的 `kill -9` 等价物：
  *    进程无清理机会）打断**真实 TimelineWriter** 写入中的采集进程，验证：
@@ -21,6 +21,16 @@
  *      - `meta/integrity.json` 如实标注；补写 seal 标注「非采集进程原笔」；manifest 纠正 + degrade 两码。
  *    用例带 `syntheticCase: true` 标记，**不得冒充真实崩溃观测**。
  *
+ *  Part C【启动窗口竞态·真实进程 + 真实浏览器】真实 `capture-child` 进程 + 真实 headful Chromium：
+ *      - 靶场**故意不结束文档响应**，使 `goto({waitUntil:'domcontentloaded'})` 持续挂起 → 稳定制造
+ *        「启动窗口」（meta.session 尚未落盘、首步时钟校准尚未完成）；
+ *      - 在该窗口内向子进程 stdin 写回车，走 **stdin-enter 入口**触发 `requestFinalize`。说明：三项结束
+ *        入口（float-stop / context-close / stdin-enter）共用同一条 `requestFinalize` 门禁，drill 无 GUI
+ *        句柄无法凭空「关窗」，故取可自动化的同路入口——此处如实标注，**不冒充关窗**；
+ *      - 验证 D2 修复：**首行仍恒为 meta.session**（修复前此处是 meta.seal）、末行 meta.seal、
+ *        seq 自 1 连续、全行可解析、无残留活动锁，且该 run 被如实标注为「启动期截断」
+ *        （`meta.seal.degraded=true` + note，并传导到 organize 的降级声明）。
+ *
  * 已知局限（**如实标注、不得当作已验证**）：「强杀点落在已产生多张快照与结构文件的中后段」依赖票 05
  *   （快照）/ 票 06（struct-v0.1），本票尚未实现 → 只能保证「杀点落在中后段（多行、已滚片）」；
  *   待 05/06 落地后在真实 run 上复核（见报告「坑 1」）。
@@ -31,6 +41,7 @@
 'use strict';
 const crypto = require('crypto');
 const fs = require('fs');
+const http = require('http');
 const os = require('os');
 const path = require('path');
 const { spawn, execFileSync } = require('child_process');
@@ -242,6 +253,101 @@ function partB() {
   return { runDir, pre, after, halfLine };
 }
 
+// ============================================================ Part C：启动窗口竞态（D2）
+/**
+ * 极慢靶场：故意**不结束**文档响应（chunked 写一半就挂着），使
+ * `goto({waitUntil:'domcontentloaded'})` 永不返回 → 稳定制造「启动窗口」。
+ */
+function startSlowServer() {
+  const server = http.createServer((req, res) => {
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Transfer-Encoding': 'chunked' });
+    res.write('<!doctype html><html><head><title>slow-boot</title></head><body><p>slow</p>');
+    req.on('close', () => { /* 客户端断开不处理 */ });
+    // 刻意不 res.end()：domcontentloaded 不触发 → capture-child 的 goto 一直挂起
+  });
+  return new Promise((resolve) => {
+    server.listen(0, '127.0.0.1', () => {
+      resolve({ url: 'http://127.0.0.1:' + server.address().port + '/slow', close: () => server.close() });
+    });
+  });
+}
+
+const C_IN_WINDOW_TRIGGER_MS = 1500; // 启动窗口内触发结束（浏览器启动 + goto 挂起期间）
+const C_CHILD_TIMEOUT_MS = 45000;
+
+function partC(cb) {
+  const runDir = path.join(ROOT, 'boot-race');
+  fs.rmSync(runDir, { recursive: true, force: true });
+  fs.mkdirSync(runDir, { recursive: true });
+
+  startSlowServer().then((site) => {
+    const child = spawn(process.execPath, [dist('src', 'capture', 'capture-child.js'), '--run-dir', runDir, '--url', site.url], {
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+    let output = '';
+    child.stdout.on('data', (d) => { output += String(d); });
+    child.stderr.on('data', (d) => { output += String(d); });
+
+    const triggers = { stdoutNewline: false, atMs: null, exitCode: null, timedOut: false };
+    const t0 = Date.now();
+    setTimeout(() => {
+      try { child.stdin.write('\n'); triggers.stdoutNewline = true; triggers.atMs = Date.now() - t0; } catch { /* ignore */ }
+    }, C_IN_WINDOW_TRIGGER_MS);
+    const hardStop = setTimeout(() => { triggers.timedOut = true; try { child.kill('SIGKILL'); } catch { /* ignore */ } }, C_CHILD_TIMEOUT_MS);
+
+    child.on('error', (e) => {
+      clearTimeout(hardStop);
+      try { site.close(); } catch { /* ignore */ }
+      cb({ runDir, url: site.url, spawnError: e.message, triggers });
+    });
+    child.on('exit', (code) => {
+      clearTimeout(hardStop);
+      triggers.exitCode = code;
+      try { site.close(); } catch { /* ignore */ }
+
+      const rawDir = path.join(runDir, 'raw');
+      const post = readTimelineRowsWithBad(rawDir);
+      const rows = post.rows;
+      const first = rows[0] || null;
+      const last = rows[rows.length - 1] || null;
+      const session = rows.find((r) => r.kind === 'meta.session') || null;
+      const seal = last && last.kind === 'meta.seal' ? last : rows.find((r) => r.kind === 'meta.seal') || null;
+      const seqContinuous = rows.length > 0 && rows.every((r, i) => typeof r.seq === 'number' && r.seq === i + 1);
+
+      // organize 只读核验：降级标注是否传导到 B 类入口（失败不掩盖时间线事实）
+      let organizeIndex = null;
+      let organizeError = null;
+      try {
+        runOrganize(runDir);
+        organizeIndex = safeJson(path.join(runDir, 'analysis', 'index.json'));
+      } catch (e) { organizeError = String((e && e.message) || e); }
+
+      cb({
+        runDir,
+        url: site.url,
+        triggers,
+        outputTail: output.slice(-1500),
+        beforeRepair: {
+          rows: rows.length,
+          badJsonRows: post.badJsonRows,
+          firstRowKind: first ? String(first.kind) : null,
+          lastRowKind: last ? String(last.kind) : null,
+          sessionClock: session ? (session.clock === undefined ? undefined : session.clock) : null,
+          sealDegraded: seal ? seal.degraded === true : null,
+          sealNote: seal ? (seal.note === undefined ? null : seal.note) : null,
+          seqContinuous,
+          lockLeftBehind: fs.existsSync(path.join(rawDir, 'meta', '.capture.lock')),
+        },
+        organize: {
+          error: organizeError,
+          degraded: organizeIndex && organizeIndex.overview ? organizeIndex.overview.degraded : null,
+          sealDegraded: organizeIndex && organizeIndex.overview && organizeIndex.overview.seal ? organizeIndex.overview.seal.degraded : null,
+        },
+      });
+    });
+  });
+}
+
 // ============================================================ 汇总
 function main() {
   fs.rmSync(ROOT, { recursive: true, force: true });
@@ -251,6 +357,8 @@ function main() {
   partA((a) => {
     console.log('[drill] Part B 构造用例（撕裂尾行，syntheticCase=true）');
     const b = partB();
+    console.log('[drill] Part C 启动窗口竞态（极慢靶场 + 启动窗口内结束，D2）');
+    partC((c) => {
 
     // ---- Part A 断言 ----
     const aChecks = {
@@ -292,6 +400,19 @@ function main() {
       'B organize 对 raw 只读': b.after.organize.rawUnchanged,
     };
 
+    // ---- Part C 断言（票02 D2：启动窗口竞态）----
+    const cChecks = {
+      'C 启动窗口内结束：子进程正常收尾（exit=0）': c.triggers.exitCode === 0 && c.triggers.timedOut === false,
+      'C 结束信号确在启动窗口内（meta.session.clock 缺席 → 首步校准被抢先）': c.beforeRepair.sessionClock === null,
+      'C 首行仍恒为 meta.session（D2 核心：不出现「首行=meta.seal」的坏档）': c.beforeRepair.firstRowKind === 'meta.session',
+      'C 末行 meta.seal（收尾完整）': c.beforeRepair.lastRowKind === 'meta.seal',
+      'C seq 自 1 连续': c.beforeRepair.seqContinuous,
+      'C 全行可解析（badJsonRows=0）': c.beforeRepair.badJsonRows === 0,
+      'C 启动期截断被如实标注（seal.degraded=true + note）': c.beforeRepair.sealDegraded === true && !!c.beforeRepair.sealNote,
+      'C 正常收尾删锁，无残留活动锁': c.beforeRepair.lockLeftBehind === false,
+      'C 降级标注传导到 organize（B 类入口如实降级）': c.organize.degraded === true && c.organize.sealDegraded === true,
+    };
+
     const evidence = {
       summary: {
         killMethod: 'taskkill /F /T /PID <真实 Windows PID>（Windows 下 kill -9 等价物：进程无清理机会）',
@@ -299,7 +420,11 @@ function main() {
         realKillNote:
           'appendFileSync 对中小行是单次写系统调用；taskkill 落在两次 append 之间时尾行是完整行。' +
           '与工单21 原型 e4a 观测一致（真实强杀未产生半截行），故撕裂尾行改用 Part B 显式构造用例验证。',
-        inlineRowMb: ROW_MB, killDelayMs: KILL_DELAY_MS,
+        bootRaceNote:
+          'Part C：靶场故意不结束文档响应 → goto 挂起 → 启动窗口内由 stdin-enter 入口触发同路 ' +
+          'requestFinalize（float-stop / context-close / stdin-enter 共用同一门禁；drill 无 GUI 句柄，' +
+          '不冒充「关窗」）。验证首行恒为 meta.session 且启动期截断被如实标注。',
+        inlineRowMb: ROW_MB, killDelayMs: KILL_DELAY_MS, bootRaceTriggerMs: C_IN_WINDOW_TRIGGER_MS,
         knownLimitation:
           '「强杀点落在已产生多张快照与结构文件的中后段」依赖票 05/06（未实现）→ 本票只验证「杀点落在中后段（多行、已滚片）」' +
           '与「analysis 非空档」；待 05/06 落地后复核，不得声称已验证。',
@@ -313,7 +438,13 @@ function main() {
         runDir: b.runDir, halfLine: b.halfLine,
         beforeRepair: b.pre, afterRepair: b.after,
       },
-      checks: Object.assign({}, aChecks, bChecks),
+      partC_bootRace: {
+        syntheticTarget: true,
+        entryPoint: 'stdin-enter（与关窗 context-close 同路 requestFinalize；非真实关窗，如实标注）',
+        runDir: c.runDir, url: c.url, triggers: c.triggers,
+        observed: c.beforeRepair, organize: c.organize, outputTail: c.outputTail,
+      },
+      checks: Object.assign({}, aChecks, bChecks, cChecks),
     };
 
     const evidencePath = path.join(ROOT, 'evidence.json');
@@ -324,6 +455,7 @@ function main() {
     for (const [k, ok] of Object.entries(evidence.checks)) console.log('  ' + (ok ? '✅' : '❌') + ' ' + k);
     console.log('[drill] 结论：' + (failed.length === 0 ? 'ALL PASS' : 'FAIL → ' + failed.join(' / ')));
     process.exit(failed.length === 0 ? 0 : 1);
+    });
   });
 }
 

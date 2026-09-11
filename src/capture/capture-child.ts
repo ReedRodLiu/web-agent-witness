@@ -5,6 +5,7 @@
  *  - 受控 Chromium（headful、持久化用户目录）打开目标站点；
  *  - 创建 run 目录、写 `meta.session` 首行、采集最小操作集、收尾写 `meta.seal` 末行；
  *  - 三入口（float-stop / context-close / stdin-enter）**同路 finalize**（只走 requestFinalize）；
+ *    stdin/信号入口在浏览器启动前就注册，故启动窗口内也能立刻收尾（D2 验证前提）。
  *  - demo 驱动路径：--demo <driver> 由 Node 侧用 Playwright 驱动页面执行操作（属「demo 驱动」不是
  *    「采集器接管输入」——采集器本身仍只观察；真人路径下采集器完全不碰输入）。
  *
@@ -21,8 +22,12 @@
  * 生命周期事件（page-open/nav/close）与 meta.* 行——这些事件没有更精细的自带刻度。
  *
  * 首行纪律（schema F2 冻结）：时间线首行**必须**是 `meta.session`。因 meta.session 要内嵌首步校准
- * 快照，只能等主页面导航完成；启动窗口内浏览器已派发的 page-open/nav 先入 `preSessionRows` 缓冲，
- * meta.session 落盘后按到达顺序补写（见 emitRow）。
+ * 快照，只能等主页面导航完成；启动窗口内浏览器已派发的 page-open/nav 先入缓冲，meta.session 落盘后
+ * 按到达顺序补写。该缓冲与「首行门」集中在 `timeline/session-boot.ts`（D2 修复）：
+ *  - 门保证 `meta.session` 先于 `writer.seal()` 落盘——结束信号即使在启动窗口内抢先（关窗/回车/悬浮停止，
+ *    三入口同路 requestFinalize），也由 `ensureSessionRow` 补落首行并在 seal 上如实标注「启动期截断」，
+ *    绝不出现「首行 = meta.seal、已封口、无标注」的坏档；
+ *  - seal 之后的行一律计数 + 告警，不静默丢弃；`writer.seal()` 返回 null（已封口）也不忽略。
  *
  * 本票不做（留给后续票，接缝已预留）：
  *  - net.* / 除上述外的 action.* 12 kind 其余 / 快照(snap.mark) / 结构(struct) / 视频 / console / storage /
@@ -36,6 +41,7 @@ import os from 'os';
 import path from 'path';
 import { chromium, BrowserContext, Page } from 'playwright';
 import { TimelineWriter, ClockSample, TimelineRowInput } from '../timeline/writer';
+import { SessionBoot } from '../timeline/session-boot';
 import { writeLock, removeLock } from '../timeline/repair';
 import { createManifest, updateManifest } from '../manifest';
 import { generateRunId } from '../run-id';
@@ -80,8 +86,20 @@ async function run(opts: ParsedCli): Promise<void> {
   const writer = new TimelineWriter(rawDir);
   let finalizing = false;
   let finalized = false;
-  let stopResolve: (() => void) | null = null;
   let ctx: BrowserContext | null = null;
+  // 收尾完成信号：三入口同路 requestFinalize 末尾 resolve；主流程末尾 await 它。
+  let resolveDone: (() => void) | null = null;
+  const done = new Promise<void>((resolve) => { resolveDone = resolve; });
+  // 启动窗口缓冲 + 首行门（schema F2；D2 修复，实现见 timeline/session-boot.ts）。
+  const boot = new SessionBoot(writer, { onWarn: (m) => log('[警告] ' + m) });
+
+  /** 启动期被结束信号抢先时，meta.seal 上携带的降级标注（不伪装成正常收尾）。 */
+  const SEAL_BOOT_PREEMPTED = {
+    degraded: true,
+    note:
+      '启动窗口内收到结束信号：meta.session 于首步时钟校准快照生成前落盘（clock=null），' +
+      '本 run 为启动期截断产物，未捕获完整操作过程。',
+  };
 
   // manifest（启动即创建；不含任何宿主绝对路径）
   createManifest(runDir, {
@@ -105,6 +123,15 @@ async function run(opts: ParsedCli): Promise<void> {
     if (finalizing) return;
     finalizing = true;
     log('收到结束信号：' + reason + '，正在收尾…');
+
+    // 门（schema F2 / D2 修复）：**seal 之前必须保证 meta.session 已落盘**。
+    // 若结束信号在启动窗口内抢先（正常流程还没走到首行），此处补落首行并如实标记为「启动期截断」；
+    // 若 writer 已被抢先封口，ensureSessionRow 会告警并把丢弃行计数——绝不静默。
+    // 刻意放在 ctx.close() 之前：即便关窗过程中主流程被中断退出，首行也已先于 seal 落盘。
+    const gate = boot.ensureSessionRow(buildSessionRow(), { fromFinalize: true });
+    if (!gate.written) log('[警告] meta.session 未能落盘：首行契约被打破（本 run 为异常档）。');
+    if (boot.droppedAfterSealCount > 0) log('[警告] 收尾时已丢弃 ' + boot.droppedAfterSealCount + ' 行（写入被 seal 抢先）。');
+
     try {
       if (ctx) {
         try { await ctx.close(); } catch { /* 关闭失败不阻塞 */ }
@@ -112,7 +139,9 @@ async function run(opts: ParsedCli): Promise<void> {
     } catch { /* ignore */ }
 
     // 写 meta.seal 末行（含 reason 与 count）。writer.seal 之后任何写入都被丢弃（保证末行契约）。
-    writer.seal(reason);
+    // 返回值可为 null（已封口）——不忽略，异常路径记日志。
+    const sealRow = writer.seal(reason, gate.preempted ? SEAL_BOOT_PREEMPTED : undefined);
+    if (!sealRow) log('[警告] writer 已封口：本次 seal 未写入（幂等保护）。');
     removeLock(runDir); // 正常收尾删除活动锁；崩溃残留的死锁由启动时扫描补封口识别
     updateManifest(runDir, {
       capture: {
@@ -120,6 +149,9 @@ async function run(opts: ParsedCli): Promise<void> {
         sealReason: reason,
         events: writer.count,
         sealedAt: Date.now(),
+        // 启动期截断的事实也落到 manifest（与 meta.seal 的标注一致，不矛盾）
+        bootPreempted: gate.preempted || undefined,
+        droppedAfterSeal: boot.droppedAfterSealCount,
         channels: {
           action: true,
           // 本票最小集未启用的通道——如实标注（降级声明的雏形，完整 degrade[] 词表归工单18）
@@ -133,29 +165,41 @@ async function run(opts: ParsedCli): Promise<void> {
     });
     log('共捕获 ' + writer.count + ' 条事件 → ' + writer.timelineFile);
     finalized = true;
-    if (stopResolve) stopResolve();
+    if (resolveDone) resolveDone();
   }
 
   // ---------------------------------------------------- 桥：页内事件 → 时间线
   /**
-   * meta.session 尚未落盘前的行缓冲。
-   * 硬约束（schema F2 冻结）：时间线**首行必须是 meta.session**；而 meta.session 要内嵌首步时钟
-   * 校准快照（§2.13），只能等主页面导航完成并 evaluate 之后才可写。期间（context 建立 / 首步 goto）
-   * 浏览器已经会派发 `action.page-open` / `action.nav`，若直接 append 就会抢在 meta.session 之前。
-   * 因此本缓冲把这段窗口内的行暂存，**保持到达顺序**，待 meta.session 落盘后按序补写（seq 在补写时才分配，
-   * 故首行恒为 meta.session 且首行 seq=1）。缓冲只在启动窗口内生效，容量为个位数行，不引入持久队列。
+   * 统一出口（启动窗口缓冲 + seal 之后不静默丢行）：实现集中在 `timeline/session-boot.ts`。
+   * 硬约束（schema F2 冻结）：时间线**首行必须是 meta.session**；meta.session 要内嵌首步时钟校准快照
+   * （§3），只能等主页面导航完成，故启动窗口内的 page-open/nav 先缓冲、待首行落盘后按到达顺序补写
+   * （seq 在补写时才分配，首行恒为 meta.session 且首行 seq=1）。缓冲只在启动窗口内生效，不引入持久队列。
    */
-  const preSessionRows: TimelineRowInput[] = [];
-  let sessionRowWritten = false;
-
-  /** 统一出口：meta.session 之前入缓冲，之后直写 writer（顺序不变）。 */
   function emitRow(input: TimelineRowInput): void {
-    if (!sessionRowWritten) preSessionRows.push(input);
-    else writer.write(input);
+    boot.emitRow(input);
   }
 
-  /** 主页面时钟校准快照（供 meta.session 内嵌精简快照）。 */
+  /** 主页面时钟校准快照（供 meta.session 内嵌精简快照）；启动期被结束信号抢占时保持 null。 */
   let mainClockSnapshot: Record<string, unknown> | null = null;
+
+  /** 构建 meta.session 首行（时钟快照可为 null——启动窗口内被结束信号抢先时尚未校准，已由 seal 如实标注）。 */
+  function buildSessionRow(): TimelineRowInput {
+    return {
+      kind: 'meta.session',
+      ts: Date.now(),
+      page: { url: opts.url || 'about:blank' },
+      runId: path.basename(runDir),
+      targetUrl: opts.url || '',
+      startedAt: Date.now(),
+      clock: mainClockSnapshot,
+      tool: {
+        capture: CAPTURE_TOOL_VERSION,
+        playwright: playwrightVersion(),
+        node: nodeVersion(),
+      },
+      mode: opts.mode,
+    };
+  }
 
   /** 由页内 meta.clock 样本构建 ClockSample 并写 raw/meta/clock.json（不算时间线行）。 */
   function registerClockSample(rec: Record<string, unknown>): void {
@@ -188,6 +232,17 @@ async function run(opts: ParsedCli): Promise<void> {
     emitRow(rec as never);
   }
 
+  // ---------------------------------------------------- 结束入口：stdin 回车 / 信号（三入口同路）
+  // 刻意在**浏览器启动之前**注册：启动窗口（context 建立 → 首步 goto 完成）内用户按回车 / Ctrl+C /
+  // 发信号也应能立刻收尾（与关窗 context-close、悬浮 float-stop 同一条 requestFinalize 门禁）。
+  // 这条同路性正是 D2 的验证前提——drill 无 GUI 句柄，用 stdin 回车在启动窗口内触发同一门禁。
+  const readline = require('readline');
+  const rl = readline.createInterface({ input: process.stdin, terminal: false });
+  rl.on('line', () => { if (!finalizing) void requestFinalize('stdin-enter'); });
+  process.stdin.on('data', (b: Buffer) => { if (b[0] === 3 && !finalizing) void requestFinalize('Ctrl+C'); });
+  process.on('SIGINT', () => { if (!finalizing) void requestFinalize('SIGINT'); });
+  process.on('SIGTERM', () => { if (!finalizing) void requestFinalize('SIGTERM'); });
+
   // ---------------------------------------------------- 浏览器
   // 默认使用 Playwright 托管的浏览器；若本机网络无法拉取对应版本（如离线/内网），可设
   // AC_CHROMIUM_EXECUTABLE 指向已安装的 chrome.exe 作为开发期兜底（不改变框架默认行为与产物契约）。
@@ -205,122 +260,119 @@ async function run(opts: ParsedCli): Promise<void> {
   const context = await chromium.launchPersistentContext(profileDir, launchOpts);
   ctx = context;
 
-  // 传输层（spec §2.1）：CDP Runtime.addBinding（bridge）优先。
-  // 接缝：CSP 严格站点若桥不可达，可改为 fetch collector 兜底——见 inject-script 注释，本票不实现。
-  await context.exposeBinding('__acSend', (_source: unknown, payload: unknown) => {
-    try {
-      const arr = Array.isArray(payload) ? payload : [payload];
-      for (const r of arr) handleRecord(r as Record<string, unknown>);
-    } catch { /* 单条损坏不影响整体 */ }
-  });
-  await context.addInitScript(INJECT_SCRIPT);
-
-  // meta.session 首行在「首步时钟同步」之后写（见下方 goto 之后），内嵌精简校准快照。
-
-  // ---------------------------------------------------- 页面接线
-  function wirePage(page: Page): void {
-    const cur = (() => { try { return page.url() || ''; } catch { return ''; } })();
-    if (/^(edge|chrome|devtools|chrome-extension|edge-extension|view-source):/i.test(cur)) {
-      log('忽略浏览器内置页：' + cur.slice(0, 60));
-      return;
-    }
-    if (!finalizing) {
-      emitRow({ kind: 'action.page-open', ts: Date.now(), page: { url: cur || '(new)', title: '' } });
-    }
-    page.on('framenavigated', (frame) => {
-      if (finalizing) return;
-      if (frame !== page.mainFrame()) return;
-      const url = frame.url() || '';
-      emitRow({ kind: 'action.nav', ts: Date.now(), page: { url, title: '' } });
+  // 启动窗口内可能已被结束信号抢先（结束入口在浏览器启动前已注册）——此时不再接线/导航，
+  // 直接关掉刚起来的浏览器，避免残留进程；meta.session 已由首行门补落并如实标注。
+  if (!finalizing) {
+    // 传输层（spec §2.1）：CDP Runtime.addBinding（bridge）优先。
+    // 接缝：CSP 严格站点若桥不可达，可改为 fetch collector 兜底——见 inject-script 注释，本票不实现。
+    await context.exposeBinding('__acSend', (_source: unknown, payload: unknown) => {
+      try {
+        const arr = Array.isArray(payload) ? payload : [payload];
+        for (const r of arr) handleRecord(r as Record<string, unknown>);
+      } catch { /* 单条损坏不影响整体 */ }
     });
-    page.on('close', () => {
-      if (finalizing) return;
-      emitRow({ kind: 'action.page-close', ts: Date.now(), page: { url: '(closed)' } });
+    await context.addInitScript(INJECT_SCRIPT);
+
+    // ---------------------------------------------------- 页面接线
+    function wirePage(page: Page): void {
+      const cur = (() => { try { return page.url() || ''; } catch { return ''; } })();
+      if (/^(edge|chrome|devtools|chrome-extension|edge-extension|view-source):/i.test(cur)) {
+        log('忽略浏览器内置页：' + cur.slice(0, 60));
+        return;
+      }
+      if (!finalizing) {
+        emitRow({ kind: 'action.page-open', ts: Date.now(), page: { url: cur || '(new)', title: '' } });
+      }
+      page.on('framenavigated', (frame) => {
+        if (finalizing) return;
+        if (frame !== page.mainFrame()) return;
+        const url = frame.url() || '';
+        emitRow({ kind: 'action.nav', ts: Date.now(), page: { url, title: '' } });
+      });
+      page.on('close', () => {
+        if (finalizing) return;
+        emitRow({ kind: 'action.page-close', ts: Date.now(), page: { url: '(closed)' } });
+      });
+    }
+
+    context.on('page', (page) => wirePage(page));
+    context.pages().forEach(wirePage);
+    context.on('close', () => {
+      if (finalizing) return; // 已由其它入口收尾：不打印「触发收尾」的误导日志
+      log('context 关闭，触发 context-close 收尾');
+      void requestFinalize('context-close');
     });
+  } else {
+    try { await context.close(); } catch { /* 已收尾：关闭失败不阻塞 */ }
   }
 
-  context.on('page', (page) => wirePage(page));
-  context.pages().forEach(wirePage);
-  context.on('close', () => {
-    log('context 关闭（剩余页数=' + (ctx ? 0 : 0) + '），触发 context-close 收尾');
-    if (!finalizing) void requestFinalize('context-close');
-  });
-
   // 末行守门：关最后一个窗才 seal（context.close 已覆盖；中间窗只记 page-close）
-  const mainPage = context.pages()[0] || (await context.newPage());
-  if (opts.url) {
-    await mainPage.goto(opts.url, { waitUntil: 'domcontentloaded' });
+  // 若启动窗口内已被结束信号抢占，context 可能已关闭 → 不再取页/导航（首行门随后补落 meta.session）。
+  let mainPage: Page | null = null;
+  try {
+    if (!finalizing) mainPage = context.pages()[0] || (await context.newPage());
+  } catch (e) {
+    if (!finalizing) throw e;
+    log('启动窗口内 context 已关闭：跳过取页与导航。');
+  }
+  if (mainPage && opts.url) {
+    try {
+      await mainPage.goto(opts.url, { waitUntil: 'domcontentloaded' });
+    } catch (e) {
+      if (!finalizing) throw e; // 真实导航失败照常上抛
+      log('导航在启动窗口内被结束信号中断：' + ((e as Error)?.message ?? e));
+    }
   }
 
   // ---------------------------------------------------- 首步时钟同步（spec §2.13 / schema §3）
   // 每 page 的 timeOrigin 由 addInitScript 早期捕获（见 inject-script 的 meta.clock 发送）；
   // 此处 Node 侧对主页面首步 evaluate 同步一次，写 raw/meta/clock.json 并内嵌精简快照进 meta.session。
-  try {
-    const c = await mainPage.evaluate(() => {
-      const g = globalThis as unknown as { performance: { timeOrigin: number; now: () => number }; location: { href: string } };
-      return {
-        timeOrigin: g.performance.timeOrigin,
-        perfNow: g.performance.now(),
-        wall: Date.now(),
-        url: g.location.href,
+  // 若结束信号已在启动窗口内抢先，则跳过校准（clock 为 null，由 meta.seal 的降级标注如实说明）。
+  if (mainPage && !finalizing) {
+    try {
+      const c = await mainPage.evaluate(() => {
+        const g = globalThis as unknown as { performance: { timeOrigin: number; now: () => number }; location: { href: string } };
+        return {
+          timeOrigin: g.performance.timeOrigin,
+          perfNow: g.performance.now(),
+          wall: Date.now(),
+          url: g.location.href,
+        };
+      });
+      const timeOrigin = Number(c.timeOrigin);
+      const perfNow = Number(c.perfNow);
+      const wall = Number(c.wall);
+      const sample: ClockSample = {
+        pageId: String(c.url),
+        timeOrigin,
+        syncedAt: wall,
+        nodeNow: wall,
+        perfNow,
+        offsetSamples: [wall - (timeOrigin + perfNow)],
       };
-    });
-    const timeOrigin = Number(c.timeOrigin);
-    const perfNow = Number(c.perfNow);
-    const wall = Number(c.wall);
-    const sample: ClockSample = {
-      pageId: String(c.url),
-      timeOrigin,
-      syncedAt: wall,
-      nodeNow: wall,
-      perfNow,
-      offsetSamples: [wall - (timeOrigin + perfNow)],
-    };
-    writer.addClockSample(sample);
-    mainClockSnapshot = {
-      timeOrigin,
-      syncedAt: wall,
-      nodeNow: wall,
-      perfNow,
-      offsetMs: wall - (timeOrigin + perfNow),
-    };
-  } catch {
-    mainClockSnapshot = null; // 时钟同步失败不阻塞采集；calibration 缺失会在 integrity/organize 如实标注
+      writer.addClockSample(sample);
+      mainClockSnapshot = {
+        timeOrigin,
+        syncedAt: wall,
+        nodeNow: wall,
+        perfNow,
+        offsetMs: wall - (timeOrigin + perfNow),
+      };
+    } catch {
+      mainClockSnapshot = null; // 时钟同步失败不阻塞采集；calibration 缺失会在 integrity/organize 如实标注
+    }
   }
 
-  // meta.session 首行（schema F2/F3：首行 = meta.session，内嵌精简校准快照）
-  writer.write({
-    kind: 'meta.session',
-    ts: Date.now(),
-    page: { url: opts.url || 'about:blank' },
-    runId: path.basename(runDir),
-    targetUrl: opts.url || '',
-    startedAt: Date.now(),
-    clock: mainClockSnapshot,
-    tool: {
-      capture: CAPTURE_TOOL_VERSION,
-      playwright: playwrightVersion(),
-      node: nodeVersion(),
-    },
-    mode: opts.mode,
-  });
-  log('meta.session 已写，runId=' + path.basename(runDir));
+  // meta.session 首行（schema F2/F3：首行 = meta.session，内嵌精简校准快照）。
+  // 门（D2 修复）：首行恒先于 seal 落盘；若结束信号抢先，则由这里补落并如实标记（clock 可能为 null）。
+  const bootGate = boot.ensureSessionRow(buildSessionRow(), { fromFinalize: finalizing });
+  // 仅在**真正由正常流程**写下首行时打印成功信息；启动期被结束信号抢先时不打印与事实相反的成功日志。
+  if (bootGate.written && !boot.preemptedByFinalize) log('meta.session 已写，runId=' + path.basename(runDir));
 
-  // 首行已落盘 → 按到达顺序补写启动窗口内缓冲的行（seq 续接 meta.session 之后，顺序不变）。
-  sessionRowWritten = true;
-  for (const buffered of preSessionRows) writer.write(buffered);
-  preSessionRows.length = 0;
-
-  // ---------------------------------------------------- 结束入口：stdin 回车 / 信号
-  const readline = require('readline');
-  const rl = readline.createInterface({ input: process.stdin, terminal: false });
-  rl.on('line', () => { if (!finalizing) void requestFinalize('stdin-enter'); });
-  process.stdin.on('data', (b: Buffer) => { if (b[0] === 3 && !finalizing) void requestFinalize('Ctrl+C'); });
-  process.on('SIGINT', () => { if (!finalizing) void requestFinalize('SIGINT'); });
-  process.on('SIGTERM', () => { if (!finalizing) void requestFinalize('SIGTERM'); });
+  // 结束入口（stdin 回车 / 信号）已在浏览器启动前注册——见上文「三入口同路」。
 
   // ---------------------------------------------------- demo 驱动路径（A9 门禁：mode=demo）
-  if (opts.mode === 'demo' && opts.demoDriver) {
+  if (mainPage && !finalizing && opts.mode === 'demo' && opts.demoDriver) {
     const driverPath = path.isAbsolute(opts.demoDriver)
       ? opts.demoDriver
       : path.resolve(repoRoot(), opts.demoDriver);
@@ -348,7 +400,8 @@ async function run(opts: ParsedCli): Promise<void> {
   }
 
   // ---------------------------------------------------- 等待收尾
-  await new Promise<void>((resolve) => { stopResolve = resolve; });
+  // done 由 requestFinalize 末尾 resolve；若结束信号已在启动窗口内完成整轮收尾，此处立即返回。
+  await done;
   // 给写入/关闭一点缓冲
   await new Promise((r) => setTimeout(r, 200));
   if (!finalized) {

@@ -69,8 +69,14 @@ export const INJECT_SCRIPT = `
     return !!(el && el.closest && el.closest('#ac-float'));
   }
   function rec(kind, el, extra) {
+    // 原始刻度随行保留（schema §3 / spec §2.13 / F6）：
+    //   ts   = 裸 epoch 毫秒主轴（Date.now()，本通道的粗粒度墙上时刻）
+    //   tPerf= 页面 performance.now() 原值（相对本 page 的 timeOrigin）
+    // 两者口径对齐：epoch = page.timeOrigin + tPerf；校准样本写 raw/meta/clock.json，
+    // 其中 offset = nodeNow - (timeOrigin + perfNow)（见 writer.addClockSample），
+    // 消费方据此把 tPerf 精确折算为 epoch。**不得**把 tPerf 塞进 ts。
     var r = Object.assign(
-      { kind: kind, ts: Date.now(), page: { url: location.href, title: document.title || '' } },
+      { kind: kind, ts: Date.now(), tPerf: performance.now(), page: { url: location.href, title: document.title || '' } },
       extra || {}
     );
     if (el && !inFloat(el)) {
@@ -109,8 +115,10 @@ export const INJECT_SCRIPT = `
   }, true);
 
   // ---- SPA 路由钩子（action.route，spec §2.2）----
+  // 同 rec()：行内保留原始刻度 tPerf（performance.now() 原值），与 clock.json 的 offset 口径对齐
+  // （epoch = timeOrigin + tPerf）；ts 仍为裸 epoch 毫秒主轴。
   function routeHook() {
-    send({ kind: 'action.route', ts: Date.now(), page: { url: location.href, title: document.title || '' } });
+    send({ kind: 'action.route', ts: Date.now(), tPerf: performance.now(), page: { url: location.href, title: document.title || '' } });
   }
   window.addEventListener('popstate', routeHook);
   var _ps = history.pushState, _rs = history.replaceState;
@@ -169,7 +177,7 @@ export const INJECT_SCRIPT = `
   collapseBtn.addEventListener('click', function (e) { e.stopPropagation(); hide(); });
   root.querySelector('[data-act="stop"]').addEventListener('click', function (e) {
     e.stopPropagation();
-    send({ kind: 'meta.stop', ts: Date.now(), page: { url: location.href, title: document.title || '' } });
+    send({ kind: 'meta.stop', ts: Date.now(), tPerf: performance.now(), page: { url: location.href, title: document.title || '' } });
     root.style.display = 'none';
   });
 

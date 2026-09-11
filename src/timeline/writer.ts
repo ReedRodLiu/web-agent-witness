@@ -5,8 +5,10 @@
  * - 信封：v=1 / seq / kind / ts(epoch ms) / recv(Node 到达时刻) / page{url,title}；
  *   内容字段（含 tCDP/tPerf 平铺原始刻度、ref 外置指针）由调用方随行提交；
  * - 大负载外置 `raw/blobs/`、行内只留 ref（`writeBlob` 提供外置能力，调用方负责在行内只放 ref）；
- * - 主文件超阈值（默认 128MB，冻结值；可注入内部构造参数供测试）滚动续号
- *   `timeline-000001.ndjson → timeline-000002.ndjson …`，seq 跨片连续不重置（工单02）；
+ * - 时间线**主文件恒为 `raw/timeline.ndjson`**（冻结契约 schema Q3 / F2 的字面口径）；主文件超阈值
+ *   （默认 128MB，冻结值；可注入内部构造参数供测试）才滚动续号，滚动片依次
+ *   `timeline-000001.ndjson → timeline-000002.ndjson → …`，seq 跨片连续不重置（工单02 修正）；
+ * - 兼容读取遗留的纯编号分片 run（票 01 之前/之中的产物，无 `timeline.ndjson`）；
  * - 每 page 时钟校准样本写 `raw/meta/clock.json`（工单02，§2.13 / §3）；
  * - `meta.seal` 末行：seal 之后一律丢弃后续写入（保证 seal = 末行契约）；
  * - 撕裂尾行隔离 + 启动补封口由 `repair.ts` 负责（工单02，§2.14）；本文件只提供重开续写能力；
@@ -80,11 +82,28 @@ function zeroPad(n: number, width: number): string {
   return String(n).padStart(width, '0');
 }
 
+/** 冻结主文件名（schema Q3 / F2 字面口径）：第 1 片一律是它，不参与编号命名。 */
+const MAIN_TIMELINE_FILE = 'timeline.ndjson';
+
+/**
+ * 分片文件名：序号 0 = 冻结主文件 `timeline.ndjson`；序号 ≥1 = 滚动片 `timeline-00000N.ndjson`。
+ * （滚动只发生在主文件超 128MB 阈值之后，故「首片 = timeline.ndjson」恒成立。）
+ */
 function shardFileName(index: number): string {
-  return `timeline-${zeroPad(index, 6)}.ndjson`;
+  return index <= 0 ? MAIN_TIMELINE_FILE : `timeline-${zeroPad(index, 6)}.ndjson`;
 }
 
-/** 列出 run 的 timeline 分片文件（绝对路径），按分片序号升序。兼容遗留的单一 `timeline.ndjson`。 */
+/**
+ * 分片排序序号：`timeline.ndjson` = 0（视为第 1 片，永远排最前），`timeline-00000N.ndjson` = N。
+ * 两者并存时序号不同（0 vs 1），排序结果唯一确定，不依赖 V8 排序稳定性。
+ */
+function shardIndex(name: string): number {
+  const m = /^timeline(?:-(\d{6}))?\.ndjson$/.exec(name);
+  if (!m) return Number.MAX_SAFE_INTEGER;
+  return m[1] ? parseInt(m[1], 10) : 0;
+}
+
+/** 列出 run 的 timeline 分片文件（绝对路径），按分片序号升序（主文件 `timeline.ndjson` 排除最前）。 */
 export function listTimelineShards(rawDir: string): string[] {
   if (!fs.existsSync(rawDir)) return [];
   const files = fs.readdirSync(rawDir).filter((f) => {
@@ -94,15 +113,10 @@ export function listTimelineShards(rawDir: string): string[] {
   files.sort((a, b) => {
     const ia = shardIndex(a);
     const ib = shardIndex(b);
-    return ia - ib;
+    // 序号不同按序号；序号相同（理论不可达）按文件名，保证顺序确定。
+    return ia - ib || (a < b ? -1 : a > b ? 1 : 0);
   });
   return files.map((f) => path.join(rawDir, f));
-}
-
-function shardIndex(name: string): number {
-  const m = /^timeline(?:-(\d{6}))?\.ndjson$/.exec(name);
-  if (!m) return Number.MAX_SAFE_INTEGER;
-  return m[1] ? parseInt(m[1], 10) : 1; // 遗留 timeline.ndjson 视为第 1 片
 }
 
 /** 读取全部分片、按序拼接为行对象数组（仅解析成功的完整行）。 */
@@ -146,13 +160,13 @@ export class TimelineWriter {
   private readonly rollThreshold: number;
   private seq = 0;
   private rowCount = 0;
-  private shardIndex = 1;
+  /** 当前分片序号（0 = 主文件 timeline.ndjson；≥1 = 滚动片），rollIfNeeded 时递增。 */
+  private shardIndex = 0;
   private currentFile: string;
   private currentBytes = 0;
   private rowsInCurrentFile = 0;
   private sealed = false;
   private sanitizer: RowSanitizer | null = null;
-  private readonly byKind = new Map<string, number>();
   private clockPages: ClockSample[] = [];
 
   /** @param rawDir run 目录下的 raw/ 目录（不存在则创建） */
@@ -163,12 +177,15 @@ export class TimelineWriter {
     this.blobsDir = path.join(rawDir, 'blobs');
     fs.mkdirSync(this.metaDir, { recursive: true });
     this.rollThreshold = opts?.maxFileBytes ?? ROLL_THRESHOLD_BYTES_DEFAULT;
-    this.shardIndex = 1;
-    this.currentFile = path.join(rawDir, shardFileName(this.shardIndex));
+    this.shardIndex = 0; // 首片 = 冻结主文件 raw/timeline.ndjson
+    this.currentFile = path.join(rawDir, shardFileName(0));
     this.currentBytes = fs.existsSync(this.currentFile) ? fs.statSync(this.currentFile).size : 0;
   }
 
-  /** 重开一个已存在的 run 的 writer，从磁盘恢复 seq / 分片序号 / 字节数 / 封口状态，可继续 append。 */
+  /**
+   * 重开一个已存在的 run 的 writer，从磁盘恢复 seq / 分片序号 / 字节数 / 封口状态，可继续 append。
+   * 续写片 = 磁盘上的**末片**（按分片序号），滚动时自该序号 +1 续号——遗留纯编号分片 run 亦不撞号。
+   */
   static reopen(rawDir: string, opts?: { maxFileBytes?: number }): TimelineWriter {
     const w = new TimelineWriter(rawDir, opts);
     const shards = listTimelineShards(rawDir);
@@ -189,8 +206,8 @@ export class TimelineWriter {
     }
     w.seq = maxSeq;
     w.rowCount = total;
-    w.shardIndex = shards.length || 1;
-    w.currentFile = shards.length ? shards[shards.length - 1] : path.join(rawDir, shardFileName(1));
+    w.shardIndex = shards.length ? shardIndex(path.basename(shards[shards.length - 1])) : 0;
+    w.currentFile = shards.length ? shards[shards.length - 1] : path.join(rawDir, shardFileName(0));
     w.currentBytes = fs.existsSync(w.currentFile) ? fs.statSync(w.currentFile).size : 0;
     w.sealed = isRunSealed(rawDir);
     return w;
@@ -211,10 +228,6 @@ export class TimelineWriter {
 
   get isSealed(): boolean {
     return this.sealed;
-  }
-
-  get countsByKind(): Record<string, number> {
-    return Object.fromEntries(this.byKind);
   }
 
   /**
@@ -295,7 +308,6 @@ export class TimelineWriter {
     this.currentBytes += Buffer.byteLength(JSON.stringify(row) + '\n', 'utf8');
     this.rowsInCurrentFile++;
     this.rowCount++;
-    this.byKind.set(row.kind, (this.byKind.get(row.kind) ?? 0) + 1);
   }
 
   /**
@@ -353,9 +365,5 @@ export class TimelineWriter {
       },
     };
     fs.writeFileSync(path.join(this.metaDir, 'clock.json'), JSON.stringify(doc, null, 1) + '\n', 'utf8');
-  }
-
-  get clockSamples(): ClockSample[] {
-    return this.clockPages.slice();
   }
 }
