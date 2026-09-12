@@ -207,3 +207,44 @@ export const FLOAT_TEXT_SELECTORS = [
 export function pathToSelector(path: string): string {
   return path.split(' < ').reverse().join(' > ');
 }
+
+/**
+ * Shadow DOM（Web Components）实验页：`customElements.define` + 宿主内 `attachShadow({mode:'open'})`，
+ * shadow root 内放 button / input / select / form，另放一个**光 DOM** 按钮作无回归对照。
+ *
+ * 通用性说明（硬约束③）：这是**被操作对象**（测试脚手架），注入脚本侧用通用机制
+ * （`event.composedPath()` / `attachShadow` 补丁）处理，绝不针对 `x-card` 组件名或本页选择器特判。
+ *
+ * 关键现象（重定向 / retargeting）：shadow root 内元素上发出的 composed:true 事件，从 document 视角
+ * `event.target` 被**重定向到宿主** `<x-card>`；`composedPath()[0]` 才是内层真实控件。
+ * composed:false 事件（`submit` / `change` / `blur`）**不跨** shadow 边界，document 层监听完全看不到。
+ *
+ * shadow 内的 `<form>` 在构造函数里 `preventDefault()`，避免提交导航污染本页记录（页面自身行为，
+ * 与采集器无关；提交事件本身仍为真实 `isTrusted`）。
+ */
+export function shadowLabHtml(): string {
+  return `<!doctype html><html><head><meta charset="utf-8"><title>shadow-lab</title>
+  <style>body{font:13px system-ui;margin:0;padding:16px}</style></head><body>
+  <button id="light-btn">光 DOM 按钮</button>
+  <x-card id="host-card" title="宿主标题"><span slot="caption">宿主 light DOM</span></x-card>
+  <script>
+    customElements.define('x-card', class extends HTMLElement {
+      constructor() {
+        super();
+        var sr = this.attachShadow({ mode: 'open' });
+        sr.innerHTML =
+          '<span class="card-title">卡内标题</span>' +
+          '<button id="shadow-btn" title="影子按钮提示">影子按钮</button>' +
+          '<input id="shadow-input" name="shadow-field" placeholder="影子输入">' +
+          '<select id="shadow-select" name="shadow-select"><option value="1">甲</option><option value="2">乙</option></select>' +
+          '<form id="shadow-form" action="/shadow-submit">' +
+          '  <input name="sf" value="SF-1">' +
+          '  <button id="shadow-submit" type="submit">影子提交</button>' +
+          '</form>';
+        // 页面自身阻止提交导航（不改采集器行为；submit 事件仍真实受信）
+        sr.querySelector('#shadow-form').addEventListener('submit', function (e) { e.preventDefault(); });
+      }
+    });
+  </script>
+  </body></html>`;
+}
