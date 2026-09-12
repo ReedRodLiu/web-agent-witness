@@ -1,0 +1,765 @@
+/**
+ * capture/snapshot.ts — 快照触发、稳定判据、去重限流与视口截图（票 05；06 定案 + 20/ADR-0004 参数）
+ *
+ * 四触发机制（06 Q1 定案）：
+ *  - `nav`          跨文档导航（Node 侧：`domcontentloaded`，**仅真实文档加载**）
+ *  - `dom-change`   MutationObserver 聚合（页内 `snap-glue.ts`）+ 通用语义开合
+ *                   dialog / menu / expand / tab / dropdown / edit 开合语义（`dialog-open` 等）
+ *  - `submit-before` 表单提交**前**必拍（`action.submit` 落行后立即拍，不等稳定窗口）
+ *  - `route`        SPA pushState/popstate（Node 侧四分类：path 重要 / query 记录 / hash 不触发 / same 丢弃）
+ *
+ * 稳定判据（06 Q2，spec §7 冻结值 + ADR-0004）：
+ *  双静默窗口（显著变化 ≥ QUIET_SIG_MS 且任意变化/长任务 ≥ QUIET_ANY_MS）+ 网络在途 +
+ *  `readyState !== 'loading'`；`MAX_WAIT_MS` 硬上限兜底（超时也拍）。
+ *  **rAF 帧数不作忙碌判据**（只反映刷新率）。静默状态三字段状态 0 = 「从未发生」→ 写行时记 **null**
+ *  （06 S2 修复，判定侧按无穷静默处理）。
+ *
+ * 去重与限流（06 Q3）：
+ *  - 结构指纹相似度 ≥ `SIM_THRESHOLD=0.92`（**冻结**，仅内部构造注入点供测试改小）且非重要态 → skip（`skipReason:'dup'`）；
+ *  - `MIN_INTERVAL_MS=2000`（冻结）**仅约束 generic 自动快照**；重要态（manual-save / submit-before /
+ *    menu-open / dialog-open / expand-* / route-path …）**不受**去重与限流约束（important 旁路）。
+ *  - **决策留痕**：keep / skip（含被去重、被限流）逐条落 `raw/meta/snapshots.json`
+ *    （验收清单 §2.10 检查对象明写该文件）——「不因相似度高或来得太密而被悄悄吞掉」。
+ *
+ * 负载外置（F7）：视口截图外置 `raw/blobs/shot/snap-<id>-v.png`（schema §1 命名），
+ *  `snap.mark` 行内只留 `shot.ref{file,sha256,size}`；体积超 5MB 提醒阈值（18）→ 记 `snap.viewport-oversize`
+ *  （**提醒不丢，仍落盘**）。行内 / manifest 一律不含宿主绝对路径。
+ *
+ * 范围边界（工单 05 明示，避免越界）：
+ *  - **结构树本体（struct-v0.1）归票 06**：本模块只算「结构指纹」用于去重，并给结构引用留接缝
+ *    （行内 `struct.ref = null, pendingTicket:'06'`）；
+ *  - **视频 / 长图归票 07**（本模块只做视口截图，不做 screencast / longPage 分块）；
+ *  - **结果态保护归票 08**（after-response / 值指纹 valueFp / 限流兜底三件套 / bySubmitSeq 不在本票）。
+ */
+import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
+import type { Page } from 'playwright';
+import type { TimelineRowInput } from '../timeline/writer';
+import type { SnapshotParams } from './params';
+import {
+  StructuralFingerprint,
+  RouteKind,
+  classifyRoute,
+  pageReadyState,
+  pageStructuralFingerprint,
+  structuralSimilarity,
+} from './snap-fingerprint';
+/**
+ * 相似度阈值（06 冻结值；仅内部构造注入点可在测试中调小，冻结默认值不变）。 */
+export const SIM_THRESHOLD = 0.92;
+/** 稳定判据轮询间隔（实现细节，非冻结值）。 */
+export const POLL_MS = 300;
+/** 网络在途的等待上限（实现细节，非冻结值）：超过它即便仍有在途请求也继续判定（SSE 这类永不结束的流）。 */
+export const NET_WAIT_CAP_MS = 2000;
+/** 视口截图提醒阈值 5MB（18 定案：提醒不丢，仍落盘）。 */
+export const VIEWPORT_OVERSIZE_BYTES = 5 * 1024 * 1024;
+
+/** 触发优先级（06 表；≥6 = 重要态）。 */
+const PRIORITY: Record<string, number> = {
+  'submit-before': 8,
+  'dialog-open': 6,
+  'dialog-close': 6,
+  'menu-open': 6,
+  'menu-close': 6,
+  'expand-open': 6,
+  'expand-close': 6,
+  'tab-switch': 6,
+  'dropdown-change': 6,
+  'edit-enter': 6,
+  'edit-exit': 6,
+  route: 5,
+  nav: 4,
+  'dom-change': 2,
+};
+
+/** 开合对合并：close 到来时若挂起候选恰为对应 open，则以结算态（close）落行（06 定案）。 */
+const REPLACE_PAIR: Record<string, string> = {
+  'dialog-close': 'dialog-open',
+  'menu-close': 'menu-open',
+  'expand-close': 'expand-open',
+  'edit-exit': 'edit-enter',
+};
+
+export function isImportantWhy(why: string): boolean {
+  return (PRIORITY[why] ?? 0) >= 6;
+}
+
+/** 行落盘出口（capture-child 提供：经首行门 + TimelineWriter，绝不绕开写盘出口）。 */
+export interface SnapshotSink {
+  emit(input: TimelineRowInput): number | null;
+}
+
+export interface SnapshotOptions {
+  /** 本次 run 实际生效的快照参数（`manifest.params.snapshot` 同源）。 */
+  params: SnapshotParams;
+  /** run 目录下的 `raw/`（截图与决策留痕的落点）。 */
+  rawDir: string;
+  /** runId（写进 `raw/meta/snapshots.json` 便于对读；行内不重复）。 */
+  runId?: string;
+  /** 内部构造注入点（测试用；冻结默认值不变）。 */
+  simThreshold?: number;
+  pollMs?: number;
+  netWaitCapMs?: number;
+  viewportOversizeBytes?: number;
+  /** 网络在途请求数（由 network 通道提供；缺省 0 = 不以此为阻塞项）。 */
+  inflight?: () => number;
+  /** 降级登记出口（写 `manifest.degrade[]`；码表由 `capture/degrade.ts` 冻结）。 */
+  onDegrade?: (code: string, reason: string, action: string) => void;
+  onWarn?: (message: string) => void;
+  /** 结束信号门禁：为 true 时停止一切等待（不再拍照）。 */
+  isFinalizing?: () => boolean;
+  /** 活动页判定（17 定案：快照/截图只拍活动页；后台页不拍不录）。 */
+  isActivePage?: (page: Page) => boolean;
+  onLog?: (message: string) => void;
+}
+
+interface PendingCandidate {
+  why: string;
+  important: boolean;
+  routeInfo: { type: RouteKind; from: string; to: string } | null;
+}
+
+interface PageState {
+  page: Page;
+  prevSig: StructuralFingerprint | null;
+  prevSeq: number | null;
+  lastAutoTs: number;
+  lastRouteUrl: string;
+  pending: PendingCandidate | null;
+  closed: boolean;
+}
+
+interface DecisionRecord {
+  ts: number;
+  page: string;
+  why: string;
+  important: number;
+  decision: 'keep' | 'keep-important' | 'skip' | 'fail';
+  skipReason?: string;
+  sim?: number | null;
+  threshold?: number;
+  prevSeq?: number | null;
+  seq?: number;
+  waited?: number;
+  error?: string;
+}
+
+export interface SnapshotSummary {
+  kept: number;
+  skipped: number;
+  failed: number;
+  shots: number;
+  shotsBytes: number;
+  oversize: number;
+  inactiveSkipped: number;
+  decisionsWritten: number;
+  skipReasons: Record<string, number>;
+  why: Record<string, number>;
+  decisionsFile: string;
+}
+
+/** 稳定判据读数（写进 `snap.mark.stable`）。 */
+export interface SettleReading {
+  waited: number;
+  sinceSig: number | null;
+  sinceAny: number | null;
+  sinceLong: number | null;
+  netInflight: number;
+  readyState: string;
+}
+
+function zoomOrNull(v: number | null | undefined): number | null {
+  if (v == null) return null;
+  if (v === 0) return null; // 0 = 「从未发生」→ 记 null（06 S2 修复口径）
+  return Math.round(v);
+}
+
+export class SnapshotCapture {
+  private readonly sink: SnapshotSink;
+  private readonly params: SnapshotParams;
+  private readonly rawDir: string;
+  private readonly shotsDir: string;
+  private readonly metaDir: string;
+  private readonly runId: string;
+  private readonly simThreshold: number;
+  private readonly pollMs: number;
+  private readonly netWaitCapMs: number;
+  private readonly viewportOversizeBytes: number;
+  private readonly inflight: () => number;
+  private readonly onDegrade: (code: string, reason: string, action: string) => void;
+  private readonly onWarn: (message: string) => void;
+  private readonly isFinalizing: () => boolean;
+  private readonly isActivePage: (page: Page) => boolean;
+  private readonly onLog: (message: string) => void;
+  private readonly states = new Map<Page, PageState>();
+  private decisions: DecisionRecord[] = [];
+  private snapCounter = 0;
+  private kept = 0;
+  private skipped = 0;
+  private failed = 0;
+  private shotsBytes = 0;
+  private oversize = 0;
+  private inactiveSkipped = 0;
+  private skipReasons: Record<string, number> = {};
+  private whyCounts: Record<string, number> = {};
+  private stopped = false;
+
+  constructor(sink: SnapshotSink, opts: SnapshotOptions) {
+    this.sink = sink;
+    this.params = opts.params;
+    this.rawDir = opts.rawDir;
+    this.shotsDir = path.join(opts.rawDir, 'blobs', 'shot');
+    this.metaDir = path.join(opts.rawDir, 'meta');
+    this.runId = opts.runId ?? '';
+    this.simThreshold = typeof opts.simThreshold === 'number' ? opts.simThreshold : SIM_THRESHOLD;
+    this.pollMs = typeof opts.pollMs === 'number' ? opts.pollMs : POLL_MS;
+    this.netWaitCapMs = typeof opts.netWaitCapMs === 'number' ? opts.netWaitCapMs : NET_WAIT_CAP_MS;
+    this.viewportOversizeBytes =
+      typeof opts.viewportOversizeBytes === 'number' ? opts.viewportOversizeBytes : VIEWPORT_OVERSIZE_BYTES;
+    this.inflight = opts.inflight ?? (() => 0);
+    this.onDegrade = opts.onDegrade ?? (() => {});
+    this.onWarn = opts.onWarn ?? (() => {});
+    this.isFinalizing = opts.isFinalizing ?? (() => false);
+    this.isActivePage = opts.isActivePage ?? (() => true);
+    this.onLog = opts.onLog ?? (() => {});
+    fs.mkdirSync(this.shotsDir, { recursive: true });
+    fs.mkdirSync(this.metaDir, { recursive: true });
+    this.writeDecisions();
+  }
+
+  /** 决策留痕文件（验收清单 §2.10 检查对象）：`raw/meta/snapshots.json`。 */
+  get decisionsFile(): string {
+    return path.join(this.metaDir, 'snapshots.json');
+  }
+
+  /**
+   * 逐 page 接线：`domcontentloaded`（**仅真实跨文档加载**）→ 重置路由基准 + 触发 `nav`。
+   *
+   * 路由基准重置点必须在 `domcontentloaded`（06 P2 实证修复）：`framenavigated` 对**同文档**
+   * pushState 也会触发，据其重置 `lastRouteUrl` 会把基准提前刷成新 URL → 紧随其后的 route 记录被误判
+   * `same` 而静默丢弃。票 03 已在 capture-child 用 `framenavigated` 记 `action.nav` 行（那是「导航事实」，
+   * 语义不同、保留不动）；本模块的**路由基准**单独挂在 `domcontentloaded` 上。
+   */
+  wire(page: Page): void {
+    const ps = this.getState(page);
+    try {
+      page.on('domcontentloaded', () => {
+        if (this.stopped || ps.closed || this.isFinalizing()) return;
+        let url = '';
+        try {
+          url = page.url() || '';
+        } catch {
+          return;
+        }
+        ps.lastRouteUrl = url; // 基准重置点（仅真实文档加载）
+        this.scheduleCandidate(page, 'nav', {});
+      });
+      page.on('close', () => {
+        ps.closed = true;
+        ps.pending = null;
+      });
+    } catch {
+      /* 页面已关闭等：忽略 */
+    }
+  }
+
+  /** 操作行落盘后回填 seq（`snap.mark.byActionSeq` = 到达序「最近操作」标注，非因果）。 */
+  noteActionSeq(seq: number): void {
+    this.lastActionSeq = seq;
+  }
+
+  private lastActionSeq: number | null = null;
+
+  /** 按 URL 解析 Page（与 01/06 同口径：先精确匹配 page.url，再退到 frame.url）。 */
+  resolvePage(url: string): Page | null {
+    if (!url) return null;
+    for (const ps of this.states.values()) {
+      try {
+        if ((ps.page.url() || '') === url) return ps.page;
+        if (ps.page.frames().some((f) => (f.url() || '') === url)) return ps.page;
+      } catch {
+        /* ignore */
+      }
+    }
+    return null;
+  }
+
+  /** 页内 `snap.suggest` → 候选（dom-change / 语义开合）。 */
+  handleSuggest(rec: Record<string, unknown>): void {
+    if (this.stopped || this.isFinalizing()) return;
+    const why = typeof rec.why === 'string' ? rec.why : '';
+    if (!why || why === 'route') return; // route 只在 Node 侧分类后调度
+    const url = String((rec.page as Record<string, unknown> | undefined)?.url ?? '');
+    const page = this.resolvePage(url);
+    if (!page) return;
+    this.scheduleCandidate(page, why, {});
+  }
+
+  /**
+   * `action.route` → 四分类后调度（06 Q4）。
+   * `same` 丢弃（不建快照）；`hash` 不触发（纯锚点）；`query` 记录（触发但不标重要）；
+   * `path` = 业务页面语义切换 → **important**。
+   */
+  handleRoute(rec: Record<string, unknown>): void {
+    if (this.stopped || this.isFinalizing()) return;
+    const url = String((rec.page as Record<string, unknown> | undefined)?.url ?? '');
+    const page = this.resolvePage(url);
+    if (!page) return;
+    const ps = this.getState(page);
+    const from = ps.lastRouteUrl || '';
+    const to = url || '';
+    const type = classifyRoute(from, to);
+    ps.lastRouteUrl = to || ps.lastRouteUrl;
+    if (type === 'same' || type === 'hash') return;
+    this.scheduleCandidate(page, 'route', { routeInfo: { type, from, to } });
+  }
+
+  /** `submit-before`：提交**前**必拍（不等稳定窗口；important 旁路）。 */
+  submitBefore(rec?: Record<string, unknown>): void {
+    if (this.stopped || this.isFinalizing()) return;
+    const url = String((rec?.page as Record<string, unknown> | undefined)?.url ?? '');
+    const page = this.resolvePage(url);
+    if (!page) return;
+    void this.fireNow(page, 'submit-before');
+  }
+
+  /** `dropdown-change`：原生 select 改值（`action.change` + `tag:'select'`）→ important 语义触发。 */
+  dropdownChanged(page: Page): void {
+    if (this.stopped || this.isFinalizing()) return;
+    this.scheduleCandidate(page, 'dropdown-change', {});
+  }
+
+  /** 手动保存（05 定案）：立即发 `snap.mark`（`why:'manual-save'`）并**必截图**，不去重不等待。 */
+  handleManualSave(rec: Record<string, unknown>): void {
+    if (this.stopped || this.isFinalizing()) return;
+    const url = String((rec.page as Record<string, unknown> | undefined)?.url ?? '');
+    const page = this.resolvePage(url);
+    if (!page && this.states.size === 1) {
+      // 单页会话下的兜底：记录里的 URL 与 page.url 时序错位（导航中）时仍应按手动保存落图。
+      const only = [...this.states.values()][0];
+      if (only && !only.closed) {
+        void this.fireNow(only.page, 'manual-save');
+      }
+      return;
+    }
+    if (!page) {
+      this.recordDecision({
+        ts: Date.now(),
+        page: url,
+        why: 'manual-save',
+        important: 1,
+        decision: 'fail',
+        error: '手动保存找不到对应页面（无法截图）',
+      });
+      return;
+    }
+    void this.fireNow(page, 'manual-save');
+  }
+
+  /** 收尾：中止等待、落决策留痕（不丢已发生的决策）。 */
+  flush(): void {
+    this.stopped = true;
+    for (const ps of this.states.values()) {
+      if (ps.pending) {
+        this.recordDecision({
+          ts: Date.now(),
+          page: this.safeUrl(ps.page),
+          why: ps.pending.why,
+          important: ps.pending.important ? 1 : 0,
+          decision: 'fail',
+          error: '采集收尾时该候选仍在等待稳定窗口，未拍照（如实记录，不伪装成已拍）',
+        });
+        ps.pending = null;
+      }
+    }
+    this.writeDecisions();
+  }
+
+  /** manifest 统计（只出事实）。 */
+  summary(): SnapshotSummary {
+    return {
+      kept: this.kept,
+      skipped: this.skipped,
+      failed: this.failed,
+      shots: this.kept,
+      shotsBytes: this.shotsBytes,
+      oversize: this.oversize,
+      inactiveSkipped: this.inactiveSkipped,
+      decisionsWritten: this.decisions.length,
+      skipReasons: { ...this.skipReasons },
+      why: { ...this.whyCounts },
+      decisionsFile: 'raw/meta/snapshots.json',
+    };
+  }
+
+  // ------------------------------------------------------------------ 内部
+  private getState(page: Page): PageState {
+    let ps = this.states.get(page);
+    if (!ps) {
+      ps = {
+        page,
+        prevSig: null,
+        prevSeq: null,
+        lastAutoTs: 0,
+        lastRouteUrl: '',
+        pending: null,
+        closed: false,
+      };
+      this.states.set(page, ps);
+      try {
+        ps.lastRouteUrl = page.url() || '';
+      } catch {
+        ps.lastRouteUrl = '';
+      }
+    }
+    return ps;
+  }
+
+  private safeUrl(page: Page): string {
+    try {
+      return page.url() || '';
+    } catch {
+      return '';
+    }
+  }
+
+  private scheduleCandidate(
+    page: Page,
+    why: string,
+    opts: { routeInfo?: PendingCandidate['routeInfo'] },
+  ): void {
+    if (this.stopped || this.isFinalizing()) return;
+    const ps = this.getState(page);
+    if (ps.closed) return;
+    // 17 定案：快照/截图只拍活动页（后台页不拍不录）——非活动页的建议如实计数后忽略。
+    if (!this.isActivePage(page)) {
+      this.inactiveSkipped++;
+      return;
+    }
+    const important =
+      why === 'route'
+        ? opts.routeInfo?.type === 'path'
+        : isImportantWhy(why);
+    const prev = ps.pending;
+    if (prev) {
+      // 挂起候选合并：开合对以结算态落行；更高优先级 why 接管；important 一旦为真即保持。
+      if (REPLACE_PAIR[why] && prev.why === REPLACE_PAIR[why]) prev.why = why;
+      else if ((PRIORITY[why] ?? 0) > (PRIORITY[prev.why] ?? 0)) prev.why = why;
+      if (important) prev.important = true;
+      if (opts.routeInfo) prev.routeInfo = opts.routeInfo;
+      return;
+    }
+    const cand: PendingCandidate = { why, important, routeInfo: opts.routeInfo ?? null };
+    ps.pending = cand;
+    void this.settleLoop(page, ps, cand).catch(() => {
+      ps.pending = null;
+    });
+  }
+
+  /** 立即拍照（不等稳定窗口）：submit-before / manual-save 这类「时点即语义」的调用点。 */
+  private async fireNow(page: Page, why: string): Promise<void> {
+    const ps = this.getState(page);
+    if (ps.closed) return;
+    if (!this.isActivePage(page)) {
+      this.inactiveSkipped++;
+      return;
+    }
+    await this.fireSnapshot(page, ps, { why, important: true, routeInfo: null }, {
+      waited: 0,
+      sinceSig: 0,
+      sinceAny: 0,
+      sinceLong: 0,
+      netInflight: this.inflight(),
+      readyState: 'immediate',
+    });
+  }
+
+  private sleep(ms: number): Promise<void> {
+    return new Promise((r) => setTimeout(r, ms));
+  }
+
+  /**
+   * 稳定判据轮询（06 Q2）：双静默窗口 + longtask + 网络在途 + readyState，MAX_WAIT_MS 硬上限兜底。
+   */
+  private async settleLoop(page: Page, ps: PageState, cand: PendingCandidate): Promise<void> {
+    const startWait = Date.now();
+    let sinceSig: number | null = null;
+    let sinceAny: number | null = null;
+    let sinceLong: number | null = null;
+    let readyState = '';
+    while (!this.stopped && !this.isFinalizing()) {
+      await this.sleep(this.pollMs);
+      if (ps.closed || ps.pending !== cand) {
+        ps.pending = null;
+        return;
+      }
+      try {
+        if (page.isClosed()) {
+          ps.closed = true;
+          ps.pending = null;
+          return;
+        }
+      } catch {
+        ps.closed = true;
+        ps.pending = null;
+        return;
+      }
+      const waited = Date.now() - startWait;
+      let st: { lastSig?: number; lastAny?: number; lastLongTask?: number } | null = null;
+      try {
+        st = (await page.evaluate(() => {
+          const w = globalThis as unknown as {
+            __acSnapState?: { lastSig?: number; lastAny?: number; lastLongTask?: number };
+          };
+          return w.__acSnapState ?? null;
+        })) as { lastSig?: number; lastAny?: number; lastLongTask?: number } | null;
+        readyState = await page.evaluate(pageReadyState);
+      } catch {
+        ps.pending = null;
+        return;
+      }
+      const now = Date.now();
+      sinceSig = st && st.lastSig ? Math.max(0, now - st.lastSig) : null;
+      sinceAny = st && st.lastAny ? Math.max(0, now - st.lastAny) : null;
+      sinceLong = st && st.lastLongTask ? Math.max(0, now - st.lastLongTask) : null;
+      const sinceOrInf = (v: number | null): number => (v == null ? 1e9 : v);
+      const netInflight = this.inflight();
+      const netOk = netInflight <= 0 || waited > this.netWaitCapMs;
+      const quiet =
+        sinceOrInf(sinceSig) >= this.params.QUIET_SIG_MS &&
+        sinceOrInf(sinceAny) >= this.params.QUIET_ANY_MS &&
+        sinceOrInf(sinceLong) >= this.params.QUIET_ANY_MS;
+      if ((quiet || waited > this.params.MAX_WAIT_MS) && netOk && readyState !== 'loading') {
+        ps.pending = null;
+        await this.fireSnapshot(page, ps, cand, {
+          waited,
+          sinceSig,
+          sinceAny,
+          sinceLong,
+          netInflight,
+          readyState,
+        });
+        return;
+      }
+    }
+    ps.pending = null;
+  }
+
+  /** 拍照决策（06 骨架）：限流 → 指纹 → 去重 → 截图 → 落行 → 决策留痕。 */
+  private async fireSnapshot(
+    page: Page,
+    ps: PageState,
+    cand: PendingCandidate,
+    stable: SettleReading,
+  ): Promise<void> {
+    if (this.stopped || ps.closed) return;
+    let url = '';
+    let title = '';
+    try {
+      url = page.url() || '';
+      title = await page.title();
+    } catch {
+      return;
+    }
+    if (!url || url.startsWith('about:')) return;
+
+    const why = cand.why;
+    const important = cand.important;
+    const now = Date.now();
+
+    // ① 限流：`MIN_INTERVAL_MS` **仅约束 generic 自动快照**（important 与手动/提交前不受约束）。
+    const isAutoGeneric = why !== 'manual-save' && why !== 'submit-before' && !important;
+    if (isAutoGeneric && ps.lastAutoTs && now - ps.lastAutoTs < this.params.MIN_INTERVAL_MS) {
+      this.recordDecision({
+        ts: now,
+        page: url,
+        why,
+        important: 0,
+        decision: 'skip',
+        skipReason: 'min-interval',
+        waited: stable.waited,
+        prevSeq: ps.prevSeq,
+      });
+      this.skipped++;
+      return;
+    }
+
+    // ② 结构指纹（去重输入；页内求值）。
+    let sig: StructuralFingerprint | null = null;
+    try {
+      sig = (await page.evaluate(pageStructuralFingerprint)) as StructuralFingerprint;
+    } catch {
+      sig = null; // 指纹不可得：不伪造，按「无可比对象」处理（去重不生效，宁可多拍不静默吞）
+    }
+    const sim = ps.prevSig && sig ? structuralSimilarity(ps.prevSig, sig) : null;
+
+    // ③ 去重：sim ≥ SIM_THRESHOLD 且非重要态 → skip（决策留痕含被去重一类）。
+    if (!important && sim != null && sim >= this.simThreshold) {
+      this.recordDecision({
+        ts: now,
+        page: url,
+        why,
+        important: 0,
+        decision: 'skip',
+        skipReason: 'dup',
+        sim,
+        threshold: this.simThreshold,
+        prevSeq: ps.prevSeq,
+        waited: stable.waited,
+      });
+      this.skipped++;
+      return;
+    }
+
+    // ④ 视口截图 → 外置 blobs/shot/（真实文件；kept 快照必有图）
+    const snapshotId = 'snap-' + String(++this.snapCounter).padStart(5, '0');
+    const shotName = snapshotId + '-v.png';
+    const shotAbs = path.join(this.shotsDir, shotName);
+    let shot: { file: string; sha256: string; size: number } | null = null;
+    try {
+      shot = await this.captureViewportShot(page, shotAbs, shotName);
+    } catch (e) {
+      // 重要态截图失败：重试一次（导航竞态常见），仍失败则如实记 fail（不伪装成已拍）。
+      try {
+        shot = await this.captureViewportShot(page, shotAbs, shotName);
+      } catch (e2) {
+        this.failed++;
+        this.recordDecision({
+          ts: now,
+          page: url,
+          why,
+          important: important ? 1 : 0,
+          decision: 'fail',
+          error: '视口截图失败：' + String((e2 as Error)?.message ?? e2).slice(0, 200),
+        });
+        return;
+      }
+    }
+
+    const decision = important ? (why === 'manual-save' ? 'bypass-manual' : 'bypass-important') : 'keep';
+    const row: TimelineRowInput = {
+      kind: 'snap.mark',
+      ts: now,
+      page: { url, title },
+      snapshotId,
+      why,
+      important: important ? 1 : 0,
+      stable: {
+        waitMs: stable.waited,
+        quietSig: zoomOrNull(stable.sinceSig),
+        quietAny: zoomOrNull(stable.sinceAny),
+        longQuiet: zoomOrNull(stable.sinceLong),
+        netInflight: stable.netInflight,
+        readyState: stable.readyState,
+      },
+      sim: { score: sim, threshold: this.simThreshold, decision, prevSeq: ps.prevSeq },
+      shot: { ref: { file: 'blobs/shot/' + shotName, sha256: shot.sha256, size: shot.size } },
+      // 结构引用接缝：**struct-v0.1 语义树归票 06**，本票不实现（如实标注待填充）。
+      struct: {
+        ref: null,
+        pendingTicket: '06',
+        note: 'struct-v0.1 语义树（07 定案）不在票 05 范围，结构引用由票 06 填充',
+      },
+    };
+    if (cand.routeInfo) row.routeInfo = cand.routeInfo;
+    if (this.lastActionSeq != null) row.byActionSeq = this.lastActionSeq;
+
+    const written = this.sink.emit(row);
+    if (written == null) {
+      // 行被丢弃（收尾抢先 / 启动窗口缓冲未定序）→ 不静默：如实记 fail，并清掉这张**无人引用**的截图
+      // （避免 blobs/ 里留下孤儿文件；决策留痕已记下「这次没拍成」）。
+      try {
+        fs.rmSync(shotAbs, { force: true });
+      } catch {
+        /* 清理失败不影响事实记录 */
+      }
+      this.failed++;
+      this.recordDecision({
+        ts: now,
+        page: url,
+        why,
+        important: important ? 1 : 0,
+        decision: 'fail',
+        error: 'snap.mark 行未落盘（写入被收尾抢先），截图已清理',
+      });
+      return;
+    }
+
+    if (why !== 'manual-save') ps.lastAutoTs = now;
+    ps.prevSig = sig;
+    ps.prevSeq = written;
+    this.kept++;
+    this.shotsBytes += shot.size;
+    this.whyCounts[why] = (this.whyCounts[why] ?? 0) + 1;
+    this.recordDecision({
+      ts: now,
+      page: url,
+      why,
+      important: important ? 1 : 0,
+      decision: important ? 'keep-important' : 'keep',
+      sim,
+      threshold: this.simThreshold,
+      seq: written,
+      waited: stable.waited,
+    });
+    this.onLog(
+      '  #' + written + ' snap.mark why=' + why + (important ? ' [重要]' : '') +
+        ' sim=' + (sim == null ? '-' : sim.toFixed(3)) + ' wait=' + stable.waited + 'ms shot=' + shotName,
+    );
+  }
+
+  /** 视口截图 → `raw/blobs/shot/<name>`，返回行内 ref 三件（file 相对 raw/）。 */
+  private async captureViewportShot(
+    page: Page,
+    abs: string,
+    name: string,
+  ): Promise<{ file: string; sha256: string; size: number }> {
+    fs.mkdirSync(this.shotsDir, { recursive: true });
+    await page.screenshot({ path: abs, fullPage: false }); // 视口截图（长图归票 07）
+    const buf = fs.readFileSync(abs);
+    const size = buf.length;
+    const sha256 = crypto.createHash('sha256').update(buf).digest('hex');
+    if (size > this.viewportOversizeBytes) {
+      // 18 定案：提醒不丢——记降级码 + 计数，文件仍然落盘并被 ref 引用。
+      this.oversize++;
+      this.onDegrade(
+        'snap.viewport-oversize',
+        '视口截图 ' + size + ' 字节 > 提醒阈值 ' + this.viewportOversizeBytes + '（提醒不丢，仍落盘）',
+        'notify-only',
+      );
+    }
+    return { file: 'blobs/shot/' + name, sha256, size };
+  }
+
+  private recordDecision(d: DecisionRecord): void {
+    this.decisions.push(d);
+    if (d.decision === 'skip' && d.skipReason) {
+      this.skipReasons[d.skipReason] = (this.skipReasons[d.skipReason] ?? 0) + 1;
+    }
+    this.writeDecisions();
+  }
+
+  private writeDecisions(): void {
+    const doc = {
+      schema: 'docs/schema-v0.1.md §2（snap.mark 决策留痕；验收清单 §2.10 检查对象 raw/meta/snapshots.json）',
+      runId: this.runId,
+      purpose: '快照 keep / skip 决策逐条留痕——被去重（dup）与被限流（min-interval）不得静默跳过',
+      params: { QUIET_SIG_MS: this.params.QUIET_SIG_MS, QUIET_ANY_MS: this.params.QUIET_ANY_MS, MIN_INTERVAL_MS: this.params.MIN_INTERVAL_MS, MAX_WAIT_MS: this.params.MAX_WAIT_MS },
+      simThreshold: this.simThreshold,
+      decisions: this.decisions,
+      summary: {
+        kept: this.kept,
+        skipped: this.skipped,
+        failed: this.failed,
+        skipReasons: { ...this.skipReasons },
+        why: { ...this.whyCounts },
+      },
+    };
+    try {
+      fs.writeFileSync(this.decisionsFile, JSON.stringify(doc, null, 1) + '\n', 'utf8');
+    } catch (e) {
+      this.onWarn('写入 raw/meta/snapshots.json 失败：' + String((e as Error)?.message ?? e));
+    }
+  }
+}

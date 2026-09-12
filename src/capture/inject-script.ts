@@ -18,6 +18,13 @@
  *  Node 侧 ：action.nav（framenavigated）/ action.page-open / action.page-close（context 生命周期）
  *  采集 UI ：action.note（业务备注，05 定案，复用 action.* 信封）
  *
+ * 票 05 追加（本文件只加注入 UI 的一个入口，快照语义在 `snapshot.ts`）：
+ *  - 悬浮面板新增「手动保存」按钮 → 送出 `snap.mark`（`why:'manual-save'`，见 CONTEXT「手动保存」词条）；
+ *    真正截图与去重/限流旁路由 Node 侧 `capture/snapshot.ts` 处理（本层只负责「用户按下」这个事实）；
+ *  - `action.note` 口径定稿（票 05 由 provisional 转定稿）：内容字段仍为 `note`（string），
+ *    **保留换行**、折叠行内连续空白、去首尾空白、最多保留一个空行、上限 2000 字符（超限截断加省略号）；
+ *    仍**无 `target`**（非页面控件交互，不进「已交互」名单）。见 docs/schema-v0.1.md CHANGELOG 追记。
+ *
  * 降噪（01 F3/F5/F6 定案）：
  *  - `isTrusted === false` 的事件一律不记（页面脚本合成事件不算「用户做了什么」）；
  *  - 空值不落：input 提交时值仍为空则不落行；无目标对象的记录不落；
@@ -59,6 +66,9 @@
  */
 import { FLOAT_UI_STYLE } from './float-ui-style';
 
+/** 采集悬浮控件根节点 id（顶层 frame 唯一；snap-glue / 快照指纹据此排除采集器自身 UI）。 */
+export const FLOAT_ID = 'ac-float';
+
 /** 注入脚本构建选项。 */
 export interface InjectScriptOptions {
   /** fetch collector 回退端点（Node 侧本地收集器，见 capture/transport.ts）。缺省时只走 CDP binding。 */
@@ -73,7 +83,7 @@ export function buildInjectScript(opts?: InjectScriptOptions): string {
   var LIMITS = { name: 200, value: 4000, ctx: 160, key: 40, fields: 40, fieldValue: 80, note: 2000 };
   var INPUT_IDLE_MS = 600;      // input 按控件缓冲：空闲 600ms / blur / change / pagehide 落一条（01 定案）
   var FOCUS_THROTTLE_MS = 1500; // 同控件 focus 节流（01 定案）
-  var FLOAT_ID = 'ac-float';
+  var FLOAT_ID = ${JSON.stringify(FLOAT_ID)};
 
   // ============================================================ ① 传输层（不认识语义）
   // 主通道（CDP Runtime.addBinding → window.__acSend）**启动时**捕获函数身份（B5 加固）：
@@ -112,6 +122,17 @@ export function buildInjectScript(opts?: InjectScriptOptions): string {
     s = String(s).replace(/\\s+/g, ' ').trim();
     if (s.length <= n) return s;
     return s.slice(0, n - 1) + '\\u2026';
+  }
+  // action.note 内容口径（票 05 定稿）：**保留换行**（业务备注常为多行），折叠行内连续空白（含制表符/不换行空格），
+  // 最多保留一个空行，去首尾空白；超 2000 字符截断加省略号。空串 → 调用方不落行。
+  function normNote(s) {
+    var t = String(s == null ? '' : s).replace(/\\r\\n?/g, '\\n');
+    t = t.split('\\n').map(function (l) {
+      return l.replace(/[ \\t\\u00a0\\u3000]+/g, ' ').trim();
+    }).join('\\n');
+    t = t.replace(/\\n{3,}/g, '\\n\\n').trim();
+    if (t.length <= LIMITS.note) return t;
+    return t.slice(0, LIMITS.note - 1) + '\\u2026';
   }
   function pageInfo() {
     var t = '';
@@ -663,6 +684,7 @@ export function buildInjectScript(opts?: InjectScriptOptions): string {
       '<div class="ac-panel">' +
       '  <div class="ac-bar"><span>采集控件</span><span class="ac-x" title="收起">\\u00d7</span></div>' +
       '  <button class="ac-act" data-act="note" type="button">添加备注</button>' +
+      '  <button class="ac-act" data-act="save" type="button">手动保存</button>' +
       '  <button class="ac-act ac-danger" data-act="stop" type="button">结束采集</button>' +
       '  <div class="ac-note">' +
       '    <textarea placeholder="输入业务备注…" aria-label="业务备注"></textarea>' +
@@ -680,6 +702,7 @@ export function buildInjectScript(opts?: InjectScriptOptions): string {
     paint(root.querySelector('.ac-bar'), S.bar);
     paint(root.querySelector('.ac-x'), S.close);
     paint(root.querySelector('[data-act="note"]'), S.act);
+    paint(root.querySelector('[data-act="save"]'), S.act);
     paint(root.querySelector('[data-act="stop"]'), S.danger);
     paint(root.querySelector('.ac-note'), S.note);
     paint(root.querySelector('textarea'), S.textarea);
@@ -697,6 +720,16 @@ export function buildInjectScript(opts?: InjectScriptOptions): string {
 
     function openPanel() { panel.style.display = 'block'; tab.setAttribute('aria-expanded', 'true'); }
     function closePanel() { panel.style.display = 'none'; noteBox.style.display = 'none'; tab.setAttribute('aria-expanded', 'false'); }
+    // 轻量反馈（只改提示文字，不动任何业务元素；不弹窗、不阻塞）
+    var hintEl = root.querySelector('.ac-hint');
+    var hintText = hintEl ? hintEl.textContent : '';
+    function flash(msg) {
+      if (!hintEl) return;
+      try {
+        hintEl.textContent = msg;
+        setTimeout(function () { hintEl.textContent = hintText; }, 1200);
+      } catch (e) {}
+    }
     tab.addEventListener('click', function () {
       if (panel.style.display === 'block') closePanel(); else openPanel();
     });
@@ -704,6 +737,20 @@ export function buildInjectScript(opts?: InjectScriptOptions): string {
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tab.click(); }
     });
     root.querySelector('.ac-x').addEventListener('click', closePanel);
+
+    // 手动保存（05 定案）：送出 snap.mark 触发事实，不做任何等待与判断——
+    // 「立即截图 / 不去重 / 不限流」由 Node 侧快照调度器按 important 旁路处理。
+    root.querySelector('[data-act="save"]').addEventListener('click', function (e) {
+      e.stopPropagation();
+      send({
+        kind: 'snap.mark',
+        why: 'manual-save',
+        ts: Date.now(),
+        page: pageInfo(),
+      });
+      log('手动保存 → snap.mark(manual-save) 已发送');
+      flash('已保存');
+    });
 
     root.querySelector('[data-act="stop"]').addEventListener('click', function (e) {
       e.stopPropagation();
@@ -721,11 +768,12 @@ export function buildInjectScript(opts?: InjectScriptOptions): string {
       ta.value = '';
     });
     root.querySelector('.ac-ok').addEventListener('click', function () {
-      var text = (ta.value || '').trim();
+      var text = normNote(ta.value);
       if (text) {
-        // action.note（05 定案）：业务备注，复用 action.* 信封与全局 seq；无 target（非页面控件交互）。
-        send(Object.assign(baseRec('action.note'), { note: cap(text, LIMITS.note) }));
+        // action.note（05 定稿）：业务备注，复用 action.* 信封与全局 seq；无 target（非页面控件交互）。
+        send(Object.assign(baseRec('action.note'), { note: text }));
         log('业务备注已发送: ' + text.slice(0, 30));
+        flash('备注已保存');
       }
       noteBox.style.display = 'none';
       ta.value = '';

@@ -332,6 +332,239 @@ function netAboutHtml() {
   </body></html>`;
 }
 
+/**
+ * 快照实验台（票 05 扩展；**测试脚手架**）：四触发机制 + 通用语义开合 + 去重/限流/旁路 的真实驱动面。
+ *
+ * 页面约定（只为本测试服务，框架不得引用）：
+ *   - 顶部横幅底色 `rgb(7,190,120)`（**只属于本页**）→ 供截图内容一致性像素判据；
+ *   - `#grow`        追加一行 → 结构变化（childList）→ dom-change 候选
+ *   - `#toggle-attr` 改 `data-rev` 属性 → **DOM 变了、结构没变**（属性不进结构指纹）→ 去重判据的真样本
+ *   - `#spa-query` / `#spa-path` / `#spa-hash` / `#spa-same`：pushState 四种形态
+ *   - `#open-dialog` / `#close-dialog`：原生 `<dialog>` 模态（dialog-open/close）
+ *   - `#menu-btn`：`role="menu"` 的 aria-hidden 开合（menu-open/close）
+ *   - `#exp-btn`：aria-expanded 开合（expand-open/close）
+ *   - `#tab-a/#tab-b`：role=tab 的 aria-selected 切换（tab-switch）
+ *   - `#dd`：原生 select（dropdown-change，由驱动用键盘改值）
+ *   - `#editor`：contenteditable + role=textbox（edit-enter/exit）
+ *   - `#noop-form`：本页内 preventDefault 的提交（submit-before 的确定性驱动面，不导航）
+ */
+function snapLabHtml() {
+  return `<!doctype html><html><head><meta charset="utf-8"><title>DEMO 业务平台 · 快照实验台</title>
+  <style>
+    body{font:14px system-ui;background:#f5f7fb;margin:0;padding:0 18px 40px}
+    #banner{height:90px;background:rgb(7,190,120);color:#fff;font:600 20px system-ui;
+      display:flex;align-items:center;padding-left:16px;margin:0 -18px 12px}
+    .panel{background:#fff;border-radius:8px;padding:16px;max-width:920px}
+    button{padding:7px 12px;margin:4px 6px 4px 0;background:#2b6cff;color:#fff;border:0;border-radius:6px;cursor:pointer}
+    [role="tab"]{padding:6px 12px;border:1px solid #ccd;background:#fff;margin-right:6px;border-radius:6px 6px 0 0;cursor:pointer}
+    [role="tab"][aria-selected="true"]{background:#2b6cff;color:#fff}
+    .row{padding:6px 10px;margin-top:6px;background:#eef3ff;border-radius:4px}
+    #menu{border:1px solid #ccd;border-radius:6px;padding:8px;margin-top:8px;background:#fafbff}
+    #exp-panel{display:none;margin-top:8px;padding:10px;background:#eef7ee;border:1px solid #cde;border-radius:6px}
+    #editor{min-height:56px;border:1px solid #ccd;border-radius:6px;padding:8px;background:#fff;margin-top:10px}
+    dialog{border:0;border-radius:10px;padding:20px;box-shadow:0 8px 30px rgba(0,0,0,.25)}
+  </style></head><body data-ready="0">
+  <div id="banner">快照实验台 · 内容一致性标记色 rgb(7,190,120)</div>
+  <div class="panel">
+    <h2>快照实验台</h2>
+    <div id="host">
+      <button id="grow-big" type="button">新增一大块（显著结构变化）</button>
+      <button id="grow" type="button">新增一行（结构变化）</button>
+      <button id="toggle-attr" type="button">改属性（结构不变）</button>
+      <button id="spa-query" type="button">换 query</button>
+      <button id="spa-path" type="button">换 path</button>
+      <button id="spa-hash" type="button">换 hash</button>
+      <button id="spa-same" type="button">同 URL</button>
+      <button id="open-dialog" type="button">打开弹窗</button>
+      <button id="menu-btn" type="button">切换菜单</button>
+      <button id="exp-btn" type="button" aria-expanded="false">切换折叠面板</button>
+    </div>
+    <div id="rows"></div>
+    <div id="menu" role="menu" aria-hidden="true"><div role="menuitem">菜单项一</div><div role="menuitem">菜单项二</div></div>
+    <div id="exp-panel">折叠面板内容（expand-open）</div>
+    <div role="tablist" style="margin-top:10px">
+      <button role="tab" id="tab-a" aria-selected="true" type="button">标签一</button>
+      <button role="tab" id="tab-b" aria-selected="false" type="button">标签二</button>
+    </div>
+    <label for="dd" style="display:block;margin-top:10px">下拉（dropdown-change）</label>
+    <select id="dd"><option value="a">甲</option><option value="b">乙</option><option value="c">丙</option></select>
+    <div id="editor" contenteditable="true" role="textbox" aria-label="富文本编辑区">在此编辑（edit-enter / edit-exit）</div>
+    <form id="noop-form" style="margin-top:10px">
+      <input id="noop-field" name="kw" placeholder="提交前留一屏">
+      <button id="noop-submit" type="submit">提交（本页内拦截）</button>
+    </form>
+  </div>
+  <dialog id="dlg"><p>这是一个模态弹窗（dialog-open）。</p><button id="close-dialog" type="button">关闭弹窗</button></dialog>
+  <script>
+    var rowN = 0, rev = 0;
+    document.getElementById('grow').addEventListener('click', function () {
+      rowN++;
+      var d = document.createElement('div');
+      d.className = 'row';
+      d.textContent = '结果行 ' + rowN;
+      document.getElementById('rows').appendChild(d);
+    });
+    document.getElementById('grow-big').addEventListener('click', function () {
+      // 显著结构变化（一块 8 个节点）：用于产出「结构相似度低于 SIM_THRESHOLD 因而被保留」的 generic 快照
+      var wrap = document.createElement('div');
+      wrap.className = 'block';
+      var i;
+      for (i = 0; i < 7; i++) {
+        var s = document.createElement('div');
+        s.className = 'item';
+        s.textContent = '块内行 ' + (i + 1);
+        wrap.appendChild(s);
+      }
+      document.getElementById('rows').appendChild(wrap);
+    });
+    document.getElementById('toggle-attr').addEventListener('click', function () {
+      rev++;
+      document.getElementById('host').setAttribute('data-rev', String(rev));
+    });
+    document.getElementById('spa-query').addEventListener('click', function () {
+      history.pushState({}, '', '/snap-lab?tab=2');
+    });
+    document.getElementById('spa-path').addEventListener('click', function () {
+      history.pushState({}, '', '/snap-lab/detail');
+    });
+    document.getElementById('spa-hash').addEventListener('click', function () {
+      // 只改 hash（path/query 不变）→ 路由分类应为 hash（不触发快照）；用 pushState 保证确定性
+      history.pushState({}, '', location.pathname + location.search + '#s1');
+    });
+    document.getElementById('spa-same').addEventListener('click', function () {
+      history.pushState({}, '', location.href);
+    });
+    document.getElementById('open-dialog').addEventListener('click', function () {
+      document.getElementById('dlg').showModal();
+    });
+    document.getElementById('close-dialog').addEventListener('click', function () {
+      document.getElementById('dlg').close();
+    });
+    document.getElementById('menu-btn').addEventListener('click', function () {
+      var m = document.getElementById('menu');
+      var open = m.getAttribute('aria-hidden') === 'false';
+      m.setAttribute('aria-hidden', open ? 'true' : 'false');
+    });
+    document.getElementById('exp-btn').addEventListener('click', function () {
+      var p = document.getElementById('exp-panel');
+      var open = document.getElementById('exp-btn').getAttribute('aria-expanded') === 'true';
+      document.getElementById('exp-btn').setAttribute('aria-expanded', open ? 'false' : 'true');
+      p.style.display = open ? 'none' : 'block';
+    });
+    document.getElementById('tab-a').addEventListener('click', function () {
+      document.getElementById('tab-a').setAttribute('aria-selected', 'true');
+      document.getElementById('tab-b').setAttribute('aria-selected', 'false');
+    });
+    document.getElementById('tab-b').addEventListener('click', function () {
+      document.getElementById('tab-b').setAttribute('aria-selected', 'true');
+      document.getElementById('tab-a').setAttribute('aria-selected', 'false');
+    });
+    document.getElementById('noop-form').addEventListener('submit', function (e) { e.preventDefault(); });
+    document.body.setAttribute('data-ready', '1');
+  </script></body></html>`;
+}
+
+/** 三类长渲染形态页共用的「完成态标记色」= rgb(7,190,120)（与快照实验台同色，只作内容一致性判据）。 */
+const RENDER_DONE_COLOR = 'rgb(7,190,120)';
+
+function renderShell(title, bodyHtml, script) {
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${title}</title>
+  <style>
+    body{font:14px system-ui;margin:0;padding:0 16px 30px;background:#fff}
+    #done{height:60px;background:${RENDER_DONE_COLOR};color:#fff;font:600 18px system-ui;
+      display:flex;align-items:center;padding-left:14px;margin:0 -16px 12px;visibility:hidden}
+    .skel{height:14px;background:rgb(120,124,132);border-radius:3px;margin:8px 0}
+    .item{padding:6px 10px;margin-top:5px;background:#eef3ff;border-radius:4px}
+  </style></head><body>
+  <div id="done">渲染完成（RENDER-DONE）</div>
+  ${bodyHtml}
+  <script>${script}</script></body></html>`;
+}
+
+/**
+ * 形态一：**骨架屏 + 重同步长任务**。
+ * 解析完成后 DCL 同步阻塞 ~700ms（模拟重 SPA 首屏），随后骨架屏换真实内容并置 `RENDER-DONE`。
+ * 关键：`#done` 色块只有渲染完成后才可见 → 若快照在渲染中途拍下，页面标题仍是 RENDER-RUNNING 且
+ * 截图里没有标记色（判据见 tests/snapshot-trigger.test.ts）。
+ */
+function renderSkeletonHtml() {
+  const script = `
+    window.addEventListener('DOMContentLoaded', function () {
+      // 阶段一：延迟 100ms 后一个 ~700ms 的同步长任务（模拟重 SPA 首屏计算把主线程钉住）
+      setTimeout(function () {
+        var t0 = Date.now();
+        while (Date.now() - t0 < 700) { /* 长任务 */ }
+        // 阶段二：骨架屏一次性换成真实内容
+        var sk = document.getElementById('skel-wrap');
+        if (sk) sk.parentNode.removeChild(sk);
+        document.getElementById('done').style.visibility = 'visible';
+        document.title = 'RENDER-DONE';
+      }, 100);
+    });
+  `;
+  const bodyHtml =
+    '<div id="skel-wrap">' +
+    '<div class="skel" style="width:60%"></div><div class="skel" style="width:90%"></div>' +
+    '<div class="skel" style="width:75%"></div><div class="skel" style="width:40%"></div>' +
+    '</div>' +
+    '<h2>骨架屏形态页</h2><p>灰色骨架块在渲染完成后被真实内容替换。</p>';
+  return renderShell('RENDER-RUNNING', bodyHtml, script);
+}
+
+/**
+ * 形态二：**懒加载长列表**。每 250ms 追加一条（< QUIET_ANY_MS=300 → 静默窗口永远不满足），
+ * 共 14 条 ≈3.5s，随后置 `RENDER-DONE`。
+ */
+function renderLonglistHtml() {
+  const script = `
+    var n = 0, MAX = 14;
+    var box = document.getElementById('list');
+    var timer = setInterval(function () {
+      n++;
+      var d = document.createElement('div');
+      d.className = 'item';
+      d.textContent = '懒加载条目 ' + n + ' / ' + MAX;
+      box.appendChild(d);
+      if (n >= MAX) {
+        clearInterval(timer);
+        document.getElementById('done').style.visibility = 'visible';
+        document.title = 'RENDER-DONE';
+      }
+    }, 250);
+  `;
+  const bodyHtml = '<h2>懒加载长列表形态页</h2><div id="list"></div>';
+  return renderShell('RENDER-RUNNING', bodyHtml, script);
+}
+
+/**
+ * 形态三：**分块渲染**。每 500ms 渲染一块（每块 40 行），共 5 块 ≈2.5s，随后置 `RENDER-DONE`。
+ */
+function renderChunkedHtml() {
+  const script = `
+    var chunk = 0, CHUNKS = 5, PER = 40;
+    var box = document.getElementById('blocks');
+    var timer = setInterval(function () {
+      chunk++;
+      var wrap = document.createElement('div');
+      var i;
+      for (i = 0; i < PER; i++) {
+        var d = document.createElement('div');
+        d.className = 'item';
+        d.textContent = '块 ' + chunk + ' · 行 ' + (i + 1);
+        wrap.appendChild(d);
+      }
+      box.appendChild(wrap);
+      if (chunk >= CHUNKS) {
+        clearInterval(timer);
+        document.getElementById('done').style.visibility = 'visible';
+        document.title = 'RENDER-DONE';
+      }
+    }, 500);
+  `;
+  const bodyHtml = '<h2>分块渲染形态页</h2><div id="blocks"></div>';
+  return renderShell('RENDER-RUNNING', bodyHtml, script);
+}
+
 // ---------------------------------------------------------------- WebSocket 回显服务（零新依赖）
 // 手写 RFC6455 握手与帧编解码：只支持测试所需的文本帧 / 关闭帧，够验证「真实 WS 帧级采集」。
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
@@ -486,6 +719,12 @@ async function startFixture() {
     if (req.method === 'GET' && url === '/host-css') return html(res, hostCssHtml());
     if (req.method === 'GET' && url === '/net-lab') return html(res, netLabHtml());
     if (req.method === 'GET' && url === '/net-about') return html(res, netAboutHtml());
+    // 快照实验台（票 05）：/snap-lab 及其 pushState 落点（/snap-lab/detail）同页渲染
+    if (req.method === 'GET' && (url === '/snap-lab' || url === '/snap-lab/detail')) return html(res, snapLabHtml());
+    // 三类长渲染形态页（票 05 判据⑪）
+    if (req.method === 'GET' && url === '/render-skeleton') return html(res, renderSkeletonHtml());
+    if (req.method === 'GET' && url === '/render-longlist') return html(res, renderLonglistHtml());
+    if (req.method === 'GET' && url === '/render-chunked') return html(res, renderChunkedHtml());
     if (req.method === 'GET' && url === '/api/net-echo') {
       // 显式 Content-Length（真实服务端常见；也是票 04「逐请求体积上限 / 可靠读取边界」判定的输入）
       const body = JSON.stringify({ ok: true, echo: 'DEMO_ECHO', ts: 1 });
@@ -561,6 +800,10 @@ async function startFixture() {
     hostCssUrl: main.base + '/host-css',
     netLabUrl: main.base + '/net-lab',
     netAboutUrl: main.base + '/net-about',
+    snapLabUrl: main.base + '/snap-lab',
+    renderSkeletonUrl: main.base + '/render-skeleton',
+    renderLonglistUrl: main.base + '/render-longlist',
+    renderChunkedUrl: main.base + '/render-chunked',
     partnerBase: partner.base,
     close: () => {
       try { main.server.close(); } catch (e) { /* ignore */ }
@@ -581,6 +824,8 @@ if (require.main === module) {
     console.log('  CSP 页：' + f.cspLabUrl);
     console.log('  宿主样式泄漏页：' + f.hostCssUrl);
     console.log('  网络实验台：' + f.netLabUrl + '（WS 端点 ws://…/ws，SSE 端点 /sse，大 body /net-big?kb=N）');
+    console.log('  快照实验台：' + f.snapLabUrl + '（四触发 / 语义开合 / 去重限流 / 手动保存）');
+    console.log('  长渲染形态页：' + f.renderSkeletonUrl + ' / ' + f.renderLonglistUrl + ' / ' + f.renderChunkedUrl);
     console.log('  跨域副站：' + f.partnerBase);
     console.log('按 Ctrl+C 退出。');
   });

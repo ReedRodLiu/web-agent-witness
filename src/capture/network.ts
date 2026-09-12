@@ -300,6 +300,11 @@ export class NetworkCapture {
   private tCdpUnmatched = 0;
   private noRequestFinished = 0;
   private bodyReadFailures = 0;
+  /**
+   * 在途请求数（白名单通道内、已 `request` 未 `finished`/`failed` 的请求）。
+   * 用途：**稳定判据的「网络在途」输入**（票 05 `snapshot.ts` 的 settle 轮询）——页面还在发请求时不拍照。
+   */
+  private inflightCount = 0;
   private readonly stats = {
     request: 0,
     response: 0,
@@ -321,6 +326,11 @@ export class NetworkCapture {
 
   get effectiveLimits(): NetLimits {
     return { ...this.limits };
+  }
+
+  /** 在途请求数（稳定判据「网络在途」输入；票 05 的快照 settle 轮询消费）。 */
+  get inflightRequests(): number {
+    return this.inflightCount;
   }
 
   /** 到达序「最近操作」标注来源（非因果；spec §B 不变量 7）。 */
@@ -381,6 +391,8 @@ export class NetworkCapture {
   /** 收尾：停止接收新事件，并为「只到 response、未到 requestfinished」的请求补 net.response。 */
   flush(): void {
     this.stopped = true;
+    // 收尾后不再有「在途」概念（稳定判据随即停止等待）：清零，避免残留计数误导 settle 判定。
+    this.inflightCount = 0;
     for (const state of this.pages) {
       // 仍未落行的 net.request（配对宽限内被收尾抢先）：如实补落，不丢行（tCDP 缺失已计数）
       for (const arr of Array.from(state.waiting.values())) {
@@ -500,6 +512,7 @@ export class NetworkCapture {
       requestHeaders: headers,
     };
     state.inflight.set(req, st);
+    this.inflightCount++;
 
     const key = this.pairKey(url, method, resourceType);
     if (!state.cdp) {
@@ -646,6 +659,7 @@ export class NetworkCapture {
     if (!st) return;
     st.finished = true;
     state.awaitingFinish.delete(req);
+    this.inflightCount = Math.max(0, this.inflightCount - 1);
     // sizes 与 net.response 同行（02 §6 草案：net.response 含 sizes / encodedDataLength）
     req
       .sizes()
@@ -665,6 +679,7 @@ export class NetworkCapture {
     if (this.stopped) return;
     const st = state.inflight.get(req);
     if (!st) return;
+    this.inflightCount = Math.max(0, this.inflightCount - 1);
     let errorText = '';
     try {
       errorText = req.failure()?.errorText ?? '';
