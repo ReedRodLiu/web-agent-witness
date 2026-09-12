@@ -49,9 +49,16 @@
  *  - 配额注入点：环境变量 `AC_NET_LIMITS_JSON`（测试用，冻结默认值不变，见 resolveNetLimits）。
  *
  * 本票不做（留给后续票，接缝已预留）：
- *  - 结构树本体 / 视频 / console / storage / download.record / capture-time 秘密阻断
+ *  - 结构树本体 / 视频 / console / storage / capture-time 秘密阻断
  *    （`setRowSanitizer` + `setBlobSanitizer` 接缝留于 timeline/writer.ts）。
  *    注意区分：本文件的「传输层」只解决**采集器自身事件出口**（binding / fetch 回退），不是页面网络抓取。
+ *
+ * 票 10 接线（下载行为记录，spec §2.9 / schema 工单15 追记）：
+ *  - `download.record` 通道（`capture/download.ts`）挂 page 级 + context 级 `on('download')`（同一对象去重）；
+ *  - 与网络通道联动：URL 相等配对 `requestSeq`；响应带 `Content-Disposition` 的导航请求登记为预期下载 →
+ *    `net.failed(net::ERR_ABORTED)` 带 `expectedDownload` 标注（不误报为网络异常）；
+ *  - 文件保存策略：默认校验和+嗅探（不存完整文件）/ ≤5MB 文本白名单完整落盘（会话 ≤50MB）/ ≥50MB 采样 ≤1MB；
+ *  - 下载 URL 鉴权参数走 **writer 写盘前** 的窄范围阻断（`suppressAuthParamsInUrl`，最小实现，将由票 11 统一）。
  *
  * 票 05 接线（快照触发、稳定判据与截图；手动保存与备注，spec §2.4 / §2.7 / §2.12）：
  *  - 页内 `snap-glue`（`capture/snap-glue.ts`）发布静默状态（`window.__acSnapState`）与 `snap.suggest`；
@@ -81,6 +88,13 @@ import { SnapshotCapture } from './snapshot';
 import { loadParams, manifestParamsView } from './params';
 import { startCollector, CollectorHandle } from './transport';
 import { NetworkCapture, NetLimits, DEFAULT_NET_LIMITS } from './network';
+import {
+  DownloadCapture,
+  DownloadLimits,
+  DownloadFaults,
+  DEFAULT_DOWNLOAD_LIMITS,
+  suppressAuthParamsInUrl,
+} from './download';
 import { DegradeRegistry } from './degrade';
 
 interface ParsedCli {
@@ -150,6 +164,45 @@ export function resolveNetLimits(env: Record<string, string | undefined> = proce
   return limits;
 }
 
+/**
+ * 下载文件保存策略的实际生效值：**冻结默认值不变**（spec §7：≤5MB 白名单 / 会话 ≤50MB / ≥50MB 存 ≤1MB），
+ * 仅暴露内部构造注入点供测试用小阈值触发策略分支（与 `resolveNetLimits` 同范式，env `AC_DOWNLOAD_LIMITS_JSON`）。
+ * 非数字 / 非正值一律忽略。
+ */
+export function resolveDownloadLimits(env: Record<string, string | undefined> = process.env): DownloadLimits {
+  const limits: DownloadLimits = { ...DEFAULT_DOWNLOAD_LIMITS };
+  const raw = env.AC_DOWNLOAD_LIMITS_JSON;
+  if (!raw) return limits;
+  try {
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    for (const k of Object.keys(DEFAULT_DOWNLOAD_LIMITS) as (keyof DownloadLimits)[]) {
+      const v = parsed[k];
+      if (typeof v === 'number' && Number.isFinite(v) && v > 0) limits[k] = v;
+    }
+  } catch {
+    /* 注入值非法：静默回落冻结默认值 */
+  }
+  return limits;
+}
+
+/**
+ * 下载失败分支的测试注入点（生产默认关闭）。本环境真实 Chromium 把「服务端中途断开」也报为 `canceled`，
+ * 未取到真实的「浏览器侧非 canceled 失败」与「归档步失败」样本，故仅以注入方式驱动这两条分支的断言。
+ */
+export function resolveDownloadFaults(env: Record<string, string | undefined> = process.env): DownloadFaults {
+  const faults: DownloadFaults = {};
+  const raw = env.AC_DOWNLOAD_FAULT_JSON;
+  if (!raw) return faults;
+  try {
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    if (typeof parsed.browserFailure === 'string' && parsed.browserFailure) faults.browserFailure = parsed.browserFailure;
+    if (parsed.archivalFailure === true) faults.archivalFailure = true;
+  } catch {
+    /* 注入值非法：静默忽略 */
+  }
+  return faults;
+}
+
 function parseCli(): ParsedCli {
   const args = parseArgs(process.argv.slice(2));
   const runDir = argValue(args, 'run-dir');
@@ -192,6 +245,8 @@ async function run(opts: ParsedCli): Promise<void> {
         netCapture?.noteActionSeq(row.seq);
         // 票 05：snap.mark 的 byActionSeq（到达序「最近操作」标注，非因果）
         snapshotCapture?.noteActionSeq(row.seq);
+        // 票 10：download.record 的 triggerSeq（同口径「最近操作」到达序标注，非因果）
+        downloadCapture?.noteActionSeq(row.seq);
       }
       if (input.kind === 'net.request' && typeof input.requestId === 'string') {
         netCapture?.noteRequestSeq(input.requestId, row.seq);
@@ -206,6 +261,8 @@ async function run(opts: ParsedCli): Promise<void> {
   const resolvedParams = loadParams();
   // 网络采集通道（票 04）：行经同一写盘出口（首行门 + TimelineWriter），大负载经 writeBlob 外置。
   let netCapture: NetworkCapture | null = null;
+  // 下载通道（票 10）：page/context `on('download')` + 与网络通道的 URL 配对 / expectedDownload 标注。
+  let downloadCapture: DownloadCapture | null = null;
   netCapture = new NetworkCapture(
     {
       emit: (input) => {
@@ -227,8 +284,39 @@ async function run(opts: ParsedCli): Promise<void> {
         log('[降级] ' + code + '：' + reason);
       },
       onWarn: (m) => log('[警告] ' + m),
+      // 票 10：响应带 Content-Disposition 的导航请求 → 登记为预期下载（后续 ERR_ABORTED 带 expectedDownload 标注）
+      onDownloadCandidate: (info) => downloadCapture?.noteCandidate(info),
     },
   );
+  // 下载通道（票 10）：单 kind + state 生命周期；默认校验和+嗅探、≤5MB 文本白名单落盘、≥50MB 采样兜底。
+  downloadCapture = new DownloadCapture(
+    { emit: (input) => emitRowWithSeq(input), writeBlob: (content, opts) => writer.writeBlob(content, opts) },
+    {
+      limits: resolveDownloadLimits(),
+      net: {
+        findRequestByUrl: (url) => (netCapture ? netCapture.findRequestByUrl(url) : null),
+        noteExpectedDownload: (url) => netCapture?.noteExpectedDownload(url),
+      },
+      onWarn: (m) => log('[警告] ' + m),
+      faults: resolveDownloadFaults(),
+    },
+  );
+  // capture-time 窄范围 URL 阻断（ADR-0002 拦截点①「request 的 url」的**最小实现**）：
+  // 写盘前把 **URL 型字段** 的鉴权 query 参数值阻断为 `sha256:前8` 指纹（零明文）；**不碰 header/body**（归票 11）。
+  // 覆盖的字段仅三类（显式白名单，非通用引擎）：`url`（net.*/download.record 的来源 URL）、
+  // `page.url`（信封归属页）、`target.href`（操作行记录的链接——下载链接本身即携带鉴权参数）。
+  // 明确标注：这条规则**范围极窄**（只按键名），将由票 11 的规则集吸收/统一，不构成第二套规则引擎。
+  writer.setRowSanitizer((row) => {
+    const r = row as unknown as {
+      url?: unknown;
+      page?: { url?: unknown };
+      target?: { href?: unknown };
+    };
+    if (typeof r.url === 'string') r.url = suppressAuthParamsInUrl(r.url);
+    if (r.page && typeof r.page.url === 'string') r.page.url = suppressAuthParamsInUrl(r.page.url);
+    if (r.target && typeof r.target.href === 'string') r.target.href = suppressAuthParamsInUrl(r.target.href);
+    return row;
+  });
   // 快照通道（票 05）：稳定判据 / 去重 / 限流 / important 旁路 / 视口截图 / snap.mark 落行。
   // 「网络在途」直接取网络通道的在途计数（同一条时间线上的同一批请求，不另起监听）。
   let snapshotCapture: SnapshotCapture | null = null;
@@ -301,6 +389,11 @@ async function run(opts: ParsedCli): Promise<void> {
     if (!gate.written) log('[警告] meta.session 未能落盘：首行契约被打破（本 run 为异常档）。');
     if (boot.droppedAfterSealCount > 0) log('[警告] 收尾时已丢弃 ' + boot.droppedAfterSealCount + ' 行（写入被 seal 抢先）。');
 
+    // 下载通道收尾（票 10）：**在 ctx.close() 之前**定格——未完成的下载如实落 `interrupted`。
+    // 顺序有讲究：关闭上下文会把进行中的下载报成 `canceled`，从而掩盖「会话结束仍未完成」这一事实；
+    // 先于 ctx.close() 结算才能如实区分 interrupted 与浏览器侧 canceled。
+    if (downloadCapture) downloadCapture.flush();
+
     try {
       if (ctx) {
         try { await ctx.close(); } catch { /* 关闭失败不阻塞 */ }
@@ -331,6 +424,7 @@ async function run(opts: ParsedCli): Promise<void> {
     removeLock(runDir); // 正常收尾删除活动锁；崩溃残留的死锁由启动时扫描补封口识别
     const networkSummary = netCapture ? netCapture.summary() : null;
     const snapshotSummary = snapshotCapture ? snapshotCapture.summary() : null;
+    const downloadSummary = downloadCapture ? downloadCapture.summary() : null;
     updateManifest(runDir, {
       // 降级登记（18 定案：namespace capture.degrade，冻结 14 码，每条 {code, atSeq?, reason, action}）
       degrade: degrade.list(),
@@ -350,12 +444,16 @@ async function run(opts: ParsedCli): Promise<void> {
         network: networkSummary,
         // 快照通道真实统计（票 05：只出事实——kept/skip 分类、被去重与被限流计数、截图体积）
         snapshot: snapshotSummary,
+        // 下载通道真实统计（票 10：只出事实——生命周期计数、来源分类、保存策略落点、可疑下载、固有限制声明）
+        download: downloadSummary,
         channels: {
           action: true,
           // 票 04 启用网络通道（白名单 xhr/fetch/document/eventsource）
           network: true,
           // 票 05 启用快照通道（四触发 + 稳定判据 + 结构指纹去重限流 + 视口截图）
           snapshot: true,
+          // 票 10 启用下载通道（download.record：生命周期 + 四类来源 + 保存策略）
+          download: true,
           video: false,
           console: false,
           storage: false,
@@ -365,6 +463,7 @@ async function run(opts: ParsedCli): Promise<void> {
     log('共捕获 ' + writer.count + ' 条事件 → ' + writer.timelineFile +
       '（传输层：binding=' + transport.binding + ' / fallback=' + transport.fallback + '）');
     if (networkSummary) log('[网络] ' + JSON.stringify(networkSummary));
+    if (downloadSummary) log('[下载] ' + JSON.stringify(downloadSummary));
     finalized = true;
     if (resolveDone) resolveDone();
   }
@@ -569,6 +668,8 @@ async function run(opts: ParsedCli): Promise<void> {
       if (netCapture) void netCapture.attach(page);
       // 快照通道（票 05）：路由基准重置（domcontentloaded）+ nav 触发 + 页面关闭清理。
       snapshotCapture?.wire(page);
+      // 下载通道（票 10）：page 级 `on('download')`（与 context 级共用去重表；两处都挂，实测均可靠触发）
+      downloadCapture?.wirePage(page);
       // 活动页（17 定案）：首个受控页面即初始活动页；此后由页内操作更新（handleRecord）。
       if (activePage == null) activePage = page;
       page.on('framenavigated', (frame) => {
@@ -585,6 +686,8 @@ async function run(opts: ParsedCli): Promise<void> {
 
     context.on('page', (page) => wirePage(page));
     context.pages().forEach(wirePage);
+    // 下载通道（票 10）：context 级 `on('download')`（覆盖所有页面，含后续新开的标签）。
+    if (downloadCapture) downloadCapture.wireContext(context);
     context.on('close', () => {
       if (finalizing) return; // 已由其它入口收尾：不打印「触发收尾」的误导日志
       log('context 关闭，触发 context-close 收尾');

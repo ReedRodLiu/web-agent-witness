@@ -13,6 +13,10 @@
  *   / /query /about 业务壳（SPA 菜单 + 查询表单 + 结果表格）
  *   /lab            采集实验台：匿名图标按钮 / 右键区 / 下拉 / 勾选 / 匿名输入控件 / 粘贴目标 /
  *                   可聚焦控件 / 弹窗按钮 / 原生表单 submit（全 12 类操作的驱动面）
+ *   /net-lab        网络实验台：四类白名单资源 + WS + SSE + 大 body（票 04）
+ *   /snap-lab       快照实验台：四触发 / 语义开合 / 去重限流 / 手动保存（票 05）
+ *   /dl-lab         下载实验台：CD 附件（csv/json/xml/二进制/含身份标识文件名）/ ?token= 鉴权 URL /
+ *                   表单提交导出 / 页内 Blob / 52MB 大文件 / 慢速大文件 / 沙箱 iframe 浏览器拦截（票 10）
  *   /inner-same     同源 iframe 内容页
  *   /frame-lab      含 iframe 的页面（1 个同源 + 1 个**跨域**，跨域内容由副服务器端口提供）
  *   /csp-lab        CSP 严格页（default-src 'none'；script-src/style-src 全禁）
@@ -32,7 +36,32 @@ const DEMO = {
   username: 'demo_user',
   password: 'Demo@Passw0rd#2026',
   jwt: 'DEMO_JWT_9f8e7d6c5b4a3f21',
+  // 下载实验台（票 10）：URL 鉴权参数样本（capture-time 阻断对象，假值，无真实凭证）
+  dlToken: 'DEMO_DL_TOKEN_9f8e7d6c5b4a3f21',
+  dlSignature: 'DEMO_DL_SIG_ab12cd34',
+  // 文件名身份标识样本（suggestedFilenameRedacted 掩码预览对象，假值）
+  dlPhone: '13800001234',
 };
+
+/** CSV 小文本（可重复拼成不同体积；纯 DEMO_ 假值）。 */
+function csvText(lines, seed) {
+  const out = ['no,item,region'];
+  for (let i = 0; i < lines; i++) {
+    out.push('DEMO' + String(seed || 0).padStart(2, '0') + String(i + 1).padStart(5, '0') + ',DEMO_ITEM_' + (i + 1) + ',华东');
+  }
+  return out.join('\n') + '\n';
+}
+
+/** 以附件形式发送一段内容（`Content-Disposition: attachment`，即「服务端强制下载」）。 */
+function attachment(res, filename, contentType, body) {
+  const buf = Buffer.isBuffer(body) ? body : Buffer.from(body, 'utf8');
+  res.writeHead(200, {
+    'Content-Type': contentType,
+    'Content-Length': buf.length,
+    'Content-Disposition': 'attachment; filename="' + filename + '"',
+  });
+  res.end(buf);
+}
 
 function orderRows(orderNo, customer) {
   const base = 1000 + (orderNo ? orderNo.length : 0);
@@ -464,6 +493,86 @@ function snapLabHtml() {
   </script></body></html>`;
 }
 
+/**
+ * 下载实验台（票 10 扩展；**测试脚手架**）：四类下载来源 + 三档大小 + 失败/异常的真实驱动面。
+ *
+ * 页面约定（只为本测试服务，框架不得引用任何选择器 / URL / 形态假设）：
+ *   - `#dl-csv` / `#dl-json` / `#dl-xml`  → `Content-Disposition: attachment` 的小文本（白名单完整落盘）
+ *   - `#dl-bin`                           → `Content-Disposition: attachment` 的二进制（默认校验和+嗅探）
+ *   - `#dl-name`                          → 文件名含手机号（`suggestedFilenameRedacted` 掩码预览对象）
+ *   - `#dl-token`                         → URL 带 `?token=`/`?signature=`（capture-time 鉴权参数阻断对象）
+ *   - `#dl-form-btn`（POST 提交）          → 表单提交触发的附件下载
+ *   - `#dl-blob`                          → 页内 Blob + `<a download>`（无网络请求 → requestSeq=null）
+ *   - `#dl-slow`                          → 慢速大文件（取消 / 会话结束中断的真实样本）
+ *   - `#dl-big`                           → 52MB 大文件（≥50MB 采样截断兜底的真实样本）
+ * 业务假值全部为 DEMO_ 前缀，无真实凭证。
+ */
+function dlLabHtml() {
+  return `<!doctype html><html><head><meta charset="utf-8"><title>DEMO 业务平台 · 下载实验台</title>
+  <style>
+    body{font:14px system-ui;background:#f2f4f8;margin:0;padding:24px}
+    .panel{background:#fff;border-radius:8px;padding:18px;max-width:820px}
+    a,button{padding:7px 12px;margin:4px 8px 4px 0;background:#2b6cff;color:#fff;border:0;border-radius:6px;
+      cursor:pointer;text-decoration:none;display:inline-block}
+    #dl-log{margin-top:12px;padding:10px;background:#f7f9fc;border:1px solid #e2e8f2;border-radius:6px;
+      font:12px/1.6 ui-monospace,monospace;max-height:160px;overflow:auto;white-space:pre-wrap}
+  </style></head><body>
+  <div class="panel">
+    <h2>下载实验台</h2>
+    <div>
+      <a id="dl-csv" href="/dl/csv">CSV 附件</a>
+      <a id="dl-json" href="/dl/json">JSON 附件</a>
+      <a id="dl-xml" href="/dl/xml">XML 附件</a>
+      <a id="dl-bin" href="/dl/bin">二进制附件</a>
+      <a id="dl-name" href="/dl/name">文件名含身份标识</a>
+    </div>
+    <div>
+      <a id="dl-token" href="/dl/token?token=DEMO_DL_TOKEN_9f8e7d6c5b4a3f21&signature=DEMO_DL_SIG_ab12cd34">带鉴权参数下载</a>
+      <form id="dl-form" action="/dl/form" method="post" style="display:inline">
+        <input type="hidden" name="exportType" value="DEMO_ORDERS">
+        <button id="dl-form-btn" type="submit">表单导出</button>
+      </form>
+      <button id="dl-blob" type="button">页面内 Blob 下载</button>
+    </div>
+    <div>
+      <a id="dl-slow" href="/dl/big?mb=8&amp;slow=1">慢速大文件（可取消/中断）</a>
+      <a id="dl-big" href="/dl/big?mb=52">52MB 大文件（采样兜底）</a>
+      <a id="dl-abort" href="/dl/abort">中途断开的下载（浏览器侧失败）</a>
+      <button id="dl-blocked" type="button">沙箱 iframe 内下载（浏览器拦截）</button>
+    </div>
+    <div id="dl-blocked-host"></div>
+    </div>
+    <div id="dl-log">（事件日志）</div>
+  </div>
+  <script>
+    var logEl = document.getElementById('dl-log');
+    function log(m) { logEl.textContent += m + '\\n'; }
+    document.getElementById('dl-blob').addEventListener('click', function () {
+      // 页内构造 Blob 并以 <a download> 触发下载：**无网络请求**（requestSeq 应为 null）
+      var csv = 'no,item\\n1,DEMO_BLOB_ROW_1\\n2,DEMO_BLOB_ROW_2\\n';
+      var url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = 'DEMO_blob_export.csv';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      log('blob download triggered');
+    });
+    ['dl-csv','dl-json','dl-xml','dl-bin','dl-name','dl-token','dl-slow','dl-big','dl-abort'].forEach(function (id) {
+      document.getElementById(id).addEventListener('click', function () { log('click ' + id); });
+    });
+    document.getElementById('dl-blocked').addEventListener('click', function () {
+      // 沙箱 iframe（无 allow-downloads）导航到附件 URL：浏览器**拦截下载**，不产生 download 事件。
+      var f = document.createElement('iframe');
+      f.setAttribute('sandbox', 'allow-scripts allow-same-origin');
+      f.src = '/dl/csv';
+      document.getElementById('dl-blocked-host').appendChild(f);
+      log('blocked-iframe navigated');
+    });
+  </script></body></html>`;
+}
+
 /** 三类长渲染形态页共用的「完成态标记色」= rgb(7,190,120)（与快照实验台同色，只作内容一致性判据）。 */
 const RENDER_DONE_COLOR = 'rgb(7,190,120)';
 
@@ -719,6 +828,82 @@ async function startFixture() {
     if (req.method === 'GET' && url === '/host-css') return html(res, hostCssHtml());
     if (req.method === 'GET' && url === '/net-lab') return html(res, netLabHtml());
     if (req.method === 'GET' && url === '/net-about') return html(res, netAboutHtml());
+    // ---- 下载实验台（票 10）：四类来源 + 三档大小 + 失败/异常驱动面 ----
+    if (req.method === 'GET' && url === '/dl-lab') return html(res, dlLabHtml());
+    if (req.method === 'GET' && url === '/dl/csv') return attachment(res, 'demo-orders.csv', 'text/csv; charset=utf-8', csvText(8, 1));
+    if (req.method === 'GET' && url === '/dl/json') {
+      const rows = csvText(6, 2).trim().split('\n').slice(1).map((line) => ({ raw: line }));
+      return attachment(res, 'demo-orders.json', 'application/json; charset=utf-8', JSON.stringify({ ok: true, rows }, null, 1) + '\n');
+    }
+    if (req.method === 'GET' && url === '/dl/xml') {
+      const rows = csvText(6, 3).trim().split('\n').slice(1);
+      const body = '<?xml version="1.0" encoding="UTF-8"?>\n<orders>\n' +
+        rows.map((l) => '  <order>' + l + '</order>').join('\n') + '\n</orders>\n';
+      return attachment(res, 'demo-orders.xml', 'application/xml; charset=utf-8', body);
+    }
+    if (req.method === 'GET' && url === '/dl/bin') {      // 二进制附件（PNG 签名 + 填充）：默认策略「校验和 + 嗅探」，不落完整文件
+      const head = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+      const body = Buffer.concat([head, Buffer.alloc(2048, 0x41)]);
+      return attachment(res, 'demo-image.png', 'image/png', body);
+    }
+    if (req.method === 'GET' && url === '/dl/name') {
+      // 文件名含手机号：`suggestedFilename` 保原值、`suggestedFilenameRedacted` 出掩码预览
+      return attachment(res, 'DEMO_export_' + DEMO.dlPhone + '_2026.csv', 'text/csv; charset=utf-8', csvText(4, 4));
+    }
+    if (req.method === 'GET' && url === '/dl/token') {
+      // URL 带鉴权参数（?token= / ?signature=）：capture-time 阻断对象
+      return attachment(res, 'DEMO_token_export.csv', 'text/csv; charset=utf-8', csvText(5, 5));
+    }
+    if (req.method === 'POST' && url === '/dl/form') {
+      return attachment(res, 'demo-form-export.csv', 'text/csv; charset=utf-8', csvText(5, 6));
+    }
+    if (req.method === 'GET' && url === '/dl/abort') {
+      // 浏览器侧真失败样本：声明附件后中途断开连接（下载未完成 → failure() 非空）
+      res.writeHead(200, {
+        'Content-Type': 'text/csv; charset=utf-8',
+        'Content-Disposition': 'attachment; filename="demo-abort.csv"',
+      });
+      res.write('no,item\n1,DEMO_ABORT_ROW\n');
+      setTimeout(() => { try { res.socket.destroy(); } catch (e) { /* ignore */ } }, 150);
+      return;
+    }
+    if (req.method === 'GET' && url === '/dl/big') {
+      // 大文件端点：mb = 兆字节数；slow=1 时按块慢速写出（供「取消 / 会话结束中断」取真实样本）
+      const q = new URL(req.url, 'http://x').searchParams;
+      const mb = Math.max(1, Math.min(256, Number(q.get('mb')) || 1));
+      const slow = q.get('slow') === '1';
+      const total = mb * 1024 * 1024;
+      const chunk = Buffer.from(csvText(1024, 7), 'utf8');
+      res.writeHead(200, {
+        'Content-Type': 'text/csv; charset=utf-8',
+        'Content-Length': total,
+        'Content-Disposition': 'attachment; filename="demo-big.csv"',
+      });
+      let sent = 0;
+      const writeMore = () => {
+        const n = Math.min(chunk.length, total - sent);
+        if (n <= 0) return false;
+        res.write(n === chunk.length ? chunk : chunk.subarray(0, n));
+        sent += n;
+        return true;
+      };
+      if (slow) {
+        // ~200KB/s：8MB ≈ 40s，足以在会话收尾前保持「下载进行中」
+        const timer = setInterval(() => {
+          for (let i = 0; i < 6; i++) if (!writeMore()) break;
+          if (sent >= total) {
+            clearInterval(timer);
+            res.end();
+          }
+        }, 100);
+        writeMore();
+        req.on('close', () => clearInterval(timer));
+      } else {
+        while (writeMore()) { /* 全量写出（localhost 快） */ }
+        res.end();
+      }
+      return;
+    }
     // 快照实验台（票 05）：/snap-lab 及其 pushState 落点（/snap-lab/detail）同页渲染
     if (req.method === 'GET' && (url === '/snap-lab' || url === '/snap-lab/detail')) return html(res, snapLabHtml());
     // 三类长渲染形态页（票 05 判据⑪）
@@ -801,6 +986,7 @@ async function startFixture() {
     netLabUrl: main.base + '/net-lab',
     netAboutUrl: main.base + '/net-about',
     snapLabUrl: main.base + '/snap-lab',
+    dlLabUrl: main.base + '/dl-lab',
     renderSkeletonUrl: main.base + '/render-skeleton',
     renderLonglistUrl: main.base + '/render-longlist',
     renderChunkedUrl: main.base + '/render-chunked',
@@ -825,6 +1011,7 @@ if (require.main === module) {
     console.log('  宿主样式泄漏页：' + f.hostCssUrl);
     console.log('  网络实验台：' + f.netLabUrl + '（WS 端点 ws://…/ws，SSE 端点 /sse，大 body /net-big?kb=N）');
     console.log('  快照实验台：' + f.snapLabUrl + '（四触发 / 语义开合 / 去重限流 / 手动保存）');
+    console.log('  下载实验台：' + f.dlLabUrl + '（四类来源 / 三档大小 / 取消中断驱动面）');
     console.log('  长渲染形态页：' + f.renderSkeletonUrl + ' / ' + f.renderLonglistUrl + ' / ' + f.renderChunkedUrl);
     console.log('  跨域副站：' + f.partnerBase);
     console.log('按 Ctrl+C 退出。');
