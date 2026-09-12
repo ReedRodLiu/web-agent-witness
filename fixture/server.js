@@ -26,6 +26,7 @@
  */
 'use strict';
 const http = require('http');
+const crypto = require('crypto');
 
 const DEMO = {
   username: 'demo_user',
@@ -146,8 +147,7 @@ function loginHtml() {
   </script></body></html>`;
 }
 
-/** 采集实验台：12 类操作的真实驱动面（票 03 扩展）。 */
-function labHtml() {
+/** 采集实验台：12 类操作的真实驱动面（票 03 扩展）。 */function labHtml() {
   return `<!doctype html><html><head><meta charset="utf-8"><title>DEMO 业务平台 · 采集实验台</title>
   <style>
     body{font:14px system-ui;background:#f2f4f8;margin:0;padding:24px}
@@ -244,6 +244,200 @@ function hostCssHtml() {
   </body></html>`;
 }
 
+/**
+ * 网络采集实验台（票 04 扩展）：4 类白名单资源 + WS + SSE + 大 body 的真实驱动面。
+ * 选择器只服务于 demo 驱动与自动断言（脚手架许可）；框架（src/）不得引用。
+ */
+function netLabHtml() {
+  return `<!doctype html><html><head><meta charset="utf-8"><title>DEMO 业务平台 · 网络实验台</title>
+  <style>
+    body{font:14px system-ui;background:#f2f4f8;margin:0;padding:24px}
+    .panel{background:#fff;border-radius:8px;padding:18px;max-width:820px}
+    button{padding:8px 14px;background:#2b6cff;color:#fff;border:0;border-radius:6px;cursor:pointer;margin:4px 6px 4px 0}
+    #net-log{margin-top:12px;padding:10px;background:#f7f9fc;border:1px solid #e2e8f2;border-radius:6px;
+      font:12px/1.6 ui-monospace,monospace;max-height:200px;overflow:auto;white-space:pre-wrap}
+  </style></head><body>
+  <div class="panel">
+    <h2>网络采集实验台</h2>
+    <p><a id="net-about-link" href="/net-about">关于（跨文档导航 → document 型）</a></p>
+    <div>
+      <button id="net-echo">fetch 接口</button>
+      <button id="net-xhr">XHR 接口</button>
+      <button id="net-post">POST 请求体</button>
+      <button id="net-big1">大 body 1KB</button>
+      <button id="net-big3">大 body 3KB</button>
+      <button id="net-big8">大 body 8KB</button>
+    </div>
+    <div>
+      <button id="net-sse">SSE 连接</button>
+      <button id="net-ws">WS 连接</button>
+      <button id="net-ws-send">WS 发送</button>
+      <button id="net-ws-close">WS 关闭</button>
+    </div>
+    <div id="net-log">（事件日志）</div>
+  </div>
+  <script>
+    var logEl = document.getElementById('net-log');
+    function log(m) { logEl.textContent += m + '\\n'; }
+    document.getElementById('net-echo').addEventListener('click', function () {
+      fetch('/api/net-echo').then(function (r) { return r.json(); }).then(function (j) { log('fetch ok ' + JSON.stringify(j)); });
+    });
+    document.getElementById('net-xhr').addEventListener('click', function () {
+      var x = new XMLHttpRequest();
+      x.open('GET', '/api/net-echo');
+      x.onload = function () { log('xhr ok ' + x.responseText); };
+      x.send();
+    });
+    document.getElementById('net-post').addEventListener('click', function () {
+      fetch('/api/net-post', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ keyword: 'DEMO2026', customer: '张三丰' }),
+      }).then(function (r) { return r.json(); }).then(function (j) { log('post ok ' + JSON.stringify(j)); });
+    });
+    function big(id, kb) {
+      document.getElementById(id).addEventListener('click', function () {
+        fetch('/net-big?kb=' + kb).then(function (r) { return r.text(); }).then(function (t) { log('big ' + kb + 'KB len=' + t.length); });
+      });
+    }
+    big('net-big1', 1); big('net-big3', 3); big('net-big8', 8);
+    var es = null;
+    document.getElementById('net-sse').addEventListener('click', function () {
+      if (es) return;
+      es = new EventSource('/sse');
+      es.addEventListener('demo-push', function (e) { log('sse ' + e.lastEventId + ' ' + e.data); });
+    });
+    var ws = null;
+    document.getElementById('net-ws').addEventListener('click', function () {
+      if (ws) return;
+      ws = new WebSocket('ws://' + location.host + '/ws');
+      ws.onopen = function () { log('ws open'); ws.send('DEMO_WS_CLIENT_HELLO'); };
+      ws.onmessage = function (e) { log('ws recv ' + e.data); };
+      ws.onclose = function (e) { log('ws close ' + e.code); };
+    });
+    document.getElementById('net-ws-send').addEventListener('click', function () {
+      if (ws && ws.readyState === 1) { ws.send('DEMO_WS_CLIENT_PING'); log('ws sent'); }
+    });
+    document.getElementById('net-ws-close').addEventListener('click', function () {
+      if (ws) { ws.close(1000, 'demo-done'); }
+    });
+  </script></body></html>`;
+}
+
+/** 跨文档导航落点（document 型请求；不含任何业务含义）。 */
+function netAboutHtml() {
+  return `<!doctype html><html><head><meta charset="utf-8"><title>DEMO 业务平台 · 网络实验台关于</title>
+  </head><body><h2>网络实验台 · 关于</h2>
+  <p><a id="net-back" href="/net-lab">返回网络实验台</a></p>
+  </body></html>`;
+}
+
+// ---------------------------------------------------------------- WebSocket 回显服务（零新依赖）
+// 手写 RFC6455 握手与帧编解码：只支持测试所需的文本帧 / 关闭帧，够验证「真实 WS 帧级采集」。
+const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
+
+function wsAccept(key) {
+  return crypto.createHash('sha1').update(key + WS_GUID).digest('base64');
+}
+
+function wsEncodeText(text) {
+  const payload = Buffer.from(String(text), 'utf8');
+  const len = payload.length;
+  let header;
+  if (len < 126) {
+    header = Buffer.alloc(2);
+    header[1] = len;
+  } else if (len < 65536) {
+    header = Buffer.alloc(4);
+    header[1] = 126;
+    header.writeUInt16BE(len, 2);
+  } else {
+    header = Buffer.alloc(10);
+    header[1] = 127;
+    header.writeBigUInt64BE(BigInt(len), 2);
+  }
+  header[0] = 0x81; // FIN + opcode=text
+  return Buffer.concat([header, payload]);
+}
+
+function wsEncodeClose(code) {
+  const buf = Buffer.alloc(4);
+  buf[0] = 0x88; // FIN + opcode=close
+  buf[1] = 2;
+  buf.writeUInt16BE(code || 1000, 2);
+  return buf;
+}
+
+/** 解析客户端帧（客户端→服务端必带 mask）。返回 { frames: [{opcode, payload}], rest }。 */
+function wsDecodeFrames(buf) {
+  const frames = [];
+  let off = 0;
+  while (off + 2 <= buf.length) {
+    const b0 = buf[off];
+    const b1 = buf[off + 1];
+    const opcode = b0 & 0x0f;
+    const masked = (b1 & 0x80) !== 0;
+    let len = b1 & 0x7f;
+    let p = off + 2;
+    if (len === 126) {
+      if (p + 2 > buf.length) break;
+      len = buf.readUInt16BE(p);
+      p += 2;
+    } else if (len === 127) {
+      if (p + 8 > buf.length) break;
+      len = Number(buf.readBigUInt64BE(p));
+      p += 8;
+    }
+    const maskLen = masked ? 4 : 0;
+    if (p + maskLen + len > buf.length) break;
+    const mask = masked ? buf.subarray(p, p + 4) : null;
+    p += maskLen;
+    const payload = Buffer.from(buf.subarray(p, p + len));
+    if (mask) for (let i = 0; i < payload.length; i++) payload[i] ^= mask[i % 4];
+    p += len;
+    off = p;
+    frames.push({ opcode, payload });
+  }
+  return { frames, rest: buf.subarray(off) };
+}
+
+/** 在既有 http server 上挂一条 WebSocket 回显路径（'upgrade' 事件）。 */
+function attachWsEcho(server, pathName) {
+  server.on('upgrade', (req, socket) => {
+    const path = (req.url || '/').split('?')[0];
+    const key = req.headers['sec-websocket-key'];
+    if (path !== pathName || !key) {
+      socket.destroy();
+      return;
+    }
+    socket.write(
+      'HTTP/1.1 101 Switching Protocols\r\n' +
+        'Upgrade: websocket\r\n' +
+        'Connection: Upgrade\r\n' +
+        'Sec-WebSocket-Accept: ' + wsAccept(key) + '\r\n\r\n',
+    );
+    let acc = Buffer.alloc(0);
+    socket.on('data', (chunk) => {
+      acc = Buffer.concat([acc, chunk]);
+      const { frames, rest } = wsDecodeFrames(acc);
+      acc = rest;
+      for (const f of frames) {
+        if (f.opcode === 0x8) { // close
+          try { socket.write(wsEncodeClose(1000)); } catch (e) { /* ignore */ }
+          try { socket.end(); } catch (e) { /* ignore */ }
+          return;
+        }
+        const text = f.payload.toString('utf8');
+        // 回显 + 一条服务端主动推送（供「received」方向取证）
+        try { socket.write(wsEncodeText('echo:' + text)); } catch (e) { /* ignore */ }
+      }
+    });
+    socket.on('error', () => { /* 客户端断开不致命 */ });
+    // 握手成功后主动推一帧（不等客户端发）
+    setTimeout(() => { try { socket.write(wsEncodeText('DEMO_WS_PUSH_1')); } catch (e) { /* ignore */ } }, 120);
+  });
+}
+
 function send(res, status, body, headers) {
   res.writeHead(status, Object.assign({ 'Content-Type': 'application/json; charset=utf-8' }, headers || {}));
   res.end(typeof body === 'string' ? body : JSON.stringify(body));
@@ -290,6 +484,46 @@ async function startFixture() {
       });
     }
     if (req.method === 'GET' && url === '/host-css') return html(res, hostCssHtml());
+    if (req.method === 'GET' && url === '/net-lab') return html(res, netLabHtml());
+    if (req.method === 'GET' && url === '/net-about') return html(res, netAboutHtml());
+    if (req.method === 'GET' && url === '/api/net-echo') {
+      // 显式 Content-Length（真实服务端常见；也是票 04「逐请求体积上限 / 可靠读取边界」判定的输入）
+      const body = JSON.stringify({ ok: true, echo: 'DEMO_ECHO', ts: 1 });
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': Buffer.byteLength(body) });
+      res.end(body);
+      return;
+    }
+    if (req.method === 'POST' && url === '/api/net-post') {
+      // 请求体采集（票 04「请求体按白名单采集并受配额约束」）的真实驱动面
+      let buf = '';
+      req.on('data', (c) => (buf += c));
+      req.on('end', () => {
+        const body = JSON.stringify({ ok: true, gotLen: buf.length });
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': Buffer.byteLength(body) });
+        res.end(body);
+      });
+      return;
+    }
+    if (req.method === 'GET' && url === '/net-big') {
+      // 大 body 端点（体积可控；用于触发 body 配额/可靠读取边界的降级码）
+      const kb = Math.max(1, Math.min(4096, Number(new URL(req.url, 'http://x').searchParams.get('kb')) || 1));
+      const body = 'D'.repeat(kb * 1024);
+      res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Content-Length': Buffer.byteLength(body) });
+      res.end(body);
+      return;
+    }
+    if (req.method === 'GET' && url === '/sse') {
+      // SSE：逐条消息推送后**保持连接不关闭**（EventSource 语义；正是「永不 requestfinished」的真实形态）
+      res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
+      let n = 0;
+      const timer = setInterval(() => {
+        n++;
+        res.write('event: demo-push\nid: ' + n + '\ndata: DEMO_SSE_MSG_' + n + '\n\n');
+        if (n >= 3) clearInterval(timer);
+      }, 120);
+      req.on('close', () => clearInterval(timer));
+      return;
+    }
     if (req.method === 'POST' && url === '/api/login') {
       let buf = '';
       req.on('data', (c) => (buf += c));
@@ -315,6 +549,8 @@ async function startFixture() {
     }
     return send(res, 404, { error: 'not found' });
   });
+  // 真实 WebSocket 回显端点（票 04：帧级采集的真实样本来源；零新依赖）
+  attachWsEcho(main.server, '/ws');
 
   return {
     mainBase: main.base,
@@ -323,6 +559,8 @@ async function startFixture() {
     frameLabUrl: main.base + '/frame-lab',
     cspLabUrl: main.base + '/csp-lab',
     hostCssUrl: main.base + '/host-css',
+    netLabUrl: main.base + '/net-lab',
+    netAboutUrl: main.base + '/net-about',
     partnerBase: partner.base,
     close: () => {
       try { main.server.close(); } catch (e) { /* ignore */ }
@@ -342,6 +580,7 @@ if (require.main === module) {
     console.log('  框架页：' + f.frameLabUrl);
     console.log('  CSP 页：' + f.cspLabUrl);
     console.log('  宿主样式泄漏页：' + f.hostCssUrl);
+    console.log('  网络实验台：' + f.netLabUrl + '（WS 端点 ws://…/ws，SSE 端点 /sse，大 body /net-big?kb=N）');
     console.log('  跨域副站：' + f.partnerBase);
     console.log('按 Ctrl+C 退出。');
   });

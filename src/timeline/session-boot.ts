@@ -22,11 +22,18 @@
  *
  * 首行纪律与时钟纪律见 capture-child.ts 与 schema §2/§3。
  */
-import { TimelineWriter, TimelineRowInput } from './writer';
+import { TimelineWriter, TimelineRow, TimelineRowInput } from './writer';
 
 export interface SessionBootOptions {
   /** 告警出口（capture-child 接到 console；测试接到数组以断言「确实告警」）。 */
   onWarn?: (message: string) => void;
+  /**
+   * 每行**成功落盘后**的回调（additive；票 04 接入点）。
+   * 用途：让 Node 侧知道某行的最终 `seq`（启动窗口内缓冲的行在补写时才定序）——
+   * 票 04 用它标注「最近操作 seq」（`byActionSeq`）与 `net.request` 行的 seq。
+   * 仅在 `writer.write` 真正返回行时触发；被丢弃/被拒的行不触发。
+   */
+  onRowWritten?: (input: TimelineRowInput, row: TimelineRow) => void;
 }
 
 export interface SessionRowResult {
@@ -39,6 +46,7 @@ export interface SessionRowResult {
 export class SessionBoot {
   private readonly writer: TimelineWriter;
   private readonly warn: (message: string) => void;
+  private readonly onRowWritten: (input: TimelineRowInput, row: TimelineRow) => void;
   private buffer: TimelineRowInput[] = [];
   private written = false;
   private preempted = false;
@@ -47,6 +55,7 @@ export class SessionBoot {
   constructor(writer: TimelineWriter, opts?: SessionBootOptions) {
     this.writer = writer;
     this.warn = opts?.onWarn ?? (() => {});
+    this.onRowWritten = opts?.onRowWritten ?? (() => {});
   }
 
   get sessionRowWritten(): boolean {
@@ -79,7 +88,8 @@ export class SessionBoot {
       this.buffer.push(input);
       return true;
     }
-    this.writer.write(input);
+    const row = this.writer.write(input);
+    if (row) this.onRowWritten(input, row);
     return true;
   }
 
@@ -114,7 +124,11 @@ export class SessionBoot {
     }
 
     this.written = true;
-    for (const buffered of this.buffer) this.writer.write(buffered);
+    if (row) this.onRowWritten(input, row);
+    for (const buffered of this.buffer) {
+      const written = this.writer.write(buffered);
+      if (written) this.onRowWritten(buffered, written);
+    }
     this.buffer.length = 0;
 
     if (preempted) {

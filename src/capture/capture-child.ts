@@ -39,10 +39,20 @@
  *    绝不出现「首行 = meta.seal、已封口、无标注」的坏档；
  *  - seal 之后的行一律计数 + 告警，不静默丢弃；`writer.seal()` 返回 null（已封口）也不忽略。
  *
+ * 票 04 接线（网络采集通道，spec §2.3 / F5）：
+ *  - 主通道 = Playwright 高层事件（`request`/`response`/`requestfinished`/`requestfailed`），
+ *    增强 = 每 page 一个 raw CDP `Network` 会话（`tCDP{mono,wall}` / `webSocket*` 帧级 / SSE 逐条消息）；
+ *    实现集中在 `capture/network.ts`，本文件只做接线（逐页 attach、收尾 flush、manifest 统计）。
+ *  - 行一律经**同一写盘出口**（首行门 `SessionBoot` → `TimelineWriter`），票 11 的
+ *    `setRowSanitizer` / `setBlobSanitizer` 接缝据此统一改写；**不绕开 writer 直接写文件**。
+ *  - 降级码经 `capture/degrade.ts` 登记（18 定案冻结 14 码），随 finalize 写 `manifest.degrade[]`。
+ *  - 配额注入点：环境变量 `AC_NET_LIMITS_JSON`（测试用，冻结默认值不变，见 resolveNetLimits）。
+ *
  * 本票不做（留给后续票，接缝已预留）：
- *  - net.*（页面网络抓取，票 04）/ 快照(snap.mark)与手动保存 / 结构(struct) / 视频 / console / storage /
- *    download / capture-time 秘密阻断（setRowSanitizer 接缝留于 timeline/writer.ts）。
- *    注意区分：本票的「传输层」只解决**采集器自身事件出口**（binding / fetch 回退），不是页面网络抓取。
+ *  - 快照(snap.mark)与手动保存 / 结构(struct) / 视频 / console / storage /
+ *    download.record（下载现象在 net.* 侧如实记录，`download.record` 本体归票 10）/
+ *    capture-time 秘密阻断（`setRowSanitizer` + `setBlobSanitizer` 接缝留于 timeline/writer.ts）。
+ *    注意区分：本文件的「传输层」只解决**采集器自身事件出口**（binding / fetch 回退），不是页面网络抓取。
  *
  * 硬约束：manifest 任何写入不携带宿主绝对路径（会被复制进外发包）；采集器不接管输入；
  * 框架代码（本文件与 inject-script）不针对 fixture 硬编码选择器/URL/登录页形态。
@@ -61,6 +71,8 @@ import { CAPTURE_TOOL_VERSION, nodeVersion, playwrightVersion } from '../version
 import { parseArgs, argValue, hasFlag, resolveTargetUrl } from '../cli-args';
 import { buildInjectScript } from './inject-script';
 import { startCollector, CollectorHandle } from './transport';
+import { NetworkCapture, NetLimits, DEFAULT_NET_LIMITS } from './network';
+import { DegradeRegistry } from './degrade';
 
 interface ParsedCli {
   runDir: string;
@@ -107,6 +119,28 @@ export async function installBindingChannel(
   }
 }
 
+/**
+ * 网络配额的实际生效值：**冻结默认值不变**（spec §7：10MB / 5MB 可靠 / 200MB 软配额），
+ * 仅暴露一个**内部构造注入点**供测试用小阈值触发降级码（与票 02 的 `maxFileBytes` 同范式）。
+ * 测试用环境变量 `AC_NET_LIMITS_JSON`（形如 `{"maxBodyBytes":2048,...}`），生产不设即用冻结默认值。
+ * 非数字 / 负值一律忽略（防止注入把冻结值弄成非法）。
+ */
+export function resolveNetLimits(env: Record<string, string | undefined> = process.env): NetLimits {
+  const limits: NetLimits = { ...DEFAULT_NET_LIMITS };
+  const raw = env.AC_NET_LIMITS_JSON;
+  if (!raw) return limits;
+  try {
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    for (const k of Object.keys(DEFAULT_NET_LIMITS) as (keyof NetLimits)[]) {
+      const v = parsed[k];
+      if (typeof v === 'number' && Number.isFinite(v) && v > 0) limits[k] = v;
+    }
+  } catch {
+    /* 注入值非法：静默回落冻结默认值（不因测试注入失败而改变生产行为） */
+  }
+  return limits;
+}
+
 function parseCli(): ParsedCli {
   const args = parseArgs(process.argv.slice(2));
   const runDir = argValue(args, 'run-dir');
@@ -140,7 +174,46 @@ async function run(opts: ParsedCli): Promise<void> {
   let resolveDone: (() => void) | null = null;
   const done = new Promise<void>((resolve) => { resolveDone = resolve; });
   // 启动窗口缓冲 + 首行门（schema F2；D2 修复，实现见 timeline/session-boot.ts）。
-  const boot = new SessionBoot(writer, { onWarn: (m) => log('[警告] ' + m) });
+  const boot = new SessionBoot(writer, {
+    onWarn: (m) => log('[警告] ' + m),
+    // 票 04：行落盘后回填 seq —— 供 byActionSeq（最近操作，非因果）与 net.request 行的 seq 使用。
+    onRowWritten: (input, row) => {
+      if (seqCapture) seqCapture(row);
+      if (typeof input.kind === 'string' && input.kind.startsWith('action.')) netCapture?.noteActionSeq(row.seq);
+      if (input.kind === 'net.request' && typeof input.requestId === 'string') {
+        netCapture?.noteRequestSeq(input.requestId, row.seq);
+      }
+    },
+  });
+  /** 单次提交的行 seq 回填槽（同步写入时有效；缓冲行在补写时才定序，此时返回 null）。 */
+  let seqCapture: ((row: { seq: number }) => void) | null = null;
+  // 降级登记（18 定案：manifest.degrade[]，冻结 14 码）。
+  const degrade = new DegradeRegistry();
+  // 网络采集通道（票 04）：行经同一写盘出口（首行门 + TimelineWriter），大负载经 writeBlob 外置。
+  let netCapture: NetworkCapture | null = null;
+  netCapture = new NetworkCapture(
+    {
+      emit: (input) => {
+        let seq: number | null = null;
+        seqCapture = (row) => { seq = row.seq; };
+        try {
+          boot.emitRow(input);
+        } finally {
+          seqCapture = null;
+        }
+        return seq;
+      },
+      writeBlob: (content, opts) => writer.writeBlob(content, opts),
+    },
+    {
+      limits: resolveNetLimits(),
+      onDegrade: (code, reason, action) => {
+        degrade.add(code, reason, { atSeq: writer.count, action });
+        log('[降级] ' + code + '：' + reason);
+      },
+      onWarn: (m) => log('[警告] ' + m),
+    },
+  );
   // 传输层（票 03）：binding 优先 + 本地 fetch collector 回退；两路到达数供 manifest/实证。
   let collector: CollectorHandle | null = null;
   let bindingArrivals = 0;
@@ -194,6 +267,10 @@ async function run(opts: ParsedCli): Promise<void> {
       }
     } catch { /* ignore */ }
 
+    // 网络通道收尾（票 04）：停止接收新事件，并为「只到 response、未到 requestfinished」的请求
+    // （下载请求 / SSE 这类永不结束的流）补落 net.response —— 保证白名单内每次交互都有 request+response。
+    if (netCapture) netCapture.flush();
+
     // 传输层收尾：先关 ctx（页内 keepalive 请求已结算），再关回退 collector，最后封口——
     // 保证「两路到达数」在 seal 之前定格，且 seal 之后不再有任何传输回调写行。
     const transport = {
@@ -209,7 +286,10 @@ async function run(opts: ParsedCli): Promise<void> {
     const sealRow = writer.seal(reason, gate.preempted ? SEAL_BOOT_PREEMPTED : undefined);
     if (!sealRow) log('[警告] writer 已封口：本次 seal 未写入（幂等保护）。');
     removeLock(runDir); // 正常收尾删除活动锁；崩溃残留的死锁由启动时扫描补封口识别
+    const networkSummary = netCapture ? netCapture.summary() : null;
     updateManifest(runDir, {
+      // 降级登记（18 定案：namespace capture.degrade，冻结 14 码，每条 {code, atSeq?, reason, action}）
+      degrade: degrade.list(),
       capture: {
         status: 'sealed',
         sealReason: reason,
@@ -222,10 +302,13 @@ async function run(opts: ParsedCli): Promise<void> {
         droppedNoTimestamp,
         // 传输层两路到达数（票 03）：binding = CDP Runtime.addBinding 主通道，fallback = fetch collector。
         transport,
+        // 网络通道真实统计（票 04：只出事实，不下结论；含降级/未配对/未 finish 计数）
+        network: networkSummary,
         channels: {
           action: true,
+          // 票 04 启用网络通道（白名单 xhr/fetch/document/eventsource）
+          network: true,
           // 本票未启用的通道——如实标注（降级声明的雏形，完整 degrade[] 词表归工单18）
-          network: false,
           snapshot: false,
           video: false,
           console: false,
@@ -235,6 +318,7 @@ async function run(opts: ParsedCli): Promise<void> {
     });
     log('共捕获 ' + writer.count + ' 条事件 → ' + writer.timelineFile +
       '（传输层：binding=' + transport.binding + ' / fallback=' + transport.fallback + '）');
+    if (networkSummary) log('[网络] ' + JSON.stringify(networkSummary));
     finalized = true;
     if (resolveDone) resolveDone();
   }
@@ -386,6 +470,9 @@ async function run(opts: ParsedCli): Promise<void> {
       if (!finalizing) {
         emitRow({ kind: 'action.page-open', ts: Date.now(), page: { url: cur || '(new)', title: '' } });
       }
+      // 网络采集通道（票 04）：主通道 = Playwright 高层事件，增强 = 每页 CDP 会话（tCDP/WS/SSE）。
+      // 只观察不改动浏览器网络行为（不 route / 不重放 / 不改请求）。
+      if (netCapture) void netCapture.attach(page);
       page.on('framenavigated', (frame) => {
         if (finalizing) return;
         if (frame !== page.mainFrame()) return;
@@ -419,6 +506,8 @@ async function run(opts: ParsedCli): Promise<void> {
     log('启动窗口内 context 已关闭：跳过取页与导航。');
   }
   if (mainPage && opts.url) {
+    // 网络增强通道（CDP）需先于导航就绪，否则首个文档请求赶在 Network.enable 之前（tCDP 缺失）。
+    if (netCapture) await netCapture.attach(mainPage);
     try {
       await mainPage.goto(opts.url, { waitUntil: 'domcontentloaded' });
     } catch (e) {
