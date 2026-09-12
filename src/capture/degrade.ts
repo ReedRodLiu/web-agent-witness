@@ -68,6 +68,28 @@ export class DegradeRegistry {
     return true;
   }
 
+  /**
+   * 标注某降级码「已恢复」（additive；18 定案 `{code, atSeq?, reason, recoveredAt?, action}` 的
+   * `recoveredAt` 落地）：把最后一次以该码登记的条目的 `recoveredAt` 置为给定时刻。
+   * 未登记过该码则无操作（不凭空造条目）。返回是否确实标注了恢复。
+   *
+   * 用途（票 07）：`video.seg-full`（单段达上限已轮转）在下一段真正开始录制时算「恢复」——
+   * 轮转是提醒 + 记码 + 继续录，不是自动停。
+   */
+  recover(code: string, atMs: number): boolean {
+    if (!(DEGRADE_CODES as readonly string[]).includes(code)) {
+      throw new Error('非法降级码（不在 18 定案冻结的 14 码内）：' + code);
+    }
+    if (!Number.isFinite(atMs)) return false;
+    for (let i = this.entries.length - 1; i >= 0; i--) {
+      if (this.entries[i].code === code) {
+        this.entries[i].recoveredAt = atMs;
+        return true;
+      }
+    }
+    return false;
+  }
+
   /** 已登记条目（按登记顺序）。 */
   list(): DegradeEntry[] {
     return this.entries.map((e) => ({ ...e }));

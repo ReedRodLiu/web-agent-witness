@@ -48,9 +48,22 @@
  *  - 降级码经 `capture/degrade.ts` 登记（18 定案冻结 14 码），随 finalize 写 `manifest.degrade[]`。
  *  - 配额注入点：环境变量 `AC_NET_LIMITS_JSON`（测试用，冻结默认值不变，见 resolveNetLimits）。
  *
- * 本票不做（留给后续票，接缝已预留）：
- *  - 视频与长图（归票 07）。
- *    注意区分：本文件的「传输层」只解决**采集器自身事件出口**（binding / fetch 回退），不是页面网络抓取。
+ * 票 07 接线（视频与长图；体积预算与 degrade[]，spec §2.7 / §2.12 / 18 定案）：
+ *  - **视频通道**（`capture/video.ts`）：主通道 = `page.screencast`（WebM/VP8）1280×720 q80，
+ *    **`stop()` 分段落盘**（每段 = start→stop，`.webm` 外置 `raw/blobs/video/`，行内只留
+ *    `video.seg` 的 `seg/path/startMs/endMs/size`）；单段 300MB 轮转（`video.seg-full`）、
+ *    会话 2GiB 软上限（`video.quota-exceeded`，**提醒不强制停**）、编码器失败（`video.encoder-fail`）；
+ *    **先于导航开录**（覆盖会话主体 ≥90%），**在 `ctx.close()` 之前**收尾（screencast 依附于 page）；
+ *  - **长图通道**（`capture/longshot.ts`）：fullPage 分块低频补拍（≥16384px 分块），
+ *    单张 10MB 提醒阈值（`snap.long-oversize`，提醒不丢仍落盘），行内落 `snap.mark.longShot`；
+ *  - **启动档位**（`capture/profile.ts`）：标准档（视频开 + 全通道 + body 200MB）/
+ *    轻量档（视频关 / 长图关 / body 50MB），落 `manifest.capture.profile`；
+ *  - **降级声明**（判据⑪）：可选通道在 `manifest.capture.degradeDeclarations` 显式声明
+ *    （启用有证据 / 启用无证据 / 按档位关闭三态），核验方**不得以 N/A 逃逸**（堵 Ticket 22 审查 S-3）；
+ *  - 配额注入点：env `AC_VIDEO_LIMITS_JSON` / `AC_LONG_SHOT_LIMITS_JSON` / `AC_VIDEO_FAULT_JSON`
+ *    （测试用，冻结默认值不变，同 `AC_NET_LIMITS_JSON` 范式）。
+ *
+ * 注意区分：本文件的「传输层」只解决**采集器自身事件出口**（binding / fetch 回退），不是页面网络抓取。
  *
  * 票 09 接线（Console 与 Storage 通道，spec §2.8 / 工单16 定案）：
  *  - `console.entry`：**只开** `page.on('console')` + `page.on('pageerror')` **单通道**
@@ -106,6 +119,9 @@ import { resolveStructLimits } from './struct';
 import { loadParams, manifestParamsView } from './params';
 import { startCollector, CollectorHandle } from './transport';
 import { NetworkCapture, NetLimits, DEFAULT_NET_LIMITS } from './network';
+import { VideoCapture, VideoLimits, DEFAULT_VIDEO_LIMITS, VIDEO_PRESET } from './video';
+import { LongShotCapture, resolveLongShotLimits, DEFAULT_LONG_SHOT_LIMITS } from './longshot';
+import { resolveProfile, ProfileSpec } from './profile';
 import { ConsoleCapture, ConsoleLimits, DEFAULT_CONSOLE_LIMITS } from './console';
 import { StorageCapture } from './storage';
 import {
@@ -125,6 +141,8 @@ interface ParsedCli {
   demoStop: string;
   /** `--also-dom`：结构序列化的**对比开关**（默认关，DOM 不落盘；票 06 / 07 定案）。 */
   alsoDom: boolean;
+  /** 启动档位原值（`--profile`；缺省走 `AC_PROFILE` → 标准档；票 07）。 */
+  profileArg?: string;
 }
 
 /** CDP binding 主通道安装结果（B2：失败降级为 fetch 回退，不抛错）。 */
@@ -170,8 +188,16 @@ export async function installBindingChannel(
  * 测试用环境变量 `AC_NET_LIMITS_JSON`（形如 `{"maxBodyBytes":2048,...}`），生产不设即用冻结默认值。
  * 非数字 / 负值一律忽略（防止注入把冻结值弄成非法）。
  */
-export function resolveNetLimits(env: Record<string, string | undefined> = process.env): NetLimits {
+export function resolveNetLimits(
+  env: Record<string, string | undefined> = process.env,
+  opts?: { bodySessionQuotaBytes?: number },
+): NetLimits {
   const limits: NetLimits = { ...DEFAULT_NET_LIMITS };
+  // 启动档位（票 07）提供的 body 配额基线：标准档 200MB（= 冻结默认）/ 轻量档 50MB。
+  // 仍是「默认基线」——`AC_NET_LIMITS_JSON` 注入可覆盖（测试接缝优先，同既有范式）。
+  if (typeof opts?.bodySessionQuotaBytes === 'number' && opts.bodySessionQuotaBytes > 0) {
+    limits.sessionBodyQuotaBytes = opts.bodySessionQuotaBytes;
+  }
   const raw = env.AC_NET_LIMITS_JSON;
   if (!raw) return limits;
   try {
@@ -246,6 +272,42 @@ export function resolveConsoleLimits(env: Record<string, string | undefined> = p
   return limits;
 }
 
+/**
+ * 视频限额的实际生效值：**冻结默认值不变**（spec §7：单段 300MB / 会话 2GiB），
+ * 仅暴露内部构造注入点供测试用小阈值触发轮转与会话配额（与 `resolveNetLimits` 同范式，
+ * env `AC_VIDEO_LIMITS_JSON`）。非数字 / 非正值一律忽略。
+ */
+export function resolveVideoLimits(env: Record<string, string | undefined> = process.env): VideoLimits {
+  const limits: VideoLimits = { ...DEFAULT_VIDEO_LIMITS };
+  const raw = env.AC_VIDEO_LIMITS_JSON;
+  if (!raw) return limits;
+  try {
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    for (const k of Object.keys(DEFAULT_VIDEO_LIMITS) as (keyof VideoLimits)[]) {
+      const v = parsed[k];
+      if (typeof v === 'number' && Number.isFinite(v) && v > 0) limits[k] = v;
+    }
+  } catch {
+    /* 注入值非法：静默回落冻结默认值（不因测试注入失败而改变生产行为） */
+  }
+  return limits;
+}
+
+/**
+ * 视频编码器失败分支的测试注入点（生产默认关闭）：`AC_VIDEO_FAULT_JSON` = `{encoderFail:true}`
+ * 驱动 `video.encoder-fail` 降级码（真实环境难以确定性制造 screencast 启动失败）。
+ */
+export function resolveVideoFaults(env: Record<string, string | undefined> = process.env): { encoderFail: boolean } {
+  const raw = env.AC_VIDEO_FAULT_JSON;
+  if (!raw) return { encoderFail: false };
+  try {
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    return { encoderFail: parsed.encoderFail === true };
+  } catch {
+    return { encoderFail: false };
+  }
+}
+
 function parseCli(): ParsedCli {
   const args = parseArgs(process.argv.slice(2));
   const runDir = argValue(args, 'run-dir');
@@ -256,7 +318,15 @@ function parseCli(): ParsedCli {
   const mode: 'human' | 'demo' = hasFlag(args, 'demo') ? 'demo' : 'human';
   const demoDriver = mode === 'demo' ? argValue(args, 'demo') : undefined;
   const demoStop = argValue(args, 'demo-stop') || 'float';
-  return { runDir, url, mode, demoDriver, demoStop, alsoDom: hasFlag(args, 'also-dom') };
+  return {
+    runDir,
+    url,
+    mode,
+    demoDriver,
+    demoStop,
+    alsoDom: hasFlag(args, 'also-dom'),
+    profileArg: argValue(args, 'profile'),
+  };
 }
 
 // ---------------------------------------------------------------- 主流程
@@ -300,6 +370,8 @@ async function run(opts: ParsedCli): Promise<void> {
   let seqCapture: ((row: { seq: number }) => void) | null = null;
   // 降级登记（18 定案：manifest.degrade[]，冻结 14 码）。
   const degrade = new DegradeRegistry();
+  // 启动档位（票 07 / 18 定案④）：标准档（视频开 + 全通道 + body 200MB）/ 轻量档（视频关 / 长图关 / body 50MB）。
+  const profileSpec: ProfileSpec = resolveProfile(process.env, opts.profileArg);
   // 参数集中化（20 定案）：配置文件 + 运行期覆盖 → 本 run 实际生效值（落 manifest.params）。
   const resolvedParams = loadParams();
   // 网络采集通道（票 04）：行经同一写盘出口（首行门 + TimelineWriter），大负载经 writeBlob 外置。
@@ -310,6 +382,10 @@ async function run(opts: ParsedCli): Promise<void> {
   let consoleCapture: ConsoleCapture | null = null;
   // storage 通道（票 09）：随快照采 + CDP Network.getCookies + 网络 Set-Cookie 双来源合并去重。
   let storageCapture: StorageCapture | null = null;
+  // 视频通道（票 07）：`page.screencast` 分段录制；档位关闭时不构造（manifest 由降级声明如实标注）。
+  let videoCapture: VideoCapture | null = null;
+  // 长图通道（票 07）：fullPage 分块低频补拍；档位关闭时不构造。
+  let longShotCapture: LongShotCapture | null = null;
   netCapture = new NetworkCapture(
     {
       emit: (input) => {
@@ -325,7 +401,7 @@ async function run(opts: ParsedCli): Promise<void> {
       writeBlob: (content, opts) => writer.writeBlob(content, opts),
     },
     {
-      limits: resolveNetLimits(),
+      limits: resolveNetLimits(process.env, { bodySessionQuotaBytes: profileSpec.bodySessionQuotaBytes }),
       onDegrade: (code, reason, action) => {
         degrade.add(code, reason, { atSeq: writer.count, action });
         log('[降级] ' + code + '：' + reason);
@@ -364,6 +440,38 @@ async function run(opts: ParsedCli): Promise<void> {
     if (r.target && typeof r.target.href === 'string') r.target.href = suppressAuthParamsInUrl(r.target.href);
     return row;
   });
+  // 长图通道（票 07）：fullPage 分块低频补拍（≥16384px 分块）；轻量档关闭（manifest 由降级声明如实标注）。
+  if (profileSpec.longShot) {
+    longShotCapture = new LongShotCapture({
+      rawDir,
+      limits: resolveLongShotLimits(),
+      onDegrade: (code, reason, action) => {
+        degrade.add(code, reason, { atSeq: writer.count, action });
+        log('[降级] ' + code + '：' + reason);
+      },
+      onWarn: (m) => log('[警告] ' + m),
+    });
+  }
+  // 视频通道（票 07）：`page.screencast`（WebM/VP8）1280×720 q80，`stop()` 分段落盘；
+  // 单段 300MB 轮转 / 会话 2GiB 软上限（提醒不强制停）/ 编码器失败如实记码。轻量档关闭。
+  if (profileSpec.video) {
+    videoCapture = new VideoCapture(
+      { emit: (input) => emitRowWithSeq(input) },
+      {
+        rawDir,
+        limits: resolveVideoLimits(),
+        // 编码器失败注入点（生产默认关闭）：驱动 `video.encoder-fail` 分支。
+        forceEncoderFail: resolveVideoFaults().encoderFail,
+        onDegrade: (code, reason, action) => {
+          degrade.add(code, reason, { atSeq: writer.count, action });
+          log('[降级] ' + code + '：' + reason);
+        },
+        onRecover: (code, atMs) => degrade.recover(code, atMs),
+        onWarn: (m) => log('[警告] ' + m),
+        onLog: (m) => log(m),
+      },
+    );
+  }
   // 快照通道（票 05）：稳定判据 / 去重 / 限流 / important 旁路 / 视口截图 / snap.mark 落行。
   // 「网络在途」直接取网络通道的在途计数（同一条时间线上的同一批请求，不另起监听）。
   let snapshotCapture: SnapshotCapture | null = null;
@@ -373,6 +481,8 @@ async function run(opts: ParsedCli): Promise<void> {
       params: resolvedParams.params.snapshot,
       rawDir,
       runId: path.basename(runDir),
+      // 长图（票 07 additive 接缝）：低频 + 长页面才拍；表内落 snap.mark.longShot。
+      longShot: longShotCapture ?? undefined,
       inflight: () => (netCapture ? netCapture.inflightRequests : 0),
       onDegrade: (code, reason, action) => {
         degrade.add(code, reason, { atSeq: writer.count, action });
@@ -422,7 +532,14 @@ async function run(opts: ParsedCli): Promise<void> {
     },
     // 参数集中化（20 定案，additive）：本 run 实际生效的 11 参数 + 逐参数 source + schemaVersion。
     params: manifestParamsView(resolvedParams),
-    capture: { status: 'running', mode: opts.mode, stopMode: opts.demoStop, ready: true },
+    capture: {
+      status: 'running',
+      mode: opts.mode,
+      stopMode: opts.demoStop,
+      ready: true,
+      // 启动档位（票 07 / 18 定案④）：标准档 / 轻量档。
+      profile: profileSpec.profile,
+    },
   });
 
   function log(...a: unknown[]): void {
@@ -447,6 +564,12 @@ async function run(opts: ParsedCli): Promise<void> {
     // 顺序有讲究：关闭上下文会把进行中的下载报成 `canceled`，从而掩盖「会话结束仍未完成」这一事实；
     // 先于 ctx.close() 结算才能如实区分 interrupted 与浏览器侧 canceled。
     if (downloadCapture) downloadCapture.flush();
+    // 视频通道收尾（票 07）：**必须在 ctx.close() 之前**——screencast 依附于 page，
+    // 上下文关闭后 `stop()` 无法再分段落盘。此处收掉当前段（`.webm` 落盘 + `video.seg` 注册行）。
+    // 内部对每次 screencast start/stop 都做**有界等待**（Playwright 侧走 `kNoTimeout`）：超时即如实记
+    // `video.encoder-fail` 并继续，保证「seal 必须落盘」不被某个通道的收尾无限期阻塞（见 video.ts）。
+    if (videoCapture) await videoCapture.flush();
+    if (longShotCapture) longShotCapture.flush();
     // console 通道收尾（票 09）：停止接收并等待已入队条目处理完（不丢尾部日志）；storage 通道同理。
     if (consoleCapture) await consoleCapture.flush();
     if (storageCapture) storageCapture.flush();
@@ -484,10 +607,70 @@ async function run(opts: ParsedCli): Promise<void> {
     const downloadSummary = downloadCapture ? downloadCapture.summary() : null;
     const consoleSummary = consoleCapture ? consoleCapture.summary() : null;
     const storageSummary = storageCapture ? storageCapture.summary() : null;
+    // 视频通道（票 07）：档位关闭时也如实出一份 summary（enabled:false + 冻结档位/配额），
+    // 让读档方看到「本 run 按哪个档位、用什么档位参数」，而不是一片空白。
+    const videoSummary: Record<string, unknown> = videoCapture
+      ? (videoCapture.summary() as unknown as Record<string, unknown>)
+      : { enabled: false, preset: { ...VIDEO_PRESET }, limits: { ...DEFAULT_VIDEO_LIMITS } };
+    const longShotSummary: Record<string, unknown> = longShotCapture
+      ? (longShotCapture.summary() as unknown as Record<string, unknown>)
+      : { enabled: false, limits: { ...DEFAULT_LONG_SHOT_LIMITS, ...resolveLongShotLimits() } };
+    const videoSegments = Number(videoSummary.segments ?? 0);
+    const longShotShots = Number(snapshotSummary?.longShots ?? 0);
+    // 判据⑪（堵 Ticket 22 审查 S-3 的 N/A 逃逸口）：可选通道**必须**在 manifest 留降级声明——
+    // 启用且产出证据 / 启用但无证据 / 按档位关闭，三态都显式可断言，核验方不得写 N/A。
+    const degradeDeclarations = [
+      {
+        channel: 'video',
+        enabled: profileSpec.video,
+        status: !profileSpec.video
+          ? 'disabled-by-profile'
+          : videoSegments > 0
+            ? 'enabled-with-evidence'
+            : 'enabled-no-evidence',
+        reason: profileSpec.video
+          ? '启动档位=' + profileSpec.profile + '：视频通道按 03 定案录制（page.screencast，1280×720 q80，stop() 分段落盘）'
+          : '启动档位=' + profileSpec.profile + '：视频通道关闭（spec §2.12 轻量档口径），本 run 无视频证据',
+        evidence: {
+          dir: 'raw/blobs/video/',
+          segments: videoSegments,
+          segmentsBytes: Number(videoSummary.segmentsBytes ?? 0),
+          quotaHit: videoSummary.quotaHit === true,
+          encoderBroken: videoSummary.encoderBroken === true,
+        },
+        action: profileSpec.video ? 'record-and-continue' : 'manual-decision',
+      },
+      {
+        channel: 'longShot',
+        enabled: profileSpec.longShot,
+        status: !profileSpec.longShot
+          ? 'disabled-by-profile'
+          : longShotShots > 0
+            ? 'enabled-with-evidence'
+            : 'enabled-no-evidence',
+        reason: profileSpec.longShot
+          ? '启动档位=' + profileSpec.profile + '：长图（fullPage）分块低频补拍开启（≥16384px 分块，单张 10MB 提醒）'
+          : '启动档位=' + profileSpec.profile + '：长图（fullPage）补拍关闭（spec §2.12 轻量档口径）',
+        evidence: {
+          dir: 'raw/blobs/shot/',
+          shots: longShotShots,
+          chunks: Number(snapshotSummary?.longShotChunks ?? 0),
+          oversize: Number(snapshotSummary?.longShotOversize ?? 0),
+        },
+        action: profileSpec.longShot ? 'record-and-continue' : 'manual-decision',
+      },
+    ];
     updateManifest(runDir, {
       // 降级登记（18 定案：namespace capture.degrade，冻结 14 码，每条 {code, atSeq?, reason, action}）
       degrade: degrade.list(),
       capture: {
+        // 启动档位 + 可选通道降级声明（票 07；判据⑪：档位关闭的通道必须显式声明，不得 N/A 逃逸）。
+        profile: profileSpec.profile,
+        degradeDeclarations,
+        // 视频通道真实统计（票 07：只出事实——分段数/字节/轮转/配额/编码器失败/连续性读数）
+        video: videoSummary,
+        // 长图通道真实统计（票 07：只出事实——补拍次数/分块数/字节/超阈值分块数）
+        longShot: longShotSummary,
         status: 'sealed',
         sealReason: reason,
         events: writer.count,
@@ -519,7 +702,10 @@ async function run(opts: ParsedCli): Promise<void> {
           download: true,
           // 票 06 启用结构序列化通道（struct-v0.1 语义树 + legend 释义；--also-dom 仅对比开关）
           struct: true,
-          video: false,
+          // 票 07 视频通道（page.screencast 分段落盘）：由启动档位决定（标准档开 / 轻量档关）。
+          video: profileSpec.video,
+          // 票 07 长图通道（fullPage 分块低频补拍）：由启动档位决定（标准档开 / 轻量档关）。
+          longShot: profileSpec.longShot,
           // 票 09 启用 console / storage 通道（单通道 console + 随快照采 storage + CDP Cookie）
           console: true,
           storage: true,
@@ -528,6 +714,8 @@ async function run(opts: ParsedCli): Promise<void> {
     });
     log('共捕获 ' + writer.count + ' 条事件 → ' + writer.timelineFile +
       '（传输层：binding=' + transport.binding + ' / fallback=' + transport.fallback + '）');
+    log('[档位] ' + profileSpec.profile + '：视频=' + profileSpec.video + ' / 长图=' + profileSpec.longShot +
+      ' / body 会话配额=' + profileSpec.bodySessionQuotaBytes + ' 字节');
     if (networkSummary) log('[网络] ' + JSON.stringify(networkSummary));
     if (downloadSummary) log('[下载] ' + JSON.stringify(downloadSummary));
     finalized = true;
@@ -642,7 +830,11 @@ async function run(opts: ParsedCli): Promise<void> {
     const url = String(page.url || '');
     if (rec.kind.startsWith('action.')) {
       const p = snapshotCapture?.resolvePage(url) ?? null;
-      if (p) activePage = p;
+      if (p) {
+        activePage = p;
+        // 视频只拍活动页（17 定案）：活动页切换时轮转（先收旧页当前段，再在新页开新段）。
+        videoCapture?.setActivePage(p);
+      }
     }
     if (rec.kind === 'action.submit') {
       snapshotCapture?.submitBefore({ page });
@@ -799,6 +991,11 @@ async function run(opts: ParsedCli): Promise<void> {
   } catch (e) {
     if (!finalizing) throw e;
     log('启动窗口内 context 已关闭：跳过取页与导航。');
+  }
+  // 视频通道（票 07）：**先于导航开录**——判据③要求覆盖会话主体 ≥90%，早开录才不会让
+  // 启动阶段（导航 + 首步时钟校准）落在视频之外。失败只记 `video.encoder-fail`，不阻断采集。
+  if (mainPage && !finalizing && videoCapture) {
+    await videoCapture.start(mainPage);
   }
   if (mainPage && opts.url) {
     // 网络增强通道（CDP）需先于导航就绪，否则首个文档请求赶在 Network.enable 之前（tCDP 缺失）。
