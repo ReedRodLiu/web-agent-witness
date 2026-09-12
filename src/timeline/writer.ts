@@ -60,6 +60,13 @@ export interface BlobRef {
 /** capture-time 写盘前改写接缝（工单11 接入点）。 */
 export type RowSanitizer = (row: TimelineRow) => TimelineRow;
 
+/**
+ * capture-time **大负载写盘前**改写接缝（工单11 接入点）。
+ * ADR-0002 第 3 个拦截点即「`requestfinished` 后 body 落盘前」——`ref` 行改不了 blob 里的字节，
+ * 故 body/大负载的内容扫描必须发生在 `writeBlob` 写入之前；本票（04）只留接缝，不注册实现。
+ */
+export type BlobSanitizer = (content: Buffer, meta: { prefix: string; ext: string }) => Buffer;
+
 /** 时钟校准样本（schema §3：`raw/meta/clock.json` 每行）。 */
 export interface ClockSample {
   pageId: string;
@@ -167,6 +174,7 @@ export class TimelineWriter {
   private rowsInCurrentFile = 0;
   private sealed = false;
   private sanitizer: RowSanitizer | null = null;
+  private blobSanitizer: BlobSanitizer | null = null;
   private clockPages: ClockSample[] = [];
 
   /** @param rawDir run 目录下的 raw/ 目录（不存在则创建） */
@@ -236,6 +244,14 @@ export class TimelineWriter {
    */
   setRowSanitizer(fn: RowSanitizer): void {
     this.sanitizer = fn;
+  }
+
+  /**
+   * capture-time 大负载阻断接缝（ADR-0002 第 3 个拦截点：body 落盘前）。
+   * 写盘前对 blob 内容做最后改写；本票不注册任何实现。
+   */
+  setBlobSanitizer(fn: BlobSanitizer): void {
+    this.blobSanitizer = fn;
   }
 
   /**
@@ -315,11 +331,16 @@ export class TimelineWriter {
    * 调用方负责在时间线行内只放 ref 而非内联大负载（schema §2 负载规则 / F7 冻结）。
    */
   writeBlob(content: string | Buffer, opts?: { prefix?: string; ext?: string }): BlobRef {
-    const buf = typeof content === 'string' ? Buffer.from(content, 'utf8') : content;
-    const sha = crypto.createHash('sha256').update(buf).digest('hex');
-    const sha8 = sha.slice(0, 8);
+    let buf = typeof content === 'string' ? Buffer.from(content, 'utf8') : content;
     const prefix = opts?.prefix ?? 'blob';
     const ext = (opts?.ext ? (opts.ext.startsWith('.') ? opts.ext.slice(1) : opts.ext) : 'bin') || 'bin';
+    // 写盘前接缝（ADR-0002：body 落盘前的高危秘密阻断由工单11 注册；本票不注册实现）
+    if (this.blobSanitizer) {
+      const out = this.blobSanitizer(buf, { prefix, ext });
+      if (Buffer.isBuffer(out)) buf = out;
+    }
+    const sha = crypto.createHash('sha256').update(buf).digest('hex');
+    const sha8 = sha.slice(0, 8);
     const fileName = `${prefix}-${sha8}.${ext}`;
     fs.mkdirSync(this.blobsDir, { recursive: true });
     const abs = path.join(this.blobsDir, fileName);
