@@ -918,6 +918,38 @@ function consoleLabHtml() {
 }
 
 /**
+ * Console 秘密日志实验台（票 09 修复 BLOCK-1 的反向 fixture 驱动页；**测试脚手架**）。
+ *
+ * 故意打印两类高危秘密文本：
+ *  ① `password=…`（`key=value` 值形态，密码类 → `<password>` 占位符）；
+ *  ② `Authorization: Bearer <JWT>`（Bearer 值形态）+ 裸 `token=<JWT>`（key=value 命中 JWT 值形态）。
+ * 另打印一条**普通业务日志**（不含任何秘密键名 / 值形态），用于「反证不过度拦截」——必须逐字保留。
+ * 再打印一条**对象形态**秘密（`{password:'…'}`），验证 argsPreview 的对象秘密键最小兜底。
+ * 隐私假值，无真实凭证；即便被采集也只是占位样本。
+ */
+function consoleSecretLabHtml() {
+  const JWT =
+    'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c';
+  return `<!doctype html><html><head><meta charset="utf-8"><title>CONSOLE-RUNNING</title>
+  <style>body{font:14px system-ui;margin:0;padding:20px;background:#fff}</style>
+  </head><body>
+  <h2>Console 秘密日志实验台</h2>
+  <script>
+    // ① 密码类（key=value 值形态）→ 应落 <password> 占位符
+    console.log('password=TOPSECRET_VALUE_12345');
+    // ② Bearer 头形态 → 应落 sha256:前8 指纹
+    console.log('Authorization: Bearer ' + ${JSON.stringify(JWT)});
+    // ②b 裸 token=JWT（key=value 命中 JWT 值形态）→ 应落 sha256:前8 指纹
+    console.log('token=' + ${JSON.stringify(JWT)});
+    // ③ 对象形态秘密键（argsPreview 最小兜底）→ 应落 <password>
+    console.log({ password: 'OBJSECRET_VALUE_999', user: 'alice' });
+    // ④ 普通业务日志（反证不过度拦截）：不含任何秘密键名 / 值形态，必须逐字保留
+    console.log('DEMO_BIZ_LOG 用户下单成功 orderNo=DEMO20260910 amount=125800.00 region=华东');
+    document.title = 'CONSOLE-DONE';
+  </script></body></html>`;
+}
+
+/**
  * Storage 实验台（票 09；**测试脚手架**）：LocalStorage / SessionStorage / Cookie 的真实取样面。
  *
  *   - 非秘密业务键（tenant / feature_flags / business_cache ≈120KB）：只应落「键名+类型+长度」，**不落值**；
@@ -1189,6 +1221,7 @@ async function startFixture() {
     }
     // ---- Console / Storage 形态页（票 09）----
     if (req.method === 'GET' && url === '/console-lab') return html(res, consoleLabHtml());
+    if (req.method === 'GET' && url === '/console-secret-lab') return html(res, consoleSecretLabHtml());
     if (req.method === 'GET' && url === '/storage-lab') {
       // 服务端种 Cookie：`sid` 带 HttpOnly（仅 CDP Network.getCookies 可取），并同时被网络层 Set-Cookie 看到
       return html(res, storageLabHtml(), {
@@ -1287,6 +1320,7 @@ async function startFixture() {
     netAboutUrl: main.base + '/net-about',
     snapLabUrl: main.base + '/snap-lab',
     consoleLabUrl: main.base + '/console-lab',
+    consoleSecretLabUrl: main.base + '/console-secret-lab',
     storageLabUrl: main.base + '/storage-lab',
     dlLabUrl: main.base + '/dl-lab',
     renderSkeletonUrl: main.base + '/render-skeleton',

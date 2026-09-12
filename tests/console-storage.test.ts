@@ -27,7 +27,10 @@ import {
   fitEntry,
   mapConsoleLevel,
   maxContainerDepth,
+  redactSecretValue,
   serializePreview,
+  suppressConsoleSecrets,
+  suppressPreviewLeaves,
   truncateUtf8,
   type ConsoleLimits,
 } from '../src/capture/console';
@@ -71,6 +74,7 @@ interface Verdict {
 
 interface FixtureUrls {
   consoleLabUrl: string;
+  consoleSecretLabUrl: string;
   storageLabUrl: string;
   close: () => void;
 }
@@ -521,6 +525,115 @@ test('票09 Console 通道：单通道 / 分级配额 / 4KB / 深度 ≤3 / 工�
   }
 });
 
+// ==================================================================== ①b Console 秘密值形态抑制（BLOCK-1 修复的反向 fixture）
+
+const SECRET_JWT =
+  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c';
+const SECRET_PWD = 'TOPSECRET_VALUE_12345';
+const SECRET_OBJ = 'OBJSECRET_VALUE_999';
+
+test('票09 Console 通道：capture-time 秘密值形态抑制（BLOCK-1 修复）密码/Bearer 零明文 + 不过度拦截', async (t) => {
+  const fixture = await startFixture();
+  const runDir = path.join(os.tmpdir(), 'ac-console-secret-' + Date.now() + '-' + Math.random().toString(16).slice(2, 6));
+  fs.mkdirSync(runDir, { recursive: true });
+  try {
+    // 干净 run（默认 2MB 配额，不注入小阈值）：确保秘密日志被采到而非被配额丢弃
+    const { code } = await runCapture(runDir, fixture.consoleSecretLabUrl, 'fixture/demo-driver-console.js', {});
+    assert.equal(code, 0, '采集子进程应正常退出');
+    const rows = readRows(runDir);
+    const raw = fs.readFileSync(timelineFile(runDir), 'utf8');
+    const cs = consoleRows(rows);
+
+    const passwordRow = cs.find((r) => String(r.text).startsWith('password='));
+    const bearerRow = cs.find((r) => String(r.text).includes('Authorization: Bearer'));
+    const tokenRow = cs.find((r) => String(r.text).startsWith('token='));
+    const bizRow = cs.find((r) => String(r.text).startsWith('DEMO_BIZ_LOG'));
+    const objRow = cs.find((r) => Array.isArray(r.argsPreview) && JSON.stringify(r.argsPreview).includes('alice'));
+
+    assert.ok(passwordRow, '应采到 password= 日志');
+    assert.ok(bearerRow, '应采到 Authorization: Bearer 日志');
+    assert.ok(tokenRow, '应采到 token=JWT 日志');
+    assert.ok(bizRow, '应采到普通业务日志');
+    assert.ok(objRow, '应采到对象形态秘密日志');
+
+    await t.test('BLOCK-1 修复：password= 明文不落盘（text 与 argsPreview 两处）', () => {
+      assert.equal(String(passwordRow!.text), 'password=<password>', 'password= 文本应落 <password> 占位符：' + passwordRow!.text);
+      assert.ok(!String(passwordRow!.text).includes(SECRET_PWD), 'text 不得含明文');
+      assert.ok(!JSON.stringify(passwordRow!.argsPreview).includes(SECRET_PWD), 'argsPreview 不得含明文');
+      assert.ok(!raw.includes(SECRET_PWD), 'raw/timeline.ndjson 全文不得含 password 明文');
+      console.log('  password= 落盘形态：' + JSON.stringify(passwordRow!.text) + ' | argsPreview=' + JSON.stringify(passwordRow!.argsPreview));
+      // 反向 fixture：把明文塞回一条 console.entry 行 → 全文扫描必须判失败（证明判据非恒真）
+      const leaky =
+        JSON.stringify({
+          v: 1, seq: 90011, kind: 'console.entry', ts: 1, recv: 1, page: { url: 'x' }, level: 'log',
+          text: 'password=' + SECRET_PWD, argsPreview: ['password=' + SECRET_PWD], url: 'x',
+        }) + '\n';
+      expectFail('password 明文落盘（BLOCK-1 缺口形态）', plaintextVerdict(raw + '\n' + leaky, [SECRET_PWD], 'raw/timeline.ndjson'));
+    });
+
+    await t.test('BLOCK-1 修复：Bearer / JWT 明文不落盘（text 与 argsPreview 两处）', () => {
+      assert.ok(!String(bearerRow!.text).includes(SECRET_JWT), 'Bearer 行 text 不得含 JWT 明文：' + bearerRow!.text);
+      assert.ok(!JSON.stringify(bearerRow!.argsPreview).includes(SECRET_JWT), 'Bearer 行 argsPreview 不得含 JWT 明文');
+      assert.ok(!String(tokenRow!.text).includes(SECRET_JWT), 'token= 行 text 不得含 JWT 明文：' + tokenRow!.text);
+      assert.ok(!raw.includes(SECRET_JWT), 'raw/timeline.ndjson 全文不得含 JWT 明文');
+      console.log('  Bearer 落盘形态：' + JSON.stringify(bearerRow!.text));
+      console.log('  token= 落盘形态：' + JSON.stringify(tokenRow!.text));
+      // 反向 fixture：把 JWT 明文塞回一条行 → 全文扫描必须判失败
+      const leaky =
+        JSON.stringify({
+          v: 1, seq: 90012, kind: 'console.entry', ts: 1, recv: 1, page: { url: 'x' }, level: 'log',
+          text: 'Authorization: Bearer ' + SECRET_JWT, argsPreview: ['Authorization: Bearer ' + SECRET_JWT], url: 'x',
+        }) + '\n';
+      expectFail('Bearer/JWT 明文落盘（BLOCK-1 缺口形态）', plaintextVerdict(raw + '\n' + leaky, [SECRET_JWT], 'raw/timeline.ndjson'));
+    });
+
+    await t.test('对象形态秘密键最小兜底：argsPreview 的 password 值落 <password>', () => {
+      const argStr = JSON.stringify(objRow!.argsPreview);
+      assert.ok(!argStr.includes(SECRET_OBJ), '对象形态 password 值不得落明文');
+      assert.ok(argStr.includes('<password>'), '对象形态 password 值应落 <password>：' + argStr);
+      assert.ok(argStr.includes('alice'), '非秘密键 user 值应保留');
+      console.log('  对象形态落盘：' + argStr);
+      const leaky =
+        JSON.stringify({
+          v: 1, seq: 90013, kind: 'console.entry', ts: 1, recv: 1, page: { url: 'x' }, level: 'log',
+          text: '[object Object]', argsPreview: [{ password: SECRET_OBJ, user: 'alice' }], url: 'x',
+        }) + '\n';
+      expectFail('对象形态 password 明文落盘', plaintextVerdict(raw + '\n' + leaky, [SECRET_OBJ], 'raw/timeline.ndjson'));
+    });
+
+    await t.test('反证不过度拦截：普通业务日志逐字保留', () => {
+      const expected = 'DEMO_BIZ_LOG 用户下单成功 orderNo=DEMO20260910 amount=125800.00 region=华东';
+      assert.equal(String(bizRow!.text), expected, '业务日志 text 应逐字保留：' + bizRow!.text);
+      assert.ok(raw.includes(expected), 'raw 全文应含逐字业务日志');
+      assert.ok(
+        !JSON.stringify(bizRow!.argsPreview).includes('<password>') && !JSON.stringify(bizRow!.argsPreview).includes('sha256:'),
+        '业务日志 argsPreview 不得被误伤成指纹/占位符',
+      );
+      console.log('  业务日志逐字保留：' + bizRow!.text);
+      // 反向 fixture：业务日志若被误伤成 <password> → 反证判据必须判失败
+      expectFail('业务日志被误伤（text 含 <password>）', {
+        ok: String(bizRow!.text).includes('<password>'),
+        why: '业务日志 text 含 <password>（应逐字保留，未被抑制）',
+      });
+    });
+  } finally {
+    try {
+      fixture.close();
+    } catch {
+      /* ignore */
+    }
+    if (!process.env.AC_CS_KEEP) {
+      try {
+        fs.rmSync(runDir, { recursive: true, force: true });
+      } catch {
+        /* ignore */
+      }
+    } else {
+      console.log('[票09 secret] run 目录保留在：' + runDir);
+    }
+  }
+});
+
 // ==================================================================== ② Storage / Cookie
 
 test('票09 Storage 通道：随快照采 / 非秘密键不落值 / 秘密键指纹（KR10）/ CDP Cookie / 双来源去重', async (t) => {
@@ -785,6 +898,52 @@ test('票09 纯函数补充：秘密键形态 / 双来源合并 / Set-Cookie 解
   assert.equal(cookieIdentity('a', '.B.test', 'x'), cookieIdentity('a', 'b.test', '/'));
 
   console.log('  纯函数补充单测全部通过（秘密键形态 / 合并去重 / Set-Cookie / 序列化截断）');
+});
+
+// ==================================================================== ①c Console 值形态抑制纯函数单测（BLOCK-1；与 storage 同款形态）
+
+test('票09 纯函数：console 值形态抑制（JWT/Bearer/AKIA/私钥块/key=value + 不过度拦截 + 幂等）', () => {
+  const JWT = SECRET_JWT;
+  const fp = (v: string) => sha8(v); // 与 download.fingerprint8 同算法
+
+  // ① 密码类 key=value → <password> 占位符（与 storage 一致）
+  assert.equal(suppressConsoleSecrets('password=TOPSECRET_VALUE_12345'), 'password=<password>');
+  assert.equal(suppressConsoleSecrets('pwd=abc123'), 'pwd=<password>');
+  // ② Bearer 头形态 → sha256:前8（不含原 token）
+  const bearerIn = 'Authorization: Bearer ' + JWT;
+  const bearerOut = suppressConsoleSecrets(bearerIn);
+  assert.ok(bearerOut.includes('sha256:') && !bearerOut.includes(JWT), 'Bearer 应落指纹且不含 JWT：' + bearerOut);
+  // ③ 裸 token=JWT → sha256:前8
+  const tokenOut = suppressConsoleSecrets('token=' + JWT);
+  assert.ok(tokenOut.startsWith('token=sha256:') && !tokenOut.includes(JWT), 'token=JWT 应落指纹：' + tokenOut);
+  // ④ AWS Access Key AKIA
+  assert.equal(suppressConsoleSecrets('key=AKIAIOSFODNN7EXAMPLE'), 'key=sha256:' + fp('AKIAIOSFODNN7EXAMPLE'));
+  // ⑤ 私钥块 → sha256:前8（整块指纹）
+  const pem = '-----BEGIN RSA PRIVATE KEY-----\nMIIabc\n-----END RSA PRIVATE KEY-----';
+  const pemOut = suppressConsoleSecrets(pem);
+  assert.ok(pemOut.startsWith('sha256:') && !pemOut.includes('PRIVATE KEY'), '私钥块应落指纹且不含块文本：' + pemOut);
+
+  // 反证不过度拦截：普通业务文本逐字保留（不含任何秘密键名/值形态）
+  const biz = 'DEMO_BIZ_LOG 用户下单成功 orderNo=DEMO20260910 amount=125800.00 region=华东';
+  assert.equal(suppressConsoleSecrets(biz), biz, '业务文本必须逐字保留，不得被误伤');
+  // 形似值不被误拦（连续点分两段非 JWT、长数字 ID）
+  assert.equal(suppressConsoleSecrets('v1.2.3 built'), 'v1.2.3 built', '版本号三段点分不应被误判为 JWT');
+  assert.equal(suppressConsoleSecrets('id=1002003004005'), 'id=1002003004005', '纯数字 id 不应被误伤');
+
+  // 对象形态秘密键：argsPreview 最小兜底
+  assert.deepEqual(suppressPreviewLeaves({ password: 'x', user: 'alice' }), { password: '<password>', user: 'alice' });
+  assert.deepEqual(suppressPreviewLeaves([{ token: 'abc', note: 'hi' }]), [{ token: 'sha256:' + fp('abc'), note: 'hi' }]);
+  assert.deepEqual(suppressPreviewLeaves('plain'), 'plain');
+
+  // redactSecretValue 形态选择
+  assert.equal(redactSecretValue('password', 'x'), '<password>');
+  assert.equal(redactSecretValue('token', 'x'), 'sha256:' + fp('x'));
+
+  // 幂等：已是指纹/占位符不二次改写
+  const once = suppressConsoleSecrets('password=TOPSECRET_VALUE_12345');
+  assert.equal(suppressConsoleSecrets(once), once, '重复抑制必须幂等');
+
+  console.log('  值形态抑制纯函数单测全部通过（密码/Bearer/AKIA/私钥块/key=value + 不过度拦截 + 幂等）');
 });
 
 function sha8(v: string): string {
