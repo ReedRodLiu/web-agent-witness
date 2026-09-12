@@ -25,9 +25,14 @@
  *  `snap.mark` 行内只留 `shot.ref{file,sha256,size}`；体积超 5MB 提醒阈值（18）→ 记 `snap.viewport-oversize`
  *  （**提醒不丢，仍落盘**）。行内 / manifest 一律不含宿主绝对路径。
  *
+ * 结构引用（票 06 兑现 05 留下的接缝）：
+ *  - 每次 kept 快照随图建立 `struct-v0.1` 语义树（`capture/struct.ts`），外置
+ *    `raw/blobs/struct/snap-<id>.json`（JSON 明文、无 gzip）；行内只留
+ *    `struct.ref{file,sha256,size}` + `budgetHit` / `nodes` / `frames` 可观察事实；
+ *  - 触达语义预算 → 行内 `struct.budgetHit=true` **且**登记降级码 `struct.budget-hit`（18 定案 14 码之一）；
+ *  - `--also-dom` 是**对比开关**（默认关）：开启时额外落 `raw/blobs/dom/snap-<id>.html`，DOM 不默认落盘。
+ *
  * 范围边界（工单 05 明示，避免越界）：
- *  - **结构树本体（struct-v0.1）归票 06**：本模块只算「结构指纹」用于去重，并给结构引用留接缝
- *    （行内 `struct.ref = null, pendingTicket:'06'`）；
  *  - **视频 / 长图归票 07**（本模块只做视口截图，不做 screencast / longPage 分块）；
  *  - **结果态保护归票 08**（after-response / 值指纹 valueFp / 限流兜底三件套 / bySubmitSeq 不在本票）。
  */
@@ -37,6 +42,7 @@ import path from 'path';
 import type { Page } from 'playwright';
 import type { TimelineRowInput } from '../timeline/writer';
 import type { SnapshotParams } from './params';
+import { STRUCT_PARAMS, captureStruct, type StructDoc, type StructParams } from './struct';
 import {
   StructuralFingerprint,
   RouteKind,
@@ -54,6 +60,11 @@ export const POLL_MS = 300;
 export const NET_WAIT_CAP_MS = 2000;
 /** 视口截图提醒阈值 5MB（18 定案：提醒不丢，仍落盘）。 */
 export const VIEWPORT_OVERSIZE_BYTES = 5 * 1024 * 1024;
+
+/** 结构护栏冻结默认值的键值视图（判断「本 run 是否有护栏覆盖」用；冻结值本身不得改）。 */
+function frozenStructLimits(): Record<string, number> {
+  return STRUCT_PARAMS as unknown as Record<string, number>;
+}
 
 /** 触发优先级（06 表；≥6 = 重要态）。 */
 const PRIORITY: Record<string, number> = {
@@ -102,6 +113,20 @@ export interface SnapshotOptions {
   pollMs?: number;
   netWaitCapMs?: number;
   viewportOversizeBytes?: number;
+  /**
+   * 结构序列化（票 06）的实际生效护栏：**冻结默认值不变**（spec §7：1200 / 24 / 3×6 / 5 / 4000），
+   * 仅暴露内部构造注入点供测试用小阈值触发 `budgetHit`（与 `AC_NET_LIMITS_JSON` 同范式）。
+   */
+  structParams?: Partial<StructParams>;
+  /** 结构序列化开关（缺省开启；关闭时行内如实标注 ref=null + 原因）。 */
+  structEnabled?: boolean;
+  /** `--also-dom` 对比开关（默认 false：DOM 不落盘）。 */
+  alsoDom?: boolean;
+  /**
+   * 结构产物 URL 型字段的**写盘前阻断**（ADR-0002）：由组合根注入现有实现
+   * （capture-child 的 `suppressAuthParamsInUrl`，票 10 最小实现、将由票 11 统一），避免第二套规则引擎。
+   */
+  sanitizeStructUrl?: (url: string) => string;
   /** 网络在途请求数（由 network 通道提供；缺省 0 = 不以此为阻塞项）。 */
   inflight?: () => number;
   /** 降级登记出口（写 `manifest.degrade[]`；码表由 `capture/degrade.ts` 冻结）。 */
@@ -157,6 +182,14 @@ export interface SnapshotSummary {
   skipReasons: Record<string, number>;
   why: Record<string, number>;
   decisionsFile: string;
+  /** 结构序列化（票 06，只出事实）：落盘数 / 字节 / 失败数 / 触达预算数 / 跨域 frame 数 / DOM 对比件数。 */
+  structs: number;
+  structsBytes: number;
+  structFailed: number;
+  structBudgetHit: number;
+  structFrames: number;
+  structDomWritten: number;
+  structDir: string;
 }
 
 /** 稳定判据读数（写进 `snap.mark.stable`）。 */
@@ -180,12 +213,18 @@ export class SnapshotCapture {
   private readonly params: SnapshotParams;
   private readonly rawDir: string;
   private readonly shotsDir: string;
+  private readonly structDir: string;
+  private readonly domDir: string;
   private readonly metaDir: string;
   private readonly runId: string;
   private readonly simThreshold: number;
   private readonly pollMs: number;
   private readonly netWaitCapMs: number;
   private readonly viewportOversizeBytes: number;
+  private readonly structParams: Partial<StructParams>;
+  private readonly structEnabled: boolean;
+  private readonly alsoDom: boolean;
+  private readonly sanitizeStructUrl: ((url: string) => string) | null;
   private readonly inflight: () => number;
   private readonly onDegrade: (code: string, reason: string, action: string) => void;
   private readonly onWarn: (message: string) => void;
@@ -203,6 +242,12 @@ export class SnapshotCapture {
   private inactiveSkipped = 0;
   private skipReasons: Record<string, number> = {};
   private whyCounts: Record<string, number> = {};
+  private structs = 0;
+  private structsBytes = 0;
+  private structFailed = 0;
+  private structBudgetHit = 0;
+  private structFrames = 0;
+  private structDomWritten = 0;
   private stopped = false;
 
   constructor(sink: SnapshotSink, opts: SnapshotOptions) {
@@ -210,6 +255,8 @@ export class SnapshotCapture {
     this.params = opts.params;
     this.rawDir = opts.rawDir;
     this.shotsDir = path.join(opts.rawDir, 'blobs', 'shot');
+    this.structDir = path.join(opts.rawDir, 'blobs', 'struct');
+    this.domDir = path.join(opts.rawDir, 'blobs', 'dom');
     this.metaDir = path.join(opts.rawDir, 'meta');
     this.runId = opts.runId ?? '';
     this.simThreshold = typeof opts.simThreshold === 'number' ? opts.simThreshold : SIM_THRESHOLD;
@@ -217,6 +264,10 @@ export class SnapshotCapture {
     this.netWaitCapMs = typeof opts.netWaitCapMs === 'number' ? opts.netWaitCapMs : NET_WAIT_CAP_MS;
     this.viewportOversizeBytes =
       typeof opts.viewportOversizeBytes === 'number' ? opts.viewportOversizeBytes : VIEWPORT_OVERSIZE_BYTES;
+    this.structParams = opts.structParams ?? {};
+    this.structEnabled = opts.structEnabled !== false;
+    this.alsoDom = opts.alsoDom === true;
+    this.sanitizeStructUrl = opts.sanitizeStructUrl ?? null;
     this.inflight = opts.inflight ?? (() => 0);
     this.onDegrade = opts.onDegrade ?? (() => {});
     this.onWarn = opts.onWarn ?? (() => {});
@@ -225,6 +276,7 @@ export class SnapshotCapture {
     this.onLog = opts.onLog ?? (() => {});
     fs.mkdirSync(this.shotsDir, { recursive: true });
     fs.mkdirSync(this.metaDir, { recursive: true });
+    if (this.structEnabled) fs.mkdirSync(this.structDir, { recursive: true });
     this.writeDecisions();
   }
 
@@ -390,6 +442,13 @@ export class SnapshotCapture {
       skipReasons: { ...this.skipReasons },
       why: { ...this.whyCounts },
       decisionsFile: 'raw/meta/snapshots.json',
+      structs: this.structs,
+      structsBytes: this.structsBytes,
+      structFailed: this.structFailed,
+      structBudgetHit: this.structBudgetHit,
+      structFrames: this.structFrames,
+      structDomWritten: this.structDomWritten,
+      structDir: 'raw/blobs/struct/',
     };
   }
 
@@ -638,6 +697,11 @@ export class SnapshotCapture {
     }
 
     const decision = important ? (why === 'manual-save' ? 'bypass-manual' : 'bypass-important') : 'keep';
+
+    // ④′ 结构序列化（票 06；07 定案 struct-v0.1）：语义树随快照建立，外置 blobs/struct/（JSON 明文）。
+    //     失败不破坏快照本身：行内 struct.ref=null + error 如实标注（不静默、不假装已填）。
+    const st = await this.captureStructFile(page, snapshotId);
+
     const row: TimelineRowInput = {
       kind: 'snap.mark',
       ts: now,
@@ -655,24 +719,28 @@ export class SnapshotCapture {
       },
       sim: { score: sim, threshold: this.simThreshold, decision, prevSeq: ps.prevSeq },
       shot: { ref: { file: 'blobs/shot/' + shotName, sha256: shot.sha256, size: shot.size } },
-      // 结构引用接缝：**struct-v0.1 语义树归票 06**，本票不实现（如实标注待填充）。
-      struct: {
-        ref: null,
-        pendingTicket: '06',
-        note: 'struct-v0.1 语义树（07 定案）不在票 05 范围，结构引用由票 06 填充',
-      },
+      // 结构引用（票 06 兑现票 05 的 pendingTicket='06' 接缝）：`ref` 指向同 snap 的语义树外置文件；
+      // `budgetHit` / `nodes` / `frames` 是读档方判断「树是否被截断」的可观察事实。
+      struct: st.row,
     };
     if (cand.routeInfo) row.routeInfo = cand.routeInfo;
     if (this.lastActionSeq != null) row.byActionSeq = this.lastActionSeq;
 
     const written = this.sink.emit(row);
     if (written == null) {
-      // 行被丢弃（收尾抢先 / 启动窗口缓冲未定序）→ 不静默：如实记 fail，并清掉这张**无人引用**的截图
-      // （避免 blobs/ 里留下孤儿文件；决策留痕已记下「这次没拍成」）。
+      // 行被丢弃（收尾抢先 / 启动窗口缓冲未定序）→ 不静默：如实记 fail，并清掉这张**无人引用**的
+      // 截图与结构文件（避免 blobs/ 里留下孤儿文件；决策留痕已记下「这次没拍成」）。
       try {
         fs.rmSync(shotAbs, { force: true });
       } catch {
         /* 清理失败不影响事实记录 */
+      }
+      for (const f of st.files) {
+        try {
+          fs.rmSync(f, { force: true });
+        } catch {
+          /* 清理失败不影响事实记录 */
+        }
       }
       this.failed++;
       this.recordDecision({
@@ -692,6 +760,18 @@ export class SnapshotCapture {
     this.kept++;
     this.shotsBytes += shot.size;
     this.whyCounts[why] = (this.whyCounts[why] ?? 0) + 1;
+    if (st.row.ref) {
+      this.structs++;
+      this.structsBytes += (st.row.ref as { size: number }).size;
+      if (st.row.budgetHit === true) this.structBudgetHit++;
+      this.structFrames += Number(st.row.frames ?? 0);
+    } else {
+      this.structFailed++;
+    }
+    if (st.domRef) {
+      this.structDomWritten++;
+      this.structsBytes += st.domRef.size;
+    }
     this.recordDecision({
       ts: now,
       page: url,
@@ -705,9 +785,120 @@ export class SnapshotCapture {
     });
     this.onLog(
       '  #' + written + ' snap.mark why=' + why + (important ? ' [重要]' : '') +
-        ' sim=' + (sim == null ? '-' : sim.toFixed(3)) + ' wait=' + stable.waited + 'ms shot=' + shotName,
+        ' sim=' + (sim == null ? '-' : sim.toFixed(3)) + ' wait=' + stable.waited + 'ms shot=' + shotName +
+        (st.row.ref
+          ? ' struct=' + String((st.row.ref as { file: string }).file) + ' nodes=' + String(st.row.nodes) +
+            (st.row.budgetHit ? ' [budgetHit]' : '')
+          : ' struct=FAIL(' + String(st.row.error ?? '') + ')'),
     );
   }
+
+  /**
+   * 建立结构序列化文件（票 06）：语义树外置 `raw/blobs/struct/snap-<id>.json`（JSON 明文、无 gzip），
+   * 返回行内 `struct` 字段（`ref{file,sha256,size}` + budgetHit/nodes/frames）与待清理文件列表。
+   *
+   * 失败语义：结构建立失败**不影响该快照本身**（截图与行照常落盘），行内 `ref=null` + `error` 如实标注，
+   * 并计入 `manifest.capture.snapshot.structFailed`——不静默、不假装已填。
+   */
+  private async captureStructFile(
+    page: Page,
+    snapshotId: string,
+  ): Promise<{
+    row: Record<string, unknown>;
+    files: string[];
+    domRef: { file: string; sha256: string; size: number } | null;
+  }> {
+    const files: string[] = [];
+    if (!this.structEnabled) {
+      return {
+        row: { ref: null, format: 'struct-v0.1', enabled: false, note: '结构序列化通道被关闭（structEnabled=false）' },
+        files,
+        domRef: null,
+      };
+    }
+    let doc: StructDoc;
+    let domHtml: string | null = null;
+    try {
+      const cap = await captureStruct(page, {
+        params: this.structParams,
+        alsoDom: this.alsoDom,
+        sanitizeUrl: this.sanitizeStructUrl ?? undefined,
+        onWarn: (m) => this.onWarn('[结构] ' + m),
+      });
+      doc = cap.struct;
+      domHtml = cap.domHtml;
+    } catch (e) {
+      const msg = String((e as Error)?.message ?? e).slice(0, 200);
+      this.onWarn('结构序列化失败（该快照仍保留截图与 snap.mark 行）：' + msg);
+      return {
+        row: { ref: null, format: 'struct-v0.1', error: 'struct-capture-failed: ' + msg },
+        files,
+        domRef: null,
+      };
+    }
+
+    const name = snapshotId + '.json';
+    const abs = path.join(this.structDir, name);
+    let written: { file: string; sha256: string; size: number };
+    try {
+      fs.mkdirSync(this.structDir, { recursive: true });
+      // JSON 明文落盘（07 定案：gzip 不默认启用）——写盘前不改字节（capture-time 秘密阻断只作用于
+      // 高危秘密类目；结构树属文本介质，脱敏归 export-time / 票 11）。
+      const buf = Buffer.from(JSON.stringify(doc, null, 1) + '\n', 'utf8');
+      fs.writeFileSync(abs, buf);
+      written = { file: 'blobs/struct/' + name, sha256: crypto.createHash('sha256').update(buf).digest('hex'), size: buf.length };
+      files.push(abs);
+    } catch (e) {
+      const msg = String((e as Error)?.message ?? e).slice(0, 200);
+      this.onWarn('结构文件写盘失败：' + msg);
+      return {
+        row: { ref: null, format: 'struct-v0.1', error: 'struct-write-failed: ' + msg },
+        files,
+        domRef: null,
+      };
+    }
+
+    const meta = (doc.meta ?? {}) as Record<string, unknown>;
+    const budgetHit = meta.budgetHit === 1;
+    if (budgetHit) {
+      // 18 定案 14 码之一（07 冻结机制）：触达语义预算 → 记降级码；提醒不丢，树照常落盘（截断即事实）。
+      this.onDegrade(
+        'struct.budget-hit',
+        '结构树触达语义预算（reason=' + String(meta.budgetReason ?? '-') + '）：nodes=' + String(meta.nodes) +
+          ' / 节点上限=' + String((doc.guardrails ?? {}).maxNodes) + '（提醒不丢，树以截断形态落盘）',
+        'notify-only',
+      );
+    }
+
+    let domRef: { file: string; sha256: string; size: number } | null = null;
+    if (domHtml != null) {
+      // `--also-dom` 仅对比开关：DOM 不默认落盘（07 定案「语义树单留」）。
+      const domName = snapshotId + '.html';
+      const domAbs = path.join(this.domDir, domName);
+      try {
+        fs.mkdirSync(this.domDir, { recursive: true });
+        const buf = Buffer.from(domHtml, 'utf8');
+        fs.writeFileSync(domAbs, buf);
+        domRef = { file: 'blobs/dom/' + domName, sha256: crypto.createHash('sha256').update(buf).digest('hex'), size: buf.length };
+        files.push(domAbs);
+      } catch (e) {
+        this.onWarn('--also-dom 落盘失败（不影响语义树）：' + String((e as Error)?.message ?? e));
+        domRef = null;
+      }
+    }
+
+    const row: Record<string, unknown> = {
+      ref: written,
+      format: doc.format,
+      budgetHit,
+      nodes: typeof meta.nodes === 'number' ? meta.nodes : null,
+      frames: Array.isArray(doc.frames) ? doc.frames.length : 0,
+      landmarks: Array.isArray(doc.landmarks) ? doc.landmarks.length : 0,
+    };
+    if (domRef) row.domRef = domRef;
+    return { row, files, domRef };
+  }
+
 
   /** 视口截图 → `raw/blobs/shot/<name>`，返回行内 ref 三件（file 相对 raw/）。 */
   private async captureViewportShot(
@@ -748,6 +939,22 @@ export class SnapshotCapture {
       params: { QUIET_SIG_MS: this.params.QUIET_SIG_MS, QUIET_ANY_MS: this.params.QUIET_ANY_MS, MIN_INTERVAL_MS: this.params.MIN_INTERVAL_MS, MAX_WAIT_MS: this.params.MAX_WAIT_MS },
       simThreshold: this.simThreshold,
       decisions: this.decisions,
+      // 结构序列化事实（票 06；只出事实，不下结论）：落盘数 / 字节 / 失败 / 触达预算 / 跨域 frame / DOM 对比件。
+      struct: {
+        enabled: this.structEnabled,
+        alsoDom: this.alsoDom,
+        written: this.structs,
+        writtenBytes: this.structsBytes,
+        failed: this.structFailed,
+        budgetHit: this.structBudgetHit,
+        frames: this.structFrames,
+        domWritten: this.structDomWritten,
+        dir: 'raw/blobs/struct/',
+        // 只记**偏离冻结默认值**的护栏覆盖（测试注入用）；空对象 = 冻结默认值全量生效。
+        limitOverrides: Object.fromEntries(
+          Object.entries(this.structParams).filter(([k, v]) => frozenStructLimits()[k] !== v),
+        ),
+      },
       summary: {
         kept: this.kept,
         skipped: this.skipped,
