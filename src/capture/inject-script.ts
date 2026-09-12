@@ -39,6 +39,17 @@
  *
  * 硬纪律：本脚本**不**出现任何针对本地靶场的选择器白名单 / URL 特判 / DOM 结构假设——对任意页面通用。
  * 不接管输入：不自动点击 / 不填表 / 不提交 / 不对业务事件 preventDefault（仅采集控件自身拖拽阻止文本选中）。
+ *
+ * shadow DOM（Web Components）操作对象（票 03 修复项，通用机制）：
+ *  - 事件从 document 视角被**重定向**（retargeting）到宿主元素 → 操作对象一律取 `composedPath()[0]`
+ *    （`rt()`；光 DOM 下与 `e.target` 等价），否则 shadow 内点击会误记为宿主、输入类事件直接丢失；
+ *  - 有一类事件**到不了 document**，另补 `attachShadow` 补丁逐 shadow root 挂监听：① `submit` /
+ *    `change` / `blur` 等 **composed:false** 事件不跨 shadow 边界；② 实测 Chromium：焦点在**同一
+ *    shadow root 内**移动时 `focusin`（composed:true）也不冒泡到 document。两条监听用同一 `once()`
+ *    去重（document 捕获先于 shadow 捕获）→ 同一个 Event 只处理一次，**不重复计数**。
+ *
+ * 传输层桥判定（B5 加固）：`window.__acSend` 必须是**启动时**（document-start）已存在的那个函数对象
+ * （CDP binding），身份不符（宿主自造同名全局）则不当作桥、改走 fetch 回退，绝不静默全丢。
  */
 import { FLOAT_UI_STYLE } from './float-ui-style';
 
@@ -59,10 +70,15 @@ export function buildInjectScript(opts?: InjectScriptOptions): string {
   var FLOAT_ID = 'ac-float';
 
   // ============================================================ ① 传输层（不认识语义）
+  // 主通道（CDP Runtime.addBinding → window.__acSend）**启动时**捕获函数身份（B5 加固）：
+  // 页面脚本一律晚于本脚本执行；宿主页面自造同名全局时函数身份不符 → 不当作桥，改走 fetch 回退，
+  // 绝不静默全丢。桥不可用（未安装 / 安装失败）时 BRIDGE 为 null，同样走回退。
+  var BRIDGE = null;
+  try { if (typeof window.__acSend === 'function') BRIDGE = window.__acSend; } catch (e) {}
   function send(rec) {
     if (!rec) return;
     try {
-      if (typeof window.__acSend === 'function') { window.__acSend(rec); return; }
+      if (BRIDGE && window.__acSend === BRIDGE) { BRIDGE(rec); return; }
     } catch (e) {}
     try {
       if (CFG.collectorUrl && typeof fetch === 'function') {
@@ -108,6 +124,17 @@ export function buildInjectScript(opts?: InjectScriptOptions): string {
     return m;
   }
   function isElement(node) { return !!(node && node.nodeType === 1); }
+  // 事件对象的**真实操作对象**（通用机制）：shadow DOM（Web Components）内的事件从 document 视角被
+  // **重定向**（retargeting）到宿主元素，e.target 因此丢失内层控件（点的是哪个按钮 / 哪个输入框全丢）。
+  // composedPath()[0] 是事件路径起点 = 内层真实控件；光 DOM / 无 composedPath 环境下回退 e.target
+  // （行为与修复前一致）。不做任何组件名/选择器特判。
+  function rt(e) {
+    try {
+      var p = e && e.composedPath && e.composedPath();
+      if (p && p.length && p[0] && p[0].nodeType === 1) return p[0];
+    } catch (x) {}
+    return e ? e.target : null;
+  }
   function inFloat(el) {
     try { return !!(el && el.closest && el.closest('#' + FLOAT_ID)); } catch (e) { return false; }
   }
@@ -277,7 +304,7 @@ export function buildInjectScript(opts?: InjectScriptOptions): string {
   // ---- 监听门禁：isTrusted 判定 + 采集控件自身事件排除（checklist③⑪）----
   function trusted(e) {
     if (e && e.isTrusted === false) return false; // F3：页面脚本合成的非用户事件一律不记
-    if (inFloat(e && e.target)) return false;     // 采集器自身 UI 不进操作事件流
+    if (inFloat(rt(e))) return false;             // 采集器自身 UI 不进操作事件流
     return true;
   }
 
@@ -306,16 +333,18 @@ export function buildInjectScript(opts?: InjectScriptOptions): string {
     }
     send(r);
   }
-  document.addEventListener('click', function (e) {
+  function onClick(e) {
     if (!trusted(e)) return;
-    if (!isElement(e.target)) return;
-    clickRecord('action.click', e, e.target);
-  }, true);
-  document.addEventListener('contextmenu', function (e) {
+    var el = rt(e);
+    if (!isElement(el)) return;
+    clickRecord('action.click', e, el);
+  }
+  function onContextMenu(e) {
     if (!trusted(e)) return;
-    if (!isElement(e.target)) return;
-    clickRecord('action.contextmenu', e, e.target);
-  }, true);
+    var el = rt(e);
+    if (!isElement(el)) return;
+    clickRecord('action.contextmenu', e, el);
+  }
 
   // ---- action.input（按控件缓冲合并；空值不落；密码掩码；value ≤4000）+ action.change ----
   var inputBuf = {};
@@ -343,9 +372,9 @@ export function buildInjectScript(opts?: InjectScriptOptions): string {
     if (tag === 'textarea') return true;
     return tag === 'input' && !NON_TEXTUAL.test(el.type || '');
   }
-  document.addEventListener('input', function (e) {
+  function onInput(e) {
     if (!trusted(e)) return;
-    var el = e.target;
+    var el = rt(e);
     if (!isElement(el)) return;
     var tag = (el.tagName || '').toLowerCase();
     if (!isTextual(el, tag)) return;
@@ -354,16 +383,16 @@ export function buildInjectScript(opts?: InjectScriptOptions): string {
     if (!it) { it = inputBuf[k] = { el: el, timer: null }; }
     if (it.timer) clearTimeout(it.timer);
     it.timer = setTimeout(function () { commitInput(k, true); }, INPUT_IDLE_MS);
-  }, true);
-  document.addEventListener('blur', function (e) {
-    var el = e.target;
+  }
+  function onBlur(e) {
+    var el = rt(e);
     if (!isElement(el)) return;
     var tag = (el.tagName || '').toLowerCase();
     if (tag === 'input' || tag === 'textarea') commitInput(inputKeyOf(el), true);
-  }, true);
-  document.addEventListener('change', function (e) {
+  }
+  function onChange(e) {
     if (!trusted(e)) return;
-    var el = e.target;
+    var el = rt(e);
     if (!isElement(el)) return;
     var tag = (el.tagName || '').toLowerCase();
     if (isTextual(el, tag)) {
@@ -379,12 +408,12 @@ export function buildInjectScript(opts?: InjectScriptOptions): string {
       else td.value = el.type === 'password' ? '<password>' : cap(el.value, LIMITS.value);
     } catch (e2) {}
     send(Object.assign(baseRec('action.change'), { target: td }));
-  }, true);
+  }
 
   // ---- action.submit（字段名 + 值≤80；密码 <password>；file 只记个数；fields ≤40）----
-  document.addEventListener('submit', function (e) {
+  function onSubmit(e) {
     if (!trusted(e)) return;
-    var form = e.target;
+    var form = rt(e);
     if (!isElement(form) || String(form.tagName).toUpperCase() !== 'FORM') return;
     var r = baseRec('action.submit');
     var t = { tag: 'FORM' };
@@ -410,12 +439,12 @@ export function buildInjectScript(opts?: InjectScriptOptions): string {
     } catch (e3) {}
     if (fields.length) r.fields = fields;
     send(r);
-  }, true);
+  }
 
   // ---- action.focus（输入类控件聚焦；同控件 1.5s 节流）----
-  document.addEventListener('focusin', function (e) {
+  function onFocusIn(e) {
     if (!trusted(e)) return;
-    var el = e.target;
+    var el = rt(e);
     if (!isElement(el)) return;
     var tag = (el.tagName || '').toLowerCase();
     var editable = false;
@@ -427,15 +456,15 @@ export function buildInjectScript(opts?: InjectScriptOptions): string {
       el.__acFocusTs = now;
     } catch (e3) {}
     rec('action.focus', el);
-  }, true);
+  }
 
   // ---- action.key（F5：纯修饰键不入流；Ctrl/Meta 组合记语义串；Escape；非输入区 Enter）----
-  document.addEventListener('keydown', function (e) {
+  function onKeyDown(e) {
     if (!trusted(e)) return;
     var k = e.key;
     if (k == null) return;
     if (k === 'Control' || k === 'Shift' || k === 'Alt' || k === 'Meta') return; // 纯修饰键不占一条
-    var el = e.target;
+    var el = rt(e);
     var inEditable = false;
     try { inEditable = !!(isElement(el) && el.closest && el.closest('input,textarea,select,[contenteditable]')); } catch (e2) {}
     if (k === 'Escape') { rec('action.key', null, { key: 'Escape' }); return; }
@@ -449,12 +478,12 @@ export function buildInjectScript(opts?: InjectScriptOptions): string {
       try { ctl = isElement(el) && el.closest ? el.closest(INTERACTIVE) : null; } catch (e3) {}
       if (!ctl) rec('action.key', null, { key: 'Enter' }); // 有按钮语义时不重复（激活按钮会另有 click）
     }
-  }, true);
+  }
 
   // ---- action.paste（F6：只记 valueLen，不记内容）----
-  document.addEventListener('paste', function (e) {
+  function onPaste(e) {
     if (!trusted(e)) return;
-    var el = e.target;
+    var el = rt(e);
     if (!isElement(el)) return;
     var len = 0;
     try {
@@ -463,7 +492,7 @@ export function buildInjectScript(opts?: InjectScriptOptions): string {
       len = txt ? txt.length : 0;
     } catch (e2) {}
     rec('action.paste', el, { valueLen: len });
-  }, true);
+  }
 
   // ---- action.route（SPA pushState/replaceState/popstate；只观察，不改动原页面行为）----
   // 新路由由信封 page.url 承载（01 原型 semantic.js 的实际产物口径；01 表 tgt.url 为草稿速记）。
@@ -493,6 +522,59 @@ export function buildInjectScript(opts?: InjectScriptOptions): string {
   window.addEventListener('pagehide', function () {
     for (var k in inputBuf) if (Object.prototype.hasOwnProperty.call(inputBuf, k)) commitInput(k, true);
   });
+
+  // ---- 事件监听统一注册（document 层 + shadow root 层）+ 去重（通用机制）----
+  // rt() 已解决**跨 shadow 边界**事件的取对象问题；但有一类事件**到不了 document**，必须逐 shadow root 补挂：
+  //   ① composed:false 事件（submit / change / blur）不跨 shadow 边界；
+  //   ② 实测 Chromium：焦点在**同一 shadow root 内**移动时，focusin（composed:true）也只在该 root 内
+  //      派发、不冒泡到 document（跨入/跨出 shadow root 时才到 document）。
+  // 去重（关键，确保**绝不重复计数**）：document 的捕获监听**先于** shadow root 的捕获监听执行
+  // （document 是宿主的祖先）→ 用同一个 once() 包两条监听，同一个 Event 对象只处理一次：
+  // document 先处理则 shadow 跳过；document 看不到（上述两类）则由 shadow 处理。click 等仍恰好一条。
+  // 全 frame 生效（本块位于 if (!IS_TOP) return 之前）。声明式 shadow DOM（HTML 内联
+  // template[shadowrootmode]）与注入前已存在的 root 不覆盖 —— 见 docs/schema-v0.1.md CHANGELOG 追记。
+  var HANDLED = (typeof WeakSet === 'function') ? new WeakSet() : null;
+  function once(fn) {
+    return function (e) {
+      if (HANDLED) {
+        try {
+          if (HANDLED.has(e)) return;
+          HANDLED.add(e);
+        } catch (x) {}
+      }
+      fn(e);
+    };
+  }
+  var CAPTURE_EVENTS = [
+    ['click', onClick], ['contextmenu', onContextMenu], ['input', onInput], ['blur', onBlur],
+    ['change', onChange], ['submit', onSubmit], ['focusin', onFocusIn], ['keydown', onKeyDown],
+    ['paste', onPaste],
+  ];
+  function installCapture(target) {
+    for (var i = 0; i < CAPTURE_EVENTS.length; i++) {
+      try { target.addEventListener(CAPTURE_EVENTS[i][0], once(CAPTURE_EVENTS[i][1]), true); } catch (x) {}
+    }
+  }
+  installCapture(document);
+  function hookShadowRoot(sr) {
+    if (!sr) return;
+    try {
+      if (sr.__acShadowHooked) return;
+      sr.__acShadowHooked = true;
+    } catch (x) {}
+    installCapture(sr);
+  }
+  try {
+    var EP = window.Element && Element.prototype;
+    var _attachShadow = EP && EP.attachShadow;
+    if (_attachShadow) {
+      EP.attachShadow = function () {
+        var sr = _attachShadow.apply(this, arguments);
+        try { hookShadowRoot(sr); } catch (x) {}
+        return sr;
+      };
+    }
+  } catch (x) {}
 
   // ============================================================ ③ 采集 UI 层（仅顶层 frame）
   // 17 定案：悬浮控件只在顶层渲染；上面全部事件监听保持全 frame 注入 → iframe 内操作照常进时间线。

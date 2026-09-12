@@ -70,6 +70,43 @@ interface ParsedCli {
   demoStop: string;
 }
 
+/** CDP binding 主通道安装结果（B2：失败降级为 fetch 回退，不抛错）。 */
+export interface BindingChannelResult {
+  ok: boolean;
+  error?: string;
+}
+
+/** 主通道安装所需的最小宿主接口（只暴露 exposeBinding，便于失败注入测试；不 mock 内部实现）。 */
+export interface BindingHost {
+  exposeBinding(name: string, cb: (source: unknown, payload: unknown) => void): Promise<void>;
+}
+
+/**
+ * 安装 CDP `Runtime.addBinding` 主通道（`exposeBinding('__acSend')`）。
+ *
+ * 失败时**不抛出**：捕获异常并返回 `{ok:false}`，由调用方降级为 fetch 回退通道并如实登记。
+ * 否则 `exposeBinding` 抛错会让子进程 `exit 1`（启动失败），回退通道在生产集成层根本无从生效（B2）。
+ * 单条记录处理异常亦不影响整体（批量 try/catch，与页内语义层一致）。
+ */
+export async function installBindingChannel(
+  host: BindingHost,
+  onRecords: (records: unknown[]) => void,
+): Promise<BindingChannelResult> {
+  try {
+    await host.exposeBinding('__acSend', (_source: unknown, payload: unknown) => {
+      try {
+        const arr = Array.isArray(payload) ? payload : [payload];
+        onRecords(arr);
+      } catch {
+        /* 单条损坏不影响整体 */
+      }
+    });
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error)?.message ?? String(e) };
+  }
+}
+
 function parseCli(): ParsedCli {
   const args = parseArgs(process.argv.slice(2));
   const runDir = argValue(args, 'run-dir');
@@ -107,6 +144,10 @@ async function run(opts: ParsedCli): Promise<void> {
   // 传输层（票 03）：binding 优先 + 本地 fetch collector 回退；两路到达数供 manifest/实证。
   let collector: CollectorHandle | null = null;
   let bindingArrivals = 0;
+  // 主通道可用性（B2）：ok = binding 装好；unavailable = 安装失败已降级为 fetch 回退；not-attempted = 启动期被结束信号抢先未接线。
+  let bindingStatus: 'ok' | 'unavailable' | 'not-attempted' = 'not-attempted';
+  // 无有效 ts 而被丢弃的记录数（B3：与首行门 droppedAfterSealCount 同范式——计数 + 告警 + 落 manifest，不静默丢）。
+  let droppedNoTimestamp = 0;
 
   /** 启动期被结束信号抢先时，meta.seal 上携带的降级标注（不伪装成正常收尾）。 */
   const SEAL_BOOT_PREEMPTED = {
@@ -155,7 +196,12 @@ async function run(opts: ParsedCli): Promise<void> {
 
     // 传输层收尾：先关 ctx（页内 keepalive 请求已结算），再关回退 collector，最后封口——
     // 保证「两路到达数」在 seal 之前定格，且 seal 之后不再有任何传输回调写行。
-    const transport = { binding: bindingArrivals, fallback: collector ? collector.received() : 0 };
+    const transport = {
+      binding: bindingArrivals,
+      fallback: collector ? collector.received() : 0,
+      // B2：主通道安装结果（ok=装好；unavailable=binding 安装失败已降级为 fetch 回退；not-attempted=启动期被结束信号抢先未接线）。
+      bindingStatus,
+    };
     if (collector) { collector.close(); collector = null; }
 
     // 写 meta.seal 末行（含 reason 与 count）。writer.seal 之后任何写入都被丢弃（保证末行契约）。
@@ -172,6 +218,8 @@ async function run(opts: ParsedCli): Promise<void> {
         // 启动期截断的事实也落到 manifest（与 meta.seal 的标注一致，不矛盾）
         bootPreempted: gate.preempted || undefined,
         droppedAfterSeal: boot.droppedAfterSealCount,
+        // B3：无有效 ts 被丢弃的行数（与 droppedAfterSeal 同范式——计数 + 告警 + 落 manifest，不静默丢）。
+        droppedNoTimestamp,
         // 传输层两路到达数（票 03）：binding = CDP Runtime.addBinding 主通道，fallback = fetch collector。
         transport,
         channels: {
@@ -258,7 +306,12 @@ async function run(opts: ParsedCli): Promise<void> {
       return;
     }
     const ts = Number(rec.ts);
-    if (!Number.isFinite(ts)) return; // 无有效时刻的行无法进时间线（如实丢弃，writer 也会拒收）
+    if (!Number.isFinite(ts)) {
+      // 不静默丢行（B3，与首行门 droppedAfterSealCount 同范式）：计数 + 告警 + 落 manifest。
+      droppedNoTimestamp++;
+      log('[警告] 丢弃无有效 ts 的记录（累计 ' + droppedNoTimestamp + ' 条）：kind=' + rec.kind);
+      return;
+    }
     const page = (rec.page && typeof rec.page === 'object' ? rec.page : { url: '' }) as TimelinePage;
     const row: TimelineRowInput = { ...rec, kind: rec.kind, ts, page };
     emitRow(row);
@@ -303,17 +356,24 @@ async function run(opts: ParsedCli): Promise<void> {
   // 启动窗口内可能已被结束信号抢先（结束入口在浏览器启动前已注册）——此时不再接线/导航，
   // 直接关掉刚起来的浏览器，避免残留进程；meta.session 已由首行门补落并如实标注。
   if (!finalizing) {
-    // 传输层主通道（spec §2.1）：CDP Runtime.addBinding（bridge）优先。
-    // 回退通道 = 本地 fetch collector（上方已起）；两者共用 handleRecord，语义层不感知传输差异。
-    await context.exposeBinding('__acSend', (_source: unknown, payload: unknown) => {
-      try {
-        const arr = Array.isArray(payload) ? payload : [payload];
-        for (const r of arr) {
-          bindingArrivals++;
-          handleRecord(r as Record<string, unknown>);
-        }
-      } catch { /* 单条损坏不影响整体 */ }
-    });
+    // 传输层主通道（spec §2.1）：CDP Runtime.addBinding（bridge）优先，由 installBindingChannel 安装。
+    // B2：exposeBinding 失败**不抛错**——降级为 fetch 回退，bindingStatus='unavailable'，如实登记；
+    //     否则子进程会 exit 1，fetch 回退在生产集成层根本无从生效。两者共用 handleRecord，语义层不感知传输差异。
+    const bindingResult = await installBindingChannel(
+      context as unknown as BindingHost,
+      (records: unknown[]) => {
+        try {
+          for (const r of records as Record<string, unknown>[]) {
+            bindingArrivals++;
+            handleRecord(r);
+          }
+        } catch { /* 单条损坏不影响整体 */ }
+      },
+    );
+    bindingStatus = bindingResult.ok ? 'ok' : 'unavailable';
+    if (!bindingResult.ok) {
+      log('[警告] CDP binding 主通道安装失败，降级为 fetch 回退：' + (bindingResult.error ?? '未知错误'));
+    }
     await context.addInitScript(buildInjectScript({ collectorUrl: collector ? collector.url : '' }));
 
     // ---------------------------------------------------- 页面接线
@@ -445,8 +505,9 @@ async function run(opts: ParsedCli): Promise<void> {
         if (!panelOpen) await mainPage.click('#ac-float .ac-tab', { timeout: 2000 }).catch(() => {});
         await mainPage.click('#ac-float [data-act="stop"]', { timeout: 5000 });
       } catch {
-        // 兜底：若悬浮控件未渲染，直接走 float-stop 收尾
-        if (!finalizing) void requestFinalize('float-stop');
+        // 兜底：若悬浮控件「结束采集」按钮点击失败（未渲染 / 被移除 / 超时），走**可区分**的
+        // float-stop-fallback 收尾，与「真点了悬浮按钮」（meta.stop → float-stop）区分开（B1，A9 门禁薄弱面）。
+        if (!finalizing) void requestFinalize('float-stop-fallback');
       }
     }
   }

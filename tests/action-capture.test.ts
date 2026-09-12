@@ -17,7 +17,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, Browser, BrowserContext, Page } from 'playwright';
 import { buildInjectScript } from '../src/capture/inject-script';
-import { startSite, attachRecordSink, readAllRecords, attachNodeSink, FrameRecord } from './harness';
+import { startSite, attachRecordSink, readAllRecords, attachNodeSink, pathToSelector, FrameRecord } from './harness';
 
 /** 含匿名裸控件、右键区、匿名输入控件、粘贴/聚焦目标、原生表单、同源+跨域 iframe 的实验页。 */
 function labHtml(crossBase: string): string {
@@ -267,20 +267,20 @@ test('票03 操作捕获全通道：真实浏览器实测（页内 9 类 + note 
       const path = String(ghost!.target!.path);
       assert.ok(path.includes(' < '), '无 id 控件路径应为「子先父后 < 分隔」：' + path);
 
-      // 可定位回原元素：倒序反转 + ' > ' 连接 → querySelector 命中同一元素
+      // 可定位回原元素：倒序反转 + ' > ' 连接（统一经 harness.pathToSelector，单一来源）→ querySelector 命中同一元素
       await page.goto(site.base + '/lab', { waitUntil: 'domcontentloaded' });
       await page.waitForSelector('.ghost-action');
       const located = await page.evaluate((p: string) => {
         const w = globalThis as unknown as { document: { querySelector: (s: string) => { tagName?: string; className?: string } | null } };
-        const el = w.document.querySelector(p.split(' < ').reverse().join(' > '));
+        const el = w.document.querySelector(p);
         return el ? { found: true, tag: el.tagName, cls: el.className } : { found: false };
-      }, path);
+      }, pathToSelector(path));
       assert.deepEqual(located, { found: true, tag: 'SPAN', cls: 'ghost-action' }, 'path 必须能定位回原元素：' + JSON.stringify(located));
-      // 反向对照：不做倒序还原（正序直接拼）必须定位失败 —— 证明可定位判据非恒真
+      // 反向对照：刻意**不做倒序还原**（正序直接拼，等价于未用 pathToSelector 的结果）必须定位失败 —— 证明可定位判据非恒真
       const wrong = await page.evaluate((p: string) => {
         const w = globalThis as unknown as { document: { querySelector: (s: string) => unknown } };
-        return w.document.querySelector(p.split(' < ').join(' > ')) !== null;
-      }, path);
+        return w.document.querySelector(p) !== null;
+      }, path.split(' < ').join(' > '));
       assert.equal(wrong, false, '未经倒序还原的路径不应命中（判据非恒真）');
     });
 
