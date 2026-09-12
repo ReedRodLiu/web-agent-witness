@@ -20,6 +20,11 @@
  *    明示「`document` 只记元数据」——spec §2.3 把 document 也写进 body 白名单属表述冲突，已登记上报）；
  *  - 逐请求 body 上限 `10MB`；body **可靠读取上界 `5MB`**（≤5MB 可靠、≥10MB 可能被 inspector 逐出）；
  *  - 会话 body 软配额 `200MB`（**提醒不强制丢**，18 定案）；
+ *  - 会话 **net 元数据**软配额 `50MB`（spec §2.12「net 元数据提醒 50MB」，**提醒不强制丢**）：
+ *    累计已落行的 `net.request` / `net.response` 行体积（元数据体积）达阈值即记 `net.quota`
+ *    （`action: notify-only`）——这只是提醒 + 记码，**不丢弃、不降采样**已采集的元数据。
+ *    与 `body.session-quota`（**body 配额**，落在 `net.body` 行）是**两回事**：
+ *    本码度量的是**元数据行**（请求/响应行）的体积，`body.session-quota` 度量的是**响应/请求体**字节。
  *  - 内联上限 `256KB`（schema §2 负载规则）——body 一律外置 `raw/blobs/body/`，行内只留
  *    `ref{file,sha256,size}`（F7）；WS 超大帧按同一内联上限截断。
  *
@@ -75,6 +80,12 @@ export const BODY_MAX_BYTES_DEFAULT = 10 * 1024 * 1024;
 export const BODY_RELIABLE_BYTES_DEFAULT = 5 * 1024 * 1024;
 /** 会话 body 软配额 200MB（18 定案：提醒不强制丢）。 */
 export const BODY_SESSION_QUOTA_BYTES_DEFAULT = 200 * 1024 * 1024;
+/**
+ * 会话 **net 元数据**软配额 50MB（spec §2.12：net 元数据提醒阈值 50MB，**不自动丢**）。
+ * 度量对象 = 累计已落行的 `net.request` / `net.response` 行的元数据体积（非 body 字节）。
+ * 冻结默认值不变；测试可经 `AC_NET_LIMITS_JSON` 注入小阈值走同一代码路径。
+ */
+export const NET_META_QUOTA_BYTES_DEFAULT = 50 * 1024 * 1024;
 /** body 读取超时（02 §4.4：读取一律带超时，绝不无限挂起）。 */
 export const BODY_READ_TIMEOUT_MS_DEFAULT = 30 * 1000;
 /** 行内内联上限（schema §2 负载规则：256KB；超限外置 `blobs/`）。 */
@@ -94,6 +105,8 @@ export interface NetLimits {
   reliableBodyBytes: number;
   sessionBodyQuotaBytes: number;
   bodyReadTimeoutMs: number;
+  /** 会话 net 元数据软配额（冻结默认 50MB；提醒不强制丢）。 */
+  sessionMetaQuotaBytes: number;
 }
 
 export const DEFAULT_NET_LIMITS: NetLimits = {
@@ -101,6 +114,7 @@ export const DEFAULT_NET_LIMITS: NetLimits = {
   reliableBodyBytes: BODY_RELIABLE_BYTES_DEFAULT,
   sessionBodyQuotaBytes: BODY_SESSION_QUOTA_BYTES_DEFAULT,
   bodyReadTimeoutMs: BODY_READ_TIMEOUT_MS_DEFAULT,
+  sessionMetaQuotaBytes: NET_META_QUOTA_BYTES_DEFAULT,
 };
 
 /** body 采集策略决策（纯函数；真实采集路径与本函数共用同一实现，便于边界单测）。 */
@@ -395,6 +409,9 @@ export class NetworkCapture {
   private readonly setCookieObservations = new Map<string, CookieObservation>();
   private sessionBodyBytes = 0;
   private sessionQuotaHit = false;
+  /** 累计已落行的 net.request / net.response 元数据体积（字节）。 */
+  private sessionMetaBytes = 0;
+  private metaQuotaHit = false;
   private pageCounter = 0;
   private cdpAttachFailures = 0;
   private tCdpUnmatched = 0;
@@ -564,6 +581,8 @@ export class NetworkCapture {
       ...this.stats,
       bodiesBytes: this.sessionBodyBytes,
       sessionQuotaHit: this.sessionQuotaHit,
+      metaBytes: this.sessionMetaBytes,
+      metaQuotaHit: this.metaQuotaHit,
       noRequestFinished: this.noRequestFinished,
       expectedDownload: this.expectedDownloadAborted,
       bodyReadFailures: this.bodyReadFailures,
@@ -717,6 +736,7 @@ export class NetworkCapture {
       st.seq = seq;
       this.noteRequestSeq(st.requestId, seq);
     }
+    this.noteMetaRow(row);
     // 票 10：URL → 请求事实索引（下载 `download.url()` 与 net.request.url 相等配对；失败后仍可查）
     this.reqByUrl.set(st.url, { seq: typeof seq === 'number' ? seq : null, method: st.method, resourceType: st.resourceType });
     this.stats.request++;
@@ -935,6 +955,33 @@ export class NetworkCapture {
     const seq = this.sink.emit(row);
     if (typeof seq === 'number') st.seq = seq;
     this.stats.response++;
+    this.noteMetaRow(row);
+  }
+
+  /**
+   * 累计 net 元数据体积；越软配额（冻结默认 50MB，spec §2.12）即登记 `net.quota`
+   * （`action:"notify-only"`，**提醒不强制丢**——已采集的元数据继续如实落盘，不丢弃、不降采样）。
+   *
+   * 度量对象 = 该 `net.request` / `net.response` 行的 JSON 序列化字节数（**元数据体积**）；
+   * 与 `body.session-quota`（body 字节，落 `net.body` 行）是两回事。
+   */
+  private noteMetaRow(row: TimelineRowInput): void {
+    let bytes = 0;
+    try {
+      bytes = Buffer.byteLength(JSON.stringify(row), 'utf8');
+    } catch {
+      return; // 序列化异常：不臆造体积（此度量非降级登记路径，异常不额外记码）
+    }
+    this.sessionMetaBytes += bytes;
+    if (this.sessionMetaBytes >= this.limits.sessionMetaQuotaBytes && !this.metaQuotaHit) {
+      this.metaQuotaHit = true;
+      this.onDegrade(
+        'net.quota',
+        'net 元数据累计 ' + this.sessionMetaBytes + ' 字节 ≥ 软配额 ' + this.limits.sessionMetaQuotaBytes +
+          '（spec §2.12：net 元数据提醒阈值；**提醒不强制丢**——元数据继续如实采集，不丢弃）',
+        'notify-only',
+      );
+    }
   }
 
   /** Resource Timing → epoch ms 四字段（冻结要求：start / requestStart / responseStart / responseEnd）。 */

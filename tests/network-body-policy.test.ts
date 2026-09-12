@@ -53,7 +53,7 @@ test('body 策略边界：≤可靠上界采集；超可靠上界 → body.evict
 });
 
 test('反向 fixture：把注入阈值设小必须改变判定（证明边界断言非恒真）', () => {
-  const tiny = { maxBodyBytes: 2048, reliableBodyBytes: 512, sessionBodyQuotaBytes: 50, bodyReadTimeoutMs: 30000 };
+  const tiny = { maxBodyBytes: 2048, reliableBodyBytes: 512, sessionBodyQuotaBytes: 50, bodyReadTimeoutMs: 30000, sessionMetaQuotaBytes: 50 * 1024 * 1024 };
   assert.equal(decideBodyPolicy(1024, tiny).action, 'evicted', '1024 > 注入的可靠上界 512');
   assert.equal(decideBodyPolicy(3072, tiny).action, 'cap-10mb', '3072 > 注入的逐请求上限 2048');
   assert.equal(decideBodyPolicy(200, tiny).action, 'capture', '200 ≤ 512 → 采集');

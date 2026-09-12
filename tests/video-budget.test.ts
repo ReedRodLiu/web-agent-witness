@@ -5,16 +5,33 @@
  * 断言只读 `<runDir>/manifest.json`、`<runDir>/raw/timeline.ndjson`、`<runDir>/raw/blobs/video/*.webm`、
  * `<runDir>/raw/blobs/shot/*-full*.jpg` —— **不 mock 任何内部模块**。
  *
- * 两次 run：
+ * 五类 run：
  *  ① **标准档**（`--profile standard`）：视频开 + 长图开，注入小阈值触发轮转（`video.seg-full`）、
  *     会话配额（`video.quota-exceeded`）与长图提醒阈值（`snap.long-oversize`）；
- *  ② **轻量档**（`--profile light`）：视频关 / 长图关 / body 50MB。
+ *  ② **轻量档**（`--profile light`）：视频关 / 长图关 / body 50MB；
+ *  ③ **编码器失败注入**（`AC_VIDEO_FAULT_JSON`）：`video.encoder-fail` 分支；
+ *  ④ **普通长页面**（修复用例）：文档高 > 视口且 < 16384px 也必须补一张整页长图（不分块）；
+ *  ⑤ **net 元数据配额**（`AC_NET_LIMITS_JSON` 小阈值）：`net.quota` 提醒不强制丢。
  *
  * 硬判据（票 07 checklist 11 条）逐条有断言；其中「每个 .webm 真实可播放且时长非零」用
  * **Playwright 自带 ffmpeg 实测探测**（不是「只看文件存在」）。
  *
  * 每条关键断言都配一条**真实可 FAIL 的构造用例**（对同一断言喂入缺陷产物，见文件末尾），
  * 证明断言非恒真、非 `N/A` 逃逸、非 `try/catch` 吞失败。
+ *
+ * ── 确定性与环境边界（BLOCK-2，如实登记）────────────────────────────────────────────
+ *  - **节奏确定性**：`AC_VIDEO_LIMITS_JSON` 增 `bytesPerMsSeed` 种子注入位 → 轮转预算/节奏可预测
+ *    （否则首段码率随页面活动度漂移，断言不稳定）；「配额越界后仍产出分段」等断言已收敛到
+ *    **确实受保证的不变量**（`quota.action==='notify-only'` + 越界后仍存在后续分段 + run 正常封存）。
+ *  - **run 目录唯一化（`RUN_TAG`）**：`capture-child` 启动时 `rmSync` 浏览器 profile 目录
+ *    （`profile/<runDir basename>`）；若上一次执行的同名 run 的 Chromium 仍持有句柄，Windows 下会
+ *    `EPERM: rmdir`（子进程 exit=1）或 `rmSync` 长时间阻塞（表现为子进程 300s 被杀、输出为空）。
+ *    实测根因即此——run 目录名唯一化后 profile 不再跨次复用。
+ *  - **环境级 flake（如实登记，不得当成缺陷、也不得当成「已消除」）**：本票测试含录屏、显著偏重；
+ *    密集 headful 下子进程**偶发**非零退出/启动挂起（随机端口撞 Chromium 禁端口、Chromium fast-fail
+ *    `exit=3221226505`、宿主负载高时浏览器启动变慢），属**环境级**、与本票代码无因果关系
+ *    （实证：最轻的 `video.encoder-fail` 用例——不录屏、无 video.seg——也曾被同样机制打挂）。
+ *    首次失败请先重跑确认；本文件的断言本身已尽量与录制节奏解耦。
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -26,6 +43,16 @@ import path from 'path';
 import { repairRun, writeLock } from '../src/timeline/repair';
 
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
+
+/**
+ * 本次进程执行的唯一标记：拼进 run 目录名。
+ *
+ * 必要性（实测修复）：`capture-child` 启动时对 `profile/<runDir basename>` 做 `rmSync(recursive)`；
+ * Windows 上若上一次执行的同名 run 的 Chromium 仍持有该 profile（句柄未释放），会 `EPERM: rmdir
+ * component_crx_cache` 致子进程 `exit=1`（实测：同文件连续两次执行时命中）。run 目录名唯一化后，
+ * profile 目录不再跨次复用，消除这一**测试脚手架级**不稳定（生产 runDir 由 runId 生成、天然唯一）。
+ */
+const RUN_TAG = process.pid.toString(36) + '-' + Date.now().toString(36);
 
 /** 冻结的 14 码（独立事实源 = spec §2.12 / 18 定案；断言据此写死，不读实现常量）。 */
 const FROZEN_DEGRADE_CODES = [
@@ -54,6 +81,17 @@ const FROZEN_VIDEO_SEG_BYTES = 300 * 1024 * 1024;
 const FROZEN_VIDEO_SESSION_BYTES = 2 * 1024 * 1024 * 1024;
 /** 冻结长图提醒阈值 10MB（18 定案）。 */
 const FROZEN_LONG_REMINDER_BYTES = 10 * 1024 * 1024;
+/**
+ * **`video.seg.size` 上界余量（独立事实源，不读实现常量）**：单段体积必须 ≤ `segMaxBytes × 该余量`。
+ *
+ * 口径与理由（BLOCK-1 修复）：轮转预算基于**历史最大码率**外推、`stop()` 才物化，无法事前精确停在
+ * `segMaxBytes`；轮转检查节拍（下限 50ms）+ screencast stop 时延叠加在预算上，叠加「码率跳升」，
+ * 理论最坏 ≈ (1 + (tick+latency)/budget)·peak/seed ≈ 1.8–2.0；本机实测（seed=116.25）最坏 1.45×。
+ * 取 2.5× 吸收跨 run 方差；仍能把审核实证的失控样本（8.8×–29×）判 FAIL。
+ */
+const SEG_UPPER_MARGIN = 2.5;
+/** net 元数据提醒阈值测试注入值（冻结默认 50MB 不变；仅以小阈值触发同一代码路径）。 */
+const NET_META_QUOTA_INJECT_BYTES = 4096;
 
 interface Row {
   v: number;
@@ -73,6 +111,8 @@ interface RunView {
 
 interface FixtureUrls {
   longLabUrl: string;
+  longNormalUrl: string;
+  netLabUrl: string;
   close: () => void;
 }
 
@@ -296,7 +336,7 @@ export function assertVideoPlayable(v: RunView): Array<{ file: string; durationS
   return out;
 }
 
-/** 判据④：单段达上限轮转（`video.seg-full`）；会话达软上限弹提醒但不强制停。 */
+/** 判据④：单段达上限轮转（`video.seg-full`，事后追认）；会话达软上限弹提醒但不强制停。 */
 export function assertRotationAndQuota(v: RunView): void {
   const video = captureOf(v).video as Record<string, unknown>;
   const limits = video.limits as Record<string, number>;
@@ -308,7 +348,11 @@ export function assertRotationAndQuota(v: RunView): void {
   assert.ok(over.length >= 1, '应至少有一段达到单段上限（轮转阈值），实际无');
   const segFull = degradeHas(v, 'video.seg-full');
   assert.ok(segFull, '达到单段上限必须登记降级码 video.seg-full（提醒 + 记码）');
-  assert.equal(segFull?.action, 'rotate', 'video.seg-full 的动作口径应为 rotate（轮转，不是停）');
+  assert.equal(
+    segFull?.action,
+    'rotate-recorded',
+    'video.seg-full 的动作口径应为 rotate-recorded（**事后追认**：段收尾后才发现超限，非事前主动轮转）',
+  );
 
   // 会话软上限：提醒 + 记码，**不强制停**。
   assert.ok(total >= limits.sessionSoftLimitBytes, '本 run 会话累计应超过注入的会话软上限（否则该分支未被触发）');
@@ -317,7 +361,7 @@ export function assertRotationAndQuota(v: RunView): void {
   assert.equal(quota?.action, 'notify-only', 'video.quota-exceeded 必须是 notify-only（提醒不强制停）');
   assert.equal(video.quotaHit, true, 'manifest.capture.video.quotaHit 应为 true');
 
-  // 「不强制停」的实证：配额越界之后仍有新分段产出。
+  // 「不强制停」的实证：配额越界之后仍有新分段产出（受保证的不变量；已用 bytesPerMs 种子使轮转节奏可预测）。
   let cum = 0;
   let crossIdx = -1;
   for (let i = 0; i < segs.length; i++) {
@@ -332,6 +376,101 @@ export function assertRotationAndQuota(v: RunView): void {
     segs.length > crossIdx + 1,
     '配额越界后必须继续产出分段（提醒不强制停），实际越界于第 ' + (crossIdx + 1) + ' 段、共 ' + segs.length + ' 段',
   );
+}
+
+/**
+ * BLOCK-1 上界断言：单段体积**不得显著超过** `segMaxBytes`（余量口径见 `SEG_UPPER_MARGIN`）。
+ *
+ * 这条断言正是 BLOCK-1 审核指「测试从不断言」的那条：轮转预算失控（用上一段低码率外推）时，
+ * 单段可达 `segMaxBytes` 的 8.8×–29×，本条会 FAIL。
+ */
+export function assertVideoSegUpperBound(v: RunView, margin: number = SEG_UPPER_MARGIN): void {
+  const video = captureOf(v).video as Record<string, unknown>;
+  const limits = video.limits as Record<string, number>;
+  assert.ok(limits && typeof limits.segMaxBytes === 'number' && limits.segMaxBytes > 0, 'manifest.capture.video.limits.segMaxBytes 必须存在');
+  const segs = videoSegRows(v);
+  assert.ok(segs.length >= 1, '无 video.seg 行，无法评估单段体积上界');
+  const cap = limits.segMaxBytes * margin;
+  for (const r of segs) {
+    const size = r.size as number;
+    assert.ok(
+      size <= cap,
+      'video.seg.size 必须 ≤ segMaxBytes×' + margin + '（=' + cap + ' 字节），实际 ' + size +
+        '（' + (size / limits.segMaxBytes).toFixed(2) + '×）；显著超限即轮转预算失控（BLOCK-1）',
+    );
+  }
+}
+
+/**
+ * BLOCK-1 登记口径：`video.seg-full` **逐次轮转各登记一条**（`once:false`），故
+ * `degrade[]` 中该码的条数必须与 `manifest.capture.video.segFull` 计数一致；
+ * 每条 `action` 为 `rotate-recorded`；且除最后一次（收尾时轮转、无后续分段）外，
+ * 每条都应在**下一段开始时**被标注 `recoveredAt`（逐次恢复，不被后续轮转覆写）。
+ */
+export function assertSegFullRegistration(v: RunView): void {
+  const video = captureOf(v).video as Record<string, unknown>;
+  const entries = degradeOf(v).filter((e) => e.code === 'video.seg-full');
+  assert.ok(entries.length >= 1, 'video.seg-full 至少应有一条（本 run 确有轮转）；实际 0 条');
+  const segFullCount = Number(video.segFull ?? -1);
+  assert.ok(segFullCount >= 1, 'manifest.capture.video.segFull 应 ≥1，实际 ' + segFullCount);
+  assert.equal(
+    entries.length,
+    segFullCount,
+    'degrade[] 中 video.seg-full 条数必须 == manifest.capture.video.segFull（逐次登记，不得只记首次）：' +
+      entries.length + ' vs ' + segFullCount,
+  );
+  let recovered = 0;
+  for (const e of entries) {
+    assert.equal(e.action, 'rotate-recorded', 'video.seg-full 条目 action 必须为 rotate-recorded：' + JSON.stringify(e));
+    if (e.recoveredAt !== undefined) {
+      assert.equal(typeof e.recoveredAt, 'number', 'recoveredAt 若出现必须是数字');
+      recovered++;
+    }
+  }
+  assert.ok(
+    recovered >= entries.length - 1,
+    '除最后一次（收尾轮转）外，每条 video.seg-full 都应带 recoveredAt（逐次恢复、不被覆写）：' +
+      recovered + ' / ' + entries.length,
+  );
+}
+
+/**
+ * 长图触发面（修复后口径）：**普通页面（文档高度 > 视口高度且 < 16384px）也必须补一张整页长图**，
+ * 且因 `<16384px` **不分块**（单文件 `-full.jpg`）。
+ *
+ * 修复前口径（`minPageHeightPx=16384`）下普通页面**永不补拍** —— 本条会 FAIL（反例见反向用例）。
+ */
+export function assertLongShotOnNormalPage(v: RunView): { shots: number; pageHeightPx: number } {
+  const shots = v.rows.filter(
+    (r) => r.kind === 'snap.mark' && r.longShot && ((r.longShot as { pageHeightPx?: number }).pageHeightPx ?? 0) < FROZEN_CHUNK_PX,
+  );
+  assert.ok(
+    shots.length >= 1,
+    '普通页面（文档高>视口、<16384px）也必须低频补一张 fullPage 长图（修复前永不补拍）；实际 0 张',
+  );
+  let pageHeightPx = 0;
+  for (const r of shots) {
+    const ls = r.longShot as {
+      chunkCount: number;
+      chunks: Array<{ index: number; y: number; heightPx: number; ref: { file: string; sha256: string; size: number } }>;
+      pageHeightPx: number;
+      chunkPx: number;
+    };
+    assert.equal(ls.chunkPx, FROZEN_CHUNK_PX, '分块阈值必须仍是冻结 16384px（16384 只决定「是否分块」）');
+    assert.ok(ls.pageHeightPx > 0 && ls.pageHeightPx < FROZEN_CHUNK_PX, '本断言面向 <16384px 的普通页面，实际 ' + ls.pageHeightPx);
+    assert.equal(ls.chunkCount, 1, '<16384px 页面不得分块，应单张整页长图（chunkCount=1）');
+    assert.equal(ls.chunks.length, 1, 'chunks 数组长度应与 chunkCount 一致');
+    const c = ls.chunks[0];
+    assert.equal(c.heightPx, ls.pageHeightPx, '单块高度应等于页面高度');
+    assert.ok(/snap-\d{5}-full\.jpg$/.test(c.ref.file), '普通页面单张长图命名应为 snap-<id>-full.jpg：' + c.ref.file);
+    const abs = path.join(v.dir, 'raw', c.ref.file);
+    assert.ok(fs.existsSync(abs), '长图文件必须真实存在：' + c.ref.file);
+    const buf = fs.readFileSync(abs);
+    assert.equal(buf.length, c.ref.size, '长图 ref.size 必须与磁盘一致：' + c.ref.file);
+    assert.equal(crypto.createHash('sha256').update(buf).digest('hex'), c.ref.sha256, '长图 ref.sha256 必须与磁盘一致');
+    if (ls.pageHeightPx > pageHeightPx) pageHeightPx = ls.pageHeightPx;
+  }
+  return { shots: shots.length, pageHeightPx };
 }
 
 /** 判据⑤：长图（fullPage）分块低频补拍；≥16384px 需分块；单张达提醒阈值时提醒不丢、仍落盘。 */
@@ -436,7 +575,7 @@ export function assertNoAutoStopOrDrop(v: RunView): void {
 /** 判据⑨（本票侧）：`session.*` 两码经崩溃安全网落 `degrade[]`，且正常 run 的 status/sealReason 不被改写。 */
 export function assertSessionCodesAndStatusIntegrity(): void {
   // ① 构造一个「已写锁 + 无 seal」的未正常结束 run，跑真实 repairRun。
-  const dir = path.join(runRoot('session-repair'), 'run-synthetic-crash');
+  const dir = path.join(runRoot('session-repair'), 'run-synthetic-crash-' + RUN_TAG);
   fs.mkdirSync(path.join(dir, 'raw'), { recursive: true });
   writeLock(dir);
   const fs2 = fs;
@@ -564,7 +703,7 @@ function baselineSynthetic(root: string, name: string): { dir: string; rows: Arr
     v: 1,
     runId: name,
     degrade: [
-      { code: 'video.seg-full', reason: '分段达上限已轮转', action: 'rotate', atSeq: 2, recoveredAt: t0 + 1000 },
+      { code: 'video.seg-full', reason: '分段达上限，事后追认登记（逐次）', action: 'rotate-recorded', atSeq: 2, recoveredAt: t0 + 1000 },
       { code: 'video.quota-exceeded', reason: '会话累计达软上限，提醒不强制停', action: 'notify-only', atSeq: 3 },
       { code: 'snap.long-oversize', reason: '长图分块达提醒阈值，仍落盘', action: 'notify-only', atSeq: 4 },
     ],
@@ -572,7 +711,7 @@ function baselineSynthetic(root: string, name: string): { dir: string; rows: Arr
       status: 'sealed',
       sealReason: 'float-stop',
       channels: { video: true, longShot: true },
-      video: { enabled: true, preset: FROZEN_VIDEO_PRESET, limits: { segMaxBytes: 1024, sessionSoftLimitBytes: 2048 } },
+      video: { enabled: true, preset: FROZEN_VIDEO_PRESET, limits: { segMaxBytes: 1024, sessionSoftLimitBytes: 2048 }, segFull: 1, maxSegmentBytes: 2048 },
       degradeDeclarations: [
         { channel: 'video', enabled: true, status: 'enabled-with-evidence', reason: '视频开', evidence: { segments: 3 }, action: 'record-and-continue' },
         { channel: 'longShot', enabled: true, status: 'enabled-with-evidence', reason: '长图开', evidence: { shots: 1 }, action: 'record-and-continue' },
@@ -606,13 +745,16 @@ function baselineSynthetic(root: string, name: string): { dir: string; rows: Arr
 test('票 07 · 标准档：视频分段/连续/可播放 + 轮转配额 + 长图分块 + degrade[]（真实 run）', async () => {
   const fixture = await startFixture();
   const root = runRoot('standard');
-  const runDir = path.join(root, 'run-standard');
+  const runDir = path.join(root, 'run-standard-' + RUN_TAG);
   fs.mkdirSync(runDir, { recursive: true });
   try {
     const run = await runCapture(runDir, fixture.longLabUrl, 'fixture/demo-driver-av.js', 'standard', {
       // 冻结默认值不变；仅以小阈值触发轮转 / 会话配额 / 长图提醒阈值（同 AC_NET_LIMITS_JSON 范式）。
-      AC_VIDEO_LIMITS_JSON: '{"segMaxBytes":15000,"sessionSoftLimitBytes":40000,"minSegmentMs":2500,"tickMs":500}',
-      AC_LONG_SHOT_LIMITS_JSON: '{"minIntervalMs":800,"reminderBytes":4096,"minPageHeightPx":16384}',
+      // `bytesPerMsSeed`：码率种子注入位 —— 使轮转预算/节奏**可预测**（否则首段码率随页面活动度漂移，
+      // 断言不稳定）。取冻结默认码率 930kbps = 116.25 B/ms；`minSegmentMs`/`tickMs` 调小以放开
+      // 「轮转预算下限/检查节拍」对注入小 `segMaxBytes` 的托底干扰。
+      AC_VIDEO_LIMITS_JSON: '{"segMaxBytes":15000,"sessionSoftLimitBytes":40000,"minSegmentMs":50,"tickMs":50,"bytesPerMsSeed":116.25}',
+      AC_LONG_SHOT_LIMITS_JSON: '{"minIntervalMs":800,"reminderBytes":4096}',
     });
     assertCaptured(run, '标准档');
 
@@ -634,6 +776,17 @@ test('票 07 · 标准档：视频分段/连续/可播放 + 轮转配额 + 长�
     );
     // 判据④
     assertRotationAndQuota(v);
+    // BLOCK-1：单段体积上界（不得显著超过 segMaxBytes）+ video.seg-full 逐次登记一致性
+    assertVideoSegUpperBound(v);
+    assertSegFullRegistration(v);
+    const videoSummary = captureOf(v).video as Record<string, unknown>;
+    console.log(
+      '[07] 轮转实测：segMaxBytes=' + (videoSummary.limits as Record<string, number>).segMaxBytes +
+        ' 单段最大=' + videoSummary.maxSegmentBytes + '（' +
+        (Number(videoSummary.maxSegmentBytes) / (videoSummary.limits as Record<string, number>).segMaxBytes).toFixed(2) +
+        '×，上界余量 ' + SEG_UPPER_MARGIN + '×） 轮转次数=' + videoSummary.segFull +
+        ' 实测码率=' + videoSummary.measuredBytesPerMs + 'B/ms',
+    );
     // 判据⑤
     const ls = assertLongShot(v);
     const oversizeChunks = assertLongShotOversizeKept(v);
@@ -655,7 +808,7 @@ test('票 07 · 标准档：视频分段/连续/可播放 + 轮转配额 + 长�
 test('票 07 · 轻量档：视频关 / 长图关 / body 50MB + 降级声明（真实 run）', async () => {
   const fixture = await startFixture();
   const root = runRoot('light');
-  const runDir = path.join(root, 'run-light');
+  const runDir = path.join(root, 'run-light-' + RUN_TAG);
   fs.mkdirSync(runDir, { recursive: true });
   try {
     // 刻意**不**注入视频/长图限额：轻量档下这些通道不构造，manifest 应反映冻结默认值。
@@ -687,7 +840,7 @@ test('票 07 · 轻量档：视频关 / 长图关 / body 50MB + 降级声明（�
 test('票 07 · video.encoder-fail 注入分支：如实记码且不自动停其它通道（真实 run）', async () => {
   const fixture = await startFixture();
   const root = runRoot('encoder-fail');
-  const runDir = path.join(root, 'run-encoder-fail');
+  const runDir = path.join(root, 'run-encoder-fail-' + RUN_TAG);
   fs.mkdirSync(runDir, { recursive: true });
   try {
     // 视频编码器失败由注入点驱动（`AC_VIDEO_FAULT_JSON`）：真实环境难以确定性制造 screencast 启动失败。
@@ -706,6 +859,62 @@ test('票 07 · video.encoder-fail 注入分支：如实记码且不自动停其
     assert.equal(channels.snapshot, true, '编码器失败不得影响快照通道');
     assert.equal(captureOf(v).status, 'sealed', '编码器失败不得阻碍正常封存');
     assertChannelDeclarations(v);
+  } finally {
+    fixture.close();
+  }
+});
+
+test('票 07 · 长图触发面（修复）：普通页面（文档高>视口且 <16384px）也低频补一张 fullPage 长图', async () => {
+  const fixture = await startFixture();
+  const root = runRoot('long-normal');
+  const runDir = path.join(root, 'run-long-normal-' + RUN_TAG);
+  fs.mkdirSync(runDir, { recursive: true });
+  try {
+    // 视频不参与本用例（注入编码器失败，避免录屏开销与不确定性）；长图通道照标准档开启。
+    // 靶场 `/long-normal` 文档高约 2400px：**> 视口高度**（可滚动）但 **< 16384px**。
+    const run = await runCapture(runDir, fixture.longNormalUrl, 'fixture/demo-driver-longnormal.js', 'standard', {
+      AC_VIDEO_FAULT_JSON: '{"encoderFail":true}',
+      AC_LONG_SHOT_LIMITS_JSON: '{"minIntervalMs":800,"reminderBytes":4096}',
+    });
+    assertCaptured(run, '普通长页面');
+    const v = view(runDir);
+    const ls = assertLongShotOnNormalPage(v);
+    console.log('[07] 普通页面长图实测：补拍次数=' + ls.shots + ' 页面高=' + ls.pageHeightPx + 'px（<16384 → 单张不分块）');
+    // 判据⑤ 的 ≥16384px 分块路径仍由标准档（/long-lab 20000px）覆盖（assertLongShot）。
+    // 通道声明一致（长图必须为「启用有证据」；视频因注入失败为「启用无证据」）。
+    assertChannelDeclarations(v);
+    const decls = captureOf(v).degradeDeclarations as Array<Record<string, unknown>>;
+    assert.equal(decls.find((d) => d.channel === 'longShot')?.status, 'enabled-with-evidence', '长图通道应声明为「启用有证据」');
+  } finally {
+    fixture.close();
+  }
+});
+
+test('票 07 · net.quota（spec §2.12「net 元数据提醒 50MB」）：小阈值走同一代码路径，提醒不强制丢', async () => {
+  const fixture = await startFixture();
+  const root = runRoot('net-quota');
+  const runDir = path.join(root, 'run-net-quota-' + RUN_TAG);
+  fs.mkdirSync(runDir, { recursive: true });
+  try {
+    // 轻量档（视频/长图关）以隔离本码；冻结默认阈值 50MB **不变**，仅注入小阈值触发同一路径。
+    const run = await runCapture(runDir, fixture.netLabUrl, 'fixture/demo-driver-net.js', 'light', {
+      AC_NET_LIMITS_JSON: '{"sessionMetaQuotaBytes":' + NET_META_QUOTA_INJECT_BYTES + '}',
+    });
+    assertCaptured(run, 'net 元数据配额');
+    const v = view(runDir);
+    const deg = degradeHas(v, 'net.quota');
+    assert.ok(deg, 'net 元数据累计超软配额必须登记降级码 net.quota（票 04 落的是 body.session-quota，两者不同）');
+    assert.equal(deg?.action, 'notify-only', 'net.quota 必须是 notify-only（提醒不强制丢：元数据继续如实采集）');
+    assert.ok(!/auto/i.test(String(deg?.action)), 'net.quota 不得表达自动处置：' + JSON.stringify(deg));
+    const net = captureOf(v).network as Record<string, unknown>;
+    const metaBytes = Number(net.metaBytes ?? 0);
+    assert.ok(metaBytes >= NET_META_QUOTA_INJECT_BYTES, 'manifest.capture.network.metaBytes 应 ≥ 注入阈值，实际 ' + metaBytes);
+    assert.equal(net.metaQuotaHit, true, 'manifest.capture.network.metaQuotaHit 应为 true');
+    // 「提醒不强制丢」的正向实证：配额提醒之后 net.request/net.response 元数据仍在产出。
+    assert.ok(Number(net.request ?? 0) > 0, 'net.request 行应仍在产出（提醒不丢元数据）');
+    assert.ok(Number(net.response ?? 0) > 0, 'net.response 行应仍在产出（提醒不丢元数据）');
+    console.log('[07] net.quota 实测：metaBytes=' + metaBytes + ' 阈值(注入)=' + NET_META_QUOTA_INJECT_BYTES +
+      ' request=' + net.request + ' response=' + net.response + ' action=' + deg?.action);
   } finally {
     fixture.close();
   }
@@ -854,6 +1063,48 @@ test('票 07 · 反向用例：每条断言都必须能 FAIL（构造缺陷产�
     expectFail('sealReason 被改写', () => assertStatusNotRewritten(view(b.dir)));
   }
 
+  // R13 单段体积显著超过 segMaxBytes（10×，轮转预算失控）→ **新增的上界断言**必须 FAIL
+  {
+    const b = baselineSynthetic(root, 'r13-seg-oversize');
+    const segs = b.rows.filter((r) => r.kind === 'video.seg');
+    segs[1].size = 1024 * 10; // baseline limits.segMaxBytes = 1024 → 10×（远超余量 2.5×）
+    writeSyntheticRun(b.dir, b.rows, b.manifest, []);
+    expectFail('单段体积 10× segMaxBytes', () => assertVideoSegUpperBound(view(b.dir)));
+  }
+
+  // R14 manifest.capture.video.segFull 计数与 degrade[] 中 video.seg-full 条数不一致（只记首次）→ 必须 FAIL
+  {
+    const b = baselineSynthetic(root, 'r14-segfull-count-mismatch');
+    (b.manifest.capture as Record<string, unknown>).video = {
+      enabled: true,
+      preset: FROZEN_VIDEO_PRESET,
+      limits: { segMaxBytes: 1024, sessionSoftLimitBytes: 2048 },
+      segFull: 5, // 声称 5 次轮转，却只有 1 条 degrade 记录（原 BLOCK-1 缺陷形态）
+      maxSegmentBytes: 2048,
+    };
+    writeSyntheticRun(b.dir, b.rows, b.manifest, []);
+    expectFail('segFull=5 但只 1 条 video.seg-full 降级', () => assertSegFullRegistration(view(b.dir)));
+  }
+
+  // R15 video.seg-full 动作措辞退回 'rotate'（暗示「事前主动轮转」，与「事后追认」事实不符）→ 必须 FAIL
+  {
+    const b = baselineSynthetic(root, 'r15-rotate-wording');
+    const e = (b.manifest.degrade as Array<Record<string, unknown>>).find((d) => d.code === 'video.seg-full')!;
+    e.action = 'rotate';
+    writeSyntheticRun(b.dir, b.rows, b.manifest, []);
+    expectFail('video.seg-full 动作措辞=rotate', () => assertSegFullRegistration(view(b.dir)));
+  }
+
+  // R16 普通页面（<16384px）未补长图（修复前口径：minPageHeightPx=16384 → 永不补拍）→ 必须 FAIL
+  {
+    const b = baselineSynthetic(root, 'r16-no-normal-longshot');
+    // 修复前口径下普通页面**根本不补长图**：行内无 longShot 字段（本用例据此构造该缺陷形态）。
+    const snap = b.rows.find((r) => r.kind === 'snap.mark') as Record<string, unknown>;
+    delete snap.longShot;
+    writeSyntheticRun(b.dir, b.rows, b.manifest, []);
+    expectFail('普通页面未补长图（修复前口径：minPageHeightPx=16384）', () => assertLongShotOnNormalPage(view(b.dir)));
+  }
+
   // 元测试（防真空）：基线合成 run 本身必须**通过**全部断言族——否则反向用例的 FAIL 可能来自无关缺陷。
   const base = baselineSynthetic(root, 'baseline-ok');
   assertVideoChannel(view(base.dir));
@@ -866,5 +1117,8 @@ test('票 07 · 反向用例：每条断言都必须能 FAIL（构造缺陷产�
   assertStatusNotRewritten(view(base.dir));
   assertNoDiskWaterAutoGrade(view(base.dir));
   assertChannelDeclarations(view(base.dir));
+  // BLOCK-1 新增断言族：基线必须通过（反向用例 R13–R15 的 FAIL 才可信）
+  assertVideoSegUpperBound(view(base.dir));
+  assertSegFullRegistration(view(base.dir));
   assert.ok(FROZEN_VIDEO_SEG_BYTES === 300 * 1024 * 1024 && FROZEN_VIDEO_SESSION_BYTES === 2 * 1024 * 1024 * 1024 && FROZEN_LONG_REMINDER_BYTES === 10 * 1024 * 1024, '冻结值自检');
 });
