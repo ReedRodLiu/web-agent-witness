@@ -1,0 +1,83 @@
+[
+ {
+  "label": "form",
+  "outName": "struct-form.json",
+  "runDir": "C:\\Users\\lyx37\\AppData\\Local\\Temp\\blind06-form-1789183596974",
+  "url": "http://127.0.0.1:14253/struct-form",
+  "exitCode": 0,
+  "snapshotId": "snap-00001",
+  "why": "nav",
+  "sha256": "db2f1bebf395cf9baaf87b1564139ea0ad939c0e2e688fb84023d1d13e0b8cbb",
+  "size": 14967,
+  "nodes": 19,
+  "visited": 30,
+  "textChars": 134,
+  "hidden": 0,
+  "budgetHit": 0,
+  "frames": 0,
+  "landmarks": 4,
+  "title": "DEMO 客户中心 · 客户查询",
+  "viewport": {
+   "width": 2560,
+   "height": 1305
+  },
+  "nodeTags": "body,header,nav,a,a,a,main,h1,form,h2,input,select,textarea,input,input,button,button,section,h3,footer",
+  "passwordPlaceholders": 1,
+  "legendKeys": 32,
+  "defaultDomDirExists": false
+ },
+ {
+  "label": "table",
+  "outName": "struct-table.json",
+  "runDir": "C:\\Users\\lyx37\\AppData\\Local\\Temp\\blind06-table-1789183604928",
+  "url": "http://127.0.0.1:14253/struct-table",
+  "exitCode": 0,
+  "snapshotId": "snap-00001",
+  "why": "nav",
+  "sha256": "b8571b7cd940491c94c78bf8db1d2576b14e6d180356d198a6623d6c0954106c",
+  "size": 21681,
+  "nodes": 26,
+  "visited": 130,
+  "textChars": 480,
+  "hidden": 2,
+  "budgetHit": 0,
+  "frames": 0,
+  "landmarks": 5,
+  "title": "DEMO 客户中心 · 订单列表",
+  "viewport": {
+   "width": 2560,
+   "height": 1305
+  },
+  "nodeTags": "body,header,nav,a,a,a,main,h2,button,table,nav,ul,li,a,li,a,li,a,li,a,li,a,a,a,a,button,footer",
+  "passwordPlaceholders": 0,
+  "legendKeys": 32,
+  "defaultDomDirExists": false
+ },
+ {
+  "label": "frame",
+  "outName": "struct-frame.json",
+  "runDir": "C:\\Users\\lyx37\\AppData\\Local\\Temp\\blind06-frame-1789183612730",
+  "url": "http://127.0.0.1:14253/struct-frame",
+  "exitCode": 0,
+  "snapshotId": "snap-00001",
+  "why": "nav",
+  "sha256": "1d288561a712c0a6150b06b356a009222ec291963952c0fd9b934cb4549e0242",
+  "size": 15117,
+  "nodes": 18,
+  "visited": 24,
+  "textChars": 72,
+  "hidden": 0,
+  "budgetHit": 0,
+  "frames": 1,
+  "landmarks": 4,
+  "title": "DEMO 客户中心 · 图表看板",
+  "viewport": {
+   "width": 2560,
+   "height": 1305
+  },
+  "nodeTags": "body,header,nav,a,a,a,main,h2,button,section,canvas,canvas,svg,svg,h3,iframe,button,iframe,footer",
+  "passwordPlaceholders": 0,
+  "legendKeys": 32,
+  "defaultDomDirExists": false
+ }
+]

@@ -511,12 +511,24 @@ test('票05 快照实验台：四触发 / 语义开合 / 去重限流 / importan
       console.log('  manifest.capture.snapshot：' + JSON.stringify(snapSummary));
     });
 
-    await t.test('⑪ 结构引用接缝如实标注待票 06 填充；行内/清单无宿主绝对路径', () => {
+    await t.test('⑪ 结构引用接缝已被票 06 填上（struct.ref 可达）；行内/清单无宿主绝对路径', () => {
+      // 票 05 曾把此处断言为 ref=null + pendingTicket='06'（接缝待填）；票 06 落地后**同一接缝**改为
+      // 断言「已填且可达」——语义延续，不是放宽：ref 必须指向 run 内真实存在的结构文件。
       for (const r of snaps) {
         const st = r.struct as Record<string, unknown> | undefined;
-        assert.ok(st, 'snap.mark 应保留 struct 接缝');
-        assert.equal(st!.ref, null, '本票不产出 struct-v0.1（ref 应为 null，留票 06 填充）');
-        assert.equal(st!.pendingTicket, '06', '接缝应如实标注 pendingTicket=06');
+        assert.ok(st, 'snap.mark 应保留 struct 字段');
+        assert.equal(st!.pendingTicket, undefined, '票 06 已落地：不应再残留 pendingTicket 接缝标注');
+        const ref = st!.ref as { file?: string; sha256?: string; size?: number } | null;
+        assert.ok(ref, 'struct.ref 应已由票 06 填上：' + JSON.stringify(st).slice(0, 200));
+        assert.equal(typeof ref!.file, 'string', 'struct.ref.file 应为字符串');
+        assert.ok(String(ref!.file).startsWith('blobs/struct/'), 'struct.ref.file 应外置于 blobs/struct/：' + String(ref!.file));
+        const abs = path.join(runDir, 'raw', String(ref!.file));
+        assert.ok(fs.existsSync(abs), 'struct.ref 指向的结构文件必须存在：' + String(ref!.file));
+        const buf = fs.readFileSync(abs);
+        assert.ok(buf.length > 0, '结构文件不应为空');
+        const sha = crypto.createHash('sha256').update(buf).digest('hex');
+        assert.equal(ref!.sha256, sha, 'struct.ref.sha256 应与文件内容一致');
+        assert.equal(ref!.size, buf.length, 'struct.ref.size 应与文件字节数一致');
       }
       const timelineRaw = fs.readFileSync(path.join(runDir, 'raw', 'timeline.ndjson'), 'utf8');
       assert.equal(/[A-Za-z]:\\/.test(timelineRaw), false, '时间线不得出现宿主绝对路径字面量（Windows 盘符路径）');

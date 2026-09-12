@@ -67,8 +67,16 @@
  *  - 参数集中化（20 定案）：`config/params.json` → `loadParams()` → `manifest.params`（生效值 + source + schemaVersion）；
  *  - 降级码复用 18 定案 14 码（本票相关：`snap.viewport-oversize`）。
  *
+ * 票 06 接线（结构序列化 struct-v0.1，spec §2.6 / 工单 07 定案）：
+ *  - `SnapshotCapture` 在每次 kept 快照随图建立语义树（`capture/struct.ts`：页内自包含 walker +
+ *    Node 侧 `page.frames()` 跨域合并），外置 `raw/blobs/struct/snap-<id>.json`（JSON 明文），
+ *    行内回填 `snap.mark.struct.ref`（票 05 的 `pendingTicket:'06'` 接缝就此填实）；
+ *  - 护栏为代码内冻结常量（spec §7：1200 / 24 / 3×6 / 5 / 4000），**不进 manifest.params**；
+ *    测试用小阈值走 env `AC_STRUCT_LIMITS_JSON`（冻结默认值不变）；触达预算 → 降级码 `struct.budget-hit`；
+ *  - `--also-dom` 是**对比开关**（默认关）：开启时才落 `raw/blobs/dom/snap-<id>.html`（DOM 不默认落盘）。
+ *
  * 硬约束：manifest 任何写入不携带宿主绝对路径（会被复制进外发包）；采集器不接管输入；
- * 框架代码（本文件与 inject-script / snap-glue / snapshot）不针对 fixture 硬编码选择器/URL/登录页形态。
+ * 框架代码（本文件与 inject-script / snap-glue / snapshot / struct）不针对 fixture 硬编码选择器/URL/登录页形态。
  */
 import fs from 'fs';
 import os from 'os';
@@ -85,6 +93,7 @@ import { parseArgs, argValue, hasFlag, resolveTargetUrl } from '../cli-args';
 import { buildInjectScript } from './inject-script';
 import { buildSnapGlue } from './snap-glue';
 import { SnapshotCapture } from './snapshot';
+import { resolveStructLimits } from './struct';
 import { loadParams, manifestParamsView } from './params';
 import { startCollector, CollectorHandle } from './transport';
 import { NetworkCapture, NetLimits, DEFAULT_NET_LIMITS } from './network';
@@ -103,6 +112,8 @@ interface ParsedCli {
   mode: 'human' | 'demo';
   demoDriver?: string;
   demoStop: string;
+  /** `--also-dom`：结构序列化的**对比开关**（默认关，DOM 不落盘；票 06 / 07 定案）。 */
+  alsoDom: boolean;
 }
 
 /** CDP binding 主通道安装结果（B2：失败降级为 fetch 回退，不抛错）。 */
@@ -213,7 +224,7 @@ function parseCli(): ParsedCli {
   const mode: 'human' | 'demo' = hasFlag(args, 'demo') ? 'demo' : 'human';
   const demoDriver = mode === 'demo' ? argValue(args, 'demo') : undefined;
   const demoStop = argValue(args, 'demo-stop') || 'float';
-  return { runDir, url, mode, demoDriver, demoStop };
+  return { runDir, url, mode, demoDriver, demoStop, alsoDom: hasFlag(args, 'also-dom') };
 }
 
 // ---------------------------------------------------------------- 主流程
@@ -335,6 +346,11 @@ async function run(opts: ParsedCli): Promise<void> {
       isFinalizing: () => finalizing,
       // 17 定案：快照/截图只拍活动页（后台页不拍不录，如实计数不静默）。
       isActivePage: (page) => activePage == null || page === activePage,
+      // 结构序列化（票 06）：护栏冻结默认值不变，仅暴露内部构造注入点（env `AC_STRUCT_LIMITS_JSON`）。
+      structParams: resolveStructLimits(),
+      alsoDom: opts.alsoDom,
+      // ADR-0002 写盘前阻断：结构产物的 URL 型字段与时间线行走**同一**实现（票 10 最小实现，将由票 11 统一）。
+      sanitizeStructUrl: suppressAuthParamsInUrl,
       onLog: (m) => log(m),
     },
   );
@@ -454,6 +470,8 @@ async function run(opts: ParsedCli): Promise<void> {
           snapshot: true,
           // 票 10 启用下载通道（download.record：生命周期 + 四类来源 + 保存策略）
           download: true,
+          // 票 06 启用结构序列化通道（struct-v0.1 语义树 + legend 释义；--also-dom 仅对比开关）
+          struct: true,
           video: false,
           console: false,
           storage: false,

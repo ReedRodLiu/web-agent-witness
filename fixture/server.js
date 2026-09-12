@@ -15,6 +15,10 @@
  *                   可聚焦控件 / 弹窗按钮 / 原生表单 submit（全 12 类操作的驱动面）
  *   /net-lab        网络实验台：四类白名单资源 + WS + SSE + 大 body（票 04）
  *   /snap-lab       快照实验台：四触发 / 语义开合 / 去重限流 / 手动保存（票 05）
+ *   /struct-form    结构序列化形态页：查询表单型（票 06）
+ *   /struct-table   结构序列化形态页：表格列表型 + FLATTEN 容器 + display:none 剪枝 + 深嵌套（票 06）
+ *   /struct-frame   结构序列化形态页：同源/跨域 iframe + canvas + svg（票 06）
+ *   /struct-text    结构序列化形态页：超长单文本块（票 06）
  *   /dl-lab         下载实验台：CD 附件（csv/json/xml/二进制/含身份标识文件名）/ ?token= 鉴权 URL /
  *                   表单提交导出 / 页内 Blob / 52MB 大文件 / 慢速大文件 / 沙箱 iframe 浏览器拦截（票 10）
  *   /inner-same     同源 iframe 内容页
@@ -41,6 +45,8 @@ const DEMO = {
   dlSignature: 'DEMO_DL_SIG_ab12cd34',
   // 文件名身份标识样本（suggestedFilenameRedacted 掩码预览对象，假值）
   dlPhone: '13800001234',
+  // 结构序列化形态页（票 06）：预置口令值，用于验证「结构树对密码类控件只落 <password> 占位符」（假值）
+  assetPwd: 'DEMO_STRUCT_PWD_2026',
 };
 
 /** CSV 小文本（可重复拼成不同体积；纯 DEMO_ 假值）。 */
@@ -674,6 +680,194 @@ function renderChunkedHtml() {
   return renderShell('RENDER-RUNNING', bodyHtml, script);
 }
 
+// ---------------------------------------------------------------- 结构序列化形态页（票 06）
+// 四页分别覆盖 struct-v0.1 的不同形态与判据：查询表单型 / 表格列表型（含 FLATTEN 容器、display:none
+// 剪枝、深嵌套、大表格大列表）/ iframe+canvas+svg 型 / 超长文本型。
+// 选择器只服务于 demo 驱动与自动断言（脚手架许可）；框架（src/）不得引用。
+
+/** 形态一：查询表单型页（区域 landmark + 表单控件 + 文本块）。 */
+function structFormHtml() {
+  return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>DEMO 客户中心 · 客户查询</title>
+  <style>
+    body{font:14px system-ui,margin:0;background:#f2f4f8}
+    header{background:#1e2530;color:#fff;padding:14px 20px}
+    nav{background:#2a3442;padding:8px 20px}
+    nav a{color:#9cf;margin-right:18px;text-decoration:none}
+    main{padding:20px}
+    .panel{background:#fff;border-radius:8px;padding:18px;max-width:640px}
+    label{display:block;font-size:12px;color:#667;margin:12px 0 4px}
+    label.inline{display:inline-block;color:#334}
+    input,select,textarea{padding:8px;border:1px solid #ccd;border-radius:6px;font-size:13px;width:260px}
+    button{padding:8px 14px;background:#2b6cff;color:#fff;border:0;border-radius:6px;cursor:pointer;margin-right:8px}
+    footer{padding:14px 20px;color:#889;font-size:12px}
+  </style></head><body>
+  <header id="sf-header"><div class="brand">DEMO 客户中心</div></header>
+  <nav id="sf-nav" aria-label="主导航">
+    <a id="sf-nav-home" href="/struct-form">客户查询</a>
+    <a id="sf-nav-orders" href="/struct-table">订单列表</a>
+    <a id="sf-nav-board" href="/struct-frame">图表看板</a>
+  </nav>
+  <main id="sf-main">
+    <div class="panel">
+      <h1>客户信息查询</h1>
+      <p>按客户姓名与所属区域筛选，点击「查询」查看匹配结果。</p>
+      <form id="sf-form" action="/struct-form" method="get">
+        <h2>筛选条件</h2>
+        <label for="sf-name">客户姓名</label>
+        <input id="sf-name" name="name" type="text" placeholder="请输入客户姓名">
+        <label for="sf-region">所属区域</label>
+        <select id="sf-region" name="region">
+          <option value="">全部区域</option>
+          <option value="east">华东</option>
+          <option value="north">华北</option>
+          <option value="south">华南</option>
+        </select>
+        <label for="sf-remark">查询备注</label>
+        <textarea id="sf-remark" name="remark" placeholder="选填，最多 100 字"></textarea>
+        <label for="sf-pwd">查询口令</label>
+        <!-- 票06 驱动面：预置口令值用于验证「结构树对密码类控件只落 <password> 占位符」（ADR-0002） -->
+        <input id="sf-pwd" name="pwd" type="password" value="${DEMO.assetPwd}" placeholder="请输入查询口令">
+        <label class="inline"><input id="sf-vip" name="vip" type="checkbox"> 仅看 VIP 客户</label>
+        <div style="margin-top:14px">
+          <button id="sf-submit" type="button" data-demo-primary>查 询</button>
+          <button id="sf-reset" type="button">重 置</button>
+        </div>
+      </form>
+    </div>
+    <section id="sf-help" aria-label="查询说明" class="panel" style="margin-top:16px">
+      <h3>查询说明</h3>
+      <p>查询结果最多显示 50 条；需要全量数据请到「订单列表」页导出。</p>
+    </section>
+  </main>
+  <footer id="sf-footer">© 2026 DEMO 内网业务平台（演示靶场）</footer>
+  </body></html>`;
+}
+
+/**
+ * 形态二：表格列表型页。刻意包含三类结构判据的驱动面：
+ *  - `#st-toolbar`：**rect 退化但子控件可见**的容器（height:0 + overflow:visible）→ 必须 FLATTEN 透传；
+ *  - `#st-hidden-zone`：`display:none` → 必须整树剪枝（其后代不得出现在语义树里）；
+ *  - `#st-orders`（8 行 × 8 列）/ `#st-pager`（8 项）：采样必须留**总量字段**（rows/cols/count）；
+ *  - `#st-deep`：12 层嵌套（正常深度内，供 maxDepth 注入触发路径）。
+ */
+function structTableHtml() {
+  const cols = ['订单号', '客户', '金额', '区域', '状态', '下单时间', '业务员', '备注'];
+  let rows = '';
+  for (let r = 1; r <= 8; r++) {
+    let tds = '';
+    for (let c = 0; c < cols.length; c++) {
+      tds += '<td>' + (c === 0 ? 'DEMO2026091' + String(r).padStart(4, '0') : cols[c] + '·' + r) + '</td>';
+    }
+    rows += '<tr>' + tds + '</tr>';
+  }
+  let pager = '';
+  for (let i = 1; i <= 8; i++) {
+    pager += '<li><a id="st-page-' + i + '" href="/struct-table?page=' + i + '">第 ' + i + ' 页</a></li>';
+  }
+  let deep = '<button id="st-deep-btn" type="button">深层按钮</button>';
+  for (let d = 0; d < 12; d++) deep = '<div class="deep-lv">' + deep + '</div>';
+  return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>DEMO 客户中心 · 订单列表</title>
+  <style>
+    body{font:14px system-ui;margin:0;background:#f2f4f8}
+    header{background:#1e2530;color:#fff;padding:14px 20px}
+    nav{background:#2a3442;padding:8px 20px}
+    nav a{color:#9cf;margin-right:18px;text-decoration:none}
+    main{padding:20px}
+    .panel{background:#fff;border-radius:8px;padding:18px}
+    button{padding:8px 14px;background:#2b6cff;color:#fff;border:0;border-radius:6px;cursor:pointer}
+    table{width:100%;border-collapse:collapse;margin-top:12px}
+    th,td{border:1px solid #e6e9f0;padding:9px;text-align:left;font-size:13px}
+    th{background:#f6f8fb}
+    #st-pager{list-style:none;display:flex;gap:10px;padding:8px 0}
+    footer{padding:14px 20px;color:#889;font-size:12px}
+  </style></head><body>
+  <header id="st-header"><div class="brand">DEMO 客户中心</div></header>
+  <nav id="st-nav" aria-label="主导航">
+    <a id="st-nav-form" href="/struct-form">客户查询</a>
+    <a id="st-nav-orders" href="/struct-table">订单列表</a>
+    <a id="st-nav-board" href="/struct-frame">图表看板</a>
+  </nav>
+  <main id="st-main">
+    <div class="panel">
+      <h2>订单列表</h2>
+      <div id="st-toolbar" style="height:0;overflow:visible">
+        <button id="st-refresh" type="button" data-demo-primary>刷 新</button>
+      </div>
+      <div id="st-hidden-zone" style="display:none">
+        <button id="st-hidden-btn" type="button">隐藏按钮（display:none 区内）</button>
+      </div>
+      <table id="st-orders">
+        <thead><tr>${cols.map((c) => '<th>' + c + '</th>').join('')}</tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+      <nav id="st-pager-nav" aria-label="分页"><ul id="st-pager">${pager}</ul></nav>
+      <div id="st-deep">${deep}</div>
+    </div>
+  </main>
+  <footer id="st-footer">© 2026 DEMO 内网业务平台（演示靶场）</footer>
+  </body></html>`;
+}
+
+/**
+ * 形态三：图表看板（含 iframe / canvas / svg）。刻意包含：
+ *  - 同源 iframe（`/inner-same`）→ 页内 contentDocument 内嵌（sameOrigin=1）；
+ *  - 跨域 iframe（副服务器端口）→ 页内读不到（crossOrigin=1），由 Node 侧 page.frames() 独立成树 + frameRef；
+ *  - canvas 两个（一个有 HTML 回退子节点 fallback=1，一个没有 fallback=0）；
+ *  - svg 两个（一个有文本 fallback=1，一个空 fallback=0）。
+ */
+function structFrameHtml(partnerBase) {
+  return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>DEMO 客户中心 · 图表看板</title>
+  <style>
+    body{font:14px system-ui;margin:0;background:#f2f4f8}
+    header{background:#1e2530;color:#fff;padding:14px 20px}
+    nav{background:#2a3442;padding:8px 20px}
+    nav a{color:#9cf;margin-right:18px;text-decoration:none}
+    main{padding:20px}
+    .panel{background:#fff;border-radius:8px;padding:18px;margin-bottom:16px}
+    canvas{border:1px solid #dde;display:block;margin:8px 0}
+    svg{border:1px solid #dde;display:block;margin:8px 0}
+    iframe{width:360px;height:140px;border:1px solid #ccd;border-radius:6px;display:block;margin-top:10px}
+    footer{padding:14px 20px;color:#889;font-size:12px}
+  </style></head><body>
+  <header id="sg-header"><div class="brand">DEMO 客户中心</div></header>
+  <nav id="sg-nav" aria-label="主导航">
+    <a id="sg-nav-form" href="/struct-form">客户查询</a>
+    <a id="sg-nav-orders" href="/struct-table">订单列表</a>
+    <a id="sg-nav-board" href="/struct-frame">图表看板</a>
+  </nav>
+  <main id="sg-main">
+    <div class="panel">
+      <h2>图表看板</h2>
+      <button id="sg-refresh" type="button" data-demo-primary>刷 新图表</button>
+      <section id="sg-charts" aria-label="图表区">
+        <canvas id="sg-canvas" width="320" height="180"></canvas>
+        <canvas id="sg-canvas-fallback" width="200" height="80">您的浏览器不支持 canvas，请升级浏览器。</canvas>
+        <svg id="sg-svg" width="160" height="64" role="img" aria-label="销售趋势示意">
+          <title>销售趋势示意</title><text x="8" y="26">趋势图：一季度上行</text>
+        </svg>
+        <svg id="sg-svg-empty" width="40" height="20"></svg>
+      </section>
+    </div>
+    <div class="panel">
+      <h3>内嵌页面</h3>
+      <iframe id="sg-same" src="/inner-same" title="同源内嵌页"></iframe>
+      <iframe id="sg-cross" src="${partnerBase}/inner" title="跨域内嵌页"></iframe>
+    </div>
+  </main>
+  <footer id="sg-footer">© 2026 DEMO 内网业务平台（演示靶场）</footer>
+  </body></html>`;
+}
+
+/** 形态四：超长文本块页（单文本块护栏验证；全页只有一段长文本）。 */
+function structTextHtml() {
+  const unit = 'DEMO 文本段落用于验证单文本块护栏。';
+  const text = [];
+  for (let i = 0; i < 300; i++) text.push(unit);
+  return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>DEMO 长文本页</title>
+  <style>body{font:14px system-ui;margin:0;padding:20px;background:#fff}#long-text{line-height:1.7}</style>
+  </head><body><p id="long-text">${text.join(' ')}</p></body></html>`;
+}
+
 // ---------------------------------------------------------------- WebSocket 回显服务（零新依赖）
 // 手写 RFC6455 握手与帧编解码：只支持测试所需的文本帧 / 关闭帧，够验证「真实 WS 帧级采集」。
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
@@ -910,6 +1104,11 @@ async function startFixture() {
     if (req.method === 'GET' && url === '/render-skeleton') return html(res, renderSkeletonHtml());
     if (req.method === 'GET' && url === '/render-longlist') return html(res, renderLonglistHtml());
     if (req.method === 'GET' && url === '/render-chunked') return html(res, renderChunkedHtml());
+    // ---- 结构序列化形态页（票 06）：表单型 / 表格列表型 / iframe+canvas 型 / 超长文本型 ----
+    if (req.method === 'GET' && url === '/struct-form') return html(res, structFormHtml());
+    if (req.method === 'GET' && url === '/struct-table') return html(res, structTableHtml());
+    if (req.method === 'GET' && url === '/struct-frame') return html(res, structFrameHtml(partner.base));
+    if (req.method === 'GET' && url === '/struct-text') return html(res, structTextHtml());
     if (req.method === 'GET' && url === '/api/net-echo') {
       // 显式 Content-Length（真实服务端常见；也是票 04「逐请求体积上限 / 可靠读取边界」判定的输入）
       const body = JSON.stringify({ ok: true, echo: 'DEMO_ECHO', ts: 1 });
@@ -990,6 +1189,10 @@ async function startFixture() {
     renderSkeletonUrl: main.base + '/render-skeleton',
     renderLonglistUrl: main.base + '/render-longlist',
     renderChunkedUrl: main.base + '/render-chunked',
+    structFormUrl: main.base + '/struct-form',
+    structTableUrl: main.base + '/struct-table',
+    structFrameUrl: main.base + '/struct-frame',
+    structTextUrl: main.base + '/struct-text',
     partnerBase: partner.base,
     close: () => {
       try { main.server.close(); } catch (e) { /* ignore */ }
@@ -1013,6 +1216,7 @@ if (require.main === module) {
     console.log('  快照实验台：' + f.snapLabUrl + '（四触发 / 语义开合 / 去重限流 / 手动保存）');
     console.log('  下载实验台：' + f.dlLabUrl + '（四类来源 / 三档大小 / 取消中断驱动面）');
     console.log('  长渲染形态页：' + f.renderSkeletonUrl + ' / ' + f.renderLonglistUrl + ' / ' + f.renderChunkedUrl);
+    console.log('  结构序列化形态页：' + f.structFormUrl + ' / ' + f.structTableUrl + ' / ' + f.structFrameUrl + ' / ' + f.structTextUrl);
     console.log('  跨域副站：' + f.partnerBase);
     console.log('按 Ctrl+C 退出。');
   });

@@ -4,7 +4,8 @@
  * 范围边界（工单 05 明示）：
  *  - 本模块只产出 **结构指纹**（供 `SIM_THRESHOLD=0.92` 相似度去重）+ **路由四分类**；
  *  - `struct-v0.1` 的**完整语义树序列化**（ref/path/bbox/kids/冻结护栏/iframe/legend）归票 06，
- *    本模块**不**实现它——快照行里的结构引用位由票 06 填充（见 snapshot.ts 的 `struct.pendingTicket`）。
+ *    已落地于 `capture/struct.ts`（快照行 `snap.mark.struct.ref` 指向 `blobs/struct/` 的结构文件）；
+ *    本模块**只**产出结构指纹，两者的目的不同（去重 vs 交付），勿混为一谈。
  *
  * 结构指纹的口径（实现选择，阈值才是冻结值）：
  *  - 指纹 = 页内**文档序**遍历得到的**结构 token 多重集**，每个元素产出一个 token：
