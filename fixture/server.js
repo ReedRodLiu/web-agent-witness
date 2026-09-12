@@ -680,6 +680,46 @@ function renderChunkedHtml() {
   return renderShell('RENDER-RUNNING', bodyHtml, script);
 }
 
+/**
+ * 超长页面靶场（票 07：长图 fullPage 分块补拍 / 视频分段）。
+ *
+ * 形态要点（刻意做成**低节点数 + 超高文档高度**）：
+ *  - `#tall` 用固定高度撑起 ≥16384px 的文档（默认 20000px），但几乎不产生 DOM 节点——
+ *    避免把结构序列化的节点预算（1200）撞满，使「长图分块」这件事本身成为被断言的对象；
+ *  - `#long-grow` 每次把 `#tall` 加高 2000px（触发 dom-change 候选 → 新快照 → 可能的长图补拍）；
+ *  - `#long-top` / `#long-tail` 供驱动等待与目视对读；
+ *  - 页面不自行滚动、不自动改变尺寸，除用户点击外保持静态。
+ *
+ * 通用性说明：这是**被操作对象**（测试脚手架）。框架代码（src/）不引用本页任何选择器。
+ */
+function longLabHtml() {
+  const script = `
+    var btn = document.getElementById('long-grow');
+    var tall = document.getElementById('tall');
+    btn.addEventListener('click', function () {
+      tall.style.height = (tall.offsetHeight + 2000) + 'px';
+      document.getElementById('long-count').textContent = '当前高度 ' + tall.offsetHeight + 'px';
+    });
+  `;
+  const bodyHtml =
+    '<h2 id="long-top">超长页面（长图分块补拍靶场）</h2>' +
+    '<div id="banner" style="height:40px;background:rgb(7,190,120)"></div>' +
+    '<button id="long-grow">追加内容（+2000px）</button>' +
+    '<div id="long-count">当前高度 20000px</div>' +
+    '<div id="tall" style="height:20000px;background:linear-gradient(rgb(7,190,120),rgb(18,52,86))"></div>' +
+    '<div id="long-tail">页尾标记</div>';
+  return htmlShell('长图靶场', bodyHtml, script);
+}
+
+/** 极简 HTML 外壳（长图靶场专用；不复用 renderShell 的自动完成语义）。 */
+function htmlShell(title, bodyHtml, script) {
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${title}</title>
+  <style>body{font:14px system-ui;margin:0;padding:12px}</style></head><body>
+  ${bodyHtml}
+  <script>${script}</script>
+  </body></html>`;
+}
+
 // ---------------------------------------------------------------- 结构序列化形态页（票 06）
 // 四页分别覆盖 struct-v0.1 的不同形态与判据：查询表单型 / 表格列表型（含 FLATTEN 容器、display:none
 // 剪枝、深嵌套、大表格大列表）/ iframe+canvas+svg 型 / 超长文本型。
@@ -1141,6 +1181,8 @@ async function startFixture() {
       });
     }
     if (req.method === 'GET' && url === '/host-css') return html(res, hostCssHtml());
+    // ---- 超长页面（票 07）：长图 fullPage 分块补拍的被拍对象 ----
+    if (req.method === 'GET' && url === '/long-lab') return html(res, longLabHtml());
     if (req.method === 'GET' && url === '/net-lab') return html(res, netLabHtml());
     if (req.method === 'GET' && url === '/net-about') return html(res, netAboutHtml());
     // ---- 下载实验台（票 10）：四类来源 + 三档大小 + 失败/异常驱动面 ----
@@ -1319,6 +1361,7 @@ async function startFixture() {
     netLabUrl: main.base + '/net-lab',
     netAboutUrl: main.base + '/net-about',
     snapLabUrl: main.base + '/snap-lab',
+    longLabUrl: main.base + '/long-lab',
     consoleLabUrl: main.base + '/console-lab',
     consoleSecretLabUrl: main.base + '/console-secret-lab',
     storageLabUrl: main.base + '/storage-lab',
@@ -1355,6 +1398,7 @@ if (require.main === module) {
     console.log('  Storage 实验台：' + f.storageLabUrl + '（LocalStorage/SessionStorage/Cookie 取样面）');
     console.log('  下载实验台：' + f.dlLabUrl + '（四类来源 / 三档大小 / 取消中断驱动面）');
     console.log('  长渲染形态页：' + f.renderSkeletonUrl + ' / ' + f.renderLonglistUrl + ' / ' + f.renderChunkedUrl);
+    console.log('  超长页面（长图分块靶场）：' + f.longLabUrl + '（≥16384px，供长图分块补拍）');
     console.log('  结构序列化形态页：' + f.structFormUrl + ' / ' + f.structTableUrl + ' / ' + f.structFrameUrl + ' / ' + f.structTextUrl);
     console.log('  跨域副站：' + f.partnerBase);
     console.log('按 Ctrl+C 退出。');

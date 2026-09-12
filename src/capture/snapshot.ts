@@ -101,6 +101,17 @@ export interface SnapshotSink {
   emit(input: TimelineRowInput): number | null;
 }
 
+/**
+ * 长图（fullPage）补拍接缝（票 07，additive；**局部插入，不改既有快照语义**）。
+ *
+ * 由组合根注入 `LongShotCapture`（`capture/longshot.ts`）。快照通道在**每次 kept** 时询问一次，
+ * 是否真拍由实现自行闸门（低频 + 长页面）。返回 `null` = 本次不拍（不是失败）；
+ * 抛错由快照通道如实告警，**不影响该快照本身**（截图与行照常落盘）。
+ */
+export interface LongShotProvider {
+  maybeCapture(page: Page, snapshotId: string): Promise<{ field: object; files: string[] } | null>;
+}
+
 export interface SnapshotOptions {
   /** 本次 run 实际生效的快照参数（`manifest.params.snapshot` 同源）。 */
   params: SnapshotParams;
@@ -142,6 +153,11 @@ export interface SnapshotOptions {
    * 本票只加此一个局部接缝，不改动快照触发 / 稳定判据 / 去重限流 / 截图 / 结构的任何既有语义。
    */
   onSnapshotKept?: (ctx: { page: Page; snapshotId: string; snapSeq: number; url: string; title: string }) => void | Promise<void>;
+  /**
+   * 票 07 additive 接缝：长图（fullPage）分块补拍（低频；由实现自行闸门）。缺省不补拍。
+   * 与 `onSnapshotKept` 的差别：本接缝的产物要**写进本行**（`snap.mark.longShot`），故在落行前调用。
+   */
+  longShot?: LongShotProvider;
 }
 
 interface PendingCandidate {
@@ -195,6 +211,11 @@ export interface SnapshotSummary {
   structFrames: number;
   structDomWritten: number;
   structDir: string;
+  /** 长图（fullPage）分块补拍（票 07，只出事实）：补拍次数 / 分块数 / 字节 / 超提醒阈值分块数。 */
+  longShots: number;
+  longShotChunks: number;
+  longShotBytes: number;
+  longShotOversize: number;
 }
 
 /** 稳定判据读数（写进 `snap.mark.stable`）。 */
@@ -239,6 +260,11 @@ export class SnapshotCapture {
   private readonly onSnapshotKept:
     | ((ctx: { page: Page; snapshotId: string; snapSeq: number; url: string; title: string }) => void | Promise<void>)
     | null;
+  private readonly longShot: LongShotProvider | null;
+  private longShots = 0;
+  private longShotChunks = 0;
+  private longShotBytes = 0;
+  private longShotOversize = 0;
   private readonly states = new Map<Page, PageState>();
   private decisions: DecisionRecord[] = [];
   private snapCounter = 0;
@@ -283,6 +309,7 @@ export class SnapshotCapture {
     this.isActivePage = opts.isActivePage ?? (() => true);
     this.onLog = opts.onLog ?? (() => {});
     this.onSnapshotKept = opts.onSnapshotKept ?? null;
+    this.longShot = opts.longShot ?? null;
     fs.mkdirSync(this.shotsDir, { recursive: true });
     fs.mkdirSync(this.metaDir, { recursive: true });
     if (this.structEnabled) fs.mkdirSync(this.structDir, { recursive: true });
@@ -458,6 +485,10 @@ export class SnapshotCapture {
       structFrames: this.structFrames,
       structDomWritten: this.structDomWritten,
       structDir: 'raw/blobs/struct/',
+      longShots: this.longShots,
+      longShotChunks: this.longShotChunks,
+      longShotBytes: this.longShotBytes,
+      longShotOversize: this.longShotOversize,
     };
   }
 
@@ -711,6 +742,22 @@ export class SnapshotCapture {
     //     失败不破坏快照本身：行内 struct.ref=null + error 如实标注（不静默、不假装已填）。
     const st = await this.captureStructFile(page, snapshotId);
 
+    // ④″ 长图（fullPage）分块补拍（票 07 additive 接缝，低频 + 长页面才拍）。
+    //     失败**不影响该快照本身**：截图与行照常落盘，仅如实告警。
+    let longField: Record<string, unknown> | null = null;
+    let longFiles: string[] = [];
+    if (this.longShot) {
+      try {
+        const lr = await this.longShot.maybeCapture(page, snapshotId);
+        if (lr) {
+          longField = lr.field as Record<string, unknown>;
+          longFiles = lr.files;
+        }
+      } catch (e) {
+        this.onWarn('长图补拍失败（该快照本身不受影响）：' + String((e as Error)?.message ?? e));
+      }
+    }
+
     const row: TimelineRowInput = {
       kind: 'snap.mark',
       ts: now,
@@ -732,6 +779,7 @@ export class SnapshotCapture {
       // `budgetHit` / `nodes` / `frames` 是读档方判断「树是否被截断」的可观察事实。
       struct: st.row,
     };
+    if (longField) row.longShot = longField;
     if (cand.routeInfo) row.routeInfo = cand.routeInfo;
     if (this.lastActionSeq != null) row.byActionSeq = this.lastActionSeq;
 
@@ -744,7 +792,7 @@ export class SnapshotCapture {
       } catch {
         /* 清理失败不影响事实记录 */
       }
-      for (const f of st.files) {
+      for (const f of [...st.files, ...longFiles]) {
         try {
           fs.rmSync(f, { force: true });
         } catch {
@@ -781,6 +829,14 @@ export class SnapshotCapture {
       this.structDomWritten++;
       this.structsBytes += st.domRef.size;
     }
+    if (longField) {
+      // 长图（票 07）：只出事实——补拍次数 / 分块数 / 字节 / 超阈值分块数。
+      const chunksArr = Array.isArray(longField.chunks) ? (longField.chunks as Array<{ ref?: { size?: number } }>) : [];
+      this.longShots++;
+      this.longShotChunks += chunksArr.length;
+      for (const c of chunksArr) if (typeof c.ref?.size === 'number') this.longShotBytes += c.ref.size;
+      if (typeof longField.oversize === 'number') this.longShotOversize += longField.oversize;
+    }
     this.recordDecision({
       ts: now,
       page: url,
@@ -807,7 +863,8 @@ export class SnapshotCapture {
         (st.row.ref
           ? ' struct=' + String((st.row.ref as { file: string }).file) + ' nodes=' + String(st.row.nodes) +
             (st.row.budgetHit ? ' [budgetHit]' : '')
-          : ' struct=FAIL(' + String(st.row.error ?? '') + ')'),
+          : ' struct=FAIL(' + String(st.row.error ?? '') + ')') +
+        (longField ? ' longShot=' + String(longField.chunkCount) + '块' : ''),
     );
   }
 
@@ -972,6 +1029,15 @@ export class SnapshotCapture {
         limitOverrides: Object.fromEntries(
           Object.entries(this.structParams).filter(([k, v]) => frozenStructLimits()[k] !== v),
         ),
+      },
+      // 长图（fullPage）分块补拍事实（票 07；只出事实）：补拍次数 / 分块数 / 字节 / 超阈值分块数。
+      longShot: {
+        enabled: this.longShot != null,
+        shots: this.longShots,
+        chunks: this.longShotChunks,
+        bytes: this.longShotBytes,
+        oversize: this.longShotOversize,
+        dir: 'raw/blobs/shot/',
       },
       summary: {
         kept: this.kept,
