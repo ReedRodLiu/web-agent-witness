@@ -153,6 +153,19 @@ export interface NetworkCaptureOptions {
   onDegrade?: (code: string, reason: string, action: string) => void;
   /** 告警出口（可选，便于排查）。 */
   onWarn?: (message: string) => void;
+  /**
+   * 「预期下载」通知（票 10）：响应带 `Content-Disposition: attachment` 的**导航请求**到达时回调。
+   * 收方（`DownloadCapture`）据此把该 URL 标为预期下载——后续 `requestfailed(net::ERR_ABORTED)` 即带
+   * `expectedDownload` 语义标注、且若始终无 download 事件可如实记为可疑下载。不改变任何抓取行为。
+   */
+  onDownloadCandidate?: (info: {
+    url: string;
+    seq: number | null;
+    method: string | null;
+    resourceType: string | null;
+    contentDisposition: string;
+    pageUrl?: string;
+  }) => void;
 }
 
 /** 内部：一个 Playwright 请求的采集上下文。 */
@@ -287,12 +300,24 @@ export class NetworkCapture {
   private readonly bodyWhitelist: readonly string[];
   private readonly onDegrade: (code: string, reason: string, action: string) => void;
   private readonly onWarn: (message: string) => void;
+  private readonly onDownloadCandidate: (info: {
+    url: string;
+    seq: number | null;
+    method: string | null;
+    resourceType: string | null;
+    contentDisposition: string;
+    pageUrl?: string;
+  }) => void;
   private readonly pages: PageState[] = [];
   private readonly attachPromises = new Map<Page, Promise<void>>();
   private stopped = false;
   /** 到达序「最近操作」标注（capture-child 在 action.* 行落盘后更新；**非因果断言**）。 */
   private lastActionSeq: number | null = null;
   private readonly reqSeqByRequestId = new Map<string, number>();
+  /** 原始 URL → 最近一次 `net.request` 行事实（票 10：下载 URL 相等配对；失败请求被移出 inflight 后仍可查）。 */
+  private readonly reqByUrl = new Map<string, { seq: number | null; method: string; resourceType: string }>();
+  /** 已配对下载的 URL（票 10）：其 `ERR_ABORTED` 是预期行为，带 `expectedDownload` 标注、不计入普通失败。 */
+  private readonly expectedDownloadUrls = new Set<string>();
   private sessionBodyBytes = 0;
   private sessionQuotaHit = false;
   private pageCounter = 0;
@@ -300,6 +325,7 @@ export class NetworkCapture {
   private tCdpUnmatched = 0;
   private noRequestFinished = 0;
   private bodyReadFailures = 0;
+  private expectedDownloadAborted = 0;
   /**
    * 在途请求数（白名单通道内、已 `request` 未 `finished`/`failed` 的请求）。
    * 用途：**稳定判据的「网络在途」输入**（票 05 `snapshot.ts` 的 settle 轮询）——页面还在发请求时不拍照。
@@ -322,6 +348,7 @@ export class NetworkCapture {
     this.bodyWhitelist = opts?.bodyWhitelist ?? NET_BODY_WHITELIST;
     this.onDegrade = opts?.onDegrade ?? (() => {});
     this.onWarn = opts?.onWarn ?? (() => {});
+    this.onDownloadCandidate = opts?.onDownloadCandidate ?? (() => {});
   }
 
   get effectiveLimits(): NetLimits {
@@ -341,6 +368,20 @@ export class NetworkCapture {
   /** `net.request` 行落盘后回填 seq（供 `net.body.forSeq` 指向）。 */
   noteRequestSeq(requestId: string, seq: number): void {
     this.reqSeqByRequestId.set(requestId, seq);
+  }
+
+  /**
+   * 按 **原始 URL 相等** 查最近一次 `net.request` 行事实（票 10 下载配对用）。
+   * 用独立索引而非 `inflight`：下载请求会在 `requestfailed` 后移出 `inflight`，而 `download` 事件在其之后到达。
+   */
+  findRequestByUrl(url: string): { seq: number | null; method: string | null; resourceType: string | null } | null {
+    const hit = this.reqByUrl.get(url);
+    return hit ? { seq: hit.seq, method: hit.method, resourceType: hit.resourceType } : null;
+  }
+
+  /** 标记「该 URL 的失败是已配对下载的预期行为」（票 10）。 */
+  noteExpectedDownload(url: string): void {
+    if (url) this.expectedDownloadUrls.add(url);
   }
 
   /** 逐 page 接线（幂等：同一 page 重复调用返回同一 Promise）。
@@ -435,6 +476,7 @@ export class NetworkCapture {
       bodiesBytes: this.sessionBodyBytes,
       sessionQuotaHit: this.sessionQuotaHit,
       noRequestFinished: this.noRequestFinished,
+      expectedDownload: this.expectedDownloadAborted,
       bodyReadFailures: this.bodyReadFailures,
       tCdpUnmatched: this.tCdpUnmatched,
       cdpAttachFailures: this.cdpAttachFailures,
@@ -586,6 +628,8 @@ export class NetworkCapture {
       st.seq = seq;
       this.noteRequestSeq(st.requestId, seq);
     }
+    // 票 10：URL → 请求事实索引（下载 `download.url()` 与 net.request.url 相等配对；失败后仍可查）
+    this.reqByUrl.set(st.url, { seq: typeof seq === 'number' ? seq : null, method: st.method, resourceType: st.resourceType });
     this.stats.request++;
     // 请求体（spec §2.3「请求体按白名单采集并受配额约束」；与响应体共用同一策略与配额）
     this.captureRequestBody(state, st, st.postData, st.postDataBuf);
@@ -641,6 +685,24 @@ export class NetworkCapture {
     st.response = res;
     st.respActionSeq = this.lastActionSeq;
     state.awaitingFinish.add(req);
+    // 票 10：响应带 `Content-Disposition: attachment` 的导航请求 = 预期下载。
+    // 实测顺序 response → requestfailed(ERR_ABORTED) → download，故必须在此**提前**通知，
+    // 才能让随后的 requestfailed 带上 `expectedDownload` 语义标注（不误报为网络异常）。
+    try {
+      const cd = String(res.headers()['content-disposition'] ?? '');
+      if (cd && /attachment/i.test(cd) && st.isNav) {
+        this.onDownloadCandidate({
+          url: st.url,
+          seq: typeof st.seq === 'number' ? st.seq : null,
+          method: st.method,
+          resourceType: st.resourceType,
+          contentDisposition: cd,
+          pageUrl: this.safeUrl(state.page),
+        });
+      }
+    } catch {
+      /* 头不可得：不通知（下载事件仍会独立落 download.record） */
+    }
     if (st.cdpRequestId) {
       const rec = state.byCdpId.get(st.cdpRequestId);
       if (rec) {
@@ -690,6 +752,16 @@ export class NetworkCapture {
       this.tCdpUnmatched++;
       this.emitRequestRow(state, st);
     }
+    // 票 10：下载请求的失败是**预期行为**（导航被转成下载 → Chromium 报 net::ERR_ABORTED）。
+    // ① 已拿到响应 → 先如实补落 net.response（`noRequestFinished:true`，兑现「有 request+response、无 requestfinished」形态）；
+    // ② net.failed 带 `expectedDownload:true` 语义标注，另计入 `expectedDownload` 计数（不当作普通网络异常）。
+    const expectedDownload = this.expectedDownloadUrls.has(st.url);
+    if (expectedDownload && st.response && !st.responseEmitted) {
+      // 兑现「白名单内每次交互都有 request + response」：下载请求确实拿到了响应（status 200 + Content-Disposition），
+      // 只是 body 被浏览器导为文件、永不 requestfinished —— 故补落 response 并计 noRequestFinished（与行内标注一致）。
+      this.noRequestFinished++;
+      this.emitResponse(state, st, { noRequestFinished: true, expectedDownload: true });
+    }
     const ts = st.tCDPResp ? Math.round(st.tCDPResp.wall * 1000) : Date.now();
     const row: TimelineRowInput = {
       kind: 'net.failed',
@@ -704,8 +776,10 @@ export class NetworkCapture {
     };
     if (st.cdpRequestId) row.cdpRequestId = st.cdpRequestId;
     if (st.response) row.hadResponse = true;
+    if (expectedDownload) row.expectedDownload = true;
     this.sink.emit(row);
     this.stats.failed++;
+    if (expectedDownload) this.expectedDownloadAborted++;
     state.inflight.delete(req);
   }
 
@@ -713,7 +787,11 @@ export class NetworkCapture {
   private emitResponse(
     state: PageState,
     st: ReqState,
-    opts: { noRequestFinished?: boolean; sizes?: { requestBodySize: number; requestHeadersSize: number; responseBodySize: number; responseHeadersSize: number } },
+    opts: {
+      noRequestFinished?: boolean;
+      expectedDownload?: boolean;
+      sizes?: { requestBodySize: number; requestHeadersSize: number; responseBodySize: number; responseHeadersSize: number };
+    },
   ): void {
     const res = st.response;
     if (!res) return;
@@ -761,6 +839,7 @@ export class NetworkCapture {
       };
     }
     if (opts.noRequestFinished) row.noRequestFinished = true;
+    if (opts.expectedDownload) row.expectedDownload = true;
     st.responseEmitted = true;
     const seq = this.sink.emit(row);
     if (typeof seq === 'number') st.seq = seq;
