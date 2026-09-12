@@ -59,6 +59,7 @@ test('判据⑩ source=override 判定真实可 FAIL：改一个参数必须被�
   assert.equal(overridden.sources.snapshot.QUIET_SIG_MS, 'default', '未改的参数仍为 default');
   assert.equal(overridden.source, 'mixed', '部分覆盖 → 全局 source=mixed');
   assert.equal(overridden.overrideApplied, true);
+  console.log('  覆盖后 source 实测：' + JSON.stringify({ MAX_WAIT_MS: overridden.sources.snapshot.MAX_WAIT_MS, QUIET_SIG_MS: overridden.sources.snapshot.QUIET_SIG_MS, 全局: overridden.source }));
   // 反向 fixture：覆盖成与冻结值相同的数 → 必须仍判 default（source 反映「是否偏离冻结值」）
   const same = loadParams({ env: {}, configPath: cfgPath, overrideJson: { snapshot: { MAX_WAIT_MS: 8000 } } });
   assert.equal(same.sources.snapshot.MAX_WAIT_MS, 'default', '写回同一冻结值时不应误判为 override');

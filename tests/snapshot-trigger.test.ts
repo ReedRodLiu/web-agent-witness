@@ -132,6 +132,15 @@ function snapRows(rows: Row[]): Row[] {
   return rows.filter((r) => r.kind === 'snap.mark');
 }
 
+/**
+ * 反向 fixture 断言：判据必须判失败，并**打印实测 FAIL 原因**（可复核「判据非恒真」）。
+ * 只用真实缺陷产物喂入同一判据实现，不用「只打印不判定」的假反例。
+ */
+function expectFail(label: string, verdict: { ok: boolean; reason?: string; why?: string }): void {
+  assert.equal(verdict.ok, false, '反向 fixture「' + label + '」必须判失败（实际 ok=true）');
+  console.log('  反向 fixture ✓ ' + label + ' → FAIL：' + (verdict.why ?? verdict.reason ?? ''));
+}
+
 function whyOf(row: Row): string {
   return String(row.why ?? '');
 }
@@ -373,7 +382,7 @@ test('票05 快照实验台：四触发 / 语义开合 / 去重限流 / importan
         { ...sample, seq: 9001, ts: sample.ts, important: 0, why: 'dom-change' },
         { ...sample, seq: 9002, ts: sample.ts + FROZEN.MIN_INTERVAL_MS * 10, important: 1, why: 'dialog-open' },
       ];
-      assert.equal(importantBypassVerdict(farRows, FROZEN.MIN_INTERVAL_MS).ok, false, '间隔远超 MIN_INTERVAL 时不得判为「旁路限流」');
+      expectFail('间隔 20s 的 important 快照（远超 MIN_INTERVAL）', importantBypassVerdict(farRows, FROZEN.MIN_INTERVAL_MS));
     });
 
     await t.test('⑤ 稳定判据字段齐备（含 since 0 → null）', () => {
@@ -392,7 +401,7 @@ test('票05 快照实验台：四触发 / 语义开合 / 去重限流 / importan
       console.log('  stable 实证：' + JSON.stringify(snaps.map((r) => ({ why: r.why, stable: r.stable })).slice(0, 4)));
       // 反向 fixture：把 since* 之一写成 0（非法「0」）→ 判据必须判失败
       const badRows = snaps.map((r, i) => (i === 0 ? { ...r, stable: { ...(r.stable as object), quietSig: 0 } } : r));
-      assert.equal(stableFieldVerdict(badRows).ok, false, 'stable.quietSig=0 必须被判失败（0 = 从未发生，应记 null）');
+      expectFail('stable.quietSig 写成 0（0 = 从未发生，应记 null）', stableFieldVerdict(badRows));
     });
 
     await t.test('⑥ 每张 kept 快照的视口截图为真实文件（非空 / 可打开 / 非黑屏 / 内容与页面一致）', () => {
@@ -427,13 +436,13 @@ test('票05 快照实验台：四触发 / 语义开合 / 去重限流 / importan
         console.log('  #' + row.seq + ' ' + label + ' shot=' + ref.file + ' → ' + verdict.why + '（' + info.width + '×' + info.height + '）');
         // 反向 fixture：把目标色换成页面不可能出现的颜色（纯洋红）→ 同一判据必须判失败
         const badStats = await imagePixelStats(statsPage, buf, [255, 0, 255], 6);
-        assert.equal(contentVerdict(badStats, min).ok, false, '目标色不存在时必须判失败');
+        expectFail('目标色换成页面不存在的纯洋红', contentVerdict(badStats, min));
       }
       // 反向 fixture：截断字节流必须被判为「非良构 PNG」
       const whole = fs.readFileSync(path.join(runDir, 'raw', shotRef(snaps[0]).file));
-      assert.equal(readPngInfo(whole.subarray(0, 40)).ok, false, '截断的 PNG 必须判失败');
+      expectFail('PNG 截断到 40 字节', readPngInfo(whole.subarray(0, 40)));
       const badRow: Row = { ...snaps[0], shot: { ref: { file: 'blobs/shot/不存在的截图.png', sha256: 'x', size: 1 } } };
-      assert.equal(shotRefVerdict(runDir, badRow).ok, false, 'ref 指向不存在的文件必须判失败');
+      expectFail('shot.ref 指向不存在的文件', shotRefVerdict(runDir, badRow));
     });
 
     await t.test('⑧ 手动保存：why=manual-save + important + 必截图', () => {
@@ -463,7 +472,7 @@ test('票05 快照实验台：四触发 / 语义开合 / 去重限流 / importan
       console.log('  action.note 样例：' + JSON.stringify(notes.map((n) => ({ seq: n.seq, len: String(n.note).length, hasNewline: String(n.note).includes('\n') }))));
       // 反向 fixture：换行被折叠成空格 → 同一判据必须判失败
       const collapsed = rows.map((r) => (r.kind === 'action.note' ? { ...r, note: String(r.note).replace(/\n/g, ' ') } : r));
-      assert.equal(noteVerdict(collapsed, 'DEMO 业务备注：第一行\n第二行（换行应保留）', 2000).ok, false, '换行被折叠必须判失败');
+      expectFail('备注换行被折叠成空格', noteVerdict(collapsed, 'DEMO 业务备注：第一行\n第二行（换行应保留）', 2000));
     });
 
     await t.test('⑩ 决策留痕文件、manifest.params 与冻结值未被擅改', () => {
@@ -596,7 +605,7 @@ test('票05 判据⑪：骨架屏 / 懒加载长列表 / 分块渲染 三类长�
         console.log('  ' + c.label + '：#' + row.seq + ' title=' + row.page.title + ' waitMs=' + st.waitMs + ' longQuiet=' + st.longQuiet + ' → ' + cv.why);
         // 反向 fixture：标题改成渲染中 → 同一判据必须判失败
         const bad = rows.map((r) => (r === row ? { ...r, page: { ...r.page, title: 'RENDER-RUNNING' } } : r));
-        assert.equal(renderTitleVerdict(bad, c.suffix, 'RENDER-DONE').ok, false, c.label + '：渲染中标题必须判失败');
+        expectFail(c.label + '：快照拍于渲染中（title=RENDER-RUNNING）', renderTitleVerdict(bad, c.suffix, 'RENDER-DONE'));
       });
     }
   } finally {
