@@ -101,7 +101,13 @@ function readBlobs(runDir: string): Map<string, Buffer> {
   const dir = path.join(runDir, 'raw', 'blobs');
   const out = new Map<string, Buffer>();
   if (!fs.existsSync(dir)) return out;
-  for (const f of fs.readdirSync(dir)) out.set('blobs/' + f, fs.readFileSync(path.join(dir, f)));
+  for (const f of fs.readdirSync(dir)) {
+    const abs = path.join(dir, f);
+    // `blobs/` 下允许有**子目录**（票 05 起：`blobs/shot/`；后续还有 video/struct/download）——
+    // 它们不是本文件断言的对象（本文件只看 body 外置件），跳过而非当作文件读。
+    if (fs.statSync(abs).isDirectory()) continue;
+    out.set('blobs/' + f, fs.readFileSync(abs));
+  }
   return out;
 }
 

@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "note": "工单 20 定案：三组 11 参数的集中配置。此处值为 spec §7 冻结值总表 + ADR-0004 修订后的默认值——冻结值本身不得擅改，本文件只是把它们集中化并记录来源（source: default|override）。运行期可用环境变量 AC_PARAMS_JSON 覆盖；每个 run 的实际生效值落 manifest.params。",
+  "snapshot": {
+    "QUIET_SIG_MS": 800,
+    "QUIET_ANY_MS": 300,
+    "MIN_INTERVAL_MS": 2000,
+    "MAX_WAIT_MS": 8000
+  },
+  "attribution": {
+    "PRE_MS": 150,
+    "POST_MS": 1500,
+    "TIME_ADJACENCY_MS": 300
+  },
+  "organize": {
+    "IDENT_TH": 0.92,
+    "FLOW_GAP_MS": 300000,
+    "ENTER_NEAR_MS": 10000,
+    "STEP_ACTION_BACK_MS": 60000
+  }
+}

@@ -208,6 +208,126 @@ export function pathToSelector(path: string): string {
   return path.split(' < ').reverse().join(' > ');
 }
 
+// ---------------------------------------------------------------- PNG / 图像像素判据（票 05 截图实证）
+/** PNG 文件结构信息（不解码像素：签名 + IHDR 尺寸 + IEND 尾块 = 「可打开的良构 PNG」的最小客观判据）。 */
+export interface PngInfo {
+  ok: boolean;
+  reason: string;
+  width: number;
+  height: number;
+  iend: boolean;
+  firstChunk: string;
+}
+
+/** 校验 PNG 良构（签名 / 首个块 IHDR / 尺寸 > 0 / 含 IEND）。判据非恒真：坏字节流会被判失败。 */
+export function readPngInfo(buf: Buffer): PngInfo {
+  const fail = (reason: string): PngInfo => ({ ok: false, reason, width: 0, height: 0, iend: false, firstChunk: '' });
+  if (buf.length < 24) return fail('字节过短（' + buf.length + ' < 24），不可能是完整 PNG');
+  const sig = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  if (!buf.subarray(0, 8).equals(sig)) return fail('PNG 签名不符（非 89 50 4E 47 0D 0A 1A 0A）');
+  const firstChunk = buf.subarray(12, 16).toString('ascii');
+  if (firstChunk !== 'IHDR') return fail('首块不是 IHDR（实际 ' + firstChunk + '）');
+  const width = buf.readUInt32BE(16);
+  const height = buf.readUInt32BE(20);
+  if (!(width > 0 && height > 0)) return fail('IHDR 尺寸非法：' + width + '×' + height);
+  const iend = buf.includes(Buffer.from('IEND', 'ascii'));
+  if (!iend) return fail('缺少 IEND 尾块（文件被截断）');
+  return { ok: true, reason: 'ok', width, height, iend, firstChunk };
+}
+
+/** 图像像素统计（真实浏览器解码：data URL → canvas → getImageData）。 */
+export interface ImageStats {
+  width: number;
+  height: number;
+  pixels: number;
+  /** 平均相对亮度（0–255 刻度）——「非黑屏」判据。 */
+  meanLuminance: number;
+  /** 出现过的颜色数（上限 4096 采样）——「非纯色/非黑屏」判据。 */
+  distinctColors: number;
+  /** 与目标色（±6/通道）匹配的像素数——「内容与当时页面一致」判据。 */
+  targetPixels: number;
+  target: [number, number, number];
+}
+
+interface ImgLike {
+  naturalWidth: number;
+  naturalHeight: number;
+  onload: (() => void) | null;
+  onerror: (() => void) | null;
+  src: string;
+}
+interface CanvasCtxLike {
+  drawImage(img: unknown, x: number, y: number): void;
+  getImageData(x: number, y: number, w: number, h: number): { data: Uint8ClampedArray };
+}
+interface CanvasLike {
+  width: number;
+  height: number;
+  getContext(kind: string): CanvasCtxLike | null;
+}
+
+/**
+ * 在真实浏览器里解码 PNG 并统计像素（**不解码就不算「可打开」**）。
+ * data URL 载入图像不污染 canvas（同源），故无需任何额外启动参数。
+ *
+ * @param tolerance 目标色匹配容差（每通道绝对值）。默认 6；对「模态弹窗打开」这类整页被
+ *   `::backdrop` 压暗 10% 的画面，须放大容差（实测标记色 rgb(7,190,120) → rgb(6,171,108)）。
+ */
+export async function imagePixelStats(
+  page: Page,
+  png: Buffer,
+  target: [number, number, number],
+  tolerance = 6,
+): Promise<ImageStats> {
+  const dataUrl = 'data:image/png;base64,' + png.toString('base64');
+  return page.evaluate(
+    async (arg: { url: string; t: [number, number, number]; tol: number }) => {
+      const g = globalThis as unknown as {
+        Image: new () => ImgLike;
+        document: { createElement(tag: string): CanvasLike };
+      };
+      const img = new g.Image();
+      const loaded = new Promise<void>((resolve, reject) => {
+        img.onload = () => resolve();
+        img.onerror = () => reject(new Error('图像解码失败'));
+      });
+      img.src = arg.url;
+      await loaded;
+      const c = g.document.createElement('canvas');
+      c.width = img.naturalWidth;
+      c.height = img.naturalHeight;
+      const ctx = c.getContext('2d');
+      if (!ctx) throw new Error('无法取得 2d 上下文');
+      ctx.drawImage(img, 0, 0);
+      const d = ctx.getImageData(0, 0, c.width, c.height).data;
+      let sum = 0;
+      let targetCount = 0;
+      const seen = new Set<number>();
+      const t = arg.t;
+      const tol = arg.tol;
+      for (let i = 0; i < d.length; i += 4) {
+        const r = d[i];
+        const gg = d[i + 1];
+        const b = d[i + 2];
+        sum += 0.2126 * r + 0.7152 * gg + 0.0722 * b;
+        if (Math.abs(r - t[0]) <= tol && Math.abs(gg - t[1]) <= tol && Math.abs(b - t[2]) <= tol) targetCount++;
+        if (seen.size < 4096) seen.add((r << 16) | (gg << 8) | b);
+      }
+      const pixels = d.length / 4;
+      return {
+        width: c.width,
+        height: c.height,
+        pixels,
+        meanLuminance: pixels ? sum / pixels : 0,
+        distinctColors: seen.size,
+        targetPixels: targetCount,
+        target: t,
+      };
+    },
+    { url: dataUrl, t: target, tol: tolerance },
+  );
+}
+
 /**
  * Shadow DOM（Web Components）实验页：`customElements.define` + 宿主内 `attachShadow({mode:'open'})`，
  * shadow root 内放 button / input / select / form，另放一个**光 DOM** 按钮作无回归对照；

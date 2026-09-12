@@ -49,13 +49,19 @@
  *  - 配额注入点：环境变量 `AC_NET_LIMITS_JSON`（测试用，冻结默认值不变，见 resolveNetLimits）。
  *
  * 本票不做（留给后续票，接缝已预留）：
- *  - 快照(snap.mark)与手动保存 / 结构(struct) / 视频 / console / storage /
- *    download.record（下载现象在 net.* 侧如实记录，`download.record` 本体归票 10）/
- *    capture-time 秘密阻断（`setRowSanitizer` + `setBlobSanitizer` 接缝留于 timeline/writer.ts）。
+ *  - 结构树本体 / 视频 / console / storage / download.record / capture-time 秘密阻断
+ *    （`setRowSanitizer` + `setBlobSanitizer` 接缝留于 timeline/writer.ts）。
  *    注意区分：本文件的「传输层」只解决**采集器自身事件出口**（binding / fetch 回退），不是页面网络抓取。
  *
+ * 票 05 接线（快照触发、稳定判据与截图；手动保存与备注，spec §2.4 / §2.7 / §2.12）：
+ *  - 页内 `snap-glue`（`capture/snap-glue.ts`）发布静默状态（`window.__acSnapState`）与 `snap.suggest`；
+ *  - Node 侧 `SnapshotCapture`（`capture/snapshot.ts`）做稳定判据轮询、结构指纹去重、min-interval 限流、
+ *    important 旁路、视口截图外置与 `snap.mark` 落行、决策留痕 `raw/meta/snapshots.json`；
+ *  - 参数集中化（20 定案）：`config/params.json` → `loadParams()` → `manifest.params`（生效值 + source + schemaVersion）；
+ *  - 降级码复用 18 定案 14 码（本票相关：`snap.viewport-oversize`）。
+ *
  * 硬约束：manifest 任何写入不携带宿主绝对路径（会被复制进外发包）；采集器不接管输入；
- * 框架代码（本文件与 inject-script）不针对 fixture 硬编码选择器/URL/登录页形态。
+ * 框架代码（本文件与 inject-script / snap-glue / snapshot）不针对 fixture 硬编码选择器/URL/登录页形态。
  */
 import fs from 'fs';
 import os from 'os';
@@ -70,6 +76,9 @@ import { resolveOutRoot, repoRoot } from '../paths';
 import { CAPTURE_TOOL_VERSION, nodeVersion, playwrightVersion } from '../version';
 import { parseArgs, argValue, hasFlag, resolveTargetUrl } from '../cli-args';
 import { buildInjectScript } from './inject-script';
+import { buildSnapGlue } from './snap-glue';
+import { SnapshotCapture } from './snapshot';
+import { loadParams, manifestParamsView } from './params';
 import { startCollector, CollectorHandle } from './transport';
 import { NetworkCapture, NetLimits, DEFAULT_NET_LIMITS } from './network';
 import { DegradeRegistry } from './degrade';
@@ -179,7 +188,11 @@ async function run(opts: ParsedCli): Promise<void> {
     // 票 04：行落盘后回填 seq —— 供 byActionSeq（最近操作，非因果）与 net.request 行的 seq 使用。
     onRowWritten: (input, row) => {
       if (seqCapture) seqCapture(row);
-      if (typeof input.kind === 'string' && input.kind.startsWith('action.')) netCapture?.noteActionSeq(row.seq);
+      if (typeof input.kind === 'string' && input.kind.startsWith('action.')) {
+        netCapture?.noteActionSeq(row.seq);
+        // 票 05：snap.mark 的 byActionSeq（到达序「最近操作」标注，非因果）
+        snapshotCapture?.noteActionSeq(row.seq);
+      }
       if (input.kind === 'net.request' && typeof input.requestId === 'string') {
         netCapture?.noteRequestSeq(input.requestId, row.seq);
       }
@@ -189,6 +202,8 @@ async function run(opts: ParsedCli): Promise<void> {
   let seqCapture: ((row: { seq: number }) => void) | null = null;
   // 降级登记（18 定案：manifest.degrade[]，冻结 14 码）。
   const degrade = new DegradeRegistry();
+  // 参数集中化（20 定案）：配置文件 + 运行期覆盖 → 本 run 实际生效值（落 manifest.params）。
+  const resolvedParams = loadParams();
   // 网络采集通道（票 04）：行经同一写盘出口（首行门 + TimelineWriter），大负载经 writeBlob 外置。
   let netCapture: NetworkCapture | null = null;
   netCapture = new NetworkCapture(
@@ -214,6 +229,29 @@ async function run(opts: ParsedCli): Promise<void> {
       onWarn: (m) => log('[警告] ' + m),
     },
   );
+  // 快照通道（票 05）：稳定判据 / 去重 / 限流 / important 旁路 / 视口截图 / snap.mark 落行。
+  // 「网络在途」直接取网络通道的在途计数（同一条时间线上的同一批请求，不另起监听）。
+  let snapshotCapture: SnapshotCapture | null = null;
+  snapshotCapture = new SnapshotCapture(
+    { emit: (input) => emitRowWithSeq(input) },
+    {
+      params: resolvedParams.params.snapshot,
+      rawDir,
+      runId: path.basename(runDir),
+      inflight: () => (netCapture ? netCapture.inflightRequests : 0),
+      onDegrade: (code, reason, action) => {
+        degrade.add(code, reason, { atSeq: writer.count, action });
+        log('[降级] ' + code + '：' + reason);
+      },
+      onWarn: (m) => log('[警告] ' + m),
+      isFinalizing: () => finalizing,
+      // 17 定案：快照/截图只拍活动页（后台页不拍不录，如实计数不静默）。
+      isActivePage: (page) => activePage == null || page === activePage,
+      onLog: (m) => log(m),
+    },
+  );
+  /** 活动页（17 定案）：初始 = 首个受控页面；此后每次页内操作把记录所属页置为活动页。 */
+  let activePage: Page | null = null;
   // 传输层（票 03）：binding 优先 + 本地 fetch collector 回退；两路到达数供 manifest/实证。
   let collector: CollectorHandle | null = null;
   let bindingArrivals = 0;
@@ -240,6 +278,8 @@ async function run(opts: ParsedCli): Promise<void> {
       playwright: playwrightVersion(),
       node: nodeVersion(),
     },
+    // 参数集中化（20 定案，additive）：本 run 实际生效的 11 参数 + 逐参数 source + schemaVersion。
+    params: manifestParamsView(resolvedParams),
     capture: { status: 'running', mode: opts.mode, stopMode: opts.demoStop, ready: true },
   });
 
@@ -270,6 +310,9 @@ async function run(opts: ParsedCli): Promise<void> {
     // 网络通道收尾（票 04）：停止接收新事件，并为「只到 response、未到 requestfinished」的请求
     // （下载请求 / SSE 这类永不结束的流）补落 net.response —— 保证白名单内每次交互都有 request+response。
     if (netCapture) netCapture.flush();
+    // 快照通道收尾（票 05）：中止仍在等待稳定窗口的候选并落 `raw/meta/snapshots.json` 决策留痕。
+    // 刻意在 seal 之前：保证决策留痕在收尾前定格，且 seal 之后不再有快照写入。
+    if (snapshotCapture) snapshotCapture.flush();
 
     // 传输层收尾：先关 ctx（页内 keepalive 请求已结算），再关回退 collector，最后封口——
     // 保证「两路到达数」在 seal 之前定格，且 seal 之后不再有任何传输回调写行。
@@ -287,6 +330,7 @@ async function run(opts: ParsedCli): Promise<void> {
     if (!sealRow) log('[警告] writer 已封口：本次 seal 未写入（幂等保护）。');
     removeLock(runDir); // 正常收尾删除活动锁；崩溃残留的死锁由启动时扫描补封口识别
     const networkSummary = netCapture ? netCapture.summary() : null;
+    const snapshotSummary = snapshotCapture ? snapshotCapture.summary() : null;
     updateManifest(runDir, {
       // 降级登记（18 定案：namespace capture.degrade，冻结 14 码，每条 {code, atSeq?, reason, action}）
       degrade: degrade.list(),
@@ -304,12 +348,14 @@ async function run(opts: ParsedCli): Promise<void> {
         transport,
         // 网络通道真实统计（票 04：只出事实，不下结论；含降级/未配对/未 finish 计数）
         network: networkSummary,
+        // 快照通道真实统计（票 05：只出事实——kept/skip 分类、被去重与被限流计数、截图体积）
+        snapshot: snapshotSummary,
         channels: {
           action: true,
           // 票 04 启用网络通道（白名单 xhr/fetch/document/eventsource）
           network: true,
-          // 本票未启用的通道——如实标注（降级声明的雏形，完整 degrade[] 词表归工单18）
-          snapshot: false,
+          // 票 05 启用快照通道（四触发 + 稳定判据 + 结构指纹去重限流 + 视口截图）
+          snapshot: true,
           video: false,
           console: false,
           storage: false,
@@ -332,6 +378,21 @@ async function run(opts: ParsedCli): Promise<void> {
    */
   function emitRow(input: TimelineRowInput): void {
     boot.emitRow(input);
+  }
+
+  /**
+   * 提交一行并返回已分配的 seq（未落盘 / 启动窗口内缓冲尚未定序时返回 null）。
+   * 快照行（票 05）与网络行（票 04）都经**同一写盘出口**（首行门 + TimelineWriter），不绕开 writer 直写文件。
+   */
+  function emitRowWithSeq(input: TimelineRowInput): number | null {
+    let seq: number | null = null;
+    seqCapture = (row) => { seq = row.seq; };
+    try {
+      boot.emitRow(input);
+    } finally {
+      seqCapture = null;
+    }
+    return seq;
   }
 
   /** 主页面时钟校准快照（供 meta.session 内嵌精简快照）；启动期被结束信号抢占时保持 null。 */
@@ -389,6 +450,17 @@ async function run(opts: ParsedCli): Promise<void> {
       void requestFinalize('float-stop');
       return;
     }
+    // ---- 票 05：快照相关记录（都不是「时间线行本体」，交给快照调度器）----
+    if (rec.kind === 'snap.suggest') {
+      // 页内状态变化信号（dom-change / 语义开合）→ Node 侧候选 + 稳定判据（不落行）
+      snapshotCapture?.handleSuggest(rec);
+      return;
+    }
+    if (rec.kind === 'snap.mark') {
+      // 手动保存（05 定案：`why:'manual-save'` 必截图、不去重不限流）；其余 why 不由页内产生。
+      if (rec.why === 'manual-save') snapshotCapture?.handleManualSave(rec);
+      return;
+    }
     const ts = Number(rec.ts);
     if (!Number.isFinite(ts)) {
       // 不静默丢行（B3，与首行门 droppedAfterSealCount 同范式）：计数 + 告警 + 落 manifest。
@@ -399,6 +471,25 @@ async function run(opts: ParsedCli): Promise<void> {
     const page = (rec.page && typeof rec.page === 'object' ? rec.page : { url: '' }) as TimelinePage;
     const row: TimelineRowInput = { ...rec, kind: rec.kind, ts, page };
     emitRow(row);
+
+    // ---- 票 05：由已落线操作行派生的快照触发 ----
+    // 活动页（17 定案）：页内操作所属页即活动页——快照/截图只拍活动页。
+    const url = String(page.url || '');
+    if (rec.kind.startsWith('action.')) {
+      const p = snapshotCapture?.resolvePage(url) ?? null;
+      if (p) activePage = p;
+    }
+    if (rec.kind === 'action.submit') {
+      snapshotCapture?.submitBefore({ page });
+    } else if (rec.kind === 'action.route') {
+      snapshotCapture?.handleRoute({ page });
+    } else if (rec.kind === 'action.change') {
+      const tag = String((rec.target as Record<string, unknown> | undefined)?.tag ?? '').toLowerCase();
+      if (tag === 'select') {
+        const p = snapshotCapture?.resolvePage(url) ?? null;
+        if (p) snapshotCapture?.dropdownChanged(p);
+      }
+    }
   }
 
   // ---------------------------------------------------- 结束入口：stdin 回车 / 信号（三入口同路）
@@ -459,6 +550,9 @@ async function run(opts: ParsedCli): Promise<void> {
       log('[警告] CDP binding 主通道安装失败，降级为 fetch 回退：' + (bindingResult.error ?? '未知错误'));
     }
     await context.addInitScript(buildInjectScript({ collectorUrl: collector ? collector.url : '' }));
+    // 页内快照触发 glue（票 05）：MutationObserver 聚合 + longtask 观测 + 静默状态（__acSnapState）
+    // + 通用语义开合启发式（dialog/menu/expand/tab/edit）→ snap.suggest。与操作捕获同一传输层契约。
+    await context.addInitScript(buildSnapGlue({ collectorUrl: collector ? collector.url : '' }));
 
     // ---------------------------------------------------- 页面接线
     function wirePage(page: Page): void {
@@ -473,6 +567,10 @@ async function run(opts: ParsedCli): Promise<void> {
       // 网络采集通道（票 04）：主通道 = Playwright 高层事件，增强 = 每页 CDP 会话（tCDP/WS/SSE）。
       // 只观察不改动浏览器网络行为（不 route / 不重放 / 不改请求）。
       if (netCapture) void netCapture.attach(page);
+      // 快照通道（票 05）：路由基准重置（domcontentloaded）+ nav 触发 + 页面关闭清理。
+      snapshotCapture?.wire(page);
+      // 活动页（17 定案）：首个受控页面即初始活动页；此后由页内操作更新（handleRecord）。
+      if (activePage == null) activePage = page;
       page.on('framenavigated', (frame) => {
         if (finalizing) return;
         if (frame !== page.mainFrame()) return;
