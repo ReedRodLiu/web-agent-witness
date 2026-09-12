@@ -36,14 +36,14 @@ module.exports = async function demoDriverAv(page, d) {
     await page.goto(url, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('#long-top', { timeout: 8000 });
     // 等首个自动快照（nav）结算并落图（稳定判据 800ms + 轮询 + 截图）
-    await wait(2600);
+    await wait(1900);
   });
 
   // 逐次加高页面：每次都是一次显著结构变化 → 新快照 → 长图补拍窗口（低频闸门在测试中调小）
   for (let i = 1; i <= 3; i++) {
     await step('加高页面（第 ' + i + ' 次，+2000px）', async () => {
       await page.click('#long-grow');
-      await wait(2600);
+      await wait(1900);
     });
   }
 
@@ -64,7 +64,7 @@ module.exports = async function demoDriverAv(page, d) {
 
   // 再等一段：为视频轮转（注入的小阈值）留出足够录制时长
   await step('收尾前静置（保证视频录制时长）', async () => {
-    await wait(2000);
+    await wait(1000);
   });
 
   console.log('[driver-av] 演练结束：' + JSON.stringify(results));

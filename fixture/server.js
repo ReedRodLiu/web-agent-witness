@@ -720,6 +720,23 @@ function htmlShell(title, bodyHtml, script) {
   </body></html>`;
 }
 
+/**
+ * 普通长页面靶场（票 07 修复：长图触发面「普通页面也补长图」的证据来源）。
+ *
+ * 形态要点：文档高约 2400px —— **> 视口高度（720）但 < 16384**：
+ *  - 按修复后口径应**补一张整页长图**（`chunkCount=1`，单文件 `-full.jpg`，不分块）；
+ *  - 按修复前口径（minPageHeightPx=16384）则**永不补拍** —— 正是本页要被断言的对象。
+ * 低节点数，避免结构序列化预算干扰。
+ */
+function longNormalHtml() {
+  const bodyHtml =
+    '<h2 id="ln-top">普通长页面（高度 > 视口，< 16384px）</h2>' +
+    '<div id="ln-banner" style="height:40px;background:rgb(7,190,120)"></div>' +
+    '<div id="ln-tall" style="height:2400px;background:linear-gradient(rgb(7,190,120),rgb(18,52,86))"></div>' +
+    '<div id="ln-tail">页尾标记</div>';
+  return htmlShell('普通长页面', bodyHtml, '');
+}
+
 // ---------------------------------------------------------------- 结构序列化形态页（票 06）
 // 四页分别覆盖 struct-v0.1 的不同形态与判据：查询表单型 / 表格列表型（含 FLATTEN 容器、display:none
 // 剪枝、深嵌套、大表格大列表）/ iframe+canvas+svg 型 / 超长文本型。
@@ -1183,6 +1200,7 @@ async function startFixture() {
     if (req.method === 'GET' && url === '/host-css') return html(res, hostCssHtml());
     // ---- 超长页面（票 07）：长图 fullPage 分块补拍的被拍对象 ----
     if (req.method === 'GET' && url === '/long-lab') return html(res, longLabHtml());
+    if (req.method === 'GET' && url === '/long-normal') return html(res, longNormalHtml());
     if (req.method === 'GET' && url === '/net-lab') return html(res, netLabHtml());
     if (req.method === 'GET' && url === '/net-about') return html(res, netAboutHtml());
     // ---- 下载实验台（票 10）：四类来源 + 三档大小 + 失败/异常驱动面 ----
@@ -1362,6 +1380,7 @@ async function startFixture() {
     netAboutUrl: main.base + '/net-about',
     snapLabUrl: main.base + '/snap-lab',
     longLabUrl: main.base + '/long-lab',
+    longNormalUrl: main.base + '/long-normal',
     consoleLabUrl: main.base + '/console-lab',
     consoleSecretLabUrl: main.base + '/console-secret-lab',
     storageLabUrl: main.base + '/storage-lab',
@@ -1399,6 +1418,7 @@ if (require.main === module) {
     console.log('  下载实验台：' + f.dlLabUrl + '（四类来源 / 三档大小 / 取消中断驱动面）');
     console.log('  长渲染形态页：' + f.renderSkeletonUrl + ' / ' + f.renderLonglistUrl + ' / ' + f.renderChunkedUrl);
     console.log('  超长页面（长图分块靶场）：' + f.longLabUrl + '（≥16384px，供长图分块补拍）');
+    console.log('  普通长页面（长图触发面靶场）：' + f.longNormalUrl + '（> 视口且 < 16384px，供「普通页面也补长图」）');
     console.log('  结构序列化形态页：' + f.structFormUrl + ' / ' + f.structTableUrl + ' / ' + f.structFrameUrl + ' / ' + f.structTextUrl);
     console.log('  跨域副站：' + f.partnerBase);
     console.log('按 Ctrl+C 退出。');

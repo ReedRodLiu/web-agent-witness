@@ -462,8 +462,10 @@ async function run(opts: ParsedCli): Promise<void> {
         limits: resolveVideoLimits(),
         // 编码器失败注入点（生产默认关闭）：驱动 `video.encoder-fail` 分支。
         forceEncoderFail: resolveVideoFaults().encoderFail,
-        onDegrade: (code, reason, action) => {
-          degrade.add(code, reason, { atSeq: writer.count, action });
+        // `opts.once===false` 供「逐次登记」的码使用（`video.seg-full` 每次轮转各登记一条，
+        // 使 degrade[] 条数与 manifest.capture.video.segFull 计数一致；其余码沿用默认去重）。
+        onDegrade: (code, reason, action, opts) => {
+          degrade.add(code, reason, { atSeq: writer.count, action, once: opts?.once });
           log('[降级] ' + code + '：' + reason);
         },
         onRecover: (code, atMs) => degrade.recover(code, atMs),
@@ -649,7 +651,7 @@ async function run(opts: ParsedCli): Promise<void> {
             ? 'enabled-with-evidence'
             : 'enabled-no-evidence',
         reason: profileSpec.longShot
-          ? '启动档位=' + profileSpec.profile + '：长图（fullPage）分块低频补拍开启（≥16384px 分块，单张 10MB 提醒）'
+          ? '启动档位=' + profileSpec.profile + '：长图（fullPage）分块低频补拍开启（可滚动页面即补拍，≥16384px 才分块，单张 10MB 提醒）'
           : '启动档位=' + profileSpec.profile + '：长图（fullPage）补拍关闭（spec §2.12 轻量档口径）',
         evidence: {
           dir: 'raw/blobs/shot/',

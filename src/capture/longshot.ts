@@ -2,9 +2,13 @@
  * capture/longshot.ts — 长图（fullPage）分块低频补拍（票 07；spec §2.7 / §2.12 / 18 定案）
  *
  * 定位（spec §2.7）：「longPage（≥16384px）分块低频补拍，连续视觉由视频兜底」。
+ *  - **触发面（BLOCK 修复后的口径，见 CHANGELOG 追记）**：`16384px` 只决定**是否分块**，
+ *    不决定**是否拍**——普通页面（**文档高度 > 视口高度**，即页面可滚动）也低频补一张整页长图；
+ *    `≥16384px` 才切成多块（每块 ≤16384px）。这样真实业务页（几乎不可能 ≥16384px）也能拿到长图，
+ *    与「长页面有补充长图」的意图一致。
  *  - **分块**：单张截图高度上限 `LONG_SHOT_CHUNK_PX = 16384`（冻结值，spec §2.7 字面）；
  *    页面高度 ≥ 该阈值必须切成多块（每块 ≤16384px），逐块落 `raw/blobs/shot/`；
- *  - **低频**：同一 page 两次补拍之间至少隔 `minIntervalMs`（代码内常量，非冻结值），
+ *  - **低频闸门**：同一 page 两次补拍之间至少隔 `minIntervalMs`（代码内常量，可注入，非冻结值），
  *    由 `maybeCapture()` 自行闸门——快照通道每次 kept 都来问，是否真拍由本模块决定；
  *  - **提醒阈值 10MB**（冻结值，18 定案）：单张长图 ≥ 该阈值时登记降级码 `snap.long-oversize`，
  *    **提醒不丢、仍落盘**（文件保留并被行内 `ref` 引用）。
@@ -18,7 +22,7 @@
  * 行内只留 `ref{file,sha256,size}`（F7 外置判据），绝不内联图像字节，也绝不含宿主绝对路径。
  *
  * 测试注入点（生产默认关闭；**冻结默认值不变**，同 `AC_NET_LIMITS_JSON` 范式）：
- * `AC_LONG_SHOT_LIMITS_JSON`（可注入 `chunkPx` / `reminderBytes` / `minIntervalMs` / `minPageHeightPx` / `quality`）。
+ * `AC_LONG_SHOT_LIMITS_JSON`（可注入 `chunkPx` / `reminderBytes` / `minIntervalMs` / `minOverflowPx` / `quality`）。
  */
 import crypto from 'crypto';
 import fs from 'fs';
@@ -38,12 +42,12 @@ export interface LongShotLimits {
   /** 低频闸门：同页两次补拍的最小间隔（代码内常量，非冻结值）。 */
   minIntervalMs: number;
   /**
-   * 页面高度达到该值才认为「长页面」需要补拍（代码内常量，非冻结值）。
-   * 默认 = `chunkPx`（16384）：spec §2.7 的原话是「**longPage（≥16384px）**分块低频补拍，
-   * 连续视觉由视频兜底」——普通页面（< 16384px）由视口截图 + 视频覆盖，不额外落长图，
-   * 避免给每个 run 平添一张整页截图（体积与耗时）。
+   * 触发面闸门：文档高度**超出视口**的像素下限（代码内常量，非冻结值）。
+   * 默认 **0** —— 只要页面可滚动（文档高度 > 视口高度）就补一张整页长图；
+   * **不再用 16384 作为「是否拍」的门槛**（16384 仅决定「是否分块」，见文件头与 CHANGELOG 追记）。
+   * 该值可经注入调大（例如只想给明显高出的页面补拍），但**不改变**「≥16384px 才分块」的冻结口径。
    */
-  minPageHeightPx: number;
+  minOverflowPx: number;
   /** JPEG 编码质量（代码内常量，非冻结值）。 */
   quality: number;
 }
@@ -52,7 +56,7 @@ export const DEFAULT_LONG_SHOT_LIMITS: LongShotLimits = {
   chunkPx: LONG_SHOT_CHUNK_PX,
   reminderBytes: LONG_SHOT_REMINDER_BYTES,
   minIntervalMs: 30000,
-  minPageHeightPx: LONG_SHOT_CHUNK_PX,
+  minOverflowPx: 0,
   quality: 60,
 };
 
@@ -105,6 +109,8 @@ export interface LongShotSummary {
 interface PageMetrics {
   heightPx: number;
   widthPx: number;
+  /** 视口高度（`window.innerHeight`；用于「文档是否比视口高」的触发判定）。 */
+  viewportPx: number;
 }
 
 export class LongShotCapture {
@@ -150,7 +156,7 @@ export class LongShotCapture {
   }
 
   /**
-   * 视情况补拍长图（低频 + 长页面 + 未收尾才拍）。返回 null 表示本次不拍（不是失败）。
+   * 视情况补拍长图（低频 + 页面可滚动 + 未收尾才拍）。返回 null 表示本次不拍（不是失败）。
    * 失败时抛错由调用方如实告警——**不影响该快照本身**。
    */
   async maybeCapture(page: Page, snapshotId: string): Promise<LongShotResult | null> {
@@ -159,7 +165,9 @@ export class LongShotCapture {
     const prev = this.lastAt.get(page);
     if (prev != null && now - prev < this.limits.minIntervalMs) return null;
     const m = await this.measure(page);
-    if (!m || m.heightPx < this.limits.minPageHeightPx) return null;
+    // 触发面：文档高度必须**超出视口**（页面可滚动）——普通页面也补长图；
+    // `minOverflowPx` 为可注入的溢出下限（默认 0 = 只要可滚动就拍），**不以 16384 作为是否拍的门槛**。
+    if (!m || m.heightPx <= m.viewportPx + this.limits.minOverflowPx) return null;
     this.lastAt.set(page, now);
     return this.captureChunks(page, snapshotId, m);
   }
@@ -167,15 +175,18 @@ export class LongShotCapture {
   private async measure(page: Page): Promise<PageMetrics | null> {
     try {
       const m = (await page.evaluate(() => {
-        const d = (globalThis as unknown as {
+        const g = globalThis as unknown as {
           document: {
             documentElement: { scrollHeight: number; clientWidth: number };
             body?: { scrollHeight?: number } | null;
           };
-        }).document;
+          innerHeight: number;
+        };
+        const d = g.document;
         const h = Math.max(d.documentElement.scrollHeight, d.body?.scrollHeight ?? 0);
         const w = d.documentElement.clientWidth || 0;
-        return { heightPx: Math.ceil(h), widthPx: Math.ceil(w) };
+        const vh = g.innerHeight || 0;
+        return { heightPx: Math.ceil(h), widthPx: Math.ceil(w), viewportPx: Math.ceil(vh) };
       })) as PageMetrics;
       if (!(m.heightPx > 0) || !(m.widthPx > 0)) return null; // 尺寸不可得：不拍（不伪造）
       return m;

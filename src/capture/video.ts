@@ -11,10 +11,17 @@
  *
  * 轮转与配额（18 定案 / spec §2.12）：
  *  - 单段软上限 **300MB**：因产物只在 `stop()` 时物化，录制中途**无法**由文件大小观测体积，
- *    故轮转预算 = 用**已完成分段的实测码率**外推（`bytesPerMs = size / elapsed`）——
- *    下一次轮转时刻 = `segMaxBytes / bytesPerMs`（下限 `minSegmentMs` 防抖）。实测码率 ≈930kbps
- *    （spec §2.12 登记）时 300MB ≈ 45min。分段收尾后若其体积确已 ≥ 上限，如实登记降级码
- *    `video.seg-full`（提醒 + 记码 + 继续录），并在下一段真正开始时标注 `recoveredAt`。
+ *    故轮转预算 = 用**已完成分段的实测码率**外推——下一次轮转时刻 = `segMaxBytes / bytesPerMs`
+ *    （下限 `minSegmentMs` 防抖，上限 `MAX_SEGMENT_BUDGET_MS` 硬封顶）。
+ *    **保守化（BLOCK-1 修复）**：`bytesPerMs` 取**历史最大值**（`max(seed, 各段实测码率)`），
+ *    而非「最后一段的实测码率」——否则静默启动页的极低码率会把下一段预算撑到极长，随后页面一旦
+ *    变活跃（实测码率跳升），该段体积会远超 `segMaxBytes`（审核实证达 8.8×–29×）。
+ *    取历史最大 + 60s 硬上限后，低码率首段**不能**把下一段预算撑到无界。
+ *    实测码率 ≈930kbps（spec §2.12 登记）时 300MB ≈ 45min。
+ *  - **`video.seg-full` 是事后追认（复盘登记），不是事前上限强制**：分段收尾后才发现其体积
+ *    ≥ 上限，故 `action` 措辞为 `rotate-recorded`（不写 `rotate`——那会暗示「因达上限而主动轮转」）。
+ *    **每次轮转各登记一条**（`once:false`），使 `manifest.degrade[]` 中该码的条数与
+ *    `manifest.capture.video.segFull` 的计数一致；每条在**下一段真正开始**时标注 `recoveredAt`。
  *  - 会话软上限 **2GiB**：累计分段体积 ≥ 上限时登记 `video.quota-exceeded`（`action: notify-only`），
  *    **不强制停**——继续录制（拍板口径：软上限提醒 + 人工决策）。
  *  - 编码器失败（`start()`/`stop()` 抛错、或分段落盘为空/缺失）→ `video.encoder-fail`
@@ -26,7 +33,8 @@
  * 只拍**活动页**（17 定案）：活动页切换时先收当前段、再在新页开新段（后台页不录）。
  *
  * 测试注入点（生产默认关闭；**冻结默认值不变**，同 `AC_NET_LIMITS_JSON` 范式）：
- *  - `AC_VIDEO_LIMITS_JSON`：小阈值触发轮转 / 会话配额；
+ *  - `AC_VIDEO_LIMITS_JSON`：小阈值触发轮转 / 会话配额；可含 `bytesPerMsSeed`（码率种子，
+ *    使轮转节奏可预测，规避「首段码率随页面活动度漂移」导致的测试不稳定）；
  *  - `AC_VIDEO_FAULT_JSON`：`{encoderFail:true}` 驱动 `video.encoder-fail` 分支。
  */
 import fs from 'fs';
@@ -46,7 +54,20 @@ export interface VideoLimits {
   minSegmentMs: number;
   /** 轮转检查节拍（代码内常量；非冻结值）。 */
   tickMs: number;
+  /**
+   * 首段（尚无实测样本时）的码率种子 `bytesPerMs`（字节/毫秒；代码内常量，非冻结值）。
+   * 默认 = `DEFAULT_BYTES_PER_MS`（930kbps，spec §2.12 ⑤ 实测量级）。
+   * 测试注入位（`AC_VIDEO_LIMITS_JSON`）：注入小阈值时同时给一个种子，使轮转节奏可预测
+   * （否则首段码率随页面活动度漂移，测试不稳定）。
+   */
+  bytesPerMsSeed: number;
 }
+
+/**
+ * 首段轮转预算用的默认码率（字节/毫秒）：930kbps（spec §2.12 ⑤ 实测量级）。
+ * 首段完成后即以**历史最大实测码率**替换（`bytesPerMs = max(bytesPerMs, size / elapsed)`）。
+ */
+export const DEFAULT_BYTES_PER_MS = (930 * 1000) / 8 / 1000;
 
 /** 冻结默认值（spec §7 / 18 定案）；仅内部构造注入点可在测试中调小。 */
 export const DEFAULT_VIDEO_LIMITS: VideoLimits = {
@@ -54,13 +75,36 @@ export const DEFAULT_VIDEO_LIMITS: VideoLimits = {
   sessionSoftLimitBytes: 2 * 1024 * 1024 * 1024,
   minSegmentMs: 5000,
   tickMs: 1000,
+  bytesPerMsSeed: DEFAULT_BYTES_PER_MS,
 };
 
 /**
- * 首段轮转预算用的默认码率（字节/毫秒）：930kbps（spec §2.12 ⑤ 实测量级）。
- * 首段完成后即以实测码率替换（`bytesPerMs = size / elapsed`）。
+ * 单段轮转预算的**硬时间上限**（代码内常量，非冻结值）。
+ *
+ * 必要性（BLOCK-1 修复）：轮转预算由「历史最大实测码率」外推，但首段可能测得极低码率
+ * （静默启动页）；若不封顶，低码率会把一段的录制时长撑到极长，页面一旦变活跃，该段体积
+ * 就会无界增长。60s 使「单段时长」有界，从而「单段体积」相对 `segMaxBytes` 有界。
+ * 运行后果（有意取舍）：单段时长恒 ≤60s，故 930kbps 下单段约 7MB、远低于 300MB 软上限——
+ * 轮转节奏由「尽量接近 300MB 才轮转」变为「至多 60s 一段」，单段体积更保守、分段数相应增多。
  */
-export const DEFAULT_BYTES_PER_MS = (930 * 1000) / 8 / 1000;
+export const MAX_SEGMENT_BUDGET_MS = 60000;
+
+/**
+ * `video.seg.size` 可接受的**相对 `segMaxBytes` 溢出余量**（口径见 CHANGELOG 追记）。
+ *
+ * 为什么不是 1.0：体积预算基于**历史码率**外推，而 `stop()` 才物化，无法事前精确停在 `segMaxBytes`；
+ * 页面活动度突变（静默 → 动画）会让该段实测码率高于历史值，体积相应上浮。
+ * 取 **2.5×** 的理由（保守化修复后实测标定）：
+ *  ① 轮转按「历史最大码率」外推后，正常情况下单段应 ≤ `segMaxBytes`；溢出主要来自
+ *     「轮转检查节拍 `tickMs`（下限 50ms）+ screencast stop 时延」叠加在预算上（`duration ≤
+ *     budget + tick + latency`），乘上「码率跳升（新历史最大值）」的比值；
+ *  ② 理论最坏 ≈ `(1 + (tick+latency)/budget) × peak/seed` ≈ (1 + 100/129) × 1 ≈ 1.8–2.0；
+ *     本机实测（seed=116.25，min50/tick50，8 次 run）最坏 **1.45×**；
+ *  ③ 审核实证的失控样本为 **8.8×–29×**，2.5× 足以把该缺陷判 FAIL（既非恒真、也不放走真缺陷）；
+ *  ④ 硬时间上限 `MAX_SEGMENT_BUDGET_MS`（60s）进一步封顶最坏体积。
+ * 本常量供断言与报告引用（冻结值 `segMaxBytes` 本身不变）。
+ */
+export const SEG_SIZE_ACCEPT_MARGIN = 2.5;
 
 /**
  * 单次 screencast 操作（start / stop）的等待上限（代码内常量，非冻结值）。
@@ -98,7 +142,7 @@ export interface VideoOptions {
   rawDir: string;
   limits?: Partial<VideoLimits>;
   /** 降级登记出口（写 `manifest.degrade[]`；码表由 `capture/degrade.ts` 冻结 14 码）。 */
-  onDegrade?: (code: string, reason: string, action: string) => void;
+  onDegrade?: (code: string, reason: string, action: string, opts?: { once?: boolean }) => void;
   /** 某降级码恢复时的回调（additive；落 `recoveredAt`）。 */
   onRecover?: (code: string, atMs: number) => void;
   onWarn?: (message: string) => void;
@@ -123,6 +167,8 @@ export interface VideoSummary {
   limits: VideoLimits;
   segments: number;
   segmentsBytes: number;
+  /** 本 run 单段体积最大值（字节；供「不显著超过 segMaxBytes」的上界断言引用）。 */
+  maxSegmentBytes: number;
   rotations: number;
   segFull: number;
   quotaHit: boolean;
@@ -150,7 +196,7 @@ export class VideoCapture {
   private readonly sink: VideoSink;
   private readonly dir: string;
   private readonly limits: VideoLimits;
-  private readonly onDegrade: (code: string, reason: string, action: string) => void;
+  private readonly onDegrade: (code: string, reason: string, action: string, opts?: { once?: boolean }) => void;
   private readonly onRecover: (code: string, atMs: number) => void;
   private readonly onWarn: (message: string) => void;
   private readonly onLog: (message: string) => void;
@@ -167,10 +213,13 @@ export class VideoCapture {
   private targetPage: Page | null = null;
   private segments: VideoSegmentRow[] = [];
   private totalBytes = 0;
-  private bytesPerMs = DEFAULT_BYTES_PER_MS;
+  private maxSegmentBytes = 0;
+  /** 轮转预算用的码率（字节/毫秒）：种子起步，逐段取**历史最大**（保守化，见文件头注释）。 */
+  private bytesPerMs: number;
   private rotations = 0;
   private segFull = 0;
-  private segFullRecovered = false;
+  /** 有「已登记但尚未恢复」的 `video.seg-full`（下一段真正开始时标注它自身的 recoveredAt）。 */
+  private segFullPendingRecover = false;
   private quotaHit = false;
   private quotaAtBytes: number | null = null;
   private encoderFails = 0;
@@ -182,6 +231,7 @@ export class VideoCapture {
     this.sink = sink;
     this.dir = path.join(opts.rawDir, 'blobs', 'video');
     this.limits = { ...DEFAULT_VIDEO_LIMITS, ...(opts.limits ?? {}) };
+    this.bytesPerMs = this.limits.bytesPerMsSeed;
     this.onDegrade = opts.onDegrade ?? (() => {});
     this.onRecover = opts.onRecover ?? (() => {});
     this.onWarn = opts.onWarn ?? (() => {});
@@ -244,6 +294,7 @@ export class VideoCapture {
       limits: { ...this.limits },
       segments: this.segments.length,
       segmentsBytes: this.totalBytes,
+      maxSegmentBytes: this.maxSegmentBytes,
       rotations: this.rotations,
       segFull: this.segFull,
       quotaHit: this.quotaHit,
@@ -308,9 +359,15 @@ export class VideoCapture {
     }).catch(() => undefined);
   }
 
+  /**
+   * 单段轮转预算（ms）：`segMaxBytes / bytesPerMs`，下限 `minSegmentMs`（防抖）、
+   * 上限 `MAX_SEGMENT_BUDGET_MS`（硬封顶，防低码率把预算撑到无界）。
+   * `bytesPerMs` 已是「历史最大实测码率」（保守化），见 `stopSegment`。
+   */
   private segmentBudgetMs(): number {
     const byBytes = this.limits.segMaxBytes / Math.max(0.0001, this.bytesPerMs);
-    return Math.max(this.limits.minSegmentMs, byBytes);
+    const floored = Math.max(this.limits.minSegmentMs, byBytes);
+    return Math.min(MAX_SEGMENT_BUDGET_MS, floored);
   }
 
   private async startSegment(page: Page): Promise<boolean> {
@@ -345,9 +402,10 @@ export class VideoCapture {
     this.current = { page, abs, rel: 'blobs/video/' + name, seg, startMs };
     this.recording = true;
     this.recordingPage = page;
-    // `video.seg-full` 的「恢复」：上一段达上限已轮转，本段真正开录即恢复连续视觉。
-    if (this.segFull > 0 && !this.segFullRecovered) {
-      this.segFullRecovered = true;
+    // `video.seg-full` 的「恢复」：上一段的轮转登记在**本段真正开录**时算恢复连续视觉，
+    // 标注**那条登记自身**的 `recoveredAt`（逐次登记、逐次恢复，不被后续轮转覆写）。
+    if (this.segFullPendingRecover) {
+      this.segFullPendingRecover = false;
       this.onRecover('video.seg-full', startMs);
     }
     this.onLog('  video.seg#' + seg + ' 开始录制（' + VIDEO_PRESET.width + '×' + VIDEO_PRESET.height +
@@ -396,8 +454,10 @@ export class VideoCapture {
     const row: VideoSegmentRow = { seg: cur.seg, path: cur.rel, startMs: cur.startMs, endMs, size };
     this.segments.push(row);
     this.totalBytes += size;
+    if (size > this.maxSegmentBytes) this.maxSegmentBytes = size;
     const elapsed = Math.max(1, endMs - cur.startMs);
-    this.bytesPerMs = size / elapsed; // 实测码率 → 下一次轮转预算
+    // 保守化（BLOCK-1）：取**历史最大**实测码率，绝不因某段偏低而放松（放大）后续预算。
+    this.bytesPerMs = Math.max(this.bytesPerMs, size / elapsed);
 
     this.sink.emit({
       kind: 'video.seg',
@@ -410,16 +470,20 @@ export class VideoCapture {
       size,
     } as TimelineRowInput);
 
-    // 单段达上限 → 已轮转（提醒 + 记码；下一段开始时标注 recoveredAt）。
+    // 单段达上限 → **事后追认**（此时该段已收尾才发现超限）：逐次登记降级码（`once:false`，
+    // 使 degrade[] 条数与 `manifest.capture.video.segFull` 计数一致）；`action` 措辞如实为
+    // `rotate-recorded`（记录一次已发生的轮转），不写 `rotate`（那会暗示「因达上限而主动轮转」）。
+    // 该条目的恢复在**下一段真正开始**时标注（`recoveredAt`，见 startSegment），不被后续轮转覆写。
     if (size >= this.limits.segMaxBytes) {
       this.segFull++;
-      this.segFullRecovered = false;
+      this.segFullPendingRecover = true;
       this.rotations++;
       this.onDegrade(
         'video.seg-full',
         '视频分段 ' + cur.rel + ' 体积 ' + size + ' 字节 ≥ 单段上限 ' + this.limits.segMaxBytes +
-          '（已轮转，继续录制；提醒不丢）',
-        'rotate',
+          '（第 ' + this.segFull + ' 次；**事后追认**：该段收尾后才发现超限，非事前主动轮转；继续录制，提醒不丢）',
+        'rotate-recorded',
+        { once: false },
       );
     }
     // 会话软上限：提醒不强制停（继续录制，人工决策）。
