@@ -137,6 +137,11 @@ export interface SnapshotOptions {
   /** 活动页判定（17 定案：快照/截图只拍活动页；后台页不拍不录）。 */
   isActivePage?: (page: Page) => boolean;
   onLog?: (message: string) => void;
+  /**
+   * 票 09 additive 接缝：**kept 快照落行后**的回调（「随快照采」浏览器状态在此触发）。
+   * 本票只加此一个局部接缝，不改动快照触发 / 稳定判据 / 去重限流 / 截图 / 结构的任何既有语义。
+   */
+  onSnapshotKept?: (ctx: { page: Page; snapshotId: string; snapSeq: number; url: string; title: string }) => void | Promise<void>;
 }
 
 interface PendingCandidate {
@@ -231,6 +236,9 @@ export class SnapshotCapture {
   private readonly isFinalizing: () => boolean;
   private readonly isActivePage: (page: Page) => boolean;
   private readonly onLog: (message: string) => void;
+  private readonly onSnapshotKept:
+    | ((ctx: { page: Page; snapshotId: string; snapSeq: number; url: string; title: string }) => void | Promise<void>)
+    | null;
   private readonly states = new Map<Page, PageState>();
   private decisions: DecisionRecord[] = [];
   private snapCounter = 0;
@@ -274,6 +282,7 @@ export class SnapshotCapture {
     this.isFinalizing = opts.isFinalizing ?? (() => false);
     this.isActivePage = opts.isActivePage ?? (() => true);
     this.onLog = opts.onLog ?? (() => {});
+    this.onSnapshotKept = opts.onSnapshotKept ?? null;
     fs.mkdirSync(this.shotsDir, { recursive: true });
     fs.mkdirSync(this.metaDir, { recursive: true });
     if (this.structEnabled) fs.mkdirSync(this.structDir, { recursive: true });
@@ -783,6 +792,15 @@ export class SnapshotCapture {
       seq: written,
       waited: stable.waited,
     });
+    // 票 09 additive 接缝：kept 快照落行后触发「随快照采」浏览器状态（storage.snapshot / storage.cookies）。
+    // 局部插入，不改动上方任何快照语义；失败只告警，不破坏已落盘的快照。
+    if (this.onSnapshotKept) {
+      try {
+        await this.onSnapshotKept({ page, snapshotId, snapSeq: written, url, title });
+      } catch (e) {
+        this.onWarn('随快照采浏览器状态失败（快照本身不受影响）：' + String((e as Error)?.message ?? e));
+      }
+    }
     this.onLog(
       '  #' + written + ' snap.mark why=' + why + (important ? ' [重要]' : '') +
         ' sim=' + (sim == null ? '-' : sim.toFixed(3)) + ' wait=' + stable.waited + 'ms shot=' + shotName +

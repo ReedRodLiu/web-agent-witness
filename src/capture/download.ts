@@ -128,8 +128,12 @@ export function hasAuthParam(rawUrl: string): boolean {
   return false;
 }
 
-/** `sha256` 前 8 位指纹（ADR-0002「同值同指纹」）。 */
-function fingerprint8(value: string): string {
+/**
+ * `sha256` 前 8 位指纹（ADR-0002「同值同指纹」）。
+ * 导出以便 storage 通道（票 09）复用**同一**指纹实现——不在别处另造一套值形态规则
+ * （本函数属票 10 的窄范围最小实现，将由票 11 的规则集统一吸收）。
+ */
+export function fingerprint8(value: string): string {
   return crypto.createHash('sha256').update(value, 'utf8').digest('hex').slice(0, 8);
 }
 

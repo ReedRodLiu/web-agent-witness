@@ -49,9 +49,18 @@
  *  - 配额注入点：环境变量 `AC_NET_LIMITS_JSON`（测试用，冻结默认值不变，见 resolveNetLimits）。
  *
  * 本票不做（留给后续票，接缝已预留）：
- *  - 结构树本体 / 视频 / console / storage / capture-time 秘密阻断
- *    （`setRowSanitizer` + `setBlobSanitizer` 接缝留于 timeline/writer.ts）。
+ *  - 视频与长图（归票 07）。
  *    注意区分：本文件的「传输层」只解决**采集器自身事件出口**（binding / fetch 回退），不是页面网络抓取。
+ *
+ * 票 09 接线（Console 与 Storage 通道，spec §2.8 / 工单16 定案）：
+ *  - `console.entry`：**只开** `page.on('console')` + `page.on('pageerror')` **单通道**
+ *    （不开 CDP Runtime/Log，避免体积翻倍）；error/warn 全留、log/info/debug 走采样通道并受会话总量
+ *    配额约束（冻结 1–2MB 带内取 2MB），单条 ≤4KB、参数序列化深度 ≤3；超限记降级码 `console.quota`；
+ *  - `storage.snapshot`：**随快照采**（快照通道的 `onSnapshotKept` 局部接缝）——逐键 `{key,valueType,valueLen}`，
+ *    秘密键写盘前只落 `sha256:前8` 指纹 / `<password>` 占位符，**非秘密键不落值**；**KR10 缺口（password 漏拦）在此修复**；
+ *  - `storage.cookies`：CDP `Network.getCookies`（HttpOnly 唯一通道；这是 **Cookie 通道**、与 console 单通道纪律无关），
+ *    字段 name/value(指纹)/domain/path/httpOnly/secure/sameSite/expires；与网络层 Set-Cookie 观测**双来源合并去重**；
+ *  - 配额注入点：环境变量 `AC_CONSOLE_LIMITS_JSON`（测试用，冻结默认值不变，见 resolveConsoleLimits）。
  *
  * 票 10 接线（下载行为记录，spec §2.9 / schema 工单15 追记）：
  *  - `download.record` 通道（`capture/download.ts`）挂 page 级 + context 级 `on('download')`（同一对象去重）；
@@ -97,6 +106,8 @@ import { resolveStructLimits } from './struct';
 import { loadParams, manifestParamsView } from './params';
 import { startCollector, CollectorHandle } from './transport';
 import { NetworkCapture, NetLimits, DEFAULT_NET_LIMITS } from './network';
+import { ConsoleCapture, ConsoleLimits, DEFAULT_CONSOLE_LIMITS } from './console';
+import { StorageCapture } from './storage';
 import {
   DownloadCapture,
   DownloadLimits,
@@ -214,6 +225,27 @@ export function resolveDownloadFaults(env: Record<string, string | undefined> = 
   return faults;
 }
 
+/**
+ * console 档位的实际生效值：**冻结默认值不变**（spec §7：会话配额 1–2MB / 单条 4KB / 深度 3），
+ * 仅暴露内部构造注入点供测试用小阈值触发降级码 `console.quota`（与 `resolveNetLimits` 同范式，
+ * env `AC_CONSOLE_LIMITS_JSON`）。非数字 / 负值一律忽略。
+ */
+export function resolveConsoleLimits(env: Record<string, string | undefined> = process.env): ConsoleLimits {
+  const limits: ConsoleLimits = { ...DEFAULT_CONSOLE_LIMITS };
+  const raw = env.AC_CONSOLE_LIMITS_JSON;
+  if (!raw) return limits;
+  try {
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    for (const k of Object.keys(DEFAULT_CONSOLE_LIMITS) as (keyof ConsoleLimits)[]) {
+      const v = parsed[k];
+      if (typeof v === 'number' && Number.isFinite(v) && v > 0) limits[k] = v;
+    }
+  } catch {
+    /* 注入值非法：静默回落冻结默认值（不因测试注入失败而改变生产行为） */
+  }
+  return limits;
+}
+
 function parseCli(): ParsedCli {
   const args = parseArgs(process.argv.slice(2));
   const runDir = argValue(args, 'run-dir');
@@ -274,6 +306,10 @@ async function run(opts: ParsedCli): Promise<void> {
   let netCapture: NetworkCapture | null = null;
   // 下载通道（票 10）：page/context `on('download')` + 与网络通道的 URL 配对 / expectedDownload 标注。
   let downloadCapture: DownloadCapture | null = null;
+  // console 通道（票 09）：只开 page.on('console') + pageerror（单通道纪律）；construction 在 collector 起好后进行。
+  let consoleCapture: ConsoleCapture | null = null;
+  // storage 通道（票 09）：随快照采 + CDP Network.getCookies + 网络 Set-Cookie 双来源合并去重。
+  let storageCapture: StorageCapture | null = null;
   netCapture = new NetworkCapture(
     {
       emit: (input) => {
@@ -352,6 +388,8 @@ async function run(opts: ParsedCli): Promise<void> {
       // ADR-0002 写盘前阻断：结构产物的 URL 型字段与时间线行走**同一**实现（票 10 最小实现，将由票 11 统一）。
       sanitizeStructUrl: suppressAuthParamsInUrl,
       onLog: (m) => log(m),
+      // 票 09 additive 接缝：kept 快照落行后「随快照采」浏览器状态（storage.snapshot / storage.cookies）。
+      onSnapshotKept: (ctx) => storageCapture?.collectForSnapshot(ctx),
     },
   );
   /** 活动页（17 定案）：初始 = 首个受控页面；此后每次页内操作把记录所属页置为活动页。 */
@@ -409,6 +447,9 @@ async function run(opts: ParsedCli): Promise<void> {
     // 顺序有讲究：关闭上下文会把进行中的下载报成 `canceled`，从而掩盖「会话结束仍未完成」这一事实；
     // 先于 ctx.close() 结算才能如实区分 interrupted 与浏览器侧 canceled。
     if (downloadCapture) downloadCapture.flush();
+    // console 通道收尾（票 09）：停止接收并等待已入队条目处理完（不丢尾部日志）；storage 通道同理。
+    if (consoleCapture) await consoleCapture.flush();
+    if (storageCapture) storageCapture.flush();
 
     try {
       if (ctx) {
@@ -441,6 +482,8 @@ async function run(opts: ParsedCli): Promise<void> {
     const networkSummary = netCapture ? netCapture.summary() : null;
     const snapshotSummary = snapshotCapture ? snapshotCapture.summary() : null;
     const downloadSummary = downloadCapture ? downloadCapture.summary() : null;
+    const consoleSummary = consoleCapture ? consoleCapture.summary() : null;
+    const storageSummary = storageCapture ? storageCapture.summary() : null;
     updateManifest(runDir, {
       // 降级登记（18 定案：namespace capture.degrade，冻结 14 码，每条 {code, atSeq?, reason, action}）
       degrade: degrade.list(),
@@ -462,6 +505,10 @@ async function run(opts: ParsedCli): Promise<void> {
         snapshot: snapshotSummary,
         // 下载通道真实统计（票 10：只出事实——生命周期计数、来源分类、保存策略落点、可疑下载、固有限制声明）
         download: downloadSummary,
+        // console 通道真实统计（票 09：分级计数 / 采样丢弃 / 配额触顶 / 工具噪声 / pageerror）
+        console: consoleSummary,
+        // storage 通道真实统计（票 09：逐键条目 / 秘密键 / Cookie / HttpOnly / 双来源合并 / CDP 失败）
+        storage: storageSummary,
         channels: {
           action: true,
           // 票 04 启用网络通道（白名单 xhr/fetch/document/eventsource）
@@ -473,8 +520,9 @@ async function run(opts: ParsedCli): Promise<void> {
           // 票 06 启用结构序列化通道（struct-v0.1 语义树 + legend 释义；--also-dom 仅对比开关）
           struct: true,
           video: false,
-          console: false,
-          storage: false,
+          // 票 09 启用 console / storage 通道（单通道 console + 随快照采 storage + CDP Cookie）
+          console: true,
+          storage: true,
         },
       },
     });
@@ -636,6 +684,30 @@ async function run(opts: ParsedCli): Promise<void> {
     collector = null; // 回退通道不可用不影响主通道（binding），如实记录不静默
     log('[警告] fetch collector 启动失败（回退通道不可用，仅走 CDP binding）：' + ((e as Error)?.message ?? e));
   }
+  // console 通道（票 09）：**只开** `page.on('console')` + `page.on('pageerror')` 单通道
+  // （不开 CDP Runtime/Log，避免体积翻倍）；error/warn 全留、log/info/debug 走采样通道并受会话总量配额约束。
+  consoleCapture = new ConsoleCapture(
+    { emit: (input) => boot.emitRow(input) },
+    {
+      limits: resolveConsoleLimits(),
+      onDegrade: (code, reason, action) => {
+        degrade.add(code, reason, { atSeq: writer.count, action });
+        log('[降级] ' + code + '：' + reason);
+      },
+      onWarn: (m) => log('[警告] ' + m),
+      // 采集器自身端点（fetch 回退 collector）来源的 console 归 `origin:'collector'`（checklist ⑨）。
+      collectorOrigin: collector ? new URL(collector.url).origin : '',
+    },
+  );
+  // storage 通道（票 09）：`storage.snapshot` 随快照采；`storage.cookies` 走 CDP `Network.getCookies`
+  // （HttpOnly 唯一通道，属 **Cookie 通道** 而非 console 通道）；与网络层 Set-Cookie 观测双来源合并去重。
+  storageCapture = new StorageCapture(
+    { emit: (input) => boot.emitRow(input) },
+    {
+      networkCookieSource: () => (netCapture ? netCapture.cookieObservations() : []),
+      onWarn: (m) => log('[警告] ' + m),
+    },
+  );
   const launchOpts: Parameters<typeof chromium.launchPersistentContext>[1] = {
     headless: false, // 工单01：headful（受控浏览器）
     viewport: null,
@@ -688,6 +760,10 @@ async function run(opts: ParsedCli): Promise<void> {
       snapshotCapture?.wire(page);
       // 下载通道（票 10）：page 级 `on('download')`（与 context 级共用去重表；两处都挂，实测均可靠触发）
       downloadCapture?.wirePage(page);
+      // console 通道（票 09）：page 级 console / pageerror 单通道接线
+      consoleCapture?.wire(page);
+      // storage 通道（票 09）：为该 page 准备 CDP Cookie 会话（随快照采时读 LocalStorage/SessionStorage）
+      storageCapture?.wire(page);
       // 活动页（17 定案）：首个受控页面即初始活动页；此后由页内操作更新（handleRecord）。
       if (activePage == null) activePage = page;
       page.on('framenavigated', (frame) => {
