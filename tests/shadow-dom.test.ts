@@ -107,10 +107,73 @@ test('票03 shadow DOM：取内层控件（非宿主）、shadow 内 input/submi
     await page.click('#shadow-submit'); //                         shadow 内 submit（composed:false）
     await page.waitForTimeout(500);
 
+    // ---------------- closed shadow root：composed:true 归因必须落到内层控件 ----------------
+    // closed root 外部 shadowRoot 恒为 null，内层控件无法用选择器定位 → 用脚手架暴露的坐标**真实点击**。
+    await page.waitForFunction(
+      () => {
+        const g = globalThis as unknown as { document: { getElementById: (id: string) => { __btn?: unknown } | null } };
+        const host = g.document.getElementById('host-closed');
+        return !!(host && host.__btn);
+      },
+      undefined,
+      { timeout: 5000 },
+    );
+
+    // 前提探针：观测 closed 内点击从 **document 视角**的取值（证明截断真实存在、判据非真空）。
+    await page.evaluate(() => {
+      const g = globalThis as unknown as {
+        document: { getElementById: (id: string) => unknown; addEventListener: (t: string, h: (e: unknown) => void, c: boolean) => void };
+      };
+      const host = g.document.getElementById('host-closed') as object;
+      (globalThis as unknown as { __closedProbe: unknown }).__closedProbe = null;
+      g.document.addEventListener('click', (e: unknown): void => {
+        const ev = e as { target: unknown; composedPath: () => unknown[] };
+        const cp0 = ev.composedPath()[0] as { tagName?: string };
+        if (ev.target === host || cp0 === host) {
+          (globalThis as unknown as { __closedProbe: unknown }).__closedProbe = {
+            targetIsHost: ev.target === host,
+            cp0IsHost: cp0 === host,
+            cp0Tag: cp0.tagName,
+          };
+        }
+      }, true);
+    });
+    const closedBox = await page.evaluate(() => {
+      const g = globalThis as unknown as {
+        document: { getElementById: (id: string) => { __btn: { getBoundingClientRect: () => { x: number; y: number; width: number; height: number } } } | null };
+      };
+      const r = g.document.getElementById('host-closed')!.__btn.getBoundingClientRect();
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    });
+    await page.mouse.click(closedBox.x, closedBox.y); // 真实点击 → isTrusted=true
+    await page.waitForTimeout(300);
+
+    const closedProbe = (await page.evaluate(
+      () => (globalThis as unknown as { __closedProbe: unknown }).__closedProbe,
+    )) as { targetIsHost: boolean; cp0IsHost: boolean; cp0Tag: string } | null;
+    const innerCp0Id = await page.evaluate(() => {
+      const g = globalThis as unknown as { document: { getElementById: (id: string) => { __innerCp0?: { id?: string } } | null } };
+      const host = g.document.getElementById('host-closed');
+      return host && host.__innerCp0 ? host.__innerCp0.id ?? '' : '';
+    });
+
     const recs: FrameRecord[] = allRecs.slice();
     const dump = (k: string): string => JSON.stringify(recs.filter((r) => r.kind === k));
 
     assertShadowRecords(recs, dump);
+
+    // ---------------- closed shadow root：composed:true 归因到内层控件、恰好 1 条 ----------------
+    assert.ok(closedProbe, 'closed 前提探针应观测到点击（真实点击 closed 内控件）');
+    assert.equal(closedProbe!.targetIsHost, true, '前提：closed 内点击从 document 视角 e.target 被截断为宿主');
+    assert.equal(closedProbe!.cp0IsHost, true, '前提：closed 内点击从 document 视角 composedPath()[0] 亦被截断为宿主（区别于 open，故 document 层无法归因）');
+    assert.equal(innerCp0Id, 'closed-btn', '对照：closed root 内部视角 composedPath()[0] 才是内层控件（归因权应交给内层监听）');
+
+    const closedClicks = recs.filter((r) => r.kind === 'action.click' && String(r.target?.path || '').includes('closed-btn'));
+    assert.equal(closedClicks.length, 1, 'closed shadow 内点击必须恰好记录 1 条（不得 0 条、不得 2 条）：' + dump('action.click'));
+    assert.equal(closedClicks[0].target?.tag, 'button', 'closed shadow 内点击的 target 必须是内层 button，绝不能是宿主 x-closed：' + JSON.stringify(closedClicks[0].target));
+    assert.equal(closedClicks[0].target?.name, '封闭按钮提示', 'closed shadow 内点击应取内层控件 title 作 name：' + JSON.stringify(closedClicks[0].target));
+    const closedHostTargeted = recs.filter((r) => String(r.target?.tag || '') === 'x-closed');
+    assert.equal(closedHostTargeted.length, 0, '任何行都不得把 closed 宿主自定义元素当作 target：' + JSON.stringify(closedHostTargeted));
 
     // ---------------- 光 DOM 无回归 ----------------
     const lightClick = recs.find((r) => r.kind === 'action.click' && r.target?.path === 'button#light-btn');
@@ -118,6 +181,71 @@ test('票03 shadow DOM：取内层控件（非宿主）、shadow 内 input/submi
     assert.equal(lightClick!.target?.tag, 'button', '光 DOM 点击 target.tag 应为 button');
     assert.equal(lightClick!.target?.name, '光 DOM 按钮', '光 DOM 点击 target.name 应取按钮文本：' + JSON.stringify(lightClick!.target));
     assert.equal(lightClick!.frameDepth, 0, '光 DOM 行应为顶层 frame');
+  } finally {
+    await context.close();
+    await browser.close();
+    site.close();
+  }
+});
+
+/**
+ * 保底路径反向用例：**closed root 内层监听因故未生效**时，document / 外层监听不得「两边都不记」——
+ * 必须由延迟兜底**按宿主补记恰好 1 条**（最坏按宿主归属），绝不静默丢失整条操作。
+ *
+ * 故障注入：在注入脚本之后破坏 `ShadowRoot.prototype.addEventListener`，使此后创建的 shadow root
+ * 内的补挂监听失败（`installCapture` 的 try/catch 吞掉异常 → 监听未挂上，但宿主已入 closed 弱集合）。
+ * 断言非恒真：若删除兜底逻辑（只「放弃归因」不兜底），本用例记录数将变为 0 → FAIL。
+ */
+test('票03 shadow DOM 保底：closed 内层监听未生效时按宿主补记，恰好 1 条（不静默丢失）', async () => {
+  const site = await startSite({ '/shadow': shadowLabHtml() });
+  const browser: Browser = await chromium.launch({ headless: true });
+  const context: BrowserContext = await browser.newContext();
+  const allRecs: FrameRecord[] = [];
+  try {
+    await attachNodeSink(context, allRecs);
+    await context.addInitScript(buildInjectScript());
+    await context.addInitScript(() => {
+      const g = globalThis as unknown as {
+        document: { createElement: (t: string) => { attachShadow: (o: { mode: string }) => object } };
+      };
+      let sr: object | null = null;
+      try {
+        sr = g.document.createElement('div').attachShadow({ mode: 'closed' });
+      } catch (e) {
+        sr = null;
+      }
+      if (sr) {
+        (Object.getPrototypeOf(sr) as { addEventListener: unknown }).addEventListener = function () {
+          throw new Error('blocked-addEventListener');
+        };
+      }
+    });
+
+    const page: Page = await context.newPage();
+    await page.goto(site.base + '/shadow', { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(
+      () => {
+        const g = globalThis as unknown as { document: { getElementById: (id: string) => { __btn?: unknown } | null } };
+        const host = g.document.getElementById('host-closed');
+        return !!(host && host.__btn);
+      },
+      undefined,
+      { timeout: 5000 },
+    );
+    const box = await page.evaluate(() => {
+      const g = globalThis as unknown as {
+        document: { getElementById: (id: string) => { __btn: { getBoundingClientRect: () => { x: number; y: number; width: number; height: number } } } | null };
+      };
+      const r = g.document.getElementById('host-closed')!.__btn.getBoundingClientRect();
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    });
+    await page.mouse.click(box.x, box.y); // 真实点击 → isTrusted=true
+    await page.waitForTimeout(400);
+
+    const allClicks = allRecs.filter((r) => r.kind === 'action.click');
+    assert.equal(allClicks.length, 1, 'closed 内点击保底必须恰好记录 1 条（不得 0 条静默丢失、不得 2 条）：' + JSON.stringify(allClicks.map((r) => r.target)));
+    assert.equal(allClicks[0].target?.tag, 'x-closed', '内层监听未生效时按**宿主**保底归属：' + JSON.stringify(allClicks[0].target));
+    assert.equal(allClicks[0].target?.path, 'x-closed#host-closed', '保底归属路径为宿主 path：' + JSON.stringify(allClicks[0].target));
   } finally {
     await context.close();
     await browser.close();

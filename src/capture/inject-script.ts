@@ -47,6 +47,12 @@
  *    `change` / `blur` 等 **composed:false** 事件不跨 shadow 边界；② 实测 Chromium：焦点在**同一
  *    shadow root 内**移动时 `focusin`（composed:true）也不冒泡到 document。两条监听用同一 `once()`
  *    去重（document 捕获先于 shadow 捕获）→ 同一个 Event 只处理一次，**不重复计数**。
+ *  - **closed** shadow root 更严：从 document / 外层视角 `composedPath()` 被**截断到宿主**（连
+ *    `path[0]` 都是宿主，见 `rt()` 对 open 的对比）。故 `attachShadow` 补丁额外记下 `mode==='closed'`
+ *    的宿主；document / 外层监听遇到「`rt(e)` 是已知 closed 宿主」即**放弃归因**（不标记去重），把
+ *    归因权交给该 root **内部**的监听（那里 `composedPath()[0]` 才是内层控件）→ closed 内
+ *    composed:true 操作也**恰好 1 条**且归属正确；内层监听因故未生效时**按宿主保底补记**，绝不静默丢失
+ *    （见 `once()` / `deferClosedFallback`）。
  *
  * 传输层桥判定（B5 加固）：`window.__acSend` 必须是**启动时**（document-start）已存在的那个函数对象
  * （CDP binding），身份不符（宿主自造同名全局）则不当作桥、改走 fetch 回退，绝不静默全丢。
@@ -528,14 +534,49 @@ export function buildInjectScript(opts?: InjectScriptOptions): string {
   //   ① composed:false 事件（submit / change / blur）不跨 shadow 边界；
   //   ② 实测 Chromium：焦点在**同一 shadow root 内**移动时，focusin（composed:true）也只在该 root 内
   //      派发、不冒泡到 document（跨入/跨出 shadow root 时才到 document）。
-  // 去重（关键，确保**绝不重复计数**）：document 的捕获监听**先于** shadow root 的捕获监听执行
-  // （document 是宿主的祖先）→ 用同一个 once() 包两条监听，同一个 Event 对象只处理一次：
-  // document 先处理则 shadow 跳过；document 看不到（上述两类）则由 shadow 处理。click 等仍恰好一条。
+  // 去重与 closed shadow 的归因权移交见下方 once() 注释。click 等仍恰好一条。
   // 全 frame 生效（本块位于 if (!IS_TOP) return 之前）。声明式 shadow DOM（HTML 内联
   // template[shadowrootmode]）与注入前已存在的 root 不覆盖 —— 见 docs/schema-v0.1.md CHANGELOG 追记。
+  // ---- 去重 + closed shadow 归因权移交（通用机制；见文件头 shadow DOM 说明）----
+  // 去重（关键，确保**绝不重复计数**）：document 的捕获监听**先于** shadow root 的捕获监听执行
+  // （document 是宿主的祖先）→ 用同一个 once() 包两条监听，同一个 Event 对象只处理一次。
+  //
+  // closed shadow 特例：**closed** root 的 composedPath() 从 document / 外层视角被**截断到宿主**
+  // （连 path[0] 都是宿主，区别于 open 的「path[0] 仍是内层控件」）。若在 document 层记录，会把 closed
+  // 内的 click/input/focus 等 composed:true 操作**错误归属到宿主**。故：attachShadow 补丁记下
+  // mode==='closed' 的宿主（CLOSED_HOSTS）；document / 外层监听遇到「rt(e) 是已知 closed 宿主」即
+  // **放弃归因**（不标记 HANDLED），把归因权交给挂在该 root **内部**的监听（那里 composedPath()[0]
+  // 才是内层控件）。内层监听先于延迟兜底处理同一 Event 并标记 HANDLED → 恰好记录 1 条；若内层监听
+  // 因故未生效（未挂上 / 未覆盖该事件），deferClosedFallback 在事件派发结束后**按宿主保底补记一条**
+  // —— 最坏也按宿主归属，绝不静默丢失整条操作。
   var HANDLED = (typeof WeakSet === 'function') ? new WeakSet() : null;
+  var CLOSED_HOSTS = (typeof WeakSet === 'function') ? new WeakSet() : null;
+  var CLOSED_HOST_COUNT = 0;
+  var CLOSED_PENDING = [];
+  function deferClosedFallback(fn, e) {
+    try {
+      var item = { fn: fn, ev: e };
+      CLOSED_PENDING.push(item);
+      setTimeout(function () {
+        for (var i = CLOSED_PENDING.length - 1; i >= 0; i--) {
+          if (CLOSED_PENDING[i] !== item) continue;
+          CLOSED_PENDING.splice(i, 1);
+          var done = false;
+          try { done = !!(HANDLED && HANDLED.has(e)); } catch (x) {}
+          if (!done) { try { fn(e); } catch (x2) {} }
+          return;
+        }
+      }, 0);
+    } catch (x) {
+      try { fn(e); } catch (x2) {} // 兜底机制自身异常 → 立即按宿主记录（最坏也保住这条操作）
+    }
+  }
   function once(fn) {
     return function (e) {
+      if (CLOSED_HOST_COUNT && CLOSED_HOSTS && CLOSED_HOSTS.has(rt(e))) {
+        deferClosedFallback(fn, e);
+        return;
+      }
       if (HANDLED) {
         try {
           if (HANDLED.has(e)) return;
@@ -570,6 +611,14 @@ export function buildInjectScript(opts?: InjectScriptOptions): string {
     if (_attachShadow) {
       EP.attachShadow = function () {
         var sr = _attachShadow.apply(this, arguments);
+        // 记录 closed 宿主（mode==='closed'）：其 composed:true 事件的归因权移交内层监听（见 once() 注释）。
+        try {
+          var opt = arguments[0];
+          if (CLOSED_HOSTS && opt && opt.mode === 'closed' && !CLOSED_HOSTS.has(this)) {
+            CLOSED_HOSTS.add(this);
+            CLOSED_HOST_COUNT++;
+          }
+        } catch (x) {}
         try { hookShadowRoot(sr); } catch (x) {}
         return sr;
       };

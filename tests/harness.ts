@@ -210,13 +210,18 @@ export function pathToSelector(path: string): string {
 
 /**
  * Shadow DOM（Web Components）实验页：`customElements.define` + 宿主内 `attachShadow({mode:'open'})`，
- * shadow root 内放 button / input / select / form，另放一个**光 DOM** 按钮作无回归对照。
+ * shadow root 内放 button / input / select / form，另放一个**光 DOM** 按钮作无回归对照；
+ * 再放一个 **closed** shadow root（`attachShadow({mode:'closed'})`）宿主作归因对照。
  *
  * 通用性说明（硬约束③）：这是**被操作对象**（测试脚手架），注入脚本侧用通用机制
- * （`event.composedPath()` / `attachShadow` 补丁）处理，绝不针对 `x-card` 组件名或本页选择器特判。
+ * （`event.composedPath()` / `attachShadow` 补丁）处理，绝不针对 `x-card` / `x-closed` 组件名或本页选择器特判。
  *
- * 关键现象（重定向 / retargeting）：shadow root 内元素上发出的 composed:true 事件，从 document 视角
- * `event.target` 被**重定向到宿主** `<x-card>`；`composedPath()[0]` 才是内层真实控件。
+ * 关键现象（重定向 / retargeting）：
+ *   - **open** shadow root 内元素上发出的 composed:true 事件，从 document 视角 `event.target` 被
+ *     **重定向到宿主** `<x-card>`；`composedPath()[0]` 才是内层真实控件。
+ *   - **closed** shadow root 更严：从 document / 外层视角 `composedPath()` 被**截断到宿主**，
+ *     连 `composedPath()[0]` 都是宿主；只有在 closed root **内部**（root 自身的监听）视角
+ *     `composedPath()[0]` 才是内层控件。故 closed 内 composed:true 的归因只能交给内层监听。
  * composed:false 事件（`submit` / `change` / `blur`）**不跨** shadow 边界，document 层监听完全看不到。
  *
  * shadow 内的 `<form>` 在构造函数里 `preventDefault()`，避免提交导航污染本页记录（页面自身行为，
@@ -227,6 +232,7 @@ export function shadowLabHtml(): string {
   <style>body{font:13px system-ui;margin:0;padding:16px}</style></head><body>
   <button id="light-btn">光 DOM 按钮</button>
   <x-card id="host-card" title="宿主标题"><span slot="caption">宿主 light DOM</span></x-card>
+  <x-closed id="host-closed" title="封闭宿主标题"><span slot="caption">封闭宿主 light DOM</span></x-closed>
   <script>
     customElements.define('x-card', class extends HTMLElement {
       constructor() {
@@ -243,6 +249,22 @@ export function shadowLabHtml(): string {
           '</form>';
         // 页面自身阻止提交导航（不改采集器行为；submit 事件仍真实受信）
         sr.querySelector('#shadow-form').addEventListener('submit', function (e) { e.preventDefault(); });
+      }
+    });
+    customElements.define('x-closed', class extends HTMLElement {
+      constructor() {
+        super();
+        // closed root：外部（含 Playwright 选择器引擎）拿不到 shadowRoot，内层控件无法从外部定位。
+        var sr = this.attachShadow({ mode: 'closed' });
+        sr.innerHTML =
+          '<span class="card-title">封闭卡内标题</span>' +
+          '<button id="closed-btn" title="封闭按钮提示">封闭按钮</button>';
+        // 测试脚手架专用：把内层控件引用挂到宿主自有属性（closed 下外部 shadowRoot 恒为 null），
+        // 供测试用**真实鼠标坐标**点击（isTrusted=true）；采集器侧对此无任何特判。
+        this.__btn = sr.getElementById('closed-btn');
+        // 测试脚手架专用：记录 closed root **内部视角**的 composedPath()[0]（用于前提探针对照）。
+        var self = this;
+        sr.addEventListener('click', function (e) { self.__innerCp0 = e.composedPath()[0]; }, true);
       }
     });
   </script>
