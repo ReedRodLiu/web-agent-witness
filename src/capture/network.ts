@@ -136,6 +136,70 @@ export function decideBodyPolicy(knownSize: number | null, limits: NetLimits): B
   return { action: 'capture', reason: '体积 ' + (knownSize ?? 'unknown') + ' 在可靠读取区间内' };
 }
 
+// ------------------------------------------------------------------ Cookie 观测（票 09 storage 通道联动）
+/**
+ * 网络层观测到的 Cookie（来源 = 响应头 `Set-Cookie`）。
+ * 这是「双来源合并去重」里的**网络侧来源**：与 CDP `Network.getCookies` 按 `name|domain|path` 同身份合并，
+ * 同一 Cookie 不产生重复行（票 09；本观测只取身份与值，值形态由 storage 通道按 ADR-0002 落指纹）。
+ */
+export interface CookieObservation {
+  name: string;
+  value: string;
+  domain: string;
+  path: string;
+}
+
+/** Cookie 观测身份键（与 storage 通道合并口径一致：name + domain(去前导点/小写) + path）。 */
+export function cookieObservationKey(name: unknown, domain: unknown, path: unknown): string {
+  const d = String(domain ?? '')
+    .replace(/^\./, '')
+    .toLowerCase();
+  const p = String(path ?? '');
+  return String(name ?? '') + '|' + d + '|' + (p.startsWith('/') ? p : '/');
+}
+
+/**
+ * 解析响应头 `Set-Cookie`（可含多条，以换行分隔）为 Cookie 观测。
+ * 缺 `domain` 时回落请求 URL 的 hostname；缺 `path` 时按 RFC 默认 `/`（`domain`/`path` 只用于身份合并，
+ * 不是权威 Cookie 属性——权威清单归 CDP `Network.getCookies`）。
+ */
+export function parseSetCookie(header: string, requestUrl: string): CookieObservation[] {
+  const out: CookieObservation[] = [];
+  if (!header) return out;
+  for (const part of String(header).split(/\r?\n/)) {
+    const segs = part.split(';');
+    const nv = segs.shift() ?? '';
+    const eq = nv.indexOf('=');
+    if (eq <= 0) continue;
+    const name = nv.slice(0, eq).trim();
+    const value = nv.slice(eq + 1).trim();
+    if (!name) continue;
+    let domain = '';
+    let path = '';
+    for (const s of segs) {
+      const i = s.indexOf('=');
+      const k = (i >= 0 ? s.slice(0, i) : s).trim().toLowerCase();
+      const v = i >= 0 ? s.slice(i + 1).trim() : '';
+      if (k === 'domain' && v) domain = v;
+      else if (k === 'path' && v) path = v;
+    }
+    if (!domain) {
+      try {
+        domain = new URL(requestUrl).hostname;
+      } catch {
+        domain = '';
+      }
+    }
+    out.push({
+      name,
+      value,
+      domain: domain.replace(/^\./, '').toLowerCase(),
+      path: path || '/',
+    });
+  }
+  return out;
+}
+
 /** 行落盘出口（capture-child 提供；行一律经首行门 + TimelineWriter，绝不绕开写盘出口）。 */
 export interface NetworkSink {
   /** 提交一行，返回已分配的 seq（未落盘 / 尚在启动窗口缓冲时返回 null）。 */
@@ -209,7 +273,7 @@ interface PageState {
   /** key → FIFO 的待落行请求（Playwright 事件先到时挂起，等 CDP 事件补全原始刻度）。 */
   waiting: Map<string, ReqState[]>;
   /** cdpRequestId → 最近一次 CDP 事件（响应刻度 / 缓存来源）。 */
-  byCdpId: Map<string, { respMono?: number; respWall?: number; fromDiskCache?: boolean; frameId?: string | null }>;
+  byCdpId: Map<string, { respMono?: number; respWall?: number; fromDiskCache?: boolean; frameId?: string | null; url?: string }>;
   /** WS：cdp requestId → { url, offsetMs }（帧时间戳靠握手样本折算）。 */
   ws: Map<string, { url: string; offsetMs: number | null; opened: boolean }>;
   reqCounter: number;
@@ -286,6 +350,15 @@ interface CdpResponseReceived {
   frameId?: string;
   response: { status: number; fromDiskCache?: boolean };
 }
+/**
+ * `Network.responseReceivedExtraInfo`：Chromium **只在** 该事件里给出含 `set-cookie` 的完整响应头
+ * （Playwright `response.headers()` 与 `responseReceived.response.headers` 均被剥离 Set-Cookie——
+ * 票 09 实测确认）。故「网络层 Cookie 观测」的取数点在这里。
+ */
+interface CdpResponseReceivedExtraInfo {
+  requestId: string;
+  headers?: Record<string, string>;
+}
 interface CdpEventSourceMessage {
   requestId: string;
   timestamp: number;
@@ -318,6 +391,8 @@ export class NetworkCapture {
   private readonly reqByUrl = new Map<string, { seq: number | null; method: string; resourceType: string }>();
   /** 已配对下载的 URL（票 10）：其 `ERR_ABORTED` 是预期行为，带 `expectedDownload` 标注、不计入普通失败。 */
   private readonly expectedDownloadUrls = new Set<string>();
+  /** 网络层 Set-Cookie 观测（票 09 storage 通道的「网络侧来源」；按身份去重）。 */
+  private readonly setCookieObservations = new Map<string, CookieObservation>();
   private sessionBodyBytes = 0;
   private sessionQuotaHit = false;
   private pageCounter = 0;
@@ -382,6 +457,20 @@ export class NetworkCapture {
   /** 标记「该 URL 的失败是已配对下载的预期行为」（票 10）。 */
   noteExpectedDownload(url: string): void {
     if (url) this.expectedDownloadUrls.add(url);
+  }
+
+  /** 网络层 Cookie 观测（票 09）：按身份（name|domain|path）去重后的 Set-Cookie 事实。 */
+  cookieObservations(): CookieObservation[] {
+    return [...this.setCookieObservations.values()];
+  }
+
+  private observeSetCookies(url: string, headers: Record<string, string | undefined>): void {
+    const raw = headers['set-cookie'];
+    if (!raw) return;
+    for (const obs of parseSetCookie(String(raw), url)) {
+      const key = cookieObservationKey(obs.name, obs.domain, obs.path);
+      if (!this.setCookieObservations.has(key)) this.setCookieObservations.set(key, obs);
+    }
   }
 
   /** 逐 page 接线（幂等：同一 page 重复调用返回同一 Promise）。
@@ -703,6 +792,8 @@ export class NetworkCapture {
     } catch {
       /* 头不可得：不通知（下载事件仍会独立落 download.record） */
     }
+    // 票 09 注：Set-Cookie 观测**不在此处**——Chromium 剥掉了 Playwright 响应头里的 Set-Cookie，
+    // 取数点在 CDP `Network.responseReceivedExtraInfo`（见 attachCdp）。
     if (st.cdpRequestId) {
       const rec = state.byCdpId.get(st.cdpRequestId);
       if (rec) {
@@ -988,7 +1079,7 @@ export class NetworkCapture {
       const type = cdpTypeToResourceType(e.type);
       const key = this.pairKey(e.request.url, e.request.method, type);
       const hit = { cdpRequestId: e.requestId, mono: e.timestamp, wall: e.wallTime, frameId: e.frameId ?? null };
-      state.byCdpId.set(e.requestId, { frameId: e.frameId ?? null });
+      state.byCdpId.set(e.requestId, { frameId: e.frameId ?? null, url: e.request.url });
       // Playwright 事件先到（实测常见）→ 立刻认领并补全 tCDP 后落行；否则暂存等 Playwright 请求认领
       const waiters = state.waiting.get(key);
       if (waiters && waiters.length) {
@@ -1017,6 +1108,15 @@ export class NetworkCapture {
       rec.fromDiskCache = e.response.fromDiskCache === true;
       if (e.frameId) rec.frameId = e.frameId;
       state.byCdpId.set(e.requestId, rec);
+    });
+    // 票 09：Set-Cookie 观测（双来源合并去重的「网络层 Cookie 拦截」来源）。
+    // Chromium 把 Set-Cookie 从 Playwright/CDP 的普通响应头里剥离，只有本事件给完整头 → 取数点在此。
+    onCdp<CdpResponseReceivedExtraInfo>(cdp, 'Network.responseReceivedExtraInfo', (e) => {
+      const h = e.headers ?? {};
+      const setCookie = h['set-cookie'] ?? h['Set-Cookie'];
+      if (!setCookie) return;
+      const url = state.byCdpId.get(e.requestId)?.url ?? this.safeUrl(state.page);
+      this.observeSetCookies(url, { 'set-cookie': String(setCookie) });
     });
 
     // ---- WebSocket：帧级（Playwright 帧事件无时间戳，02 §3 定案走 CDP）----

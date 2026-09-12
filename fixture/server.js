@@ -868,6 +868,95 @@ function structTextHtml() {
   </head><body><p id="long-text">${text.join(' ')}</p></body></html>`;
 }
 
+// ---------------------------------------------------------------- Console / Storage 形态页（票 09）
+// 页面约定只服务于 demo 驱动与自动断言（脚手架许可）；框架（src/）不得引用任何选择器 / URL / 形态假设。
+
+/**
+ * Console 实验台（票 09；**测试脚手架**）：话痨多级别输出 + 参数序列化形态的真实驱动面。
+ *
+ * 输出节奏（顺序有意设计，供判据取证）：
+ *   ① 深对象参数（6 层）与超长字符串（≈20KB）**先输出**——保证在会话配额耗尽前落线，
+ *      供「参数序列化深度 ≤3」「单条 ≤4KB 截断」两条判据取真实样本；
+ *   ② 分级风暴：log/info/debug（采样类）+ warn/error（全留类），条数由 query 控制；
+ *   ③ 两条固定文本的业务日志（`DEMO_CONSOLE_PAGE_LOG_*`）——若 console 通道被双开（page.on + CDP）
+ *      会各出现两次，故「恰好 1 条」是单通道的客观判据；
+ *   ④ 一条未捕获异常（pageerror 通道）；
+ *   ⑤ 输出完毕置 `document.title = 'CONSOLE-DONE'`（驱动据此等待）。
+ */
+function consoleLabHtml() {
+  return `<!doctype html><html><head><meta charset="utf-8"><title>CONSOLE-RUNNING</title>
+  <style>body{font:14px system-ui;margin:0;padding:20px;background:#fff}</style>
+  </head><body>
+  <h2>Console 实验台</h2>
+  <p>本页会按 query 参数输出可控条数的分级日志（log/info/debug/warn/error）。</p>
+  <script>
+    var Q = new URLSearchParams(location.search);
+    function num(k, d) {
+      var raw = Q.get(k);
+      if (raw == null || raw === '') return d; // 未给出 → 用默认（注意 Number(null)===0 的陷阱）
+      var v = Number(raw);
+      return Number.isFinite(v) && v >= 0 ? v : d;
+    }
+    var N = { log: num('log', 400), info: num('info', 200), debug: num('debug', 150), warn: num('warn', 20), error: num('error', 10) };
+    var i;
+    // ① 参数形态样本（先落，避免被配额采样掉）
+    console.log('DEMO_CONSOLE_DEEP', { a: { b: { c: { d: { e: { f: 'DEMO_DEEP_LEAF' } } } } } });
+    console.log('DEMO_CONSOLE_LONG', 'DEMO_LONG_' + new Array(21000).join('X'));
+    // ② 分级风暴
+    for (i = 0; i < N.log; i++) console.log('DEMO_STORM_LOG_' + i);
+    for (i = 0; i < N.info; i++) console.info('DEMO_STORM_INFO_' + i);
+    for (i = 0; i < N.debug; i++) console.debug('DEMO_STORM_DEBUG_' + i);
+    for (i = 0; i < N.warn; i++) console.warn('DEMO_STORM_WARN_' + i);
+    for (i = 0; i < N.error; i++) console.error('DEMO_STORM_ERROR_' + i);
+    // ③ 单通道计数标记（恰好 2 条）
+    console.log('DEMO_CONSOLE_PAGE_LOG_1');
+    console.log('DEMO_CONSOLE_PAGE_LOG_2');
+    document.title = 'CONSOLE-DONE';
+    // ④ 未捕获异常（pageerror 通道）
+    setTimeout(function () { throw new Error('DEMO_CONSOLE_UNCAUGHT'); }, 30);
+  </script></body></html>`;
+}
+
+/**
+ * Storage 实验台（票 09；**测试脚手架**）：LocalStorage / SessionStorage / Cookie 的真实取样面。
+ *
+ *   - 非秘密业务键（tenant / feature_flags / business_cache ≈120KB）：只应落「键名+类型+长度」，**不落值**；
+ *   - 秘密键：`access_token` / `refresh_token` / `session_id` → `sha256:前8` 指纹；
+ *     `password`（KR10 靶向）→ `<password>` 占位符；
+ *   - Cookie 由响应头 `Set-Cookie` 种下：`sid`（**HttpOnly**，仅 CDP 可取）、`theme`（普通）、
+ *     `csrf`（SameSite）——其中 `sid`/`theme` 同时被网络层（Set-Cookie）看到，供双来源合并去重取证；
+ *   - 两条固定业务日志（`DEMO_STORAGE_PAGE_LOG_*`）供「单通道不重复」计数。
+ *
+ * 业务假值全部为 DEMO_ 前缀，无真实凭证。
+ */
+function storageLabHtml() {
+  return `<!doctype html><html><head><meta charset="utf-8"><title>DEMO 业务平台 · 存储实验台</title>
+  <style>body{font:14px system-ui;background:#f2f4f8;margin:0;padding:24px}
+  .panel{background:#fff;border-radius:8px;padding:18px;max-width:640px}</style>
+  </head><body>
+  <div class="panel">
+    <h2>存储实验台</h2>
+    <p>本页写入 LocalStorage / SessionStorage 若干业务键与秘密键，并由服务端种下 Cookie。</p>
+    <button id="log-once" type="button">记一条业务日志（单通道计数标记）</button>
+  </div>
+  <script>
+    // 非秘密业务键（只记键名/类型/长度）
+    localStorage.setItem('tenant', 'DEMO_TENANT_A');
+    localStorage.setItem('feature_flags', JSON.stringify({ newBoard: true, dark: false }));
+    localStorage.setItem('business_cache', new Array(120000).join('C')); // ≈120KB 业务缓存
+    // 秘密键（token 类 → 指纹；password 类 → 占位符）
+    localStorage.setItem('access_token', 'DEMO_TOKEN_9f8e7d6c5b4a3f21');
+    localStorage.setItem('refresh_token', 'DEMO_REFRESH_ab12cd34');
+    localStorage.setItem('password', 'DEMO_STORAGE_PWD_2026');
+    sessionStorage.setItem('session_id', 'DEMO_SESSION_ID_77aa');
+    sessionStorage.setItem('draft', 'DEMO_DRAFT_TEXT');
+    // 点击触发的**单次**业务日志：驱动只点一次 → 单通道下应恰好一条（双开 CDP 会翻倍）
+    document.getElementById('log-once').addEventListener('click', function () {
+      console.log('DEMO_CONSOLE_ONCE');
+    });
+  </script></body></html>`;
+}
+
 // ---------------------------------------------------------------- WebSocket 回显服务（零新依赖）
 // 手写 RFC6455 握手与帧编解码：只支持测试所需的文本帧 / 关闭帧，够验证「真实 WS 帧级采集」。
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
@@ -1098,6 +1187,18 @@ async function startFixture() {
       }
       return;
     }
+    // ---- Console / Storage 形态页（票 09）----
+    if (req.method === 'GET' && url === '/console-lab') return html(res, consoleLabHtml());
+    if (req.method === 'GET' && url === '/storage-lab') {
+      // 服务端种 Cookie：`sid` 带 HttpOnly（仅 CDP Network.getCookies 可取），并同时被网络层 Set-Cookie 看到
+      return html(res, storageLabHtml(), {
+        'Set-Cookie': [
+          'sid=DEMO_SESSION_SID_abc123; Path=/; HttpOnly',
+          'theme=DEMO_THEME_dark; Path=/',
+          'csrf=DEMO_CSRF_77aa; Path=/; SameSite=Lax',
+        ],
+      });
+    }
     // 快照实验台（票 05）：/snap-lab 及其 pushState 落点（/snap-lab/detail）同页渲染
     if (req.method === 'GET' && (url === '/snap-lab' || url === '/snap-lab/detail')) return html(res, snapLabHtml());
     // 三类长渲染形态页（票 05 判据⑪）
@@ -1185,6 +1286,8 @@ async function startFixture() {
     netLabUrl: main.base + '/net-lab',
     netAboutUrl: main.base + '/net-about',
     snapLabUrl: main.base + '/snap-lab',
+    consoleLabUrl: main.base + '/console-lab',
+    storageLabUrl: main.base + '/storage-lab',
     dlLabUrl: main.base + '/dl-lab',
     renderSkeletonUrl: main.base + '/render-skeleton',
     renderLonglistUrl: main.base + '/render-longlist',
@@ -1214,6 +1317,8 @@ if (require.main === module) {
     console.log('  宿主样式泄漏页：' + f.hostCssUrl);
     console.log('  网络实验台：' + f.netLabUrl + '（WS 端点 ws://…/ws，SSE 端点 /sse，大 body /net-big?kb=N）');
     console.log('  快照实验台：' + f.snapLabUrl + '（四触发 / 语义开合 / 去重限流 / 手动保存）');
+    console.log('  Console 实验台：' + f.consoleLabUrl + '?log=400&info=200&debug=150&warn=20&error=10');
+    console.log('  Storage 实验台：' + f.storageLabUrl + '（LocalStorage/SessionStorage/Cookie 取样面）');
     console.log('  下载实验台：' + f.dlLabUrl + '（四类来源 / 三档大小 / 取消中断驱动面）');
     console.log('  长渲染形态页：' + f.renderSkeletonUrl + ' / ' + f.renderLonglistUrl + ' / ' + f.renderChunkedUrl);
     console.log('  结构序列化形态页：' + f.structFormUrl + ' / ' + f.structTableUrl + ' / ' + f.structFrameUrl + ' / ' + f.structTextUrl);
