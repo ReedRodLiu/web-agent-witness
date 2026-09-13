@@ -90,10 +90,10 @@ test('整理产出 analysis/index.json：概览 / 统计 / entries 指针 / 词�
   assert.equal(index.summary.timelineRows, 6);
   assert.equal(index.summary.byKind['action.click'], 2);
   assert.equal(index.summary.badJsonRows, 0);
-  // entries 指针（票 12 起 pages/snapshots 为真实指向；flows/endpoints/correlation/coverage 如实标注未生成）
+  // entries 指针（票 12 起 pages/snapshots、票 13 起 flows 为真实指向；endpoints/correlation/coverage 如实标注未生成）
   assert.ok(index.entries && typeof index.entries === 'object');
   assert.equal(index.entries.pages, 'pages.json');
-  assert.match(index.entries.flows, /未生成/);
+  assert.equal(index.entries.flows, 'flows.json');
   assert.match(index.entries.endpoints, /未生成/);
   assert.match(index.entries.correlation, /未生成/);
   assert.match(index.entries.coverage, /未生成/);
