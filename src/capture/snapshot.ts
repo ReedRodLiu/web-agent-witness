@@ -196,6 +196,13 @@ export interface SnapshotOptions {
    * （capture-child 的 `suppressAuthParamsInUrl`，票 10 最小实现、将由票 11 统一），避免第二套规则引擎。
    */
   sanitizeStructUrl?: (url: string) => string;
+  /**
+   * **写盘前的结构 JSON 文本阻断**（票 11 additive 接缝，ADR-0002）：结构树是 capture 侧直写的
+   * 文本介质，节点 value / 文本块 / name 可能携带高置信秘密形态（JWT / Bearer / AKIA / 私钥块 /
+   * key=value 凭证）——序列化后、写盘前经统一引擎的值形态抑制处理（与 `sanitizeStructUrl` 同范式，
+   * 由组合根注入，不自建规则引擎）。缺省时行为与票 06 一致（不改字节）。
+   */
+  sanitizeStructText?: (jsonText: string) => string;
   /** 网络在途请求数（由 network 通道提供；缺省 0 = 不以此为阻塞项）。 */
   inflight?: () => number;
   /** 降级登记出口（写 `manifest.degrade[]`；码表由 `capture/degrade.ts` 冻结）。 */
@@ -337,6 +344,7 @@ export class SnapshotCapture {
   private readonly structEnabled: boolean;
   private readonly alsoDom: boolean;
   private readonly sanitizeStructUrl: ((url: string) => string) | null;
+  private readonly sanitizeStructText: ((jsonText: string) => string) | null;
   private readonly inflight: () => number;
   private readonly onDegrade: (code: string, reason: string, action: string) => void;
   private readonly onWarn: (message: string) => void;
@@ -388,6 +396,7 @@ export class SnapshotCapture {
     this.structEnabled = opts.structEnabled !== false;
     this.alsoDom = opts.alsoDom === true;
     this.sanitizeStructUrl = opts.sanitizeStructUrl ?? null;
+    this.sanitizeStructText = opts.sanitizeStructText ?? null;
     this.inflight = opts.inflight ?? (() => 0);
     this.onDegrade = opts.onDegrade ?? (() => {});
     this.onWarn = opts.onWarn ?? (() => {});
@@ -1259,9 +1268,13 @@ export class SnapshotCapture {
     let written: { file: string; sha256: string; size: number };
     try {
       fs.mkdirSync(this.structDir, { recursive: true });
-      // JSON 明文落盘（07 定案：gzip 不默认启用）——写盘前不改字节（capture-time 秘密阻断只作用于
-      // 高危秘密类目；结构树属文本介质，脱敏归 export-time / 票 11）。
-      const buf = Buffer.from(JSON.stringify(doc, null, 1) + '\n', 'utf8');
+      // JSON 明文落盘（07 定案：gzip 不默认启用）。票 11 起：结构树是 capture 侧直写的文本介质，
+      // 写盘前对序列化后的 JSON 做**值形态**高危秘密阻断（统一引擎注入的 sanitizeStructText；
+      // URL 型字段已由 sanitizeStructUrl 在 captureStruct 内处理）——原值永不落盘，sha256 反映改写后字节。
+      const jsonText = this.sanitizeStructText
+        ? this.sanitizeStructText(JSON.stringify(doc, null, 1) + '\n')
+        : JSON.stringify(doc, null, 1) + '\n';
+      const buf = Buffer.from(jsonText, 'utf8');
       fs.writeFileSync(abs, buf);
       written = { file: 'blobs/struct/' + name, sha256: crypto.createHash('sha256').update(buf).digest('hex'), size: buf.length };
       files.push(abs);

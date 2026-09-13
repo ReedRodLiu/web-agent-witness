@@ -64,8 +64,10 @@ export type RowSanitizer = (row: TimelineRow) => TimelineRow;
  * capture-time **大负载写盘前**改写接缝（工单11 接入点）。
  * ADR-0002 第 3 个拦截点即「`requestfinished` 后 body 落盘前」——`ref` 行改不了 blob 里的字节，
  * 故 body/大负载的内容扫描必须发生在 `writeBlob` 写入之前；本票（04）只留接缝，不注册实现。
+ * `meta.mime`（票 11 additive 可选字段）：body 的 MIME——引擎据此落实「超 128KB 跳过全量扫描，
+ * 已知高危 MIME 仍扫」的 13 定案口径；不传时按扩展名判定。
  */
-export type BlobSanitizer = (content: Buffer, meta: { prefix: string; ext: string }) => Buffer;
+export type BlobSanitizer = (content: Buffer, meta: { prefix: string; ext: string; mime?: string }) => Buffer;
 
 /** 时钟校准样本（schema §3：`raw/meta/clock.json` 每行）。 */
 export interface ClockSample {
@@ -329,14 +331,16 @@ export class TimelineWriter {
   /**
    * 大负载外置：将内容写入 `raw/blobs/<prefix>-<sha8>.<ext>`，返回行内 ref（file/sha256/size）。
    * 调用方负责在时间线行内只放 ref 而非内联大负载（schema §2 负载规则 / F7 冻结）。
+   * `opts.mime`（票 11 additive）：blob 的 MIME，供 capture-time 引擎判定「已知高危 MIME 超 128KB 仍扫」。
    */
-  writeBlob(content: string | Buffer, opts?: { prefix?: string; ext?: string }): BlobRef {
+  writeBlob(content: string | Buffer, opts?: { prefix?: string; ext?: string; mime?: string }): BlobRef {
     let buf = typeof content === 'string' ? Buffer.from(content, 'utf8') : content;
     const prefix = opts?.prefix ?? 'blob';
     const ext = (opts?.ext ? (opts.ext.startsWith('.') ? opts.ext.slice(1) : opts.ext) : 'bin') || 'bin';
+    const mime = typeof opts?.mime === 'string' && opts.mime ? opts.mime : undefined;
     // 写盘前接缝（ADR-0002：body 落盘前的高危秘密阻断由工单11 注册；本票不注册实现）
     if (this.blobSanitizer) {
-      const out = this.blobSanitizer(buf, { prefix, ext });
+      const out = this.blobSanitizer(buf, { prefix, ext, mime });
       if (Buffer.isBuffer(out)) buf = out;
     }
     const sha = crypto.createHash('sha256').update(buf).digest('hex');

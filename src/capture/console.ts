@@ -26,8 +26,15 @@
  */
 import type { ConsoleMessage, Page } from 'playwright';
 import type { TimelineRowInput } from '../timeline/writer';
-// 复用票 10 导出的同一 `fingerprint8`（同值同指纹）；**不另造第二套规则引擎**（本票只补 console 通道，归票 11 统一）。
-import { fingerprint8 } from './download';
+// 票 11 起：capture-time 值形态抑制**统一委托**给 `capture/suppress.ts` 的规则引擎
+// （不另造第二套规则库——本文件的导出保持既有引用路径/语义，实现为引擎薄壳）。
+import {
+  PASSWORD_KEY_RE,
+  SECRET_KEY_RE,
+  redactKeyValue,
+  suppressPreviewLeaves as engineSuppressPreviewLeaves,
+  suppressTextSecrets,
+} from './suppress';
 
 // ------------------------------------------------------------------ 冻结值 / 默认值（spec §7）
 /** 单条 console 记录上限 4KB（16 定案冻结值）。 */
@@ -85,77 +92,35 @@ export function truncateUtf8(s: string, maxBytes: number): string {
   return s.slice(0, lo) + '…';
 }
 
-// ================================================================== capture-time 秘密值形态抑制（票 09 修复；ADR-0002；最小实现，归票 11 统一）
+// ================================================================== capture-time 秘密值形态抑制（票 11 统一引擎吸收）
 /**
  * Console 通道的 capture-time 高危秘密阻断（ADR-0002 拦截点②「console 的 text/argsPreview」）。
  *
- * **复用既有窄规则范式**（票 10 的 `fingerprint8`，与 storage 通道同款形态），**不另造第二套规则引擎**——
- * 本票只补 console 通道这一处；完整规则集（三层 OR：高置信值形态 + 高危头名 + URL/JSON/storage 键名）由票 11 吸收/统一。
+ * **票 11 起＝统一规则引擎的通道薄壳**（不另造第二套规则引擎）：值形态识别（私钥块 / Bearer / AKIA /
+ * JWT / key=value）与密码类 `<password>` 占位符全部由 `capture/suppress.ts` 承载（正则与次序逐字吸收，
+ * 既有语义不变）；键名词表升级为统一秘密键词表（additive：session/sid/signature 等并入）。
  *
- * 命中即「原值永不写盘」：一般秘密落 `sha256:前8` 指纹；密码类（password/passwd/pwd）落 `<password>` 占位符
- * （与 storage 通道一致，通道间对齐）。
- *
- * 值形态识别（本票落地的最小集合，覆盖 ADR-0002 列举的高置信形态）：
- *  ① 私钥块 `-----BEGIN … PRIVATE KEY----- … -----END … PRIVATE KEY-----`；
- *  ② `Bearer <token>`（Authorization 头形态）；
- *  ③ AWS Access Key `AKIA` + 16 位；
- *  ④ JWT（三段 base64url 点分）；
- *  ⑤ `key=value`（键名命中秘密键词表）。
- * 局限（如实登记，归票 11）：无法识别「无键名的裸随机串」；URL/JSON/storage 键名这一层（如 `?token=` query）
- * 由票 11 统一覆盖（本票已对 argsPreview 的「对象秘密键」做最小兜底，见 `suppressPreviewLeaves`）。
+ * 已知边界（票 09 登记、票 11 口径性收口）：「无键名的裸随机串」（如 `console.log('REALSECRET')`）
+ * **刻意不拦**——票 13 Answer 的值形态清单不含裸随机串，强拦必然误伤 32 位订单号 / UUID / 时间戳等
+ * 形似值（票面 checkbox 12 的误伤率约束优先）。URL/JSON/storage 键名层由统一引擎在其他通道覆盖。
  */
-const CONSOLE_SECRET_KEY_RE =
-  /(password|passwd|pwd|secret|token|api_?key|access_?key|client_?secret|authorization|auth|private_?key)/i;
-const CONSOLE_PASSWORD_KEY_RE = /(password|passwd|pwd)/i;
+/** 统一秘密键词表（票 11 起与 storage/URL/JSON 同源；保留导出名供既有引用）。 */
+export const CONSOLE_SECRET_KEY_RE = SECRET_KEY_RE;
+export const CONSOLE_PASSWORD_KEY_RE = PASSWORD_KEY_RE;
 
-const RE_PRIVATE_KEY = /-----BEGIN (?:[A-Z0-9]+ )?PRIVATE KEY-----[\s\S]*?-----END (?:[A-Z0-9]+ )?PRIVATE KEY-----/g;
-const RE_JWT = /\b([A-Za-z0-9_-]{12,})\.([A-Za-z0-9_-]{12,})\.([A-Za-z0-9_-]{12,})\b/g;
-const RE_BEARER = /\bBearer\s+([A-Za-z0-9._~+/=-]+)/gi;
-const RE_AKIA = /\b(AKIA[0-9A-Z]{16})\b/g;
-// 认 `=` 与 `:` 两种分隔；但排除 `authorization:`（该头由 ② Bearer 形态处理，避免把 Bearer 后的 token 误判成 `authorization` 值二次改写）。
-// 覆盖 `console.log({password:'…'})` 经 Chromium 对象格式化后产生的 `password: …` 文本形态。
-const RE_KEYVAL = /\b(?!authorization\b)(password|passwd|pwd|secret|token|api_?key|access_?key|client_?secret|auth|private_?key)\b\s*[:=]\s*(\S+)/gi;
-
-/** 密码类键 → `<password>` 占位符；其余秘密键 → `sha256:前8` 指纹（同值同指纹，复用于 storage）。 */
+/** 密码类键 → `<password>` 占位符；其余秘密键 → `sha256:前8` 指纹（引擎薄壳；票 09 语义不变）。 */
 export function redactSecretValue(keyName: string, value: string): string {
-  return CONSOLE_PASSWORD_KEY_RE.test(keyName) ? '<password>' : 'sha256:' + fingerprint8(value);
+  return redactKeyValue(keyName, value);
 }
 
-/** 单个字符串的值形态抑制（纯函数；幂等：已是指纹/占位符不二次改写）。 */
+/** 单个字符串的值形态抑制（引擎薄壳；幂等：已是指纹/占位符不二次改写）。 */
 export function suppressConsoleSecrets(text: string): string {
-  if (typeof text !== 'string' || !text) return text;
-  let s = text;
-  // ① 私钥块（整块指纹）
-  s = s.replace(RE_PRIVATE_KEY, (whole) => 'sha256:' + fingerprint8(whole));
-  // ② Bearer（先于 JWT：避免 JWT 段被当作 Bearer 的 token 捕获后再被 JWT 正则二次改写）
-  s = s.replace(RE_BEARER, (_m, tok: string) => 'Bearer ' + ('sha256:' + fingerprint8(tok)));
-  // ③ AKIA
-  s = s.replace(RE_AKIA, (whole) => 'sha256:' + fingerprint8(whole));
-  // ④ key=value（密码类 → <password>，其余 → 指纹）
-  s = s.replace(RE_KEYVAL, (m, key: string, val: string) => {
-    const k = String(key);
-    if (CONSOLE_PASSWORD_KEY_RE.test(k)) return k + (m.slice(k.length).replace(val, '<password>'));
-    return k + (m.slice(k.length).replace(val, 'sha256:' + fingerprint8(val)));
-  });
-  // ⑤ JWT（三段 base64url 点分）
-  s = s.replace(RE_JWT, (whole) => 'sha256:' + fingerprint8(whole));
-  return s;
+  return suppressTextSecrets(text);
 }
 
-/** 递归对 argsPreview 的**字符串叶子**应用值形态抑制；对象形态下额外识别「秘密键名」直接落占位符/指纹（最小兜底）。 */
+/** 递归对 argsPreview 的**字符串叶子**应用值形态抑制；对象形态下额外识别「秘密键名」（引擎薄壳）。 */
 export function suppressPreviewLeaves(value: unknown): unknown {
-  if (typeof value === 'string') return suppressConsoleSecrets(value);
-  if (Array.isArray(value)) return value.map(suppressPreviewLeaves);
-  if (value !== null && typeof value === 'object') {
-    const obj = value as Record<string, unknown>;
-    const out: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(obj)) {
-      if (typeof v === 'string' && CONSOLE_SECRET_KEY_RE.test(k)) out[k] = redactSecretValue(k, v);
-      else out[k] = suppressPreviewLeaves(v);
-    }
-    return out;
-  }
-  return value;
+  return engineSuppressPreviewLeaves(value);
 }
 
 /** Playwright `msg.type()` → schema 冻结 level 词表（error/warn/log/info/debug/verbose/undefined）。 */
@@ -301,6 +266,14 @@ export interface ConsoleSink {
 export interface ConsoleCaptureOptions {
   /** 本次 run 实际生效的 console 档位（默认 = 冻结值；测试可注入小阈值）。 */
   limits?: Partial<ConsoleLimits>;
+  /**
+   * capture-time 统一规则引擎实例（票 11；由组合根注入）——text / argsPreview 的秘密抑制经它处理，
+   * 命中计数汇入 `manifest.capture.suppression`。缺省时用模块级薄壳（同一规则库，仅无计数）。
+   */
+  engine?: {
+    suppressText(text: string): string;
+    suppressPreview(value: unknown): unknown;
+  };
   /** 降级登记出口（写 `manifest.degrade[]`；码表由 `capture/degrade.ts` 冻结）。 */
   onDegrade?: (code: string, reason: string, action: string) => void;
   onWarn?: (message: string) => void;
@@ -314,6 +287,7 @@ export class ConsoleCapture {
   private readonly onDegrade: (code: string, reason: string, action: string) => void;
   private readonly onWarn: (message: string) => void;
   private readonly collectorOrigins: string[];
+  private readonly engine: { suppressText(text: string): string; suppressPreview(value: unknown): unknown } | null;
   private stopped = false;
   /**
    * 串行队列：console 事件的参数序列化是**异步**的（`jsonValue()` 走 CDP）。
@@ -338,6 +312,7 @@ export class ConsoleCapture {
     this.onDegrade = opts?.onDegrade ?? (() => {});
     this.onWarn = opts?.onWarn ?? (() => {});
     this.collectorOrigins = opts?.collectorOrigin ? [opts.collectorOrigin] : [];
+    this.engine = opts?.engine ?? null;
   }
 
   /** 逐 page 接线：**只开** `page.on('console')` + `page.on('pageerror')`（单通道纪律）。 */
@@ -421,14 +396,14 @@ export class ConsoleCapture {
     const argsPreview = await this.previewArgs(msg);
     const origin = classifyConsoleOrigin(text, url, this.collectorOrigins);
     if (origin.origin === 'collector') this.collectorNoise++;
-    // ADR-0002 capture-time 抑制（票 09 修复）：写盘前对 text / argsPreview 做值形态兜底脱敏（原值永不落盘）。
+    // ADR-0002 capture-time 抑制（票 09 修复 → 票 11 统一引擎）：写盘前对 text / argsPreview 做值形态兜底脱敏（原值永不落盘）。
     const row: Record<string, unknown> = {
       kind: 'console.entry',
       ts: Date.now(),
       page: { url, title: '' },
       level,
-      text: suppressConsoleSecrets(text),
-      argsPreview: argsPreview.map((a) => suppressPreviewLeaves(a)),
+      text: this.engine ? this.engine.suppressText(text) : suppressConsoleSecrets(text),
+      argsPreview: argsPreview.map((a) => (this.engine ? this.engine.suppressPreview(a) : suppressPreviewLeaves(a))),
       url,
       location: { line, col },
       tier: alwaysKept ? 'always' : 'sampled',
@@ -447,7 +422,7 @@ export class ConsoleCapture {
       ts: Date.now(),
       page: { url, title: '' },
       level: 'error',
-      text: suppressConsoleSecrets(message),
+      text: this.engine ? this.engine.suppressText(message) : suppressConsoleSecrets(message),
       argsPreview: [],
       url,
       location: { line: parsed.line, col: parsed.col },

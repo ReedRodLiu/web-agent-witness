@@ -47,6 +47,9 @@ const DEMO = {
   dlPhone: '13800001234',
   // 结构序列化形态页（票 06）：预置口令值，用于验证「结构树对密码类控件只落 <password> 占位符」（假值）
   assetPwd: 'DEMO_STRUCT_PWD_2026',
+  // 秘密实验台（票 11）：capture-time 阻断对象样本（假值，无真实凭证）
+  secretJwt: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJERU1PLTExMSJ9.cFJvYmVfQ2FwdHVyZU1hc3RlclNpZ25hdHVyZUZvcjExMjM0NQ',
+  secretBigJson: 'DEMO_TOKEN_BIGJSON_6a6a',
 };
 
 /** CSV 小文本（可重复拼成不同体积；纯 DEMO_ 假值）。 */
@@ -1275,6 +1278,202 @@ function listen(handler) {
 }
 
 /**
+ * 秘密实验台（票 11；**测试脚手架**）：高危秘密 capture-time 阻断的全通道真实取样面。
+ *
+ * 通道覆盖（secret 假值全部 DEMO_ 前缀，无真实凭证）：
+ *  - 请求头：fetch /api/secret-echo 带 `Authorization: Bearer <JWT>` + `X-API-Key`；
+ *  - 请求侧自动 Cookie：文档响应种 `demo_sid`（HttpOnly）→ 后续 fetch 自动携带 → context.cookies() 补捕获；
+ *  - URL query：?token= / ?signature= / ?sessionid=（阻断对象）+ ?orderid= / ?ts= / ?request_id=（形似放行对照）；
+ *  - 响应体：JSON 含 access_token / password（键名靶向）+ 业务字段（反证不过度拦截）；
+ *  - 请求体：POST JSON 含 password / access_token + 业务字段；
+ *  - 超 128KB body：/net-big（text/plain，无秘密 → 跳过全量扫描）与 /api/big-json（application/json
+ *    含 access_token → 已知高危 MIME 仍扫）；
+ *  - Console：token= 形态（拦）/ session= 形态（拦）/ 无键名裸随机串（13 定案口径刻意不拦）；
+ *  - Storage：localStorage access_token / password / session_id（秘密键）+ cart（非秘密不落值）；
+ *  - 操作输入：#secret-field 输入 JWT（action.input.value 值形态阻断）。
+ */
+function secretLabHtml() {
+  const JWT = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJERU1PLTExMSJ9.cFJvYmVfQ2FwdHVyZU1hc3RlclNpZ25hdHVyZUZvcjExMjM0NQ';
+  return `<!doctype html><html><head><meta charset="utf-8"><title>秘密实验台</title>
+  <style>body{font:14px system-ui;background:#f2f4f8;margin:0;padding:24px}
+  .panel{background:#fff;border-radius:8px;padding:16px;max-width:720px}</style>
+  </head><body>
+  <div class="panel">
+    <h2>秘密实验台</h2>
+    <label for="secret-field">访问令牌</label>
+    <input id="secret-field" placeholder="粘贴访问令牌">
+    <button id="mark-btn" type="button">标记完成</button>
+    <div class="status" data-value="idle">状态：待操作</div>
+  </div>
+  <script>
+    var SHARED_JWT = ${JSON.stringify(JWT)};
+    var ORDER_NO = '20260913000000012026091300000001';
+    var REQUEST_ID = '5d0e4a7c-9f31-4c62-b8a4-2f7d1e6a9c33';
+    var TS = '1726100000000';
+    function log(m) { try { console.log(m); } catch (e) {} }
+    document.getElementById('mark-btn').addEventListener('click', function () {
+      document.querySelector('.status').setAttribute('data-value', 'done');
+      document.querySelector('.status').textContent = '状态：标记完成 DEMO_SECRET_LAB_DONE';
+    });
+    fetch('/api/secret-echo', { headers: { 'Authorization': 'Bearer ' + SHARED_JWT, 'X-API-Key': 'DEMO_API_KEY_88ab77cc0011' } })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        document.querySelector('.status').setAttribute('data-value', 'echo-' + j.orderNo);
+        document.querySelector('.status').textContent = '回执：' + j.customer + ' / ' + j.orderNo + ' / ' + j.amount;
+        return fetch('/api/secret-query?token=' + encodeURIComponent(SHARED_JWT) +
+          '&signature=DEMO_SIG_ab12cd34' + '&sessionid=DEMO_SESS_77aa' +
+          '&orderid=' + ORDER_NO + '&ts=' + TS + '&request_id=' + REQUEST_ID);
+      })
+      .then(function (r) { return r.json(); })
+      .then(function () {
+        return fetch('/api/secret-post', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            password: 'DEMO_PWD_POST_2026',
+            access_token: 'DEMO_TOKEN_POST_5c5c',
+            remark: '业务备注：导出参数核对无误',
+            orderNo: ORDER_NO, customer: '张三丰', amount: '125800.00'
+          })
+        });
+      })
+      .then(function (r) { return r.json(); })
+      .then(function () {
+        return Promise.all([fetch('/net-big?kb=200'), fetch('/api/big-json?kb=200')]);
+      })
+      .then(function () {
+        log('token=' + 'DEMO_TOKEN_CONSOLE_4d4d');
+        log('session=' + 'DEMO_SESS_CONSOLE_3e3e');
+        log('DEMO_BARE_RANDOM_9f8e7d6c5b4a3f21');
+        log('DEMO_BIZ_LOG 用户下单成功 orderNo=' + ORDER_NO + ' amount=125800.00 region=华东');
+        try {
+          localStorage.setItem('access_token', SHARED_JWT);
+          localStorage.setItem('password', 'DEMO_PWD_LS_2026');
+          localStorage.setItem('session_id', 'DEMO_SESS_LS_1b1b');
+          localStorage.setItem('cart', 'DEMO_CART_SKU_9');
+          sessionStorage.setItem('sid', 'DEMO_SESS_SS_2c2c');
+        } catch (e) {}
+        document.title = 'SECRET-LAB-DONE';
+      })
+      .catch(function (e) { log('DEMO_SECRET_LAB_ERROR ' + String(e && e.message || e)); });
+  </script>
+  </body></html>`;
+}
+
+/**
+ * 消歧实验台（票 11 验收探针；**测试脚手架**）：未锚定 `target.path` 的跨子树同形消歧实验页。
+ *
+ * 结构要点（探针前提，全部为通用 DOM 形态、无任何框架特判）：
+ *  - 两棵**不同父子树**：`#panel-export`（报表中心）与 `#panel-filters`（筛选面板）——祖先链不同，
+ *    但二者对业务按钮的**局部 DOM 链在 ≤5 段内同形**：`button.tile < div.action-slot < div.action-row
+ *    < div.toolbar-zone < div.panel-body`（同 tag + 同 class、无 id、每段在各自父节点内唯一 →
+ *    `pathOf` 不追加 `:nth-of-type`），且向上 5 段内**遇不到** id/body/html 锚点（id 在第 6 层祖先）。
+ *  - 业务语义可区分的两个目标：「导出报表」与「重置筛选」——`target.path` 字面量必然相同（跨子树碰撞），
+ *    单独执行反转 path 的 `querySelector` 会命中文档序靠前的**第一个**（错误）元素。
+ *  - 孪生对照（证据不足用例）：两棵树各有一个同名同形的「更多」按钮（`more-row` 链同样碰撞且 name 相同）
+ *    ——档案中无稳定区分证据，消费端必须显式 unresolved。
+ *  - 「关闭」×2（`#tabs-bar` 内同父同类兄弟，id 锚定在父段）→ 03 修复后 `:nth-of-type(k)` 消歧生效场景；
+ *    「应用全部」（id 锚定）→ 简单唯一目标对照。
+ *  - 点击只产生**局部变化**（result-line 文本 / 按钮文本 / 自身移除），不整页跳转 → kept 快照的
+ *    struct 树中两个（或多个）候选共存，且带区分性上下文（region aria-label / heading 文本）。
+ */
+function ambiguityLabHtml() {
+  return `<!doctype html><html><head><meta charset="utf-8"><title>消歧实验台</title>
+  <style>
+    body{font:14px system-ui;background:#f2f4f8;margin:0;padding:24px}
+    .workspace{display:flex;gap:24px;flex-wrap:wrap}
+    .panel-shell{background:#fff;border-radius:8px;padding:16px;min-width:280px;box-shadow:0 1px 6px rgba(0,0,0,.05)}
+    button{padding:8px 14px;background:#2b6cff;color:#fff;border:0;border-radius:6px;cursor:pointer}
+    .close-bar{margin-top:16px;display:flex;gap:8px}
+    .close{background:#8892a0}
+    .global-status{margin-top:12px;color:#356}
+    .result-line{margin-top:10px;color:#1a7f37;min-height:20px}
+    /* 结果区用 <li> 承载（值指纹采样面：表格/列表/[data-value]）——点击后的局部状态才能进入 kept 快照 */
+    .result-line ul{margin:4px 0 0;padding-left:18px}
+  </style></head><body>
+  <h1>消歧实验台</h1>
+  <div class="workspace">
+    <section id="panel-export" class="panel-shell" aria-label="报表中心">
+      <h2>报表中心</h2>
+      <div class="panel-body">
+        <div class="toolbar-zone">
+          <div class="action-row">
+            <div class="action-slot"><button class="tile" type="button">导出报表</button></div>
+          </div>
+          <div class="more-row">
+            <div class="action-slot"><button class="tile" type="button">更多</button></div>
+          </div>
+        </div>
+        <div class="result-line"><ul></ul></div>
+      </div>
+    </section>
+    <section id="panel-filters" class="panel-shell" aria-label="筛选面板">
+      <h2>筛选面板</h2>
+      <div class="panel-body">
+        <div class="toolbar-zone">
+          <div class="action-row">
+            <div class="action-slot"><button class="tile" type="button">重置筛选</button></div>
+          </div>
+          <div class="more-row">
+            <div class="action-slot"><button class="tile" type="button">更多</button></div>
+          </div>
+        </div>
+        <div class="result-line"><ul></ul></div>
+      </div>
+    </section>
+  </div>
+  <div id="tabs-bar" class="close-bar">
+    <button class="close" type="button" aria-label="关闭">关闭</button>
+    <button class="close" type="button" aria-label="关闭">关闭</button>
+  </div>
+  <button id="apply-all" type="button">应用全部</button>
+  <div class="global-status" data-value="idle"></div>
+  <div class="zone-left">
+    <div class="zone"><div class="deep-box"><div class="inner-strip"><div class="mini-slot"><button class="ghost" type="button">展开</button></div></div></div></div>
+  </div>
+  <div class="zone-right">
+    <div class="zone"><div class="deep-box"><div class="inner-strip"><div class="mini-slot"><button class="ghost" type="button">展开</button></div></div></div></div>
+  </div>
+  <script>
+    function resultOf(btn) {
+      var ul = btn.closest('.panel-body').querySelector('.result-line ul');
+      var li = document.createElement('li');
+      ul.appendChild(li);
+      return li;
+    }
+    document.querySelectorAll('.panel-shell .tile').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var label = btn.textContent;
+        if (label === '导出报表') {
+          resultOf(btn).textContent = '已导出报表 DEMO_REPORT_2026（报表中心）';
+        } else if (label === '重置筛选') {
+          resultOf(btn).textContent = '已重置 3 项筛选条件（筛选面板）';
+          btn.textContent = '已重置 ✓'; // 快照时点与点击时点的文本差（证据轻微变化用例）
+        } else {
+          resultOf(btn).textContent = '已加载更多条目'; // 两棵树同文：对称效果，不构成区分证据
+        }
+      });
+    });
+    document.querySelectorAll('#tabs-bar .close').forEach(function (btn) {
+      btn.addEventListener('click', function () { btn.remove(); }); // 点击后自身从树中消失
+    });
+    document.getElementById('apply-all').addEventListener('click', function () {
+      document.querySelector('.global-status').setAttribute('data-value', 'applied');
+      document.querySelector('.global-status').textContent = '已应用全部设置 DEMO_APPLY_OK';
+    });
+    // 孪生对照（证据不足用例）：两个「展开」位于无 aria-label / 无区分文本的镜像匿名子树，
+    // 效果只写共享状态行（两次点击文案相同）——档案内不存在可稳定区分二者的证据。
+    document.querySelectorAll('button.ghost').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        document.querySelector('.global-status').setAttribute('data-value', 'expanded');
+        document.querySelector('.global-status').textContent = '已展开一个区域';
+      });
+    });
+  </script>
+  </body></html>`;
+}
+
+/**
  * 启动靶场（主站 + 跨域副站）。
  * @returns {Promise<{mainBase,loginUrl,labUrl,frameLabUrl,cspLabUrl,hostCssUrl,partnerBase,close}>}
  */
@@ -1292,6 +1491,58 @@ async function startFixture() {
     if (req.method === 'GET' && (url === '/' || url === '/query' || url === '/about')) return html(res, shellHtml());
     if (req.method === 'POST' && url === '/about') return html(res, shellHtml()); // 实验台表单提交落点（原生 submit → 跨文档导航）
     if (req.method === 'GET' && url === '/lab') return html(res, labHtml());
+    // 消歧实验台（票 11 验收探针）：未锚定 target.path 的跨子树同形碰撞
+    if (req.method === 'GET' && url === '/ambiguity-lab') return html(res, ambiguityLabHtml());
+    // 秘密实验台（票 11）：高危秘密 capture-time 阻断的全通道取样面；文档响应种 Cookie（含 HttpOnly）
+    if (req.method === 'GET' && url === '/secret-lab') {
+      return html(res, secretLabHtml(), {
+        'Set-Cookie': [
+          'demo_sid=DEMO_SID_9f8e7d6c5b4a3f21; Path=/; HttpOnly',
+          'demo_theme=DEMO_THEME_light; Path=/',
+        ],
+      });
+    }
+    // /api/secret-echo：JSON 响应（含 access_token / password 键 + 业务字段）；150ms 确定性延迟
+    if (req.method === 'GET' && url === '/api/secret-echo') {
+      const body = JSON.stringify({
+        ok: true,
+        access_token: DEMO.secretJwt,
+        password: 'DEMO_PWD_ECHO_2026',
+        customer: '张三丰',
+        orderNo: '20260913000000012026091300000001',
+        amount: '125800.00',
+      });
+      const finish = () => {
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': Buffer.byteLength(body) });
+        res.end(body);
+      };
+      setTimeout(finish, 150);
+      return;
+    }
+    // /api/secret-query：回显 query 键名（值不入响应，原值只出现在请求 URL 侧）
+    if (req.method === 'GET' && url === '/api/secret-query') {
+      const q = new URL(req.url, 'http://x').searchParams;
+      return send(res, 200, { ok: true, keys: Array.from(q.keys()) });
+    }
+    // /api/secret-post：请求体采集取样面（JSON：秘密键 + 业务字段）
+    if (req.method === 'POST' && url === '/api/secret-post') {
+      let buf = '';
+      req.on('data', (c) => (buf += c));
+      req.on('end', () => {
+        let got = {};
+        try { got = JSON.parse(buf || '{}'); } catch (e) {}
+        return send(res, 200, { ok: true, gotKeys: Object.keys(got) });
+      });
+      return;
+    }
+    // /api/big-json：超 128KB 的 application/json（已知高危 MIME 仍扫；含 access_token 假值）
+    if (req.method === 'GET' && url === '/api/big-json') {
+      const kb = Math.max(1, Math.min(1024, Number(new URL(req.url, 'http://x').searchParams.get('kb')) || 1));
+      const body = JSON.stringify({ ok: true, pad: 'P'.repeat(kb * 1024), access_token: DEMO.secretBigJson });
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': Buffer.byteLength(body) });
+      res.end(body);
+      return;
+    }
     if (req.method === 'GET' && url === '/inner-same') return html(res, innerHtml('same-inner-btn', '同源 iframe 内容'));
     if (req.method === 'GET' && url === '/frame-lab') return html(res, frameLabHtml(partner.base));
     if (req.method === 'GET' && url === '/csp-lab') {
@@ -1510,6 +1761,8 @@ async function startFixture() {
     mainBase: main.base,
     loginUrl: main.base + '/login',
     labUrl: main.base + '/lab',
+    ambiguityLabUrl: main.base + '/ambiguity-lab',
+    secretLabUrl: main.base + '/secret-lab',
     frameLabUrl: main.base + '/frame-lab',
     cspLabUrl: main.base + '/csp-lab',
     hostCssUrl: main.base + '/host-css',

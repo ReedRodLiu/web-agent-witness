@@ -139,8 +139,15 @@ import {
   DownloadLimits,
   DownloadFaults,
   DEFAULT_DOWNLOAD_LIMITS,
-  suppressAuthParamsInUrl,
 } from './download';
+import {
+  createSuppressEngine,
+  suppressRow,
+  type SuppressEngine,
+  type SuppressOverrides,
+  PASSWORD_PLACEHOLDER,
+  BODY_SCAN_CAP_BYTES,
+} from './suppress';
 import { DegradeRegistry } from './degrade';
 
 interface ParsedCli {
@@ -280,6 +287,34 @@ export function resolveConsoleLimits(env: Record<string, string | undefined> = p
     /* 注入值非法：静默回落冻结默认值（不因测试注入失败而改变生产行为） */
   }
   return limits;
+}
+
+/**
+ * capture-time 统一规则引擎的用户覆盖入口（票 11；规则三件套之「用户覆盖文件」的 capture 侧接缝）。
+ * 可选文件 `config/suppress-overrides.json`（相对仓库根；**配置**，非档案——档案落点纪律不受影响）：
+ * `{ "extraSecretKeyPattern": "mycorppass", "extraHighRiskHeaders": ["x-corp-signature"] }`。
+ * 非法 / 缺失一律回落内置默认库（**冻结语义不变**，与 `loadParams` 同范式）；覆盖状态与规则指纹
+ * 随 `manifest.capture.suppression` 如实登记（run 规则快照的权威落点 `analysis/redaction/rules.json`
+ * 由票 15 organize 期产出，此处不发明新档案文件位置）。
+ */
+export function loadSuppressOverrides(rootDir: string = repoRoot()): { overrides: SuppressOverrides; file: string; loaded: boolean } {
+  const file = 'config/suppress-overrides.json';
+  try {
+    const abs = path.join(rootDir, file);
+    if (!fs.existsSync(abs)) return { overrides: {}, file, loaded: false };
+    const parsed = JSON.parse(fs.readFileSync(abs, 'utf8')) as Record<string, unknown>;
+    const overrides: SuppressOverrides = {};
+    if (typeof parsed.extraSecretKeyPattern === 'string' && parsed.extraSecretKeyPattern.trim()) {
+      overrides.extraSecretKeyPattern = parsed.extraSecretKeyPattern.trim();
+    }
+    if (Array.isArray(parsed.extraHighRiskHeaders)) {
+      const hs = parsed.extraHighRiskHeaders.map((h) => String(h ?? '').trim()).filter(Boolean);
+      if (hs.length) overrides.extraHighRiskHeaders = hs;
+    }
+    return { overrides, file, loaded: Boolean(overrides.extraSecretKeyPattern || overrides.extraHighRiskHeaders) };
+  } catch {
+    return { overrides: {}, file, loaded: false }; // 覆盖文件损坏：如实回落内置默认库
+  }
 }
 
 /**
@@ -441,22 +476,21 @@ async function run(opts: ParsedCli): Promise<void> {
       faults: resolveDownloadFaults(),
     },
   );
-  // capture-time 窄范围 URL 阻断（ADR-0002 拦截点①「request 的 url」的**最小实现**）：
-  // 写盘前把 **URL 型字段** 的鉴权 query 参数值阻断为 `sha256:前8` 指纹（零明文）；**不碰 header/body**（归票 11）。
-  // 覆盖的字段仅三类（显式白名单，非通用引擎）：`url`（net.*/download.record 的来源 URL）、
-  // `page.url`（信封归属页）、`target.href`（操作行记录的链接——下载链接本身即携带鉴权参数）。
-  // 明确标注：这条规则**范围极窄**（只按键名），将由票 11 的规则集吸收/统一，不构成第二套规则引擎。
-  writer.setRowSanitizer((row) => {
-    const r = row as unknown as {
-      url?: unknown;
-      page?: { url?: unknown };
-      target?: { href?: unknown };
-    };
-    if (typeof r.url === 'string') r.url = suppressAuthParamsInUrl(r.url);
-    if (r.page && typeof r.page.url === 'string') r.page.url = suppressAuthParamsInUrl(r.page.url);
-    if (r.target && typeof r.target.href === 'string') r.target.href = suppressAuthParamsInUrl(r.target.href);
-    return row;
-  });
+  // capture-time 高危秘密阻断（ADR-0002 / spec §2.10 / 工单 13 Answer，票 11 统一引擎）：
+  // 三个写盘点全部在**写盘前**改写自己落盘的数据形态（不改浏览器实际请求、不需 CDP 拦截）：
+  //  ① 行级接缝（setRowSanitizer）：net.request 的 headers/url + 请求侧 Cookie（context.cookies 补捕获）、
+  //     net.response 响应头（含 Set-Cookie）、net.ws.frame / net.sse.msg 载荷、action 值、
+  //     download.record 采样、snap.mark 路由 URL——URL 型字段（url/page.url/target.href）为票 10
+  //     冻结语义的统一化（键名清单为其超集，指纹同一）；
+  //  ② blob 级接缝（setBlobSanitizer）：`requestfinished` 后 body 落盘前（128KB cap / 高危 MIME 仍扫）、
+  //     下载文本白名单内容——截图/视频/DOM 对比件不适用 capture-time（ADR-0002 决策③）；
+  //  ③ 结构树接缝（sanitizeStructText / sanitizeStructUrl）：票 06 既有 URL 接缝 + 票 11 值形态接缝。
+  // 规则来源 = 脱敏规则三件套（内置默认库 + 可选用户覆盖文件 + run 快照），仅调用时机提前到采集期；
+  // 票 09 console 值形态抑制与票 10 suppressAuthParamsInUrl 窄规则由本引擎吸收（各自保留薄壳导出）。
+  const suppressOverrides = loadSuppressOverrides();
+  const suppressEngine: SuppressEngine = createSuppressEngine({ overrides: suppressOverrides.overrides });
+  writer.setRowSanitizer((row) => suppressRow(row, suppressEngine));
+  writer.setBlobSanitizer((buf, meta) => suppressEngine.suppressBlob(buf, meta));
   // 长图通道（票 07）：fullPage 分块低频补拍（≥16384px 分块）；轻量档关闭（manifest 由降级声明如实标注）。
   if (profileSpec.longShot) {
     longShotCapture = new LongShotCapture({
@@ -514,8 +548,10 @@ async function run(opts: ParsedCli): Promise<void> {
       // 结构序列化（票 06）：护栏冻结默认值不变，仅暴露内部构造注入点（env `AC_STRUCT_LIMITS_JSON`）。
       structParams: resolveStructLimits(),
       alsoDom: opts.alsoDom,
-      // ADR-0002 写盘前阻断：结构产物的 URL 型字段与时间线行走**同一**实现（票 10 最小实现，将由票 11 统一）。
-      sanitizeStructUrl: suppressAuthParamsInUrl,
+      // ADR-0002 写盘前阻断：结构产物的 URL 型字段与时间线行走**同一**统一引擎（票 11 起；
+      // 票 10 的窄规则已由统一引擎吸收），节点文本另经值形态阻断（suppressStructText 接缝）。
+      sanitizeStructUrl: (u) => suppressEngine.suppressUrl(u),
+      sanitizeStructText: (t) => suppressEngine.suppressJsonText(t), // 结构 JSON 必须走 JSON 感知层（防 key=value 正则吞引号破坏 JSON）
       onLog: (m) => log(m),
       // 票 09 additive 接缝：kept 快照落行后「随快照采」浏览器状态（storage.snapshot / storage.cookies）。
       onSnapshotKept: (ctx) => storageCapture?.collectForSnapshot(ctx),
@@ -711,6 +747,16 @@ async function run(opts: ParsedCli): Promise<void> {
         console: consoleSummary,
         // storage 通道真实统计（票 09：逐键条目 / 秘密键 / Cookie / HttpOnly / 双来源合并 / CDP 失败）
         storage: storageSummary,
+        // capture-time 高危秘密阻断（票 11，additive 只出事实）：统一引擎命中计数 + 本次实际生效
+        // 规则指纹与覆盖状态。run 规则快照的**权威落点** = analysis/redaction/rules.json（10 定案，
+        // 票 15 organize 期产出）——此处不发明新档案文件位置，只以 manifest 登记 capture 侧事实。
+        suppression: {
+          ...suppressEngine.summary(),
+          overrideFile: suppressOverrides.file,
+          overrideFileLoaded: suppressOverrides.loaded,
+          passwordPlaceholder: PASSWORD_PLACEHOLDER,
+          bodyScanCapBytes: BODY_SCAN_CAP_BYTES,
+        },
         channels: {
           action: true,
           // 票 04 启用网络通道（白名单 xhr/fetch/document/eventsource）
@@ -901,6 +947,8 @@ async function run(opts: ParsedCli): Promise<void> {
     { emit: (input) => boot.emitRow(input) },
     {
       limits: resolveConsoleLimits(),
+      // 票 11：console 值形态抑制走统一引擎实例（命中计数入 manifest.capture.suppression）
+      engine: suppressEngine,
       onDegrade: (code, reason, action) => {
         degrade.add(code, reason, { atSeq: writer.count, action });
         log('[降级] ' + code + '：' + reason);
@@ -916,6 +964,8 @@ async function run(opts: ParsedCli): Promise<void> {
     { emit: (input) => boot.emitRow(input) },
     {
       networkCookieSource: () => (netCapture ? netCapture.cookieObservations() : []),
+      // 票 11：storage 秘密键判定走统一引擎实例（KR10 语义不变；命中计数入 manifest）
+      engine: suppressEngine,
       onWarn: (m) => log('[警告] ' + m),
     },
   );
