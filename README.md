@@ -8,7 +8,7 @@
 
 ## 当前进度（2026-09-13）
 
-**已进入 V1 实现阶段：20 张实现票中 9 张已闭合**（实现 + 独立双轴审核通过）。仓库现有生产代码（`src/` 29 个 TS 文件）、测试（`tests/` 23 个）、本地靶场（`fixture/`）与崩溃演练脚本（`scripts/`）。
+**已进入 V1 实现阶段：20 张实现票中 9 张已闭合**（实现 + 独立双轴审核通过）。仓库现有生产代码（`src/` 29 个 TS 文件）、测试（`tests/` 24 个）、本地靶场（`fixture/`）与崩溃演练脚本（`scripts/`）。
 
 | 票 | 标题 | 提交 | 审核结论 |
 |---|---|---|---|
@@ -29,26 +29,26 @@
 | 门 | 命令 | 结果 |
 |---|---|---|
 | 类型检查 | `npm run typecheck` | PASS |
-| 全量测试 | `npm test` | **186 / 186 PASS** |
+| 全量测试 | `npm test` | **198 / 198 PASS** |
 | 崩溃安全网实测 | `node scripts/crash-drill.js` | ALL PASS（含真实 `taskkill`） |
 
 > 详细进度、已修缺陷、未消除隐患与逐票去向见 [`.scratch/v1-implementation/PROGRESS.md`](./.scratch/v1-implementation/PROGRESS.md)。
 > **所有工单均未标记 resolved** —— 按既定纪律，HITL 拍板权归用户。
 
-### ⚠️ 稳定化恢复审计（2026-09-13）：`STABILIZATION GATE = FAIL`
+### ✅ 稳定化恢复（2026-09-13）：`STABILIZATION GATE` 由 **FAIL → PASS**
 
-**暂停认领新票。** 对 9 张已闭合票做了恢复性审计（含基线重跑、生产全链路 smoke、路径唯一性探针、剪枝变异测试）：
+对 9 张已闭合票做了恢复性审计（含基线重跑、生产全链路 smoke、路径唯一性探针、剪枝变异测试），随后按最小重开集修复并复跑：
 
-| 票 | 判定 | 依据 |
+| 票 | 判定 | 结果 |
 |---|---|---|
-| 03 | **REOPEN**→**已修复** | `target.path` 对「同 tag 同 class 无 id」的兄弟控件**指错元素**（探针实测复现；票 03 自身判据⑤「可定位回原元素」不成立）。**修复**=段不唯一时按需追加 `:nth-of-type(N)`（最小 additive，保 path 稳定）；独立变异性复核 PASS WITH NON-BLOCKING NOTES，**待终局 Gate** |
-| 05 | **REOPEN**→**已修复** | 账本不自洽（`decisions.length ≠ kept+skipped+failed`）+ 挂起候选**无痕丢弃**（多条出口）。**修复**=候选级 `settled` 幂等终局出口（`settlePending`/`settleAnyPending`）+ `recordDecision` 成为唯一计数出口；独立复核 PASS WITH NON-BLOCKING NOTES（自跑变异三连 + 真实 run 对账），**待终局 Gate** |
-| 06 | **RETEST**→**已修复** | 判据无法察觉回归：删掉 `display:none` 剪枝，测试**仍 13/13 全过**（生产实现本身正确，是**测试**缺陷）。**修复**=fixture 加纯文本哨兵 + 整文档字节级泄漏检查 + 阳性对照；独立复核自跑变异三态（13/13 → 11/2 → 13/13），**待终局 Gate** |
-| 01 / 02 / 04 / 07 / 09 / 10 | KEEP | 见审计报告逐票证据 |
+| 03 | **REOPEN** → 已修复 | `target.path` 对「同 tag 同 class 无 id」兄弟控件**指错元素**（探针实测）。修法=段不唯一时按需追加 `:nth-of-type(N)`（最小 additive：真实 run 中 36 条 path **仅 1 条**被追加，未机械加位置） |
+| 05 | **REOPEN** → 已修复 | 账本不自洽 + 挂起候选**无痕丢弃**。修法=候选级 `settled` 幂等终局出口 + `recordDecision` 成为唯一计数出口 |
+| 06 | **RETEST** → 已修复（测试侧） | 判据无法察觉回归（删剪枝仍 13/13 全过）。修法=fixture 纯文本哨兵 + 整文档字节级泄漏检查 + 阳性对照；`src/` 零改动 |
+| 01 / 02 / 04 / 07 / 09 / 10 | KEEP | 受影响面回归：`typecheck` PASS · `npm test` **198/198** · `crash-drill` ALL PASS · smoke exit 0 · `verify:archive` PASS |
 
-底座**未结构性崩坏**（`typecheck` PASS · `npm test` 186/186 · `crash-drill` ALL PASS · 全链路 smoke exit 0 · `verify:archive` PASS 均已本轮独立复现），但**判据可信度不足** + **两处采集期代码缺陷** → 不进入 Ticket 10+。完整矩阵、root-cause 映射、恢复执行序见 [`.scratch/v1-implementation/STABILIZATION-AUDIT.md`](./.scratch/v1-implementation/STABILIZATION-AUDIT.md)。
+三票修复各由**未参与修复的独立子代理**审核（均 PASS WITH NON-BLOCKING NOTES），随后由**新开的干净验证子代理**从头重跑完整 Gate → **PASS**。审计的未决 HITL 项（H1–H5）与新的候选去向（owner=08 / 11 / 19）均已登记，未混入本轮修复。完整矩阵、root-cause 映射、11 项 Gate 判定与执行记录见 [`.scratch/v1-implementation/STABILIZATION-AUDIT.md`](./.scratch/v1-implementation/STABILIZATION-AUDIT.md)。
 
-**HITL 裁定（2026-09-13）**：票 03 采用「最小 additive 消歧」（仅在 segment 对同 tag / 同 class sibling 不唯一时追加 `:nth-of-type(N)`，保持现有 path 稳定；不把消歧责任推迟给票 11）；**不新增 tracker `Status:` 词表**（完成度以 `PROGRESS.md` 为权威）；**未 implementation 的 08 / 11 / 12 / 14 记为 `dependency-sensitive future ticket`**（不适用 RETEST，不运行不存在的 downstream retest）。恢复顺序：`Audit checkpoint → 03 → 05 → 06 → 受影响已完成票回归 → 新开干净子代理重跑 Stabilization Gate`。
+**HITL 裁定（2026-09-13）**：票 03 采用「最小 additive 消歧」（不把消歧责任推迟给票 11）；**不新增 tracker `Status:` 词表**（完成度以 `PROGRESS.md` 为权威）；未 implementation 的 08 / 11 / 12 / 14 记为 `dependency-sensitive future ticket`（不适用 RETEST，不运行不存在的 downstream retest）。
 
 ---
 
