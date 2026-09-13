@@ -3,7 +3,7 @@
 > 生成于 2026-09-13。来源：`.scratch/v1-implementation/tickets.md`（20 张 tracer-bullet 票）+ `spec.md`。
 > 纪律：每票「子代理 /implement → **新**子代理独立双轴审核」；审核三档 PASS / PASS WITH NOTES / BLOCK；**BLOCK 后修复必须新开干净子代理复审**。全部提交**仅本地**，本次为止未推送。
 >
-> **⚠️ 2026-09-13 起：本文件描述的实现推进已暂停。** 稳定化恢复审计结论 **`STABILIZATION GATE = FAIL`**（03 / 05 REOPEN，06 RETEST）见 [`STABILIZATION-AUDIT.md`](./STABILIZATION-AUDIT.md)。该轮已就地更正本文件 §1 的「领先提交数」与 §3.1 的两处归因错误。
+> **⚠️ 2026-09-13 稳定化恢复记录：`STABILIZATION GATE` 由 FAIL 转 **PASS**。** 三票已按最小重开集收口（03 `82f5689` / 05 `4e09c25` / 06 `a97d18a`），详见 [`STABILIZATION-AUDIT.md`](./STABILIZATION-AUDIT.md)。该轮已就地更正本文件 §1 的「领先提交数」与 §3.1 的三处归因。
 
 ---
 
@@ -14,7 +14,7 @@
 | 已闭合票（实现 + 独立审核通过） | **9 / 20** |
 | 未开工票 | 11（08、11–20） |
 | 本地领先 `origin/master` | 1 个提交（`origin/master = ca00781`，本地 `HEAD = 8c24696`；审计时实测，取代原文的「16 个提交」） |
-| 当前门禁 | `npm run typecheck` PASS · `npm test` **186/186** · `node scripts/crash-drill.js` ALL PASS |
+| 当前门禁 | `npm run typecheck` PASS · `npm test` **198/198** · `node scripts/crash-drill.js` ALL PASS（恢复链落地后实测） |
 
 ### 1.1 已闭合票
 
@@ -122,10 +122,11 @@ npm run verify:archive -- <run 绝对路径>  # 档案完整性核验
 
 ## 5. 下一步
 
-> **⛔ 2026-09-13 起本节的 1–3 项暂停执行。** 先做稳定化恢复，顺序（权威版本见 [`STABILIZATION-AUDIT.md`](./STABILIZATION-AUDIT.md) §H）：
-> `① Audit checkpoint commit → ② REOPEN 03 → ③ REOPEN 05 → ④ RETEST 06 → ⑤ 受影响已完成票回归 → ⑥ 新开干净验证子代理重跑完整 Gate → ⑦ Gate PASS 才恢复剩余票`。
+> **✅ 2026-09-13 恢复链已完成：`STABILIZATION GATE = PASS`。** 执行序与存证（权威版本见 [`STABILIZATION-AUDIT.md`](./STABILIZATION-AUDIT.md) §H.3）：
+> `① Audit checkpoint（3e723a9）→ ② REOPEN 03（82f5689）→ ③ REOPEN 05（4e09c25）→ ④ RETEST 06（a97d18a，测试侧、src/ 零改动）→ ⑤ 受影响已完成票回归（198/198 · crash-drill ALL PASS · smoke · verify:archive PASS）→ ⑥ 新开干净验证子代理重跑完整 Gate → PASS`。
+> 每票修复均由**未参与修复的独立子代理**审核，三票结论均 PASS WITH NON-BLOCKING NOTES；各票审核新发现已登记去向（owner=08 / 11 / 19），未混入本轮范围。
 > 未 implementation 的 **08 / 11 / 12 / 14 = `dependency-sensitive future ticket`**（不是 RETEST）：实现时须消费修复后的 03/05 语义并补相应 regression coverage。
-> Gate 复核 PASS 后方可回到 08 / 11。
+> **下一张 = 08**（结果态快照保护），须在 05 修复后的账本语义之上实现。
 
 1. **票 08**（结果态快照保护）+ 折入票 05 的 N1/N2 —— 前沿无阻塞。
 2. **票 11**（capture-time 完整规则引擎）—— 前沿无阻塞；须吸收票 09/10 的窄规则最小实现。

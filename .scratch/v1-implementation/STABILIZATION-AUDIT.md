@@ -185,6 +185,8 @@ querySelector : {"found":true,"text":"FIRST","clicked":false}
 | 2 | **05** | **REOPEN** | N1 挂起候选零留痕 + N2 账本不自洽 | N1：`page.on('close')` 丢弃 `ps.pending` 时走 `recordDecision`（照抄 `flush()` 现有写法）；N2：两处 `recordDecision` 补 `this.failed++`（或改为由 `recordDecision` 统一维护计数） | 否（缺陷修复，不改冻结语义/阈值） |
 | — | **06** | **RETEST only** | N4：判据无法察觉剪枝回归 | **补强测试**（不属 Reopen）：反向 fixture 断言 `display:none` 区**文本块**亦不落树；并以「删剪枝 → 必 FAIL」自检 | 否 |
 
+**Minimal Reopen Set 执行结果（2026-09-13）**：**三项全部收口** —— 03 → `82f5689`（独立审核 PASS WITH NOTES）· 05 → `4e09c25`（独立审核 PASS WITH NOTES）· 06 → `a97d18a`（测试侧，独立审核 PASS WITH NOTES，无阻塞项）。各票审核的**新发现**均已登记去向（owner=08 / 11 / 19），未混入本轮范围。
+
 **依赖传播理由**
 - 03 是**采集期根因**，其产物（`target.path`）被 11/12/14 消费；不修 11，11 会把消歧缺口一起继承。
 - 05 与 08 共用 `snapshot.ts`；若先做 08，会在有缺陷的账本语义上继续加机制 → **先 05 后 08**。
@@ -224,10 +226,32 @@ querySelector : {"found":true,"text":"FIRST","clicked":false}
 | 10 | 所有 reopened ticket 已完成独立 `/code-review` | ❌ | 尚未修复，自然未审 |
 | 11 | 主会话重新验收 | ⏸ | 待修复后由**新开干净验证子代理**从头重跑 |
 
-### **STABILIZATION GATE = FAIL**
+### G.0 初次判定（2026-09-13，修复前）：**`STABILIZATION GATE = FAIL`**
 
 失败项：**1、3、9（硬失败）**；**10、11（程序性未完成）**。
-**失败性质**：底座**没有结构性崩坏**（04/05/06/07 三条干路本身的机制是对的，4、5、6、7、8 项全绿），但**判据的可信度不足**（9）＋**两处采集期代码缺陷**（1、3）。因此**不允许**进入 Ticket 10+，也**不需要**推倒既有 9 票。
+**失败性质**：底座**没有结构性崩坏**（4、5、6、7、8 项全绿），但**判据的可信度不足**（9）＋**两处采集期代码缺陷**（1、3）。因此**不允许**进入 Ticket 10+，也**不需要**推倒既有 9 票。
+
+### G.1 恢复后复跑（2026-09-13，**新开未参与修复的干净 verification 子代理**）：**`STABILIZATION GATE = PASS`**
+
+复跑方 = 未参与 03/05/06 任何修复的独立验证子代理；**从头重跑全部检查项**（含未失败项），非只重跑失败项。
+
+| 检查项 | 复跑实测 |
+|---|---|
+| `npm run typecheck` | exit 0 |
+| 全量 `npm test` | **198 / 198 PASS**（78.5s，无 flake） |
+| `node scripts/crash-drill.js` | **ALL PASS**（A: 真 `taskkill /F /T`，shards=4 / rows=24 / badJsonRows=0；B: 撕裂尾行 105B 隔离；C: 启动窗口 exit=0，首行 `meta.session`、末行 `meta.seal`、seq 连续） |
+| 生产 smoke `npm run demo` | exit 0，84 行，6.9s，全链路产物齐备 |
+| `verify:archive` | **PASS 6/6** |
+| **N3 回归探针**（复跑方自写） | path=`span.ghost-action:nth-of-type(2) < div#group1` → 定位回**被点元素**（标记=yes）；剥序号对照定位到**另一元素**（判据非恒空）→ PASS |
+| **N4 变异复跑**（复跑方自跑） | 基线 13/13 → 禁用剪枝 **11 pass / 2 fail**（失败点即哨兵，error 原文照录）→ 复原 13/13；`dist` 已复原、树干净 |
+| **N5 探针** | `--out` 仍被当作首个位置参数（flag 名失效）；`<run 绝对路径>` 正常 PASS → 与 README / PROGRESS 登记一致，**票 19 已受理缺陷，非 Gate 失败** |
+| 账本对账（复跑方自有 run） | `decisions 5 = kept 3 + skipped 2 + failed 0`；终局全合法；timeline `snap.mark`=3 == `manifest.capture.snapshot.kept`=3；`settled` 零泄漏进产物 |
+
+**11 项条件复评**：1 PASS（N3 已修；≤5 层未锚定残留边界**已解释**并登记 owner=票 11）· 2 PASS · 3 PASS（唯一终局出口 + 候选级幂等守卫，专用套件 10/10）· 4 PASS · 5 PASS · 6 PASS（**带声明边界**；复跑方如实声明**未做字节级秘密扫描**）· 7 PASS · 8 PASS · 9 PASS（变异证明成立；`run-session` 顶层编排零自动化覆盖属**已登记**豁免，owner=19）· 10 PASS（三票各有未参与修复的独立审核，结论均 PASS WITH NON-BLOCKING NOTES）· 11 PASS（本复跑即主会话验收载体）。
+
+**复跑方如实声明的未验项**：① 条件 6 未做字节级秘密扫描（仅核登记边界与外发自我声明）；② 条件 10 未亲历审核会话（依据提交信息 + 登记在案的审核新发现）；③ 未构造 `page.on('close')` 竞态的真实生产 run（以专用套件 10/10 + 读码 + 账本对账佐证）；④ 其自有 smoke `failed=0`，故未能判定 fail 终局真实性（主会话另一次 run 另有 4 条 fail 终局，逐条核对**均为真实**：1 条 route 候选 `evaluate` 抛错、3 条收尾后 `page.screenshot: page has been closed`）。
+
+**主会话另做的独立证据**：`D:/tmp/reg-affected/run-2026-09-13T065323-2870` —— 36 条带 `target.path` 的行中**仅 1 条**出现 `:nth-of-type`（`div.menu-item:nth-of-type(3) < aside < div.layout < body < html`），证明消歧**按需追加、未机械加位置**；且该实例是真实菜单项同形兄弟 —— **N3 在真实页面结构上确实可达**，非合成边角。
 
 ---
 
@@ -286,6 +310,20 @@ querySelector : {"found":true,"text":"FIRST","clicked":false}
 
 Gate 第 1、3、9 项硬失败。若跳过，11 会继承错误的路径方言、08 会建在不可信的账本语义上、19 会把「无法失败的判据」写进验收总入口 —— 越往后修越贵。
 
+### H.3 执行记录（2026-09-13，已完成）
+
+| 步 | 内容 | 结果 / 存证 |
+|---|---|---|
+| ① | Audit checkpoint（审计报告 + README/PROGRESS 事实同步，**不含功能修复**） | commit **`3e723a9`**；提交前核对工作树仅文档变更；`git status` 干净后进入 ② |
+| ② | REOPEN 03（N3） | 干净实现子代理 → commit **`82f5689`**；独立审核 PASS WITH NON-BLOCKING NOTES；**审核另发现**≤5 层封顶未锚定残留边界（已登记，owner=11，修法须走 ADR） |
+| ③ | REOPEN 05（N1+N2） | 干净实现子代理（+ 一次收口残留缺口的干净跟进子代理）→ commit **`4e09c25`**；独立审核 PASS WITH NON-BLOCKING NOTES；**审核另发现** `fireNow` 无 rejection 处理、`handleManualSave` 兜底静默返回、真实 run 对账断言的敏感面 —— 三项均已登记（owner=08 / 19），**不在本轮范围** |
+| ④ | RETEST 06（N4，测试侧） | 干净子代理（**生产剪枝实现零改动**，`git diff src/` 为空）→ commit **`a97d18a`**；独立审核 PASS WITH NON-BLOCKING NOTES，无阻塞项 |
+| ⑤ | 受影响**已完成**票回归 | 范围按 03/05 实际改动的 production dependency graph 判定：**03 接缝**（`action.target.path`）= 03/01 的 6 个用例文件；**05 接缝**（`snapshot.ts` 决策账本）= 05/06 及消费快照计数的 07/09/10/02/04 用例。实测：`typecheck` exit 0 · **198/198** · `crash-drill` ALL PASS · smoke exit 0 · `verify:archive` PASS · 账本自洽 · 无 `settled` 入盘 |
+| ⑥ | 重跑完整 Stabilization Gate | **新开未参与修复的干净 verification 子代理**从头跑全部检查 + N3/N4/N5 探针 → **`STABILIZATION GATE = PASS`**（见 §G.1） |
+| ⑦ | 恢复剩余 implementation tickets | **条件已满足**；`08` 为下一张（implement 时须消费 05 修复后的账本语义）。认领前仍按既有纪律等主会话/用户放行 |
+
+**未做（按裁定留待后续，且不与恢复 commit 混提）**：`.scratch/retest-zip/` 仓库卫生（R5）—— 已完成只读引用核查：**除本审计报告自身与其 R5 裁定外，无任何 docs / tests / Ticket Answer / evidence 引用**（140 KB / 19 文件，自包含的 Wayfinder 期 retest 包）。最小方案见 §J。
+
 ---
 
 ## I. 待裁定的 HITL 项（**已登记，非本轮新增**；未解决，但**不构成 Gate 阻塞**）
@@ -312,7 +350,7 @@ Gate 第 1、3、9 项硬失败。若跳过，11 会继承错误的路径方言�
 | `PROGRESS.md` §3.1 缺失「N3 owner 应为 03」「N4 已实测证实」 | ⚠️ 不完整 | **已就地追加**本审计指针 + 归因纠正 |
 | ADR index（`docs/adr/README.md`） | ✅ 0001–0004 完整，无缺漏 | 无需改 |
 | 20 张 implementation 票的 `Status:` 字段（9 张已闭合票仍写 `ready-for-agent`） | ⚠️ 漂移 | **已裁定（R3）：暂不新增 status vocabulary**，维持现有 Matt tracker 约定；完成度以 `PROGRESS.md` / implementation tracker 为权威。**不扩充 `Status:` 枚举**，故 20 个文件保持原样 |
-| `.scratch/retest-zip/`（19 个 Wayfinder 原型产物已入库，含 `screenshots/undefined.png`） | ⚠️ 仓库卫生 | **已裁定（R5）：不属 Stabilization blocker，本轮不删除**。Gate PASS 后单独做 hygiene：先核查是否仍被 docs / tests / Ticket Answer / evidence 引用，确属重复或临时产物再提「移除 tracking + 补 `.gitignore`」最小方案，且**不与恢复修复 commit 混提** |
+| `.scratch/retest-zip/`（19 个 Wayfinder 原型产物已入库，含 `screenshots/undefined.png`） | ⚠️ 仓库卫生 | **已裁定（R5）：不属 Stabilization blocker，本轮不删除**。Gate PASS 后的只读核查已完成：**无任何 docs / tests / Ticket Answer / evidence 引用**（唯一提及来自本审计报告及其 R5 裁定本身）；目录自包含、140 KB / 19 文件。**最小方案（待用户确认后单独执行，不与恢复 commit 混提）**：`git rm -r --cached .scratch/retest-zip` + `.gitignore` 增一行 `.scratch/retest-zip/` —— 仅**停止跟踪**，磁盘文件保留（零数据丢失）；若用户认为该原型证据已无留存价值，再另行逐项确认物理删除 |
 | `.scratch/v1-roadmap/prototypes/17-…/run.log` | ✅ 已知未跟踪遗留 | 无需处理 |
 | `git push` | ⏸ 本地领先 1 个提交 | **未推送**（远程写操作须用户当次显式授权） |
 
