@@ -619,7 +619,7 @@ test('index.json：entries.endpoints/correlation 改真实指向；summary.endpo
   assert.equal(entries.endpoints, 'endpoints.json', 'endpoints 指针从「未生成」改为真实指向');
   assert.equal(entries.correlation, 'correlation.json', 'correlation 指针从「未生成」改为真实指向');
   assert.equal(entries.flows, 'flows.json', 'flows 指针自票 13 起为真实指向（集成后状态）');
-  assert.match(entries.coverage, /未生成/, 'coverage 维持未生成（票 17 面）');
+  assert.equal(entries.coverage, 'coverage.json', 'coverage 指针自票 17 起为真实指向（跨票过期断言如实更新）');
   const se = index.summary as Record<string, Record<string, unknown>>;
   assert.equal(se.endpoints.endpoints, 1);
   assert.equal(se.endpoints.requests, 2);

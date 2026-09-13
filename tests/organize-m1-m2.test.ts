@@ -655,7 +655,7 @@ test('index.json：entries.pages / entries.snapshots / entries.flows / entries.e
   assert.equal(entries.flows, 'flows.json', 'flows 指针自票 13 起为真实指向');
   assert.equal(entries.endpoints, 'endpoints.json', 'endpoints 指针由票 14 改为真实指向');
   assert.equal(entries.correlation, 'correlation.json', 'correlation 指针由票 14 改为真实指向');
-  assert.match(entries.coverage, /未生成.*17/s, 'coverage 维持未生成（工单17 接入）');
+  assert.equal(entries.coverage, 'coverage.json', 'coverage 指针自票 17 起为真实指向（跨票过期断言如实更新）');
   for (const name of ['pages.json', 'snapshots.json', 'flows.json', 'endpoints.json', 'correlation.json']) {
     assert.ok(fs.existsSync(path.join(runDir, 'analysis', name)), `${name} 实际存在（指针不悬空）`);
   }

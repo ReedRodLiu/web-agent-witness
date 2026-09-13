@@ -730,7 +730,7 @@ test('index.json 接线：entries.flows 改真实指向、summary.flows additive
   // 票 14 交付后 endpoints/correlation 亦为真实指向（原「未生成」断言随票 14 rebase 如实更新）
   assert.equal(entries.endpoints, 'endpoints.json', 'endpoints 指针自票 14 起为真实指向');
   assert.equal(entries.correlation, 'correlation.json', 'correlation 指针自票 14 起为真实指向');
-  assert.match(entries.coverage, /未生成.*17/s);
+  assert.equal(entries.coverage, 'coverage.json', 'coverage 指针自票 17 起为真实指向（跨票过期断言如实更新）');
   // summary.flows additive 统计块（含 resultUnobserved 计数）
   const flowsSummary = (index.summary as Record<string, unknown>).flows as Record<string, unknown>;
   assert.deepEqual(flowsSummary, { segments: 1, steps: 1, resultUnobserved: 1 });
