@@ -640,7 +640,7 @@ test('IDENT_TH 经 config/params.json 纪律生效：可覆盖、非法值回落
 
 // ============================================================ index.json 接线（entries 指针 / vocabulary / 统计）
 
-test('index.json：entries.pages / entries.snapshots 改为真实指向，其余项维持未生成；vocabulary 自包含', () => {
+test('index.json：entries.pages / entries.snapshots / entries.flows / entries.endpoints / entries.correlation 为真实指向，coverage 维持未生成；vocabulary 自包含', () => {
   const runDir = makeSnapRun({
     snaps: [
       { seq: 2, ts: BASE_TS + 100, url: 'https://fixture.local/app', title: '控制台', tree: divTree(10, 'x'.repeat(200)) },
@@ -653,10 +653,10 @@ test('index.json：entries.pages / entries.snapshots 改为真实指向，其余
   assert.equal(entries.pages, 'pages.json', 'pages 指针从「未生成」改为真实指向');
   assert.equal(entries.snapshots, 'snapshots.json');
   assert.equal(entries.flows, 'flows.json', 'flows 指针自票 13 起为真实指向');
-  assert.match(entries.endpoints, /未生成.*14/s, 'endpoints 维持未生成（工单14 接入）');
-  assert.match(entries.correlation, /未生成.*14/s, 'correlation 维持未生成（工单14 接入）');
+  assert.equal(entries.endpoints, 'endpoints.json', 'endpoints 指针由票 14 改为真实指向');
+  assert.equal(entries.correlation, 'correlation.json', 'correlation 指针由票 14 改为真实指向');
   assert.match(entries.coverage, /未生成.*17/s, 'coverage 维持未生成（工单17 接入）');
-  for (const name of ['pages.json', 'snapshots.json']) {
+  for (const name of ['pages.json', 'snapshots.json', 'flows.json', 'endpoints.json', 'correlation.json']) {
     assert.ok(fs.existsSync(path.join(runDir, 'analysis', name)), `${name} 实际存在（指针不悬空）`);
   }
   // vocabulary 增补新概念释义（B 类字段释义自包含，09 登记 V1 要求）
