@@ -520,8 +520,13 @@ test('票05 快照实验台：四触发 / 语义开合 / 去重限流 / importan
       const snapParams = params.snapshot as Record<string, number>;
       assert.deepEqual(
         snapParams,
-        { QUIET_SIG_MS: FROZEN.QUIET_SIG_MS, QUIET_ANY_MS: FROZEN.QUIET_ANY_MS, MIN_INTERVAL_MS: FROZEN.MIN_INTERVAL_MS, MAX_WAIT_MS: FROZEN.MAX_WAIT_MS },
-        '快照四参数的运行生效值必须等于冻结值（spec §7 + ADR-0004）',
+        {
+          QUIET_SIG_MS: FROZEN.QUIET_SIG_MS, QUIET_ANY_MS: FROZEN.QUIET_ANY_MS,
+          MIN_INTERVAL_MS: FROZEN.MIN_INTERVAL_MS, MAX_WAIT_MS: FROZEN.MAX_WAIT_MS,
+          // 票 08（19 定案，additive 只增不改）：结果态三参数冻结值
+          SUBMIT_GRACE_MS: 5000, RESULT_MIN_GAP_MS: 1000, RESULT_CAP_PER_MIN: 15,
+        },
+        '快照七参数（06 四 + 19 三）的运行生效值必须等于冻结值（spec §7 + ADR-0004 + 19 定案）',
       );
       const attr = params.attribution as Record<string, number>;
       const org = params.organize as Record<string, number>;
@@ -529,8 +534,8 @@ test('票05 快照实验台：四触发 / 语义开合 / 去重限流 / importan
       assert.deepEqual(org, { IDENT_TH: 0.92, FLOW_GAP_MS: 300000, ENTER_NEAR_MS: 10000, STEP_ACTION_BACK_MS: 60000 }, '整理四参数应等于冻结值');
       const sources = params.sources as Record<string, Record<string, string>>;
       const flat = [...Object.values(sources.snapshot), ...Object.values(sources.attribution), ...Object.values(sources.organize)];
-      assert.equal(flat.length, 11, '应记录 11 个参数的 source');
-      assert.ok(flat.every((s) => s === 'default'), '未被覆盖时 11 个参数 source 应全为 default：' + JSON.stringify(flat));
+      assert.equal(flat.length, 14, '应记录 14 个参数（20 定案 11 + 19 定案 3）的 source');
+      assert.ok(flat.every((s) => s === 'default'), '未被覆盖时全部参数 source 应为 default：' + JSON.stringify(flat));
       // 通道与统计
       const capture = manifest.capture as Record<string, unknown>;
       const channels = capture.channels as Record<string, unknown>;

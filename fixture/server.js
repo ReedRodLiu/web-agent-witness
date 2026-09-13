@@ -1155,6 +1155,106 @@ function attachWsEcho(server, pathName) {
   });
 }
 
+/**
+ * 结果态实验台（票 08 扩展；**测试脚手架**）：连续查询刷新 / 无变化轮询 的真实驱动面。
+ *
+ * 页面约定（只为本测试服务，框架不得引用任何选择器 / URL / 形态假设）：
+ *   - `#q-form` + `#q-submit`：查询表单（页内 preventDefault + `fetch('/api/storm-query?n=…&delay=…')`），
+ *     响应后把 `#result-body` 的表格行**整体替换**（行数固定 → 结构不变、值变化——正是 19 F5 难例：
+ *     值变化型更新 sim 0.92–0.96，无值指纹旁路时会被 06 结构去重吞掉）；
+ *   - `#poll-nochange`：只发 fetch、**不改 DOM**——after-response 候选应被 no-change 前置门拦下（不拍）；
+ *   - 每行文本带查询序号（`R<n>-a/b/c`），供断言「值确实在变」与结果态被拍到。
+ */
+function resultLabHtml() {
+  return `<!doctype html><html><head><meta charset="utf-8"><title>DEMO 业务平台 · 结果态实验台</title>
+  <style>
+    body{font:14px system-ui;background:#f2f4f8;margin:0;padding:24px}
+    .panel{background:#fff;border-radius:8px;padding:18px;max-width:820px}
+    button{padding:8px 14px;background:#2b6cff;color:#fff;border:0;border-radius:6px;cursor:pointer;margin:4px 6px 4px 0}
+    table{border-collapse:collapse;margin-top:10px;min-width:420px}
+    td,th{border:1px solid #dde;padding:6px 14px;text-align:left}
+    #q-state{margin-top:8px;font:12px ui-monospace,monospace;color:#667}
+  </style></head><body>
+  <div class="panel">
+    <h2>结果态实验台（连续查询刷新）</h2>
+    <form id="q-form">
+      <input id="q-input" name="kw" value="DEMO-KW" placeholder="查询关键字">
+      <button id="q-submit" type="submit">查询</button>
+    </form>
+    <button id="poll-nochange" type="button">轮询（不改页面）</button>
+    <table id="result-table">
+      <thead><tr><th>编号</th><th>结果</th></tr></thead>
+      <tbody id="result-body"></tbody>
+    </table>
+    <div id="q-state">（查询状态）</div>
+  </div>
+  <script>
+    var n = 0;
+    document.getElementById('q-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      n++;
+      var qn = n;
+      fetch('/api/storm-query?n=' + qn + '&delay=300')
+        .then(function (r) { return r.json(); })
+        .then(function (j) {
+          var tb = document.getElementById('result-body');
+          tb.innerHTML = '';
+          for (var i = 0; i < j.rows.length; i++) {
+            var tr = document.createElement('tr');
+            var td1 = document.createElement('td'); td1.textContent = String(i + 1);
+            var td2 = document.createElement('td'); td2.textContent = j.rows[i];
+            tr.appendChild(td1); tr.appendChild(td2);
+            tb.appendChild(tr);
+          }
+          document.getElementById('q-state').textContent = 'query #' + qn + ' rendered';
+        });
+    });
+    document.getElementById('poll-nochange').addEventListener('click', function () {
+      // 只发请求、不写 DOM：页面任何指纹（结构/值）都不变 → after-response 应被 no-change 门拦下
+      fetch('/api/storm-query?poll=1&delay=60').then(function () {});
+    });
+  </script></body></html>`;
+}
+
+/**
+ * document 型提交实验台（票 08；Ticket 22 carry-over「结果态白名单纳入 document 型提交」）：
+ * 原生 GET 表单提交 → **整页刷新**到结果页（`/submit-refresh/result?q=…`，服务端渲染结果表格，
+ * 单元格含 `RESULT-MARKER-<q>` 哨兵文本）。document 响应的 requestfinished 即 after-response 触发面。
+ */
+function submitRefreshHtml() {
+  return `<!doctype html><html><head><meta charset="utf-8"><title>DEMO 业务平台 · 提交跳转查询</title>
+  <style>body{font:14px system-ui;background:#f2f4f8;margin:0;padding:24px}
+  .panel{background:#fff;border-radius:8px;padding:18px;max-width:820px}
+  button{padding:8px 14px;background:#2b6cff;color:#fff;border:0;border-radius:6px;cursor:pointer}</style>
+  </head><body>
+  <div class="panel">
+    <h2>提交跳转查询（document 型提交）</h2>
+    <form id="nav-form" method="GET" action="/submit-refresh/result">
+      <input id="nav-q" name="q" value="DEMO_Q_DEFAULT" placeholder="查询关键字">
+      <button id="nav-submit" type="submit">提交并跳转</button>
+    </form>
+  </div>
+  </body></html>`;
+}
+
+/** document 型提交的落点：服务端渲染结果页（含 `RESULT-MARKER-<q>` 哨兵，供 struct 内容断言）。 */
+function submitRefreshResultHtml(q) {
+  const safe = String(q == null ? '' : q).replace(/[<>&"]/g, '');
+  return `<!doctype html><html><head><meta charset="utf-8"><title>DEMO 业务平台 · 提交结果</title>
+  <style>body{font:14px system-ui;background:#f2f4f8;margin:0;padding:24px}
+  .panel{background:#fff;border-radius:8px;padding:18px;max-width:820px}
+  table{border-collapse:collapse;margin-top:10px}td,th{border:1px solid #dde;padding:6px 14px}</style>
+  </head><body>
+  <div class="panel">
+    <h2>提交结果（整页刷新落点）</h2>
+    <table><tbody>
+      <tr><td>关键字</td><td>RESULT-MARKER-` + safe + `</td></tr>
+      <tr><td>状态</td><td>RESULT-PAGE-READY</td></tr>
+    </tbody></table>
+  </div>
+  </body></html>`;
+}
+
 function send(res, status, body, headers) {
   res.writeHead(status, Object.assign({ 'Content-Type': 'application/json; charset=utf-8' }, headers || {}));
   res.end(typeof body === 'string' ? body : JSON.stringify(body));
@@ -1297,6 +1397,24 @@ async function startFixture() {
     }
     // 快照实验台（票 05）：/snap-lab 及其 pushState 落点（/snap-lab/detail）同页渲染
     if (req.method === 'GET' && (url === '/snap-lab' || url === '/snap-lab/detail')) return html(res, snapLabHtml());
+    // 结果态实验台（票 08）：连续查询刷新 + 无变化轮询
+    if (req.method === 'GET' && url === '/result-lab') return html(res, resultLabHtml());
+    // document 型提交实验台（票 08）：GET 表单 → 整页刷新到服务端渲染结果页
+    if (req.method === 'GET' && url === '/submit-refresh') return html(res, submitRefreshHtml());
+    if (req.method === 'GET' && url === '/submit-refresh/result') {
+      const q = new URL(req.url, 'http://x').searchParams.get('q') || '';
+      const body = submitRefreshResultHtml(q);
+      // 确定性 400ms 服务端延迟（票 08）：保证「提交前快照」（submit-before 的截图与指纹求值）
+      // 先于响应落地——消除「导航先于提交前快照提交」的竞态（与 /api/storm-query 的 delay 同方法论，
+      // 见原型 19 S1 fixture 与「api 秒回」实测教训）。这样提交前快照的值指纹 = 表单页（无表格单元格），
+      // 结果态行相对上次 kept 的 valueFp.changed 必 > 0（结果页 4 个单元格）。
+      const finish = () => {
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+        res.end(body);
+      };
+      setTimeout(finish, 400);
+      return;
+    }
     // 三类长渲染形态页（票 05 判据⑪）
     if (req.method === 'GET' && url === '/render-skeleton') return html(res, renderSkeletonHtml());
     if (req.method === 'GET' && url === '/render-longlist') return html(res, renderLonglistHtml());
@@ -1344,6 +1462,22 @@ async function startFixture() {
       req.on('close', () => clearInterval(timer));
       return;
     }
+    if (req.method === 'GET' && url === '/api/storm-query') {
+      // 结果态实验台的数据端点（票 08）：rows 随 n 变化（值变化型更新）；
+      // delay = 服务端确定性延迟 ms（票 08 用例：保证「提交前快照」先于响应落地，
+      // 与原型 19 的 S1/S1b fixture 方法一致——服务端延迟消除 api 秒回的渲染竞态）。
+      const q = new URL(req.url, 'http://x').searchParams;
+      const n = Math.max(1, Number(q.get('n')) || 1);
+      const delay = Math.max(0, Math.min(2000, Number(q.get('delay')) || 0));
+      const body = JSON.stringify({ ok: true, n, rows: ['R' + n + '-a', 'R' + n + '-b', 'R' + n + '-c'] });
+      const finish = () => {
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': Buffer.byteLength(body) });
+        res.end(body);
+      };
+      if (delay > 0) setTimeout(finish, delay);
+      else finish();
+      return;
+    }
     if (req.method === 'POST' && url === '/api/login') {
       let buf = '';
       req.on('data', (c) => (buf += c));
@@ -1382,6 +1516,9 @@ async function startFixture() {
     netLabUrl: main.base + '/net-lab',
     netAboutUrl: main.base + '/net-about',
     snapLabUrl: main.base + '/snap-lab',
+    resultLabUrl: main.base + '/result-lab',
+    submitRefreshUrl: main.base + '/submit-refresh',
+    submitRefreshResultUrl: main.base + '/submit-refresh/result',
     longLabUrl: main.base + '/long-lab',
     longNormalUrl: main.base + '/long-normal',
     consoleLabUrl: main.base + '/console-lab',

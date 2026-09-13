@@ -2,20 +2,24 @@
  * capture/params.ts — 参数集中化（工单 20 Q4 定案：`config/params.json` + `manifest.params`）
  *
  * 背景（spec §Implementation Decisions 1 / §7，20 定案，ADR-0004）：
- *  - 三组 **11 个参数**集中 `config/params.json`，运行期可覆盖，**不硬编码常量**；
+ *  - 三组 11 个参数集中 `config/params.json`（票 08 起快照组另含 19 定案三个结果态参数，见下），
+ *    运行期可覆盖，**不硬编码常量**；
  *  - 每个 run 的实际生效值 + 每参数 `source: default|override` + `schemaVersion` 落 `manifest.params`，
  *    便于补样复算与冻结值审计。
  *
- * 三组 11 参数（工单 20 原文口径）：
+ * 三组 11 参数（工单 20 原文口径）+ 票 08 additive 三参数（工单 19 定案，spec §7「结果态」行）：
  *  - `snapshot`    ：QUIET_SIG_MS / QUIET_ANY_MS / MIN_INTERVAL_MS / MAX_WAIT_MS
+ *                    ＋ SUBMIT_GRACE_MS / RESULT_MIN_GAP_MS / RESULT_CAP_PER_MIN（19 定案，additive 只增不改）
  *  - `attribution` ：PRE_MS / POST_MS / TIME_ADJACENCY_MS
  *  - `organize`    ：IDENT_TH / FLOW_GAP_MS / ENTER_NEAR_MS / STEP_ACTION_BACK_MS
  *
  * 纪律（硬约束①，spec §7）：
  *  - 本模块内置的 `FROZEN_PARAMS` **就是冻结值本身**（spec §7 表 + ADR-0004 修订后的 MAX_WAIT_MS=8000）。
  *    配置文件缺项 / 非法值（非有限正数）一律回落内置冻结值，**绝不因配置错误而改变冻结语义**；
- *  - `SIM_THRESHOLD=0.92` **不在 11 参数之列**（06 冻结、未纳入 20 的集中化清单），仍是代码内冻结常量
+ *  - `SIM_THRESHOLD=0.92` **不在参数集中化清单之列**（06 冻结、未纳入 20 的集中化清单），仍是代码内冻结常量
  *    （见 `snapshot.ts` 的 `SIM_THRESHOLD`），只暴露内部构造注入点供测试；
+ *  - 票 08 的三个结果态参数（19 定案）：**只增不改**——既有 11 参数的键与值零改动，
+ *    新键精确取 spec §7 冻结值（5000 / 1000 / 15）；env `AC_PARAMS_JSON` 覆盖范式不变；
  *  - `source` 的判定口径：生效值 === 内置冻结值 → `default`（无论值来自内置兜底还是 config 文件里
  *    如实誊写的同一值）；生效值 ≠ 内置冻结值 → `override`（config 文件或 `AC_PARAMS_JSON` 改动过）。
  *    这样「覆盖」只指**相对冻结默认值的偏离**，与 `config/params.json` 是否被读取无关。
@@ -39,8 +43,9 @@ export const PARAM_GROUPS = ['snapshot', 'attribution', 'organize'] as const;
 export type ParamGroup = (typeof PARAM_GROUPS)[number];
 
 /**
- * 内置冻结值（spec §7 冻结值总表 + ADR-0004：`MAX_WAIT_MS` 3000 → 8000）。
- * 这 11 个数即「冻结默认值」——测试不得在此之外发明新默认值。
+ * 内置冻结值（spec §7 冻结值总表 + ADR-0004：`MAX_WAIT_MS` 3000 → 8000；票 08 追加 19 定案三参数）。
+ * 这些数即「冻结默认值」——测试不得在此之外发明新默认值。
+ * `snapshot` 组前四键为 06/20 冻结（零改动）；后三键为 19 定案结果态参数（additive，spec §7「结果态」行）。
  */
 export const FROZEN_PARAMS = {
   snapshot: {
@@ -48,6 +53,12 @@ export const FROZEN_PARAMS = {
     QUIET_ANY_MS: 300,
     MIN_INTERVAL_MS: 2000,
     MAX_WAIT_MS: 8000,
+    /** 19 定案：submit-before 之后免除 min-interval 压制的宽限窗口（专修 F4「快返回结果被吞」）。 */
+    SUBMIT_GRACE_MS: 5000,
+    /** 19 定案：结果态快照的短间隔合并阈值（兜底 result-merge）。 */
+    RESULT_MIN_GAP_MS: 1000,
+    /** 19 定案：结果态快照每 60s 滚动窗口上限（兜底 result-cap，原型初值待 V1 标定）。 */
+    RESULT_CAP_PER_MIN: 15,
   },
   attribution: {
     PRE_MS: 150,
