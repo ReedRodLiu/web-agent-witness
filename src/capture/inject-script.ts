@@ -194,13 +194,38 @@ export function buildInjectScript(opts?: InjectScriptOptions): string {
   }
   // 01 冻结口径（schema CHANGELOG 工单11 追记）：子先父后、' < ' 分隔、id 段带 class、≤5 层、遇 id 截断。
   // 消费方（11 对齐链）以「倒序反转 → ' > ' 连接」还原为可 querySelector 的祖先路径（本文件注释同款口径）。
+  // 兄弟消歧（additive，schema CHANGELOG 2026-09-13）：段在**父元素子节点中不唯一**（同 tag；带 class 时同类）
+  // 才追加 CSS 兼容的 :nth-of-type(k)（k = node 在同 tag 兄弟中的 1-based 序号），使该段兄弟唯一；唯一段
+  // 保持原形不加序号（**不机械给每层加位置**，保 path 稳定）；id 段恒唯一，永不追加序号。攀爬止于 id/body/html
+  // 锚点，故唯一性沿整条 path 复合——倒序反转后 querySelector 命中被操作的那个元素（原「多同类兄弟不保证唯一」
+  // 的已知局限就此在**采集源头**消除，不留给 11 对齐链）。
+  function segCount(node, tag, cls) {
+    var parent = node.parentElement;
+    if (!parent || !parent.children) return 1;
+    var n = 0;
+    for (var i = 0; i < parent.children.length; i++) {
+      var c = parent.children[i];
+      if (c.tagName !== node.tagName) continue;
+      if (cls && !(c.classList && c.classList.contains(cls.slice(1)))) continue;
+      if (++n > 1) return n;
+    }
+    return n;
+  }
+  function nthOfType(node) {
+    var k = 1, sib = node.previousElementSibling;
+    while (sib) { if (sib.tagName === node.tagName) k++; sib = sib.previousElementSibling; }
+    return k;
+  }
   function pathOf(el) {
     if (!isElement(el)) return '';
     var parts = [], node = el;
     while (isElement(node) && parts.length < 5) {
-      var id = node.id ? '#' + node.id : '';
-      parts.push(node.tagName.toLowerCase() + id + firstClass(node));
-      if (node.id) break;
+      if (node.id) { parts.push(node.tagName.toLowerCase() + '#' + node.id + firstClass(node)); break; }
+      var tag = node.tagName.toLowerCase();
+      var cls = firstClass(node);
+      var seg = tag + cls;
+      if (segCount(node, tag, cls) > 1) seg += ':nth-of-type(' + nthOfType(node) + ')';
+      parts.push(seg);
       node = node.parentElement;
     }
     return parts.join(' < ');
