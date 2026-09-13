@@ -581,6 +581,40 @@ test('23 辅证据边界：上界 = 下一 submit.ts、显式排除 submit-befor
   assert.equal(summary.resultUnobserved, 1);
 });
 
+test('23 反证门禁反向（审查 N1）：链路完整未标 1 的步不被越门评估——可命中锚点在位也不得附 resultEvidence', () => {
+  // 登录 submit 步链路完整（提交后第一个 kept 快照身份已变化 → 冻结判据**不标** resultUnobserved=1）；
+  // 在提交后新页面的结果态快照上放一颗「本可命中」的锚点（bySubmitSeq 自归因指向该 submit）。
+  // 门禁「仅对已标 1 的步评估」若被删除（变异实验 N1：删 `if (!st.resultUnobserved) continue;`），
+  // 反证会扫到该锚点并给从未标 1 的步附上 resultEvidence —— 本断言随之 FAIL（真实失败路径）。
+  const runDir = makeFlowRun({
+    rows: [
+      { kind: 'action.page-open', seq: 2, ts: BASE_TS, url: 'https://fixture.local/login' },
+      { kind: 'action.input', seq: 4, ts: BASE_TS + 1000, url: 'https://fixture.local/login', target: { tag: 'input', name: '密码' } },
+      { kind: 'action.submit', seq: 5, ts: BASE_TS + 2000, url: 'https://fixture.local/login', target: { tag: 'FORM' } },
+      { kind: 'action.nav', seq: 6, ts: BASE_TS + 2500, url: 'https://fixture.local/app' },
+    ],
+    snaps: [
+      { seq: 3, ts: BASE_TS + 500, url: 'https://fixture.local/login', tree: T_LOGIN() },
+      // 新页面结果态快照（document 型提交形态）：锚点自归因指向登录 submit（seq5）——若门禁被删即可命中
+      { seq: 7, ts: BASE_TS + 3000, url: 'https://fixture.local/app', tree: T_APP(), bySubmitSeq: 5 },
+    ],
+  });
+  runOrganize(runDir);
+  const flows = flowsOf(runDir);
+  assert.equal(flows.length, 1);
+  const steps = stepsOf(flows[0]);
+  const login = steps[0];
+  const app = steps[1];
+  assert.deepEqual(login.submit, { seq: 5 }, '登录 submit 归登录步（身份窗口归属）');
+  assert.equal(login.resultUnobserved, 0, '提交后首拍身份已变化（app 页）→ 冻结判据不标 1（链路完整）');
+  assert.equal(login.resultEvidence, undefined,
+    '门禁反向锁定：反证只对已标 1 的步评估——可命中锚点不得越门给未标 1 的步附 resultEvidence（审查 N1）');
+  assert.equal(app.resultUnobserved, 0);
+  assert.equal(app.resultEvidence, undefined, '无提交的步同样不涉反证');
+  const summary = readJson(runDir, 'flows.json').summary as Record<string, unknown>;
+  assert.equal(summary.resultUnobserved, 0);
+});
+
 // ============================================================ 老数据降级路径（逐字节一致）
 
 test('老数据降级：无证据字段时与冻结版行为一致——配对 twin 证明差异仅 resultUnobserved/resultEvidence 两字段', () => {
