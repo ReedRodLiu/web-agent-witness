@@ -6,7 +6,7 @@ Base commit: ce8f535 (2026-09-13, 票 08 收口 docs)
 Branch: master
 Working tree: CLEAN（仅 1 个已知未跟踪遗留 `.scratch/v1-roadmap/prototypes/17-.../run.log`，审计裁定无需处理）
 Environment: Windows-Public-Machevo
-Sync: REQUIRED（本地领先 origin/master 多个提交，未推送——远程写操作须用户当次显式授权）
+Sync: OK（2026-09-13 已核实 remote master = local HEAD = 87ee794；审计期「origin=ca00781」记录已过期）
 Last updated: 2026-09-13 (票 08 验收会话)
 
 ## Current
