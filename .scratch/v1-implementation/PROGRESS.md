@@ -11,10 +11,10 @@
 
 | 指标 | 值 |
 |---|---|
-| 已闭合票（实现 + 独立审核通过） | **9 / 20** |
-| 未开工票 | 11（08、11–20） |
+| 已闭合票（实现 + 独立审核通过） | **10 / 20** |
+| 未开工票 | 10（11–20） |
 | 本地领先 `origin/master` | 1 个提交（`origin/master = ca00781`，本地 `HEAD = 8c24696`；审计时实测，取代原文的「16 个提交」） |
-| 当前门禁 | `npm run typecheck` PASS · `npm test` **198/198** · `node scripts/crash-drill.js` ALL PASS（恢复链落地后实测） |
+| 当前门禁 | `npm run typecheck` PASS · `npm test` **223/223**（票 08 落地后主会话独立复跑实测）· `node scripts/crash-drill.js` ALL PASS |
 
 ### 1.1 已闭合票
 
@@ -27,16 +27,16 @@
 | 05 快照触发、稳定判据与截图；手动保存与备注 | `2a93af9` `76f3eae` | PASS WITH NOTES |
 | 06 结构序列化 struct-v0.1（含 legend 释义） | `aa96cb6` | PASS WITH NOTES（**盲读 3/3 零实质偏差**） |
 | 07 视频与长图；体积预算与 degrade[] | `4eccb46` → `40c96df` | **BLOCK** → 修复 → PASS WITH NOTES |
+| 08 结果态快照保护 | `015a801` | PASS WITH NOTES（含 05 两条残留收口；独立审查 4 项变异证伪全部成功并复原） |
 | 09 Console 与 Storage 通道 | `76af73b` → `1cb72ec` | **BLOCK** → 修复 → **PASS** |
 | 10 下载行为记录 | `b76334a` | PASS WITH NOTES |
 
 ### 1.2 未开工票及其依赖
 
 ```
-08 结果态快照保护 ← 05✓ 04✓        （可立即开工）
 11 capture-time 阻断 ← 04✓ 09✓ 10✓ （可立即开工）
-12 整理骨架与 M1/M2 ← 03✓ 06✓
-13 M3 流程 ← 12 08
+12 整理骨架与 M1/M2 ← 03✓ 06✓     （可立即开工）
+13 M3 流程 ← 12 08✓
 14 M4 接口 ← 12 04✓
 15 B 类脱敏 ← 12 11
 16 证据包 ← 15 13 14
@@ -46,7 +46,7 @@
 20 V1 端到端验收与人工核验 ← 19
 ```
 
-**前沿**：08、11（均无阻塞）。**收敛点**：19（机器核验总入口）、20（端到端验收 + 人工核验）。
+**前沿**：11、12（均无阻塞）。**收敛点**：19（机器核验总入口）、20（端到端验收 + 人工核验）。
 
 ---
 
@@ -84,10 +84,21 @@
 | 测试探针盲区 | 删掉 `display:none` 剪枝**不会**让测试失败（探针只查带 name 的控件、不查文本块） | **审计已实证（2026-09-13）**：变异注入后结构树确实漏出隐藏区（控件+文本），但测试**仍 13/13 全过**。性质 = **测试缺陷**（生产剪枝本身正确），owner = **票 06 RETEST**（补文本块反向 fixture + 变异自检）→ **已收口（2026-09-13 票 06 测试补强）**：fixture 加纯文本哨兵 `ST-HIDDEN-TEXT-SENTINEL-DO-NOT-LEAK`（`#st-hidden-zone` 内、无控件包裹），判据改整文档字节级泄漏检查 + 阳性对照；**独立复核自跑变异三态**（正常 13/13 → 剪枝失效 11 pass/2 fail 且失败点即新哨兵 → 复原 13/13），PASS WITH NON-BLOCKING NOTES |
 | `path` 唯一性 | `target.path` 对无 id 的多同类兄弟**不保证唯一**，反转后 `querySelector` 可能命中错误元素 | **审计改判（2026-09-13）**：owner = **票 03**（`inject-script.ts pathOf` 不产出 `:nth-of-type(N)`），非票 11 —— 对齐链在消费期才需要消歧，而消歧信息在采集期就未被记录，**11 无法补救**。已实测复现 → **03 REOPEN** |
 | `target.path` 深链未锚定（**独立审核新发现，2026-09-13**） | 链在触及 `id`/`body`/`html` 锚点**之前**已达 `≤5 层` 封顶 → path 不锚定文档根，跨子树同形链仍可能命中同名同类的**另一个**元素（实测：两棵同形深链各含 `span.leaf`，点第二个命中第一个） | **本票不修，如实登记**：属 `≤5 层` 冻结方言的既有边界，修法须动冻结方言（提层数上限 / 引入 `pathTrunc` 式不可回环标注）→ 需 HITL 走 ADR。已登记于 schema CHANGELOG 2026-09-13 追记 ②；票 11 对齐链消费 path 时须把「未锚定」视为可空/待消歧信号 |
-| `void this.fireNow(...)` 无 rejection 处理（**05 独立复核新发现**） | `snapshot.ts` 手动保存 / submit-before 经 `fireNow` 进入 `fireSnapshot`；若 `sink.emit` → `writer.append`（appendFileSync）抛错（时间线 I/O 失败），该次手动保存既无终局留痕，又可能产生 unhandled rejection（复核实测：`decisions=0 / unhandledRejections=1`） | **不在本轮 05 修复范围**（非 `ps.pending` 台账候选）。归**票 08**（同源 `snapshot.ts`）收口：给 `fireNow` 调用点补 rejection 处理 + 终局留痕；低级严重度（需时间线 I/O 失败） |
-| `handleManualSave` 兜底静默返回（**05 独立复核新发现**） | 仅剩的 state 已关闭时（`:433-440`）静默 return；`fireNow` 的 `ps.closed` 早期返回（`:561-565`）同理 → 手动保存可无留痕丢弃 | **不在本轮 05 修复范围**，归**票 08**。**注意**：`fireNow` 的 `!isActivePage` 早期返回是**17 定案的有意行为**（快照/截图只拍活动页），**非缺陷**，勿误判 |
+| `void this.fireNow(...)` 无 rejection 处理（**05 独立复核新发现**） | `snapshot.ts` 手动保存 / submit-before 经 `fireNow` 进入 `fireSnapshot`；若 `sink.emit` → `writer.append`（appendFileSync）抛错（时间线 I/O 失败），该次手动保存既无终局留痕，又可能产生 unhandled rejection（复核实测：`decisions=0 / unhandledRejections=1`） | ~~归票 08 收口~~ → **已收口（票 08 `015a801`）**：`fireSnapshot` 内 `sink.emit` try/catch → fail 终局 + 孤儿文件清理；`fireNow` 整体 try/catch + `settled` 守卫兜底。回归：`snapshot-result-protection.test.ts` 残留①/①b（恰一条 fail、无 unhandledRejection、台账对账）；审查变异 M4 证伪成功 |
+| `handleManualSave` 兜底静默返回（**05 独立复核新发现**） | 仅剩的 state 已关闭时（`:433-440`）静默 return；`fireNow` 的 `ps.closed` 早期返回（`:561-565`）同理 → 手动保存可无留痕丢弃 | ~~归票 08 收口~~ → **已收口（票 08 `015a801`）**：两处均改如实记 fail 决策（既有词汇，不新增状态种类）；回归：残留②/②b/②c。`fireNow` 的 `!isActivePage` 早期返回是**17 定案的有意行为**（快照/截图只拍活动页），**非缺陷**，保持未动（removed-lines 核对） |
 | 真实 run 对账断言的敏感面（**05 独立复核新发现**） | ①⑬ 对账断言（`decisions.length === kept+skipped+failed`）本身是**无条件检查**，但若样本 run 的 `failed=0`，则「丢弃 `failed++`」这类变异在该样本上不可观测（聚焦用例仍可捕获，复核实测：变异下聚焦件 10/1 pass-fail、触发件 18/18 未失败） | 归**票 19**（断言强度）：补一条含 `fail` 的真实 run 样本或合成夹具，使对账断言对计数漂移敏感 |
 | 环境 flake | 密集 headful 后 `crash-drill` Part C 偶发失败、随机端口撞 Chromium 禁端口、偶见 `exit=3221226505` | **首次失败先重跑确认**，勿当缺陷 |
+
+### 3.1.1 票 08 独立审查 NOTES（2026-09-13，PASS WITH NOTES，均不阻塞；去向已登记）
+
+| # | NOTE | 去向 |
+|---|---|---|
+| 1 | `fireSnapshot` 五个 skip 分支（no-change / same-value / result-merge / result-cap / dup）的 `recordDecision` 块形态重复（各 ~15 行） | 重构候选（`skipWith(reason,…)` helper），非缺陷；不急于本票，随下次大改顺手收 |
+| 2 | `settled` 不进产物目前靠类型结构保证（`DecisionRecord`/行结构无此字段），无显式负断言 | **票 19**（断言强度）：补「产物 JSON 不得出现 `settled` 键」负断言 |
+| 3 | submit 宽限外的 `after-response` 候选仍受 `MIN_INTERVAL_MS` 约束（19 定案「不扩大普通限流」的接受边界）：宽限外 2s 窗口内的真实值变化会被 skip 留痕、值不进时间线 | 读档方须知边界；随**票 19** 读档文档 / 票 16 出包文档落字，不改机制 |
+| 4 | document 型提交的 `valueFp.changed` 可为 0（submit-before 与 GET 导航的 evaluate 跨 commit 竞态，原型 19 已登记、Node 侧不可消除）；⑨-1 以两分支断言如实承载（两分支均保证「结果态在档案」） | 已在 commit 正文 + 测试注释如实登记；审查方裁定为「如实」非「放水」（变异 M1 证明整个集成用例可 FAIL） |
+| 5 | 集成 ⑨-1 分支 B 的 `dupDecision` 断言匹配该页任意 skipReason（注释写 dup）——注释比断言窄 | 微；不变量不受影响（承载靠 submit-before 行）；下次触碰该测试时顺手对齐注释 |
+| 6 | `min-interval` skip 不带 `valueFp` 维度（指纹求值前短路，06 冻结顺序不得改序）；23 反证消费对象是时间线 `snap.mark` 行，不受影响 | 已在 ⑨-5 登记；读档方须知决策文件中 min-interval 行无值指纹维度 |
 
 ### 3.2 卫生问题
 
@@ -124,12 +135,11 @@ npm run verify:archive -- <run 绝对路径>  # 档案完整性核验
 
 > **✅ 2026-09-13 恢复链已完成：`STABILIZATION GATE = PASS`。** 执行序与存证（权威版本见 [`STABILIZATION-AUDIT.md`](./STABILIZATION-AUDIT.md) §H.3）：
 > `① Audit checkpoint（3e723a9）→ ② REOPEN 03（82f5689）→ ③ REOPEN 05（4e09c25）→ ④ RETEST 06（a97d18a，测试侧、src/ 零改动）→ ⑤ 受影响已完成票回归（198/198 · crash-drill ALL PASS · smoke · verify:archive PASS）→ ⑥ 新开干净验证子代理重跑完整 Gate → PASS`。
-> 每票修复均由**未参与修复的独立子代理**审核，三票结论均 PASS WITH NON-BLOCKING NOTES；各票审核新发现已登记去向（owner=08 / 11 / 19），未混入本轮范围。
-> 未 implementation 的 **08 / 11 / 12 / 14 = `dependency-sensitive future ticket`**（不是 RETEST）：实现时须消费修复后的 03/05 语义并补相应 regression coverage。
-> **下一张 = 08**（结果态快照保护），须在 05 修复后的账本语义之上实现。
+> **✅ 2026-09-13 恢复主线重启：仓库卫生 commit（`be08d57`，retest-zip 停止跟踪）→ 票 08 落地（`015a801`，实现 + 独立双轴审查 PASS WITH NOTES + 主会话验收 223/223）**。见 §3.1.1 与 §1.1。
+> 未 implementation 的 **11 / 12 / 14 = `dependency-sensitive future ticket`**：实现时须消费修复后的 03/05/08 语义并补相应 regression coverage（票 11 另有 2026-09-13 HITL 登记的未锚定 `target.path` 验收探针，见票文件）。
 
-1. **票 08**（结果态快照保护）+ 折入票 05 的 N1/N2 —— 前沿无阻塞。
-2. **票 11**（capture-time 完整规则引擎）—— 前沿无阻塞；须吸收票 09/10 的窄规则最小实现。
+1. **票 11**（capture-time 完整规则引擎）—— 前沿无阻塞；须吸收票 09/10 的窄规则最小实现 + 票 08 登记的边界（§3.1.1 #2/#3 归 19，与本票无关）+ 未锚定 path 验收探针。
+2. **票 12**（整理骨架 M1/M2）—— 前沿无阻塞；消费 03 修复后的 `target.path` 方言并补消歧 regression coverage。
 3. 之后按 §1.2 依赖图推进；票 19 是机器核验总入口，票 20 是 V1 端到端验收（含真人 run 与人工核验，**HITL 拍板归用户**）。
 
 **实测吞吐 ≈ 2.2 小时/票**（9 票 / 20 小时，含每票独立审核与 BLOCK 修复回合）。余 11 票按此速率约需 24 小时。
