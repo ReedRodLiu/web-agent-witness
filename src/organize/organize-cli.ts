@@ -1,5 +1,5 @@
 /**
- * organize/organize-cli.ts — 整理子进程（工单01 最小版 → 工单12 整理骨架 M1/M2 → 工单13 M3 流程 → 工单14 M4 接口与关联）
+ * organize/organize-cli.ts — 整理子进程（工单01 最小版 → 工单12 整理骨架 M1/M2 → 工单13 M3 流程 → 工单14 M4 接口与关联 → 工单15 B 类脱敏）
  *
  * 职责（工单 checklist）：
  *  - **只读 raw**、写 analysis：产出 B 类唯一入口 `analysis/index.json`
@@ -25,14 +25,20 @@
  *    single/multi:N/ws/other、manual-save 与 submit-before 不参与；因果词表只有候选强度分级（无确认级）；
  *    产出 `analysis/endpoints.json` 与 `analysis/correlation.json`（每条带 evidence seq；
  *    §7.5 键黑名单内建自检零命中——命中即整理失败，不静默）；
+ *  - **B 类脱敏（工单10/15，export-time）**：规则三件套（内置默认库 config/default-rules.json +
+ *    用户覆盖文件 + run 规则快照必落盘 analysis/redaction/rules.json）；对全部 B 类文档做
+ *    序列化前统一脱敏 pass（四档动作 drop/placeholder/hash/mask，介质矩阵文本通道自动覆盖；
+ *    截图/视频不做自动脱敏 → analysis/redaction/review-checklist.md 人工复核清单 +
+ *    index.redaction.mediaCoverage.manualReview）；脱敏日志 analysis/redaction/log.json
+ *    三方对应且不含原值；index.json.redaction 真实声明（诚实标注，禁止静默覆盖）；
+ *    capture-time（采集期，ADR-0002）与 export-time（整理期）严格分离，两词不得混用；
  *  - 确定性：`generatedAt` 由原始时间线最大时间戳**确定性推导**，冻结键名保留并
  *    并列新增 `rawCompletedAt` 同值（schema CHANGELOG 工单21 追记）——同一份 raw
- *    反复整理产出字节一致（接线层补写行带 repairedAt 的不参与推导）；
+ *    反复整理产出字节一致（含 redaction/ 三件）；
  *  - 未正常封口的 raw 仍可整理，并在 index.json 如实标注降级（不假装链路完整）。
  *
- * 整理骨架（为后续票留接缝）：管线步骤化——M3 流程切片（工单13，step 7）与 M4 接口整理 +
- * 08 双向归因（工单14，step 8）均已接入 `runOrganize` 管线序列；
- * entries.coverage 如实标注「未生成」（工单17 接入）。
+ * 整理骨架（为后续票留接缝）：管线步骤化——B 类产物统一走「组装 → 脱敏 pass → 落盘」；
+ * 票 16（证据包）/ 票 17（coverage.json）接入时对新增 B 类文档调用同一 redactDoc pass 即自动覆盖。
  *
  * 用法：node dist/src/organize/organize-cli.js <runId|runDir> [--out <outRoot>]
  * 单独重跑：npm run organize -- <runId>
@@ -48,6 +54,14 @@ import { classifyPages, type M2Result } from './page-classify';
 import { extractFlows, type M3Result } from './flows';
 import { analyzeCorrelation, correlateOptionsFromAttribution, type CorrelationResult } from './correlation';
 import { organizeEndpoints, assertNoBannedKeys, scanBannedKeys, type EndpointsResult } from './endpoints';
+import {
+  loadRedactionRules,
+  createRedactionEngine,
+  buildRulesSnapshot,
+  buildReviewChecklist,
+  type ChecklistShot,
+  type ChecklistVideo,
+} from './redaction';
 
 export interface OrganizeResult {
   indexFile: string;
@@ -71,6 +85,8 @@ export interface OrganizeResult {
   endpoints: number;
   wsConnections: number;
   attributedRequests: number;
+  /** 票 15 additive：export-time redaction 统计（细节见 analysis/redaction/ 三件）。 */
+  redaction: { processed: number; fingerprint: string; overrideApplied: boolean };
 }
 
 interface ParsedRow {
@@ -118,6 +134,7 @@ const ENTRIES_TEMPLATE: Record<string, string> = {
   correlation: 'correlation.json',
   snapshots: 'snapshots.json',
   coverage: '未生成（工单17 接入：覆盖报告）',
+  redaction: 'redaction/（工单10 三件：rules.json 规则快照 / log.json 脱敏日志 / review-checklist.md 人工复核清单）',
 };
 
 const VOCABULARY: Record<string, string> = {
@@ -240,6 +257,22 @@ const VOCABULARY: Record<string, string> = {
     'PRE_MS=150（动作晚于请求起点的时钟偏差容忍）/ POST_MS=1500（动作→请求发出的最大间隔）/ ' +
     'TIME_ADJACENCY_MS=300（候选因果与时间邻近的分界）——工单08「待补样」参数，从 params attribution 组读，' +
     '经 config/params.json 可覆盖、非法值回落冻结值；误判优先查参数而非改机制',
+  // ---- 工单15 B 类脱敏（export-time redaction；字段释义自包含）----
+  'redaction（脱敏声明）':
+    'index.redaction = 本档案的 export-time 脱敏声明（工单 10）：profile=规则档位（内置默认库 ' +
+    'config/default-rules.json + 可选用户覆盖文件）；rulesFile=run 规则快照（redaction/rules.json，' +
+    '含生效规则集指纹 fingerprint，必落盘——B 类自包含、可复现）；log=脱敏日志（redaction/log.json，' +
+    '每条 {medium, where, rule, action, valueFp}，不含原值）；mediaCoverage=介质覆盖' +
+    '（textAuto=本档案实际经过自动脱敏的文本介质通道；manualReview=走人工复核的视觉介质，覆盖截图与视频）；' +
+    'stats=命中统计。截图与视频不做自动脱敏/模糊（工单 10 用户裁定）→ redaction/review-checklist.md',
+  valueFp:
+    '脱敏日志/复核清单中的原值指纹 = sha256 前 8 位（同值同指纹、不可逆、**不含原值**）——' +
+    '与 capture-time 阻断指纹同一 fingerprint8 实现；审计可按指纹核对同一敏感值跨介质的出现，不可还原原值',
+  'capture-time 与 export-time':
+    '术语纪律（ADR-0002，两词不得混用）：capture-time secret suppression = 采集期、写盘之前对高危秘密的' +
+    '阻断（原值永不落盘，只落指纹与形态标签，见 manifest.capture.suppression）；export-time redaction = ' +
+    '整理期产出 B 类时对全部敏感字段按四档动作处理（本档案 redaction/ 三件承载）。两层机制严格分离，' +
+    '规则库词表同源（默认库 KR00 = capture 引擎统一秘密键词表）',
 };
 
 // ============================================================ 管线步骤（工单12 整理骨架；票 14 M4 已接入，票 13 在步骤 7 接续）
@@ -380,7 +413,9 @@ function writeJson(file: string, obj: unknown): void {
  *   6. M2 页面归类（工单09 ②）
  *   7. M3 流程切片（工单13：page-open ∪ gap 切片 + 步骤-动作归属修复 + resultUnobserved/23 反证）
  *   8. M4 接口整理 + 08 双向归因（工单09 ④ + 工单08 Q1–Q4）+ §7.5 键黑名单自检
- *   9. B 类产物落盘（pages / snapshots / flows / endpoints / correlation / index）+ manifest 回写（CLI 壳）
+ *   9. export-time 脱敏（工单15）：规则三件套装载 → 五份明细文档统一脱敏 pass（序列化前）→
+ *      index 过同一 pass → 截图/视频人工复核清单 → index.redaction 真实声明回填
+ *  10. B 类产物落盘（pages / snapshots / flows / endpoints / correlation / index + redaction/ 三件）+ manifest 回写（CLI 壳）
  */
 export function runOrganize(runDir: string): OrganizeResult {
   const runId = path.basename(runDir);
@@ -474,27 +509,44 @@ export function runOrganize(runDir: string): OrganizeResult {
   apis.summary.bannedKeyHits = bannedKeyHits.length; // assert 通过 → 恒 0（只出事实，证明自检真实执行过）
   corr.summary.bannedKeyHits = bannedKeyHits.length;
 
-  // ---- step 9: B 类产物落盘（先明细后入口；键序 = 组装序，确定）----
+  // ---- step 9（工单15）：B 类脱敏（export-time redaction）——规则三件套 + 序列化前统一 pass ----
+  // 规则三件套（工单 10 Q3）：内置默认库 + 用户覆盖文件（缺省不存在）→ run 规则快照在 step 10 必落盘。
+  const redactionLoaded = loadRedactionRules();
+  const redactionEngine = createRedactionEngine(redactionLoaded);
+
+  // ---- step 10: B 类产物落盘（先明细后入口；键序 = 组装序，确定）----
   const analysisDir = path.join(runDir, 'analysis');
   fs.mkdirSync(analysisDir, { recursive: true });
-  const snapshotsFile = path.join(analysisDir, 'snapshots.json');
-  const pagesFile = path.join(analysisDir, 'pages.json');
-  const flowsFile = path.join(analysisDir, 'flows.json');
-  const endpointsFile = path.join(analysisDir, 'endpoints.json');
-  const correlationFile = path.join(analysisDir, 'correlation.json');
-  const indexFile = path.join(analysisDir, 'index.json');
-  writeJson(snapshotsFile, buildSnapshotsDoc(runId, rawCompletedAt, identTh, identThSource, m1));
-  writeJson(pagesFile, buildPagesDoc(runId, rawCompletedAt, m2));
-  writeJson(flowsFile, buildFlowsDoc(runId, rawCompletedAt, m3));
-  writeJson(endpointsFile, buildEndpointsDoc(runId, rawCompletedAt, apis));
-  writeJson(correlationFile, buildCorrelationDoc(runId, rawCompletedAt, {
+  // 五份明细文档先在内存组装 → 统一脱敏 pass（票 15：where 指针 = 落盘后的 JSON 指针，键序 = 组装序确定）
+  // → 落盘。票 16（证据包）/票 17（coverage.json）接入时对新增 B 类文档调用同一 redactDoc 即自动覆盖。
+  const snapshotsDoc = buildSnapshotsDoc(runId, rawCompletedAt, identTh, identThSource, m1);
+  const pagesDoc = buildPagesDoc(runId, rawCompletedAt, m2);
+  const flowsDoc = buildFlowsDoc(runId, rawCompletedAt, m3);
+  const endpointsDoc = buildEndpointsDoc(runId, rawCompletedAt, apis);
+  const correlationDoc = buildCorrelationDoc(runId, rawCompletedAt, {
     preMs: attribution.PRE_MS,
     preMsSource: params.sources.attribution.PRE_MS,
     postMs: attribution.POST_MS,
     postMsSource: params.sources.attribution.POST_MS,
     timeAdjacencyMs: attribution.TIME_ADJACENCY_MS,
     timeAdjacencyMsSource: params.sources.attribution.TIME_ADJACENCY_MS,
-  }, corr));
+  }, corr);
+  redactionEngine.redactDoc(snapshotsDoc, 'snapshots.json');
+  redactionEngine.redactDoc(pagesDoc, 'pages.json');
+  redactionEngine.redactDoc(flowsDoc, 'flows.json');
+  redactionEngine.redactDoc(endpointsDoc, 'endpoints.json');
+  redactionEngine.redactDoc(correlationDoc, 'correlation.json');
+  const snapshotsFile = path.join(analysisDir, 'snapshots.json');
+  const pagesFile = path.join(analysisDir, 'pages.json');
+  const flowsFile = path.join(analysisDir, 'flows.json');
+  const endpointsFile = path.join(analysisDir, 'endpoints.json');
+  const correlationFile = path.join(analysisDir, 'correlation.json');
+  const indexFile = path.join(analysisDir, 'index.json');
+  writeJson(snapshotsFile, snapshotsDoc);
+  writeJson(pagesFile, pagesDoc);
+  writeJson(flowsFile, flowsDoc);
+  writeJson(endpointsFile, endpointsDoc);
+  writeJson(correlationFile, correlationDoc);
 
   const index = {
     v: 1,
@@ -585,18 +637,119 @@ export function runOrganize(runDir: string): OrganizeResult {
     },
     entries: { ...ENTRIES_TEMPLATE },
     vocabulary: VOCABULARY,
-    redaction: {
-      profile: 'none（工单01 最小闭环：capture-time 秘密阻断未接入（工单11/ADR-0002），export-time 脱敏未接入（工单15））',
-      rulesFile: null,
-      log: null,
-      mediaCoverage: { textAuto: [], manualReview: [] },
-      stats: { processed: 0 },
-      note:
-        '本票为工程骨架最小闭环验证产物：最小事件集不记录输入值与网络载荷，无秘密落盘通道；' +
-        '但在两条脱敏管线接入之前，本档案仅限内网工程验证，不得外发。',
+    // 票 15：占位段 → 真实声明。先以 null 占位（index 自身也过同一脱敏 pass），pass 后回填真实声明。
+    redaction: null as Record<string, unknown> | null,
+  };
+  // index 自身过同一脱敏 pass（overview.targetUrl / firstNav 等 URL/文本字段）
+  redactionEngine.redactDoc(index, 'index.json');
+
+  // ---- 视觉介质盘点（工单 10 用户裁定：截图/视频不做自动脱敏）→ 人工复核清单 + 真实声明回填 ----
+  const seqTs = new Map<number, number>();
+  for (const r of rows) {
+    if (typeof r.seq !== 'number' || !Number.isFinite(r.seq) || seqTs.has(r.seq)) continue;
+    if (typeof r.ts === 'number' && Number.isFinite(r.ts)) seqTs.set(r.seq, r.ts);
+  }
+  const checklistShots: ChecklistShot[] = [];
+  for (const r of rows) {
+    if (r.kind !== 'snap.mark') continue;
+    const shot = r.shot as { ref?: { file?: unknown } } | undefined;
+    const file = shot && shot.ref && typeof shot.ref === 'object' && typeof (shot.ref as { file?: unknown }).file === 'string'
+      ? (shot.ref as { file: string }).file
+      : null;
+    if (!file) continue;
+    checklistShots.push({
+      seq: r.seq as number,
+      ts: typeof r.ts === 'number' && Number.isFinite(r.ts) ? r.ts : 0,
+      snapshotId: typeof r.snapshotId === 'string' ? r.snapshotId : null,
+      shotFile: file,
+    });
+  }
+  const checklistVideos: ChecklistVideo[] = [];
+  for (const r of rows) {
+    if (r.kind !== 'video.seg') continue;
+    const p = String(r.path ?? '');
+    if (!p) continue;
+    checklistVideos.push({
+      path: p,
+      seg: typeof r.seg === 'number' ? r.seg : null,
+      startMs: typeof r.startMs === 'number' && Number.isFinite(r.startMs) ? r.startMs : null,
+      endMs: typeof r.endMs === 'number' && Number.isFinite(r.endMs) ? r.endMs : null,
+    });
+  }
+  const checklist = buildReviewChecklist(checklistShots, checklistVideos, seqTs, redactionEngine.log());
+  const redactionStats = redactionEngine.stats();
+  const suppressionFp = (manifest?.capture as { suppression?: { rulesFingerprint?: unknown } } | undefined)?.suppression
+    ?.rulesFingerprint;
+  index.redaction = {
+    profile: redactionLoaded.ruleset.profile,
+    profileNote:
+      '工单 10 四档动作：drop=删值 / placeholder=类型占位符 / hash=sha256 前 8（同值同指纹） / ' +
+      'mask=类型保留掩码。本档案的脱敏全部发生在整理期（export-time）；规则三件套见 rulesFile 与 captureEngineEquivalence 登记',
+    rulesFile: 'redaction/rules.json',
+    log: 'redaction/log.json',
+    reviewChecklist: 'redaction/review-checklist.md',
+    mediaCoverage: {
+      // textAuto = 本档案实际经过自动脱敏的文本介质通道（未出现的介质不虚报，见 sourceNote）
+      textAuto: redactionEngine.scannedChannels(),
+      // manualReview 覆盖截图与视频两介质（0 也如实列出——工单 10 用户裁定）
+      manualReview: checklist.manualReview,
+    },
+    stats: {
+      processed: redactionStats.processed,
+      byAction: redactionStats.byAction,
+      byMedium: redactionStats.byMedium,
+      byRule: redactionStats.byRule,
+      files: ['correlation.json', 'endpoints.json', 'flows.json', 'index.json', 'pages.json', 'snapshots.json'],
+    },
+    sourceNote:
+      '诚实标注：本档案（B 类 analysis/）为外发交付单元，A 类 raw/ 不外发（外发纪律）。' +
+      '本档案的脱敏全部发生在整理期（export-time redaction，工单 10 四档动作）；高危秘密（密码/Authorization/Cookie/' +
+      'Token/API Key 等）已在采集期（capture-time，ADR-0002）写盘前阻断、只以 sha256:前8 指纹形态存在——两层机制严格分离。' +
+      '截图与视频不做自动脱敏（工单 10 用户裁定），外传前按 review-checklist 逐张人工过目。' +
+      '本档案当前不包含 netHeader/netBody/console/storage/html 介质文本（票 16 证据包接入时由同一 pass 覆盖），' +
+      'textAuto 只列实际出现的通道——未覆盖的介质如实声明，禁止静默覆盖上游标注。',
+    downloads: {
+      // 票 15 权威覆盖登记（PROGRESS §3.1 残留）：schema 工单 15 追记⑤「organize 期 10 掩码预览」的权威产出点。
+      suggestedFilenameRedacted: {
+        authoritative: 'organize（export-time）',
+        consumer: '票 16 证据包（当前 B 类无下载清单，本票不虚构新 B 类文件；capture 期预览值在接入时被权威覆盖）',
+        capability: 'engine.redactFilename（10 值规则；掩码形态含星号/尖括号，作落盘名使用前由消费方按平台约束映射）',
+        downloadRecords: rows.filter((r) => r.kind === 'download.record').length,
+      },
     },
   };
   writeJson(indexFile, index);
+
+  // ---- redaction/ 三件落盘（工单 10：run 规则快照必落盘；日志与复核清单为 B 类交付件）----
+  const redactionDir = path.join(analysisDir, 'redaction');
+  fs.mkdirSync(redactionDir, { recursive: true });
+  writeJson(path.join(redactionDir, 'rules.json'), buildRulesSnapshot(redactionLoaded, {
+    runId,
+    rawCompletedAt,
+    manifestSuppressionFingerprint: typeof suppressionFp === 'string' && suppressionFp ? suppressionFp : null,
+  }));
+  writeJson(path.join(redactionDir, 'log.json'), {
+    v: 1,
+    kind: 'redaction.log',
+    schema:
+      'docs/schema-v0.1.md CHANGELOG 工单10 追记（脱敏日志每条 {medium, where, rule, action, valueFp}；' +
+      '与 A 类原文 seq / B 类脱敏值三方对应；不含原值）',
+    runId,
+    generatedAt: rawCompletedAt,
+    rawCompletedAt,
+    note:
+      '脱敏日志（export-time redaction log）：where = B 类位置指针（analysis 内相对文件 + JSON Pointer，可程序化回查脱敏后叶子）；' +
+      'valueFp = 原值 sha256 前 8 位指纹（同值同指纹、不含原值、不可逆）；seq = 所属 B 类条目的 evidence 锚（A 类原文时间线行）。' +
+      '三方对应：A 类原文 seq ↔ B 类脱敏值（where 回查）↔ 本日志 where+指纹。',
+    entries: redactionEngine.log(),
+    stats: {
+      total: redactionStats.processed,
+      byAction: redactionStats.byAction,
+      byMedium: redactionStats.byMedium,
+      byRule: redactionStats.byRule,
+    },
+  });
+  fs.writeFileSync(path.join(redactionDir, 'review-checklist.md'), checklist.text, 'utf8');
 
   return {
     indexFile,
@@ -617,6 +770,11 @@ export function runOrganize(runDir: string): OrganizeResult {
     endpoints: apis.summary.endpoints,
     wsConnections: apis.summary.ws.connections,
     attributedRequests: corr.summary.requests.attributed,
+    redaction: {
+      processed: redactionStats.processed,
+      fingerprint: redactionLoaded.fingerprint,
+      overrideApplied: redactionLoaded.overrideApplied,
+    },
   };
 }
 
@@ -657,13 +815,16 @@ function main(): void {
           'analysis/flows.json',
           'analysis/endpoints.json',
           'analysis/correlation.json',
+          'analysis/redaction/rules.json',
+          'analysis/redaction/log.json',
+          'analysis/redaction/review-checklist.md',
         ],
         degraded: result.degraded,
         determinism: {
           rawCompletedAt: result.rawCompletedAt,
           timelineRows: result.timelineRows,
           badJsonRows: result.badJsonRows,
-          note: '同一份 raw 反复整理，analysis/index.json、pages.json、snapshots.json、flows.json、endpoints.json、correlation.json 字节一致。',
+          note: '同一份 raw 反复整理，analysis/index.json、pages.json、snapshots.json、flows.json、endpoints.json、correlation.json 与 redaction/ 三件字节一致。',
         },
         identities: result.identities,
         groups: result.groups,
@@ -671,13 +832,14 @@ function main(): void {
         flows: result.flows,
         endpoints: result.endpoints,
         attributedRequests: result.attributedRequests,
+        redaction: result.redaction,
       },
     });
     console.log(
-      `[整理] 完成：index/pages/snapshots/flows/endpoints/correlation 六件（${result.timelineRows} 行时间线，` +
+      `[整理] 完成：index/pages/snapshots/flows/endpoints/correlation 六件 + redaction 三件（${result.timelineRows} 行时间线，` +
         `${result.groups} 身份组 / ${result.identities} 页面身份 / ${result.flows.segments} 片段 ${result.flows.steps} 步（resultUnobserved ${result.flows.resultUnobserved}）/ ` +
         `${result.endpoints} endpoint 组（正向归因 ${result.attributedRequests} 请求）/ ${result.wsConnections} WS 连接，` +
-        `slimmed ${result.slimmed}，降级=${result.degraded}），耗时 ${Date.now() - t0}ms`,
+        `slimmed ${result.slimmed}，脱敏命中 ${result.redaction.processed}，降级=${result.degraded}），耗时 ${Date.now() - t0}ms`,
     );
   } catch (err) {
     const msg = String((err as Error)?.message ?? err);
