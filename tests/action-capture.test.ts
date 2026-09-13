@@ -30,7 +30,7 @@ function labHtml(crossBase: string): string {
     iframe{width:300px;height:90px;border:1px solid #ccd;display:block;margin-top:10px}
   </style></head><body>
   <button id="named-btn">查询</button>
-  <div class="toolbar" id="anon-zone"><span class="ghost-action" role="button"></span>批量操作</div>
+  <div class="toolbar" id="anon-zone"><span class="ghost-action" role="button"></span><span class="ghost-action" role="button"></span>批量操作</div>
   <label for="kw">关键字</label><input id="kw" name="kw-input" placeholder="关键字">
   <label for="pw">口令</label><input id="pw" name="pw" type="password" placeholder="口令">
   <input id="empty-field" name="empty-field" placeholder="空值测试">
@@ -282,6 +282,57 @@ test('票03 操作捕获全通道：真实浏览器实测（页内 9 类 + note 
         return w.document.querySelector(p) !== null;
       }, path.split(' < ').join(' > '));
       assert.equal(wrong, false, '未经倒序还原的路径不应命中（判据非恒真）');
+    });
+
+    await t.test('⑤b 兄弟探针：第二个同名同类兄弟的 target.path 定位回被点元素（含剥序号反向对照）', async () => {
+      // 本子测试自带导航，独立于其它子测试（前序 ⑤ 也会导航回 /lab）
+      await page.goto(site.base + '/lab', { waitUntil: 'domcontentloaded' });
+      await page.waitForSelector('#anon-zone .ghost-action');
+      // 点前**客观标记**「被点元素」：identity 不靠 tag/class 推断（那正是原缺陷逃逸检测的原因）
+      await page.evaluate(() => {
+        const w = globalThis as unknown as {
+          document: { querySelectorAll: (s: string) => ArrayLike<{ setAttribute: (k: string, v: string) => void }> };
+        };
+        const sibs = w.document.querySelectorAll('#anon-zone .ghost-action');
+        sibs[1].setAttribute('data-audit-picked', '1');
+      });
+      const before = allRecs.length;
+      // 真实受信点击**第二个**兄弟（两个都无 id，不能靠 id 消歧）
+      await page.locator('#anon-zone .ghost-action').nth(1).click();
+      await page.waitForTimeout(200);
+      const added = allRecs.slice(before);
+      const click = added.find((r) => r.kind === 'action.click' && String(r.target?.path || '').startsWith('span.ghost-action'));
+      assert.ok(click, '第二个兄弟点击应以 path 补录：' + JSON.stringify(added.map((r) => [r.kind, r.target?.path])));
+      const path = String(click!.target!.path);
+      // 消歧信息必须在**采集源头**产出（而非留给 11 对齐链）
+      assert.ok(/:nth-of-type\(2\)/.test(path), '第二个同类兄弟的 path 段应带 :nth-of-type(2)：' + path);
+
+      // 定位回**被点元素**：反转 → querySelector，命中元素必须携带点前标记（非仅 tag/class 相同）
+      const located = await page.evaluate((p: string) => {
+        const w = globalThis as unknown as {
+          document: { querySelector: (s: string) => { tagName?: string; getAttribute: (k: string) => string | null } | null };
+        };
+        const el = w.document.querySelector(p);
+        return el ? { found: true, tag: el.tagName, picked: el.getAttribute('data-audit-picked') } : { found: false, tag: '', picked: null };
+      }, pathToSelector(path));
+      assert.equal(located.found, true, 'path 必须能定位：' + JSON.stringify(located));
+      assert.equal(
+        located.picked,
+        '1',
+        '定位元素必须是**被点的那个**（携带 data-audit-picked 标记），而非仅 tag/class 相同的第一个：' + JSON.stringify(located),
+      );
+
+      // 反向对照：剥去 :nth-of-type(...) 后缀 → 命中第一个同类兄弟（非被点元素），证明判据非恒真
+      const stripped = path.replace(/:nth-of-type\(\d+\)/g, '');
+      const wrong = await page.evaluate((p: string) => {
+        const w = globalThis as unknown as {
+          document: { querySelector: (s: string) => { getAttribute: (k: string) => string | null } | null };
+        };
+        const el = w.document.querySelector(p);
+        return el ? { found: true, picked: el.getAttribute('data-audit-picked') } : { found: false, picked: null };
+      }, pathToSelector(stripped));
+      assert.equal(wrong.found, true, '剥序号后的路径仍会命中第一个同类兄弟（对照非真空）：' + JSON.stringify(wrong));
+      assert.notEqual(wrong.picked, '1', '剥去序号后必须命中**非被点**元素（否则断言恒真）：' + JSON.stringify(wrong));
     });
 
     await t.test('⑧ 全 frame 注入：同源与**跨域** iframe 内点击都进流（frameDepth=1）', () => {

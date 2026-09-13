@@ -41,7 +41,7 @@
 
 | 票 | 判定 | 依据 |
 |---|---|---|
-| 03 | **REOPEN** | `target.path` 对「同 tag 同 class 无 id」的兄弟控件**指错元素**（探针实测复现；票 03 自身判据⑤「可定位回原元素」不成立） |
+| 03 | **REOPEN**→**已修复** | `target.path` 对「同 tag 同 class 无 id」的兄弟控件**指错元素**（探针实测复现；票 03 自身判据⑤「可定位回原元素」不成立）。**修复**=段不唯一时按需追加 `:nth-of-type(N)`（最小 additive，保 path 稳定）；独立变异性复核 PASS WITH NON-BLOCKING NOTES，**待终局 Gate** |
 | 05 | **REOPEN** | 账本不自洽（`decisions.length ≠ kept+skipped+failed`）+ 关页时挂起快照候选**零留痕** |
 | 06 | **RETEST** | 判据无法察觉回归：删掉 `display:none` 剪枝，测试**仍 13/13 全过**（生产实现本身正确，是**测试**缺陷） |
 | 01 / 02 / 04 / 07 / 09 / 10 | KEEP | 见审计报告逐票证据 |
