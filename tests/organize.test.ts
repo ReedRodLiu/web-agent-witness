@@ -90,13 +90,13 @@ test('整理产出 analysis/index.json：概览 / 统计 / entries 指针 / 词�
   assert.equal(index.summary.timelineRows, 6);
   assert.equal(index.summary.byKind['action.click'], 2);
   assert.equal(index.summary.badJsonRows, 0);
-  // entries 指针（票 12 起 pages/snapshots、票 13 起 flows、票 14 起 endpoints/correlation 为真实指向；coverage 如实标注未生成）
+  // entries 指针（票 12 起 pages/snapshots、票 13 起 flows、票 14 起 endpoints/correlation、票 17 起 coverage 为真实指向）
   assert.ok(index.entries && typeof index.entries === 'object');
   assert.equal(index.entries.pages, 'pages.json');
   assert.equal(index.entries.flows, 'flows.json');
   assert.equal(index.entries.endpoints, 'endpoints.json');
   assert.equal(index.entries.correlation, 'correlation.json');
-  assert.match(index.entries.coverage, /未生成/);
+  assert.equal(index.entries.coverage, 'coverage.json');
   // 词汇表 + 脱敏声明
   assert.ok(index.vocabulary && typeof index.vocabulary === 'object');
   assert.ok(index.redaction && 'profile' in index.redaction);

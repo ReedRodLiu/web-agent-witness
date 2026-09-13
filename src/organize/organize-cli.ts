@@ -1,5 +1,5 @@
 /**
- * organize/organize-cli.ts — 整理子进程（工单01 最小版 → 工单12 整理骨架 M1/M2 → 工单13 M3 流程 → 工单14 M4 接口与关联 → 工单15 B 类脱敏）
+ * organize/organize-cli.ts — 整理子进程（工单01 最小版 → 工单12 整理骨架 M1/M2 → 工单13 M3 流程 → 工单14 M4 接口与关联 → 工单15 B 类脱敏 → 工单17 覆盖报告与补漏合并）
  *
  * 职责（工单 checklist）：
  *  - **只读 raw**、写 analysis：产出 B 类唯一入口 `analysis/index.json`
@@ -62,6 +62,7 @@ import {
   type ChecklistShot,
   type ChecklistVideo,
 } from './redaction';
+import { extractCoverage, type CoverageResult } from './coverage';
 
 export interface OrganizeResult {
   indexFile: string;
@@ -70,6 +71,7 @@ export interface OrganizeResult {
   flowsFile: string;
   endpointsFile: string;
   correlationFile: string;
+  coverageFile: string;
   rawCompletedAt: number;
   timelineRows: number;
   badJsonRows: number;
@@ -85,6 +87,8 @@ export interface OrganizeResult {
   endpoints: number;
   wsConnections: number;
   attributedRequests: number;
+  /** 票 17 additive：覆盖报告统计（细节见 analysis/coverage.json）。 */
+  coverage: CoverageResult['summary'];
   /** 票 15 additive：export-time redaction 统计（细节见 analysis/redaction/ 三件）。 */
   redaction: { processed: number; fingerprint: string; overrideApplied: boolean };
 }
@@ -133,7 +137,7 @@ const ENTRIES_TEMPLATE: Record<string, string> = {
   endpoints: 'endpoints.json',
   correlation: 'correlation.json',
   snapshots: 'snapshots.json',
-  coverage: '未生成（工单17 接入：覆盖报告）',
+  coverage: 'coverage.json',
   redaction: 'redaction/（工单10 三件：rules.json 规则快照 / log.json 脱敏日志 / review-checklist.md 人工复核清单）',
 };
 
@@ -273,6 +277,45 @@ const VOCABULARY: Record<string, string> = {
     '阻断（原值永不落盘，只落指纹与形态标签，见 manifest.capture.suppression）；export-time redaction = ' +
     '整理期产出 B 类时对全部敏感字段按四档动作处理（本档案 redaction/ 三件承载）。两层机制严格分离，' +
     '规则库词表同源（默认库 KR00 = capture 引擎统一秘密键词表）',
+  // ---- 票 17 覆盖报告（coverage.json；字段释义自包含）----
+  discovery:
+    'coverage.json 的元素级发现条目（工单 11 定案）：从每张快照的结构树（07）里抄出的「出现过的可操作控件」名单——' +
+    'tag ∈ a/button/select/input/textarea 或 ARIA role 为 link/button/menuitem/tab 等即发现（div 型菜单/Tab 按 ' +
+    'nav/menu 上下文 + 可访问名识别）；条目 {kind, zone, name, path, href, pageId, status, seenInSnaps[], interactions[]}。' +
+    'run 内键 = (页面身份, 归一路径)，**name 不进键**（name 随状态可变，如购物车徽标计数；仅作展示属性并按 10 脱敏）',
+  'reportView（七类视图）':
+    '按《开发计划》§9 七类组织的覆盖视图：已访问菜单 / 发现未访问菜单 / 点击过按钮 / 出现未点击按钮 / ' +
+    '访问过页面（**直接引用 pages.json，不重复造**）/ 打开过弹窗（**引用 dialogOpen 身份组**）/ 未探索业务入口' +
+    '（发现未交互的链接与菜单项，按 footer/nav/content 分区）。主视图 = 站点级全局合并（17 Q6 拍板：同 URL ' +
+    '多页面身份的共享控件合并为一条、保留全部 pageIds 证据），页面身份明细看 discovery[]',
+  'runs（会话链）':
+    'coverage.json 由哪些会话累加而成（工单 11 Q3）：每轮标注 role: base | gap-fill，补漏轮带 gapFillFor 指向 base。' +
+    '「只补漏」是人的操作纪律（第二轮 = 新 runId 照常全量采集，采集器无特殊补漏模式）；合并只在覆盖报告视图层完成，' +
+    '各 run 原始档案独立保留、不物理合并',
+  '01-07 路径归一':
+    '01 target.path（子先父后、` < ` 分隔、id 段带 class）与 07 struct.path（父先子后、`>` 分隔）是两种方言——' +
+    '对齐前统一为：倒序反转 → `:nth-of-type(N)` → `:nth(N)` → id 段去 class 后缀（工单 11 定案；' +
+    '实现侧唯一实现在 path-normalize.ts，不改 01 冻结语义与 07 冻结格式）',
+  '五级对齐链':
+    '判断「某个发现的控件被交互过」的匹配顺序（工单 11 Answer 权威表，命中即停）：exact-path（归一路径全等）→ ' +
+    'ancestor-path（点击点在控件内部，如点在链接文字上算点了包住它的链接）→ name 精确 → 末段 id 感知宽松' +
+    '（两侧都带 id 须同 id、都不带须同 tag，宁缺勿错配）→ 跨页 path+name 兜底。target.path 只是候选定位依据之一' +
+    '（未锚定 = 待消歧信号），哪级都没命中就如实记未对齐进 gaps，不强行归属',
+  'gaps（覆盖缺口）':
+    '覆盖报告的缺口清单：resultUnobserved（结果态未观察到）/ greyZonePairs（灰区对）/ unattributedEndpoints（无归因接口）/ ' +
+    'unclassifiedPages（未归类页）为 09 既有四键；unmatchedInteractions 为票 17 additive——对齐未命中的交互，' +
+    '带原因码：element-not-in-any-snap = 交互了但任何快照都没拍到（快照盲区信号）/ ' +
+    'region-click-no-interactive-ancestor = 点击落在没有交互祖先的区域（表单空白、错误提示文字），不归属',
+  knownBlindSpots:
+    '已知盲区（非空、如实声明）：**DOM 里不存在的功能发现不了**——发现集严格以快照结构树为准，权限不可见项' +
+    '（DOM 无节点）永远不在发现名单；折叠/隐藏控件展开前不发现；展开时无快照 = 无证据不留痕。本报告不假装已穷尽',
+  'unexploredEntries（未探索入口）':
+    '发现未交互的链接与菜单项（带 href 导向性），按 footer/nav/content 分区——下一轮补漏的操作指南（工单 11 Q3）',
+  '补漏合并（报告视图层）':
+    '多轮覆盖合并在报告视图层完成（工单 11 Q3）：跨 run 匹配键 = 页面 URL path + 控件归一路径（站点级 rollup，' +
+    '同键多页面身份保留全部 pageId 证据、不因键碰撞丢条目）；输出五类转移 already-interacted / ' +
+    'promoted-by-gap-fill（补漏成功直接证据）/ new-in-delta-and-interacted / new-in-delta-discovered-only / ' +
+    'still-uncovered（第三轮候选）。原始档案（A 类 raw 与各 run 的 analysis/）不物理合并',
 };
 
 // ============================================================ 管线步骤（工单12 整理骨架；票 14 M4 已接入，票 13 在步骤 7 接续）
@@ -403,8 +446,10 @@ function writeJson(file: string, obj: unknown): void {
 
 /**
  * 整理管线本体（对 raw 只读）。抛异常表示整理失败；CLI 壳负责 manifest 回写与退出码。
+ * `opts.gapFillFor`（票 17，工单 11 Q3）：base run 目录——把 base 的 coverage.json 与本 run 的
+ * 覆盖报告在报告视图层合并（runs[] 会话链 + 五类转移）；base 的原始档案零改动。
  *
- * 管线步骤（步骤化骨架——票 13（M3 流程）与票 14（M4 接口）均已接入）：
+ * 管线步骤（步骤化骨架——票 13（M3 流程）、票 14（M4 接口）、票 17（覆盖报告）均已接入）：
  *   1. 读时间线（含坏行计数、seq 确定化）
  *   2. 确定性时钟推导（工单21 方案甲）
  *   3. 参数装载（IDENT_TH / FLOW_GAP_MS / ENTER_NEAR_MS / STEP_ACTION_BACK_MS + 归因三参数；非法值回落冻结值）
@@ -413,11 +458,13 @@ function writeJson(file: string, obj: unknown): void {
  *   6. M2 页面归类（工单09 ②）
  *   7. M3 流程切片（工单13：page-open ∪ gap 切片 + 步骤-动作归属修复 + resultUnobserved/23 反证）
  *   8. M4 接口整理 + 08 双向归因（工单09 ④ + 工单08 Q1–Q4）+ §7.5 键黑名单自检
- *   9. export-time 脱敏（工单15）：规则三件套装载 → 五份明细文档统一脱敏 pass（序列化前）→
+ *   8.5 覆盖报告（票 17）：发现扫描（struct）× 交互对账（01 事件流）→ discovery / reportView 七类 / runs；
+ *       可选 gap-fill 报告视图层合并
+ *   9. export-time 脱敏（工单15）：规则三件套装载 → 六份明细文档统一脱敏 pass（序列化前）→
  *      index 过同一 pass → 截图/视频人工复核清单 → index.redaction 真实声明回填
- *  10. B 类产物落盘（pages / snapshots / flows / endpoints / correlation / index + redaction/ 三件）+ manifest 回写（CLI 壳）
+ *  10. B 类产物落盘（pages / snapshots / flows / endpoints / correlation / coverage / index + redaction/ 三件）+ manifest 回写（CLI 壳）
  */
-export function runOrganize(runDir: string): OrganizeResult {
+export function runOrganize(runDir: string, opts?: { gapFillFor?: string }): OrganizeResult {
   const runId = path.basename(runDir);
   const manifest = readManifest(runDir);
   const rawDir = path.join(runDir, 'raw');
@@ -509,6 +556,40 @@ export function runOrganize(runDir: string): OrganizeResult {
   apis.summary.bannedKeyHits = bannedKeyHits.length; // assert 通过 → 恒 0（只出事实，证明自检真实执行过）
   corr.summary.bannedKeyHits = bannedKeyHits.length;
 
+  // ---- step 8.5（票 17 覆盖报告）：发现扫描（struct）× 交互对账（01 事件流）→ discovery/reportView/runs ----
+  // 多轮补漏（工单 11 Q3）：--gap-fill-for 指向 base run——读取 base 的 coverage.json 在报告视图层合并；
+  // base 缺覆盖报告时如实失败（不静默产出半份合并报告），base 档案零改动。
+  let gapFill: { baseRunId: string; baseDoc: Record<string, unknown> } | undefined;
+  if (opts?.gapFillFor) {
+    const baseDir = opts.gapFillFor;
+    const baseCoverageFile = path.join(baseDir, 'analysis', 'coverage.json');
+    if (!fs.existsSync(baseCoverageFile)) {
+      throw new Error(
+        `补漏合并需要 base run 的 analysis/coverage.json（gapFillFor=${path.basename(baseDir)}）：` +
+          '请先整理 base run（npm run organize -- ' + path.basename(baseDir) + '）再重跑本 run 的补漏合并',
+      );
+    }
+    let baseDoc: Record<string, unknown>;
+    try {
+      baseDoc = JSON.parse(fs.readFileSync(baseCoverageFile, 'utf8')) as Record<string, unknown>;
+    } catch {
+      throw new Error(`base run 的 coverage.json 不可读（gapFillFor=${path.basename(baseDir)}）：请重新整理 base run`);
+    }
+    gapFill = { baseRunId: path.basename(baseDir), baseDoc };
+  }
+  const coverage = extractCoverage({
+    runId,
+    rawCompletedAt,
+    timelineRows: rows as unknown as Array<Record<string, unknown>>,
+    snapRows,
+    structs,
+    m1,
+    m2,
+    m3,
+    endpoints: apis.endpoints.map((e) => ({ endpoint: e.endpoint, calls: e.calls, attributed: e.attributed })),
+    gapFill,
+  });
+
   // ---- step 9（工单15）：B 类脱敏（export-time redaction）——规则三件套 + 序列化前统一 pass ----
   // 规则三件套（工单 10 Q3）：内置默认库 + 用户覆盖文件（缺省不存在）→ run 规则快照在 step 10 必落盘。
   const redactionLoaded = loadRedactionRules();
@@ -518,7 +599,7 @@ export function runOrganize(runDir: string): OrganizeResult {
   const analysisDir = path.join(runDir, 'analysis');
   fs.mkdirSync(analysisDir, { recursive: true });
   // 五份明细文档先在内存组装 → 统一脱敏 pass（票 15：where 指针 = 落盘后的 JSON 指针，键序 = 组装序确定）
-  // → 落盘。票 16（证据包）/票 17（coverage.json）接入时对新增 B 类文档调用同一 redactDoc 即自动覆盖。
+  // → 落盘。票 17（coverage.json）已接入同一 redactDoc；票 16（证据包）接入时对新增 B 类文档调用同一 pass 即自动覆盖。
   const snapshotsDoc = buildSnapshotsDoc(runId, rawCompletedAt, identTh, identThSource, m1);
   const pagesDoc = buildPagesDoc(runId, rawCompletedAt, m2);
   const flowsDoc = buildFlowsDoc(runId, rawCompletedAt, m3);
@@ -531,22 +612,26 @@ export function runOrganize(runDir: string): OrganizeResult {
     timeAdjacencyMs: attribution.TIME_ADJACENCY_MS,
     timeAdjacencyMsSource: params.sources.attribution.TIME_ADJACENCY_MS,
   }, corr);
+  const coverageDoc = coverage.doc;
   redactionEngine.redactDoc(snapshotsDoc, 'snapshots.json');
   redactionEngine.redactDoc(pagesDoc, 'pages.json');
   redactionEngine.redactDoc(flowsDoc, 'flows.json');
   redactionEngine.redactDoc(endpointsDoc, 'endpoints.json');
   redactionEngine.redactDoc(correlationDoc, 'correlation.json');
+  redactionEngine.redactDoc(coverageDoc, 'coverage.json');
   const snapshotsFile = path.join(analysisDir, 'snapshots.json');
   const pagesFile = path.join(analysisDir, 'pages.json');
   const flowsFile = path.join(analysisDir, 'flows.json');
   const endpointsFile = path.join(analysisDir, 'endpoints.json');
   const correlationFile = path.join(analysisDir, 'correlation.json');
+  const coverageFile = path.join(analysisDir, 'coverage.json');
   const indexFile = path.join(analysisDir, 'index.json');
   writeJson(snapshotsFile, snapshotsDoc);
   writeJson(pagesFile, pagesDoc);
   writeJson(flowsFile, flowsDoc);
   writeJson(endpointsFile, endpointsDoc);
   writeJson(correlationFile, correlationDoc);
+  writeJson(coverageFile, coverageDoc);
 
   const index = {
     v: 1,
@@ -634,6 +719,16 @@ export function runOrganize(runDir: string): OrganizeResult {
         chains: corr.summary.chains,
         bannedKeyHits: corr.summary.bannedKeyHits,
       },
+      // 票 17 additive：覆盖报告统计（细节见 coverage.json）
+      coverage: {
+        discovered: coverage.summary.discovered,
+        interacted: coverage.summary.interacted,
+        discoveredOnly: coverage.summary.discoveredOnly,
+        unmatched: coverage.summary.unmatched,
+        collectorUiExcluded: coverage.summary.collectorUiExcluded,
+        pageLevelSubmits: coverage.summary.pageLevelSubmits,
+        runs: coverage.summary.runs,
+      },
     },
     entries: { ...ENTRIES_TEMPLATE },
     vocabulary: VOCABULARY,
@@ -699,7 +794,7 @@ export function runOrganize(runDir: string): OrganizeResult {
       byAction: redactionStats.byAction,
       byMedium: redactionStats.byMedium,
       byRule: redactionStats.byRule,
-      files: ['correlation.json', 'endpoints.json', 'flows.json', 'index.json', 'pages.json', 'snapshots.json'],
+      files: ['correlation.json', 'coverage.json', 'endpoints.json', 'flows.json', 'index.json', 'pages.json', 'snapshots.json'],
     },
     sourceNote:
       '诚实标注：本档案（B 类 analysis/）为外发交付单元，A 类 raw/ 不外发（外发纪律）。' +
@@ -758,6 +853,7 @@ export function runOrganize(runDir: string): OrganizeResult {
     flowsFile,
     endpointsFile,
     correlationFile,
+    coverageFile,
     rawCompletedAt,
     timelineRows: rows.length,
     badJsonRows,
@@ -770,6 +866,7 @@ export function runOrganize(runDir: string): OrganizeResult {
     endpoints: apis.summary.endpoints,
     wsConnections: apis.summary.ws.connections,
     attributedRequests: corr.summary.requests.attributed,
+    coverage: coverage.summary,
     redaction: {
       processed: redactionStats.processed,
       fingerprint: redactionLoaded.fingerprint,
@@ -792,15 +889,28 @@ function main(): void {
   const outFlagIdx = args.indexOf('--out');
   const outRoot = resolveOutRoot(outFlagIdx >= 0 ? args[outFlagIdx + 1] : undefined);
   const runDir = resolveRunDir(runArg, outRoot);
+  // 票 17 多轮补漏入口（工单 11 Q3）：--gap-fill-for <baseRunId|baseRunDir>——第二轮照常全量采集，
+  // 整理时把 base 的覆盖报告与本轮在报告视图层合并（base 档案零改动）。
+  const gapFillFlagIdx = args.indexOf('--gap-fill-for');
+  const gapFillForRaw = gapFillFlagIdx >= 0 ? args[gapFillFlagIdx + 1] : undefined;
+  if (gapFillForRaw === undefined && gapFillFlagIdx >= 0) {
+    console.error('[整理] --gap-fill-for 需要一个参数（base runId 或 run 目录）');
+    process.exit(2);
+  }
+  const gapFillForDir = gapFillForRaw !== undefined ? (resolveRunDir(gapFillForRaw, outRoot) ?? undefined) : undefined;
+  if (gapFillForRaw !== undefined && !gapFillForDir) {
+    console.error('[整理] 找不到 base run：' + gapFillForRaw + '（先整理 base run 再合并）');
+    process.exit(2);
+  }
   if (!runDir) {
     console.error('[整理] 找不到 run：' + (runArg ?? '(未提供)'));
-    console.error('用法: npm run organize -- <runId>   （runId 形如 run-2026-09-11T003045-abcd，run 目录位于 out/）');
+    console.error('用法: npm run organize -- <runId> [--gap-fill-for <baseRunId>]   （runId 形如 run-2026-09-11T003045-abcd，run 目录位于 out/）');
     process.exit(2);
   }
   const runId = path.basename(runDir);
   const t0 = Date.now();
   try {
-    const result = runOrganize(runDir);
+    const result = runOrganize(runDir, { gapFillFor: gapFillForDir });
     updateManifest(runDir, {
       organize: {
         status: 'ok',
@@ -815,6 +925,7 @@ function main(): void {
           'analysis/flows.json',
           'analysis/endpoints.json',
           'analysis/correlation.json',
+          'analysis/coverage.json',
           'analysis/redaction/rules.json',
           'analysis/redaction/log.json',
           'analysis/redaction/review-checklist.md',
@@ -824,7 +935,7 @@ function main(): void {
           rawCompletedAt: result.rawCompletedAt,
           timelineRows: result.timelineRows,
           badJsonRows: result.badJsonRows,
-          note: '同一份 raw 反复整理，analysis/index.json、pages.json、snapshots.json、flows.json、endpoints.json、correlation.json 与 redaction/ 三件字节一致。',
+          note: '同一份 raw 反复整理，analysis/index.json、pages.json、snapshots.json、flows.json、endpoints.json、correlation.json、coverage.json 与 redaction/ 三件字节一致。',
         },
         identities: result.identities,
         groups: result.groups,
@@ -836,7 +947,7 @@ function main(): void {
       },
     });
     console.log(
-      `[整理] 完成：index/pages/snapshots/flows/endpoints/correlation 六件 + redaction 三件（${result.timelineRows} 行时间线，` +
+      `[整理] 完成：index/pages/snapshots/flows/endpoints/correlation/coverage 七件 + redaction 三件（${result.timelineRows} 行时间线，` +
         `${result.groups} 身份组 / ${result.identities} 页面身份 / ${result.flows.segments} 片段 ${result.flows.steps} 步（resultUnobserved ${result.flows.resultUnobserved}）/ ` +
         `${result.endpoints} endpoint 组（正向归因 ${result.attributedRequests} 请求）/ ${result.wsConnections} WS 连接，` +
         `slimmed ${result.slimmed}，脱敏命中 ${result.redaction.processed}，降级=${result.degraded}），耗时 ${Date.now() - t0}ms`,
