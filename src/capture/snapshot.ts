@@ -164,6 +164,12 @@ interface PendingCandidate {
   why: string;
   important: boolean;
   routeInfo: { type: RouteKind; from: string; to: string } | null;
+  /**
+   * **进程内**终局标记，仅供幂等守卫使用——绝不序列化进任何产物（行/决策/结构件都不含本字段）。
+   * 候选一旦经任一出口获得真实终局（keep / keep-important / skip / fail）即置 true；
+   * 之后任何 `settlePending` 调用对它都是 no-op → 保证每个候选**恰好一次**可审计终局。
+   */
+  settled?: boolean;
 }
 
 interface PageState {
@@ -345,7 +351,8 @@ export class SnapshotCapture {
       });
       page.on('close', () => {
         ps.closed = true;
-        ps.pending = null;
+        // 经唯一结算出口：页面关闭时若仍有挂起候选，如实记 fail（不让候选无痕消失）。
+        this.settleAnyPending(ps, '页面已关闭，挂起候选未及拍照（如实记录，不伪装成已拍）');
       });
     } catch {
       /* 页面已关闭等：忽略 */
@@ -449,17 +456,8 @@ export class SnapshotCapture {
   flush(): void {
     this.stopped = true;
     for (const ps of this.states.values()) {
-      if (ps.pending) {
-        this.recordDecision({
-          ts: Date.now(),
-          page: this.safeUrl(ps.page),
-          why: ps.pending.why,
-          important: ps.pending.important ? 1 : 0,
-          decision: 'fail',
-          error: '采集收尾时该候选仍在等待稳定窗口，未拍照（如实记录，不伪装成已拍）',
-        });
-        ps.pending = null;
-      }
+      // 经唯一结算出口（与 page-close / settleLoop 各早退共用同一幂等出口）。
+      this.settleAnyPending(ps, '采集收尾时该候选仍在等待稳定窗口，未拍照（如实记录，不伪装成已拍）');
     }
     this.writeDecisions();
   }
@@ -552,7 +550,8 @@ export class SnapshotCapture {
     const cand: PendingCandidate = { why, important, routeInfo: opts.routeInfo ?? null };
     ps.pending = cand;
     void this.settleLoop(page, ps, cand).catch(() => {
-      ps.pending = null;
+      // 保留 .catch：异步循环不得产生未处理 rejection；结算走唯一出口，不裸置 pending=null。
+      this.settlePending(ps, cand, '稳定窗口等待循环异常退出，候选未拍照（如实记录，不伪装成已拍）');
     });
   }
 
@@ -590,18 +589,20 @@ export class SnapshotCapture {
     while (!this.stopped && !this.isFinalizing()) {
       await this.sleep(this.pollMs);
       if (ps.closed || ps.pending !== cand) {
-        ps.pending = null;
+        // `ps.pending !== cand` = 该候选已被别的出口结算（cand.settled 已置真）→ settlePending 的 settled 守卫
+        // 令此处为幂等 no-op（不重复记账）；若仅因页面关闭进入（pending 仍是本候选），以「页面已关闭」如实结算。
+        this.settlePending(ps, cand, '页面已关闭，挂起候选未及拍照（如实记录，不伪装成已拍）');
         return;
       }
       try {
         if (page.isClosed()) {
           ps.closed = true;
-          ps.pending = null;
+          this.settlePending(ps, cand, '页面已关闭，挂起候选未及拍照（如实记录，不伪装成已拍）');
           return;
         }
       } catch {
         ps.closed = true;
-        ps.pending = null;
+        this.settlePending(ps, cand, '读取页面关闭状态失败（疑似页面已关闭），挂起候选未及拍照（如实记录，不伪装成已拍）');
         return;
       }
       const waited = Date.now() - startWait;
@@ -615,7 +616,7 @@ export class SnapshotCapture {
         })) as { lastSig?: number; lastAny?: number; lastLongTask?: number } | null;
         readyState = await page.evaluate(pageReadyState);
       } catch {
-        ps.pending = null;
+        this.settlePending(ps, cand, '稳定判据求值失败（页面 evaluate 抛错），候选未拍照（如实记录，不伪装成已拍）');
         return;
       }
       const now = Date.now();
@@ -642,7 +643,9 @@ export class SnapshotCapture {
         return;
       }
     }
-    ps.pending = null;
+    // 循环因 stopped / isFinalizing 退出：若 flush() 已抢先结算则为幂等 no-op；否则在此终结，
+    // 闭合「候选在收尾竞态中无痕消失」的缺口。
+    this.settlePending(ps, cand, '稳定窗口等待因收尾/结束信号中止，候选未拍照（如实记录，不伪装成已拍）');
   }
 
   /** 拍照决策（06 骨架）：限流 → 指纹 → 去重 → 截图 → 落行 → 决策留痕。 */
@@ -652,16 +655,24 @@ export class SnapshotCapture {
     cand: PendingCandidate,
     stable: SettleReading,
   ): Promise<void> {
-    if (this.stopped || ps.closed) return;
+    if (this.stopped || ps.closed) {
+      this.settlePending(ps, cand, '采集已停止或页面已关闭，挂起候选未及拍照（如实记录，不伪装成已拍）');
+      return;
+    }
     let url = '';
     let title = '';
     try {
       url = page.url() || '';
       title = await page.title();
     } catch {
+      this.settlePending(ps, cand, '读取页面标题失败（疑似页面已关闭），挂起候选未及拍照（如实记录，不伪装成已拍）');
       return;
     }
-    if (!url || url.startsWith('about:')) return;
+    if (!url || url.startsWith('about:')) {
+      // 明确可达（如仍在 about:blank 的弹窗、已导航至 about:blank 的页面）：挂起候选必须留终局，不得无痕丢弃。
+      this.settlePending(ps, cand, '页面处于 about:blank（无有效 URL），挂起候选未及拍照（如实记录，不伪装成已拍）');
+      return;
+    }
 
     const why = cand.why;
     const important = cand.important;
@@ -680,7 +691,7 @@ export class SnapshotCapture {
         waited: stable.waited,
         prevSeq: ps.prevSeq,
       });
-      this.skipped++;
+      cand.settled = true; // 真实终局（skip）→ 后续任何 settlePending 不得追加伪 fail
       return;
     }
 
@@ -707,7 +718,7 @@ export class SnapshotCapture {
         prevSeq: ps.prevSeq,
         waited: stable.waited,
       });
-      this.skipped++;
+      cand.settled = true; // 真实终局（skip）→ 后续任何 settlePending 不得追加伪 fail
       return;
     }
 
@@ -723,7 +734,6 @@ export class SnapshotCapture {
       try {
         shot = await this.captureViewportShot(page, shotAbs, shotName);
       } catch (e2) {
-        this.failed++;
         this.recordDecision({
           ts: now,
           page: url,
@@ -732,6 +742,7 @@ export class SnapshotCapture {
           decision: 'fail',
           error: '视口截图失败：' + String((e2 as Error)?.message ?? e2).slice(0, 200),
         });
+        cand.settled = true; // 真实终局（fail）→ 幂等守卫，防后续追加第二条
         return;
       }
     }
@@ -799,7 +810,6 @@ export class SnapshotCapture {
           /* 清理失败不影响事实记录 */
         }
       }
-      this.failed++;
       this.recordDecision({
         ts: now,
         page: url,
@@ -808,13 +818,13 @@ export class SnapshotCapture {
         decision: 'fail',
         error: 'snap.mark 行未落盘（写入被收尾抢先），截图已清理',
       });
+      cand.settled = true; // 真实终局（fail）→ 幂等守卫，防后续追加第二条
       return;
     }
 
     if (why !== 'manual-save') ps.lastAutoTs = now;
     ps.prevSig = sig;
     ps.prevSeq = written;
-    this.kept++;
     this.shotsBytes += shot.size;
     this.whyCounts[why] = (this.whyCounts[why] ?? 0) + 1;
     if (st.row.ref) {
@@ -848,6 +858,7 @@ export class SnapshotCapture {
       seq: written,
       waited: stable.waited,
     });
+    cand.settled = true; // 真实终局（keep / keep-important）→ 后续 settlePending 不得追加伪 fail
     // 票 09 additive 接缝：kept 快照落行后触发「随快照采」浏览器状态（storage.snapshot / storage.cookies）。
     // 局部插入，不改动上方任何快照语义；失败只告警，不破坏已落盘的快照。
     if (this.onSnapshotKept) {
@@ -998,11 +1009,45 @@ export class SnapshotCapture {
     return { file: 'blobs/shot/' + name, sha256, size };
   }
 
+  /**
+   * 挂起候选的**终局结算出口**：以候选自身的 `settled` 标记做幂等守卫——同一候选
+   * 无论哪条路径（page-close / settleLoop 各早退 / scheduleCandidate catch / flush /
+   * fireSnapshot 内各早退）先到，都**恰好**记一次终局，后到者一律 no-op。
+   *
+   * 用既有 `fail` + 自由文本 `error` 表达「未及拍照」的终局，**不新增 state 种类**。
+   */
+  private settlePending(ps: PageState, cand: PendingCandidate, error: string): void {
+    if (cand.settled) return; // 该候选已获真实终局（keep/skip/fail）→ 幂等 no-op，防重复记账
+    cand.settled = true;
+    if (ps.pending === cand) ps.pending = null; // 仅当 pending 槽仍指本候选时清空（null-safe）
+    this.recordDecision({
+      ts: Date.now(),
+      page: this.safeUrl(ps.page),
+      why: cand.why,
+      important: cand.important ? 1 : 0,
+      decision: 'fail',
+      error,
+    });
+  }
+
+  /** 结算「当前恰好有挂起候选」的状态（page-close / flush 用）。 */
+  private settleAnyPending(ps: PageState, error: string): void {
+    const c = ps.pending;
+    if (c) this.settlePending(ps, c, error);
+  }
+
+  /**
+   * 决策留痕唯一出口：计数**结构性地**从落账动作派生（keep/skip/fail 三计数与 `decisions[]` 恒同源）。
+   * 任何调用点不得再自行 `kept++ / skipped++ / failed++`，否则台账无法对账。
+   */
   private recordDecision(d: DecisionRecord): void {
     this.decisions.push(d);
     if (d.decision === 'skip' && d.skipReason) {
       this.skipReasons[d.skipReason] = (this.skipReasons[d.skipReason] ?? 0) + 1;
     }
+    if (d.decision === 'fail') this.failed++;
+    else if (d.decision === 'skip') this.skipped++;
+    else this.kept++; // 'keep' | 'keep-important'
     this.writeDecisions();
   }
 

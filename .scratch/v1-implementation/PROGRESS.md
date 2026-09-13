@@ -84,6 +84,9 @@
 | 测试探针盲区 | 删掉 `display:none` 剪枝**不会**让测试失败（探针只查带 name 的控件、不查文本块） | **审计已实证（2026-09-13）**：变异注入后结构树确实漏出隐藏区（控件+文本），但测试**仍 13/13 全过**。性质 = **测试缺陷**（生产剪枝本身正确），owner = **票 06 RETEST**（补文本块反向 fixture + 变异自检） |
 | `path` 唯一性 | `target.path` 对无 id 的多同类兄弟**不保证唯一**，反转后 `querySelector` 可能命中错误元素 | **审计改判（2026-09-13）**：owner = **票 03**（`inject-script.ts pathOf` 不产出 `:nth-of-type(N)`），非票 11 —— 对齐链在消费期才需要消歧，而消歧信息在采集期就未被记录，**11 无法补救**。已实测复现 → **03 REOPEN** |
 | `target.path` 深链未锚定（**独立审核新发现，2026-09-13**） | 链在触及 `id`/`body`/`html` 锚点**之前**已达 `≤5 层` 封顶 → path 不锚定文档根，跨子树同形链仍可能命中同名同类的**另一个**元素（实测：两棵同形深链各含 `span.leaf`，点第二个命中第一个） | **本票不修，如实登记**：属 `≤5 层` 冻结方言的既有边界，修法须动冻结方言（提层数上限 / 引入 `pathTrunc` 式不可回环标注）→ 需 HITL 走 ADR。已登记于 schema CHANGELOG 2026-09-13 追记 ②；票 11 对齐链消费 path 时须把「未锚定」视为可空/待消歧信号 |
+| `void this.fireNow(...)` 无 rejection 处理（**05 独立复核新发现**） | `snapshot.ts` 手动保存 / submit-before 经 `fireNow` 进入 `fireSnapshot`；若 `sink.emit` → `writer.append`（appendFileSync）抛错（时间线 I/O 失败），该次手动保存既无终局留痕，又可能产生 unhandled rejection（复核实测：`decisions=0 / unhandledRejections=1`） | **不在本轮 05 修复范围**（非 `ps.pending` 台账候选）。归**票 08**（同源 `snapshot.ts`）收口：给 `fireNow` 调用点补 rejection 处理 + 终局留痕；低级严重度（需时间线 I/O 失败） |
+| `handleManualSave` 兜底静默返回（**05 独立复核新发现**） | 仅剩的 state 已关闭时（`:433-440`）静默 return；`fireNow` 的 `ps.closed` 早期返回（`:561-565`）同理 → 手动保存可无留痕丢弃 | **不在本轮 05 修复范围**，归**票 08**。**注意**：`fireNow` 的 `!isActivePage` 早期返回是**17 定案的有意行为**（快照/截图只拍活动页），**非缺陷**，勿误判 |
+| 真实 run 对账断言的敏感面（**05 独立复核新发现**） | ①⑬ 对账断言（`decisions.length === kept+skipped+failed`）本身是**无条件检查**，但若样本 run 的 `failed=0`，则「丢弃 `failed++`」这类变异在该样本上不可观测（聚焦用例仍可捕获，复核实测：变异下聚焦件 10/1 pass-fail、触发件 18/18 未失败） | 归**票 19**（断言强度）：补一条含 `fail` 的真实 run 样本或合成夹具，使对账断言对计数漂移敏感 |
 | 环境 flake | 密集 headful 后 `crash-drill` Part C 偶发失败、随机端口撞 Chromium 禁端口、偶见 `exit=3221226505` | **首次失败先重跑确认**，勿当缺陷 |
 
 ### 3.2 卫生问题

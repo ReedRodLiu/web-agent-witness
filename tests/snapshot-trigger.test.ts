@@ -293,6 +293,37 @@ export function contentVerdict(
   return { ok: true, why: '亮度 ' + stats.meanLuminance.toFixed(1) + '，颜色数 ' + stats.distinctColors + '，标记色像素 ' + stats.targetPixels };
 }
 
+/**
+ * 判据⑬（稳定化审计 N2）：决策台账**必须对账且每条候选都有终局处置**。
+ *  - `decisions.length === kept + skipped + failed`（计数不得靠调用点各自加）；
+ *  - 每条 `decision` ∈ 四类合法值；`fail` 必须带非空 `error`；`skip` 必须带 `skipReason`。
+ */
+export function ledgerIntegrityVerdict(doc: SnapshotsDoc): { ok: boolean; why: string } {
+  const LEGAL = new Set(['keep', 'keep-important', 'skip', 'fail']);
+  for (let i = 0; i < doc.decisions.length; i++) {
+    const d = doc.decisions[i];
+    if (!LEGAL.has(d.decision)) {
+      return { ok: false, why: '决策#' + i + ' 非终局合法值：' + JSON.stringify(d.decision) };
+    }
+    if (d.decision === 'fail' && !(typeof d.error === 'string' && d.error.length > 0)) {
+      return { ok: false, why: 'fail 决策#' + i + ' 缺非空 error：' + JSON.stringify(d) };
+    }
+    if (d.decision === 'skip' && !(typeof d.skipReason === 'string' && d.skipReason.length > 0)) {
+      return { ok: false, why: 'skip 决策#' + i + ' 缺 skipReason：' + JSON.stringify(d) };
+    }
+  }
+  const sum = doc.summary.kept + doc.summary.skipped + doc.summary.failed;
+  if (doc.decisions.length !== sum) {
+    return {
+      ok: false,
+      why:
+        '台账不对账：decisions=' + doc.decisions.length + ' ≠ kept+skipped+failed=' + sum +
+        '（' + JSON.stringify(doc.summary) + '）',
+    };
+  }
+  return { ok: true, why: doc.decisions.length + ' 条决策全部有终局处置，且 kept+skipped+failed=' + sum };
+}
+
 // ==================================================================== ① 快照实验台 run
 
 test('票05 快照实验台：四触发 / 语义开合 / 去重限流 / important 旁路 / 截图与备注 / 参数落盘', async (t) => {
@@ -548,6 +579,24 @@ test('票05 快照实验台：四触发 / 语义开合 / 去重限流 / importan
         assert.ok(kinds.has(k), '既有 kind 不应消失：' + k);
       }
       assert.ok(snaps.some((r) => typeof r.byActionSeq === 'number'), 'snap.mark 应带 byActionSeq（到达序「最近操作」标注）');
+    });
+
+    await t.test('⑬ 决策台账对账：每条候选都有终局处置，且 decisions.length = kept+skipped+failed', () => {
+      const v = ledgerIntegrityVerdict(doc);
+      assert.ok(v.ok, v.why);
+      console.log('  台账对账实证：' + v.why);
+      // 反向 fixture（同一判据喂缺陷产物，证明判据非恒真）：
+      // ① summary 计数与实际决策条数不自洽（多计一条 fail）→ 台账无法对账。
+      //    注意：真实 run 的 summary.failed 实测为 0，故不能用「减一」构造（会被夹到 0 而恒真）；
+      //    改用「多计一条」，与 keeps/skipped/failed 任一被调用点私自加减等价。
+      const skewed: SnapshotsDoc = { ...doc, summary: { ...doc.summary, failed: doc.summary.failed + 1 } };
+      expectFail('summary.failed 多计一条（decisions 与三计数不再相等）', ledgerIntegrityVerdict(skewed));
+      // ② 出现非法 decision 值（候选「无痕消失」的等价产物）
+      const illegal = { ...doc.decisions[0], decision: 'vanished' } as unknown as Decision;
+      expectFail('出现非终局合法值 decision="vanished"', ledgerIntegrityVerdict({ ...doc, decisions: [...doc.decisions, illegal] }));
+      // ③ fail 决策缺 error
+      const noErr = { ...doc.decisions[0], decision: 'fail', error: undefined } as unknown as Decision;
+      expectFail('fail 决策缺非空 error', ledgerIntegrityVerdict({ ...doc, decisions: [...doc.decisions, noErr] }));
     });
   } finally {
     try {
