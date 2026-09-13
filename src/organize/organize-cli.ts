@@ -1,5 +1,5 @@
 /**
- * organize/organize-cli.ts — 整理子进程（工单01 最小版 → 工单12 整理骨架 M1/M2 → 工单13 M3 流程）
+ * organize/organize-cli.ts — 整理子进程（工单01 最小版 → 工单12 整理骨架 M1/M2 → 工单13 M3 流程 → 工单14 M4 接口与关联）
  *
  * 职责（工单 checklist）：
  *  - **只读 raw**、写 analysis：产出 B 类唯一入口 `analysis/index.json`
@@ -17,14 +17,22 @@
  *    提交后身份未变 → resultUnobserved=1，23 反证（主证据 bySubmitSeq 自归因 / 辅证据值变化，
  *    上界=下一 submit、显式排除 submit-before）命中置 0 并附 step.resultEvidence；
  *    产出 `analysis/flows.json`（片段 + 步骤序列，每条带 evidence seq）；
+ *  - **M4 接口整理 + 08 双向归因**（工单09 Answer ④ + 工单08 Answer Q1–Q4）：
+ *    endpoint 组 = method+host+path 归一（{n}/{uuid}/{hash}，复用 page-classify 的 normalizeUrlPattern）、
+ *    参数形状 = query 键名频次（值不展开）、请求/响应计数与状态分布只出事实、WS 帧级计数并列无 payload
+ *    语义；正向归因 basis 三档（url-evidence > window > last-of-many）+ Δ≤300ms 候选因果 / >300ms
+ *    只标时间邻近 + alts 留痕；反向关联窗口 =（前 kept 快照, 本快照]、四分类
+ *    single/multi:N/ws/other、manual-save 与 submit-before 不参与；因果词表只有候选强度分级（无确认级）；
+ *    产出 `analysis/endpoints.json` 与 `analysis/correlation.json`（每条带 evidence seq；
+ *    §7.5 键黑名单内建自检零命中——命中即整理失败，不静默）；
  *  - 确定性：`generatedAt` 由原始时间线最大时间戳**确定性推导**，冻结键名保留并
  *    并列新增 `rawCompletedAt` 同值（schema CHANGELOG 工单21 追记）——同一份 raw
  *    反复整理产出字节一致（接线层补写行带 repairedAt 的不参与推导）；
  *  - 未正常封口的 raw 仍可整理，并在 index.json 如实标注降级（不假装链路完整）。
  *
- * 整理骨架（为后续票留接缝）：管线步骤化——M4 接口整理（工单14）
- * 在 `runOrganize` 的管线序列中接续（消费 net.* 行），本票不实现其内容；
- * entries.endpoints / correlation / coverage 如实标注「未生成」。
+ * 整理骨架（为后续票留接缝）：管线步骤化——M3 流程切片（工单13，step 7）与 M4 接口整理 +
+ * 08 双向归因（工单14，step 8）均已接入 `runOrganize` 管线序列；
+ * entries.coverage 如实标注「未生成」（工单17 接入）。
  *
  * 用法：node dist/src/organize/organize-cli.js <runId|runDir> [--out <outRoot>]
  * 单独重跑：npm run organize -- <runId>
@@ -38,12 +46,16 @@ import { loadParams } from '../capture/params';
 import { groupIdentities, type SnapRowLike, type LoadedStruct, type M1Result } from './identity-groups';
 import { classifyPages, type M2Result } from './page-classify';
 import { extractFlows, type M3Result } from './flows';
+import { analyzeCorrelation, correlateOptionsFromAttribution, type CorrelationResult } from './correlation';
+import { organizeEndpoints, assertNoBannedKeys, scanBannedKeys, type EndpointsResult } from './endpoints';
 
 export interface OrganizeResult {
   indexFile: string;
   pagesFile: string;
   snapshotsFile: string;
   flowsFile: string;
+  endpointsFile: string;
+  correlationFile: string;
   rawCompletedAt: number;
   timelineRows: number;
   badJsonRows: number;
@@ -55,6 +67,10 @@ export interface OrganizeResult {
   slimmed: number;
   /** M3 计数（工单13 additive）。 */
   flows: { segments: number; steps: number; resultUnobserved: number };
+  /** M4 计数（工单14 additive）。 */
+  endpoints: number;
+  wsConnections: number;
+  attributedRequests: number;
 }
 
 interface ParsedRow {
@@ -98,8 +114,8 @@ function deriveRawCompletedAt(rows: ParsedRow[]): number {
 const ENTRIES_TEMPLATE: Record<string, string> = {
   pages: 'pages.json',
   flows: 'flows.json',
-  endpoints: '未生成（工单14 接入：接口表与归因 M4）',
-  correlation: '未生成（工单14 接入：候选因果关联 M4）',
+  endpoints: 'endpoints.json',
+  correlation: 'correlation.json',
   snapshots: 'snapshots.json',
   coverage: '未生成（工单17 接入：覆盖报告）',
 };
@@ -188,9 +204,45 @@ const VOCABULARY: Record<string, string> = {
     '段头动作回看上限（冻结 60000ms=60s，工单09/20）：片段首步可回看收录首拍之前 60s 内的动作' +
     '（不越过本片段 page-open 锚）；仅此一处回看，步间归属以身份窗口为界、不靠回看窗',
   evidence: '条目的证据指针 = raw/timeline.ndjson 的 seq 数组（每条派生记录都可回查原始行）',
+  // ---- 工单14 M4 新概念（候选因果分级 / basis 三档 / src 分类 / 反向四分类；B 类字段释义自包含，工单09 登记 V1 要求）----
+  'endpoint 组':
+    '接口表的一条 = 同类请求的收敛组：method + host + path 归一（数字段→{n}、UUID→{uuid}、≥16位hex→{hash}）' +
+    '相同即一组（工单09 ④）。只出事实（计数/状态分布/参数键名），不含接口用途——措辞只到候选因果，无确认级（§7.5）',
+  paramKeys:
+    '参数形状 = 组内请求 URL query 的键名频次（n = 组内携带该键的请求数，键名升序）；' +
+    '只记键名、值一律不展开（值属业务数据，脱敏与展开归工单10/15）',
+  'basis（归因依据三档）':
+    '正向归因的依据分级（工单08 定案，候选强度从高到低）：url-evidence = submit 的 form action / click 的 href ' +
+    '与请求 URL 同路（确定性观察）> window = 时间窗内唯一候选 > last-of-many = 多候选取最近（其余记 alts）；' +
+    '窗内无动作 = 不归因（无条目，只说无归因、不臆测「系统自动」）',
+  causality:
+    '候选因果分级（工单08 定案，无确认因果级）：Δ = 请求起点 − 动作时刻；Δ≤TIME_ADJACENCY_MS(300ms) = ' +
+    'candidate（候选因果），Δ>300ms = time-adjacency-only（只标时间邻近、并列不断言）。' +
+    '误归因实锤全是 Δ>900ms 的周期埋点请求，分级即为此设',
+  alts:
+    '多候选并列留痕：时间窗内除主归因动作外的其余候选动作 seq（last-of-many 时非空）——' +
+    '不替分析方选主；到达序线索（raw 行的 byActionSeq）与本字段分属两个语义，不混写',
+  'cls（反向关联分类）':
+    '页面变化 ← 刚返回响应 的反向关联分类（工单08 Q2 定案，即 08 src 信号源分类的分析侧形态）：' +
+    'single = 窗口内恰一白名单响应；multi:N = 多条（candidates 列全部候选 seq，不选主）；' +
+    'ws = 无响应但窗内有 WS 收帧；other = 无网络信号源（纯焦点态等变化照实标注）。' +
+    '窗口 =（前 kept 快照 ts, 本快照 ts]；manual-save（用户主动）与 submit-before（前置态）不参与',
+  src:
+    'WS/SSE 行的信号来源通道标注（net.ws.*/net.sse.msg 行，src=ws/sse）——与分析侧反向关联分类' +
+    '（cls 字段）同名不同域，已在 schema CHANGELOG 显式登记',
+  'WS 帧计数并列':
+    'WebSocket 关联深度定案（工单08 Q4）：帧级计数（opens/framesSent/framesReceived/closes）+ 时间线并列 + ' +
+    'src 通道标注，不做 payload 内容语义关联（不臆测推送含义）；帧级行按 wsUrl 可回查复核计数',
+  chains:
+    '完整链候选：反向唯一响应 ↔ 其请求 ↔ 请求的正向归因动作 三环齐才组装（complete=1 只表示时序齐整）——' +
+    '仍是候选因果，非业务语义断言；evidence = [动作, 请求, 响应, 快照] 四环 seq',
+  '归因窗口参数':
+    'PRE_MS=150（动作晚于请求起点的时钟偏差容忍）/ POST_MS=1500（动作→请求发出的最大间隔）/ ' +
+    'TIME_ADJACENCY_MS=300（候选因果与时间邻近的分界）——工单08「待补样」参数，从 params attribution 组读，' +
+    '经 config/params.json 可覆盖、非法值回落冻结值；误判优先查参数而非改机制',
 };
 
-// ============================================================ 管线步骤（工单12 整理骨架；票 13/14 在此接续）
+// ============================================================ 管线步骤（工单12 整理骨架；票 14 M4 已接入，票 13 在步骤 7 接续）
 
 /** step M1-prep：收集 snap.mark kept 行（seq 升序）并装载各自 struct 文件（只读 raw/blobs/struct/）。 */
 function collectSnapshots(rows: ParsedRow[], runDir: string): {
@@ -267,6 +319,51 @@ function buildFlowsDoc(runId: string, rawCompletedAt: number, m3: M3Result): Rec
   };
 }
 
+/** 组装 endpoints.json 文档（B 类条目自带 evidence；§7.5：无用途/语义字段，键黑名单自检零命中）。 */
+function buildEndpointsDoc(runId: string, rawCompletedAt: number, apis: EndpointsResult): Record<string, unknown> {
+  return {
+    v: 1,
+    kind: 'b-archive.endpoints',
+    schema:
+      'docs/schema-v0.1.md CHANGELOG 工单09 追记（接口表 = method+host+path 归一分组、参数只记键名、' +
+      '状态分布只出事实、WS 帧级计数并列无 payload 语义；§7.5 红线：无用途/语义字段，序列化键黑名单自检零命中；' +
+      '字段释义见 index.json vocabulary）',
+    runId,
+    generatedAt: rawCompletedAt,
+    rawCompletedAt,
+    endpoints: apis.endpoints,
+    ws: apis.ws,
+    summary: apis.summary,
+  };
+}
+
+/** 组装 correlation.json 文档（08 因果关联独立承载落点；候选因果分级词表，无确认级）。 */
+function buildCorrelationDoc(
+  runId: string,
+  rawCompletedAt: number,
+  params: { preMs: number; preMsSource: string; postMs: number; postMsSource: string; timeAdjacencyMs: number; timeAdjacencyMsSource: string },
+  corr: CorrelationResult,
+): Record<string, unknown> {
+  return {
+    v: 1,
+    kind: 'b-archive.correlation',
+    schema:
+      'docs/schema-v0.1.md CHANGELOG 工单09 追记（08 因果关联独立承载：正向归因 basis 三档 ' +
+      'url-evidence > window > last-of-many + Δ≤300ms 候选因果 / >300ms 只标时间邻近 + alts 留痕；' +
+      '反向关联窗口 =（前 kept 快照, 本快照]、四分类 single/multi:N/ws/other，manual-save 与 submit-before ' +
+      '不参与；WS 帧级并列无 payload 语义。因果词表只有候选强度分级，无确认级——§7.5 不臆测。' +
+      '字段释义见 index.json vocabulary）',
+    runId,
+    generatedAt: rawCompletedAt,
+    rawCompletedAt,
+    params,
+    forward: corr.forward,
+    reverse: corr.reverse,
+    chains: corr.chains,
+    summary: corr.summary,
+  };
+}
+
 function writeJson(file: string, obj: unknown): void {
   fs.writeFileSync(file, JSON.stringify(obj, null, 1) + '\n', 'utf8');
 }
@@ -274,16 +371,16 @@ function writeJson(file: string, obj: unknown): void {
 /**
  * 整理管线本体（对 raw 只读）。抛异常表示整理失败；CLI 壳负责 manifest 回写与退出码。
  *
- * 管线步骤（步骤化骨架——票 14（M4 接口）在此序列接续）：
+ * 管线步骤（步骤化骨架——票 13（M3 流程）与票 14（M4 接口）均已接入）：
  *   1. 读时间线（含坏行计数、seq 确定化）
  *   2. 确定性时钟推导（工单21 方案甲）
- *   3. 参数装载（IDENT_TH / FLOW_GAP_MS / ENTER_NEAR_MS / STEP_ACTION_BACK_MS；非法值回落冻结值）
+ *   3. 参数装载（IDENT_TH / FLOW_GAP_MS / ENTER_NEAR_MS / STEP_ACTION_BACK_MS + 归因三参数；非法值回落冻结值）
  *   4. 快照收集与 struct 装载
  *   5. M1 身份分组（工单09 ①）
  *   6. M2 页面归类（工单09 ②）
  *   7. M3 流程切片（工单13：page-open ∪ gap 切片 + 步骤-动作归属修复 + resultUnobserved/23 反证）
- *   8. M4 接口整理（工单14 —— 未实现，entries.endpoints/correlation 如实未生成）
- *   9. B 类产物落盘（pages / snapshots / flows / index）+ manifest 回写（CLI 壳）
+ *   8. M4 接口整理 + 08 双向归因（工单09 ④ + 工单08 Q1–Q4）+ §7.5 键黑名单自检
+ *   9. B 类产物落盘（pages / snapshots / flows / endpoints / correlation / index）+ manifest 回写（CLI 壳）
  */
 export function runOrganize(runDir: string): OrganizeResult {
   const runId = path.basename(runDir);
@@ -366,7 +463,16 @@ export function runOrganize(runDir: string): OrganizeResult {
     enterNearMs,
     stepActionBackMs,
   });
-  // ---- step 8（工单14 M4 接口整理）：未实现 —— 消费 net.* 行 + 08 归因；entries.endpoints/correlation 维持未生成
+  // ---- step 8（工单09 ④ M4 接口整理 + 工单08 Q1–Q4 双向归因）----
+  const attribution = params.params.attribution;
+  const corr = analyzeCorrelation(rows, correlateOptionsFromAttribution(attribution));
+  const apis = organizeEndpoints(rows, corr);
+  // §7.5 红线内建自检（工单09 Answer ④）：序列化键黑名单零命中——命中即抛错 = 整理失败，绝不静默产出。
+  const bannedKeyHits = [...scanBannedKeys({ endpoints: apis.endpoints, ws: apis.ws, summary: apis.summary }), ...scanBannedKeys({ forward: corr.forward, reverse: corr.reverse, chains: corr.chains, summary: corr.summary })];
+  assertNoBannedKeys({ endpoints: apis.endpoints, ws: apis.ws, summary: apis.summary }, 'endpoints.json');
+  assertNoBannedKeys({ forward: corr.forward, reverse: corr.reverse, chains: corr.chains, summary: corr.summary }, 'correlation.json');
+  apis.summary.bannedKeyHits = bannedKeyHits.length; // assert 通过 → 恒 0（只出事实，证明自检真实执行过）
+  corr.summary.bannedKeyHits = bannedKeyHits.length;
 
   // ---- step 9: B 类产物落盘（先明细后入口；键序 = 组装序，确定）----
   const analysisDir = path.join(runDir, 'analysis');
@@ -374,10 +480,21 @@ export function runOrganize(runDir: string): OrganizeResult {
   const snapshotsFile = path.join(analysisDir, 'snapshots.json');
   const pagesFile = path.join(analysisDir, 'pages.json');
   const flowsFile = path.join(analysisDir, 'flows.json');
+  const endpointsFile = path.join(analysisDir, 'endpoints.json');
+  const correlationFile = path.join(analysisDir, 'correlation.json');
   const indexFile = path.join(analysisDir, 'index.json');
   writeJson(snapshotsFile, buildSnapshotsDoc(runId, rawCompletedAt, identTh, identThSource, m1));
   writeJson(pagesFile, buildPagesDoc(runId, rawCompletedAt, m2));
   writeJson(flowsFile, buildFlowsDoc(runId, rawCompletedAt, m3));
+  writeJson(endpointsFile, buildEndpointsDoc(runId, rawCompletedAt, apis));
+  writeJson(correlationFile, buildCorrelationDoc(runId, rawCompletedAt, {
+    preMs: attribution.PRE_MS,
+    preMsSource: params.sources.attribution.PRE_MS,
+    postMs: attribution.POST_MS,
+    postMsSource: params.sources.attribution.POST_MS,
+    timeAdjacencyMs: attribution.TIME_ADJACENCY_MS,
+    timeAdjacencyMsSource: params.sources.attribution.TIME_ADJACENCY_MS,
+  }, corr));
 
   const index = {
     v: 1,
@@ -450,6 +567,21 @@ export function runOrganize(runDir: string): OrganizeResult {
         steps: m3.summary.steps,
         resultUnobserved: m3.summary.resultUnobserved,
       },
+      // 工单14 additive：M4 统计（细节见 endpoints.json / correlation.json）
+      endpoints: {
+        endpoints: apis.summary.endpoints,
+        requests: apis.summary.requests,
+        responses: apis.summary.responses,
+        byAttribution: apis.summary.byAttribution,
+        wsConnections: apis.summary.ws.connections,
+        bannedKeyHits: apis.summary.bannedKeyHits,
+      },
+      correlation: {
+        requests: corr.summary.requests,
+        reverse: corr.summary.reverse,
+        chains: corr.summary.chains,
+        bannedKeyHits: corr.summary.bannedKeyHits,
+      },
     },
     entries: { ...ENTRIES_TEMPLATE },
     vocabulary: VOCABULARY,
@@ -471,6 +603,8 @@ export function runOrganize(runDir: string): OrganizeResult {
     pagesFile,
     snapshotsFile,
     flowsFile,
+    endpointsFile,
+    correlationFile,
     rawCompletedAt,
     timelineRows: rows.length,
     badJsonRows,
@@ -480,6 +614,9 @@ export function runOrganize(runDir: string): OrganizeResult {
     groups: m1.summary.groups,
     slimmed: m1.summary.slimmed,
     flows: m3.summary,
+    endpoints: apis.summary.endpoints,
+    wsConnections: apis.summary.ws.connections,
+    attributedRequests: corr.summary.requests.attributed,
   };
 }
 
@@ -513,24 +650,34 @@ function main(): void {
         finishedAt: Date.now(), // 墙上时钟只出现在 manifest 过程段，不进 B 类产物
         durationMs: Date.now() - t0,
         outDir: 'analysis/',
-        files: ['analysis/index.json', 'analysis/pages.json', 'analysis/snapshots.json', 'analysis/flows.json'],
+        files: [
+          'analysis/index.json',
+          'analysis/pages.json',
+          'analysis/snapshots.json',
+          'analysis/flows.json',
+          'analysis/endpoints.json',
+          'analysis/correlation.json',
+        ],
         degraded: result.degraded,
         determinism: {
           rawCompletedAt: result.rawCompletedAt,
           timelineRows: result.timelineRows,
           badJsonRows: result.badJsonRows,
-          note: '同一份 raw 反复整理，analysis/index.json、pages.json、snapshots.json、flows.json 字节一致。',
+          note: '同一份 raw 反复整理，analysis/index.json、pages.json、snapshots.json、flows.json、endpoints.json、correlation.json 字节一致。',
         },
         identities: result.identities,
         groups: result.groups,
         slimmed: result.slimmed,
         flows: result.flows,
+        endpoints: result.endpoints,
+        attributedRequests: result.attributedRequests,
       },
     });
     console.log(
-      `[整理] 完成：index/pages/snapshots/flows 四件（${result.timelineRows} 行时间线，` +
-        `${result.groups} 身份组 / ${result.identities} 页面身份 / ${result.flows.segments} 片段 ${result.flows.steps} 步 / ` +
-        `slimmed ${result.slimmed} / resultUnobserved ${result.flows.resultUnobserved}，降级=${result.degraded}），耗时 ${Date.now() - t0}ms`,
+      `[整理] 完成：index/pages/snapshots/flows/endpoints/correlation 六件（${result.timelineRows} 行时间线，` +
+        `${result.groups} 身份组 / ${result.identities} 页面身份 / ${result.flows.segments} 片段 ${result.flows.steps} 步（resultUnobserved ${result.flows.resultUnobserved}）/ ` +
+        `${result.endpoints} endpoint 组（正向归因 ${result.attributedRequests} 请求）/ ${result.wsConnections} WS 连接，` +
+        `slimmed ${result.slimmed}，降级=${result.degraded}），耗时 ${Date.now() - t0}ms`,
     );
   } catch (err) {
     const msg = String((err as Error)?.message ?? err);

@@ -727,8 +727,9 @@ test('index.json 接线：entries.flows 改真实指向、summary.flows additive
   const entries = index.entries as Record<string, string>;
   assert.equal(entries.flows, 'flows.json', 'flows 指针从「未生成」改为真实指向（票 13 交付）');
   assert.ok(fs.existsSync(path.join(runDir, 'analysis', 'flows.json')), '指针不悬空');
-  assert.match(entries.endpoints, /未生成.*14/s, 'endpoints 维持未生成（工单14 面，不碰）');
-  assert.match(entries.correlation, /未生成.*14/s);
+  // 票 14 交付后 endpoints/correlation 亦为真实指向（原「未生成」断言随票 14 rebase 如实更新）
+  assert.equal(entries.endpoints, 'endpoints.json', 'endpoints 指针自票 14 起为真实指向');
+  assert.equal(entries.correlation, 'correlation.json', 'correlation 指针自票 14 起为真实指向');
   assert.match(entries.coverage, /未生成.*17/s);
   // summary.flows additive 统计块（含 resultUnobserved 计数）
   const flowsSummary = (index.summary as Record<string, unknown>).flows as Record<string, unknown>;
