@@ -762,3 +762,129 @@ test('M5 确定性：同一 raw 反复整理 coverage.json 字节一致；raw �
   assert.equal(shaFile(path.join(runDir, 'analysis', 'coverage.json')), first, 'coverage.json 两轮整理字节一致（幂等）');
   assert.equal(shaFile(path.join(runDir, 'raw', 'timeline.ndjson')), rawBefore, 'organize 只读 raw');
 });
+
+// ============================================================ 审查补锁（独立审查 M7/M8/M9 测试真空，2026-09-14）
+// 三处「实现正确但无回归锁」的语义，各自反向锁定：换级序 / 去 nth 归一 / 去页面归属守卫都必须 FAIL。
+
+test('M5 审查锁 M7：name 候选与宽松候选并存时按工单 11 Answer 权威级序命中 name（不得提前到宽松）', () => {
+  const runDir = makeCoverageRun({
+    snaps: [
+      {
+        seq: 2, ts: BASE_TS + 1000, url: 'https://fixture.local/inv',
+        tree: {
+          tag: 'body', path: 'body',
+          kids: [
+            { tag: 'div', path: 'div#wrap', kids: [{ tag: 'div', path: 'div#wrap>div#content', kids: [
+              // A：name 精确候选（第 3 级）——tag 与动作 path 末段不同，宽松级不可能命中
+              { tag: 'a', path: 'div#wrap>div#content>a:nth(5)', role: 'link', name: '保存', href: 'https://fixture.local/save' },
+              // B：末段宽松候选（第 4 级）——同 tag 无 id，与动作 path 宽松等价
+              { tag: 'button', path: 'div#wrap>div#content>button:nth(3)', name: '删除' },
+            ] }] },
+          ],
+        },
+      },
+    ],
+    acts: [
+      // path 不与任何条目 exact/ancestor 对位；name 恰命中 A；宽松恰命中 B——两级候选并存
+      { seq: 3, ts: BASE_TS + 2000, kind: 'click', url: 'https://fixture.local/inv', target: { tag: 'button', name: '保存', path: 'div#wrap>div#content>button:nth(9)' } },
+    ],
+  });
+  runOrganize(runDir);
+  const cov = coverageOf(runDir);
+  const a = cov.discovery.find((x) => x.name === '保存')!;
+  const b = cov.discovery.find((x) => x.name === '删除')!;
+  assert.equal(a.status, 'interacted', '权威级序：name 层（第 3 级）先于宽松层命中 A');
+  assert.equal(a.interactions[0].how, 'name', 'how = ' + a.interactions[0].how + '（若宽松提前到 name 之前，此处会变 path-relaxed）');
+  assert.equal(b.status, 'discovered-only', '宽松候选 B 不得因级序错乱抢先吃掉交互');
+});
+
+test('M5 审查锁 M8：:nth-of-type(N)→:nth(N) 归一半区——跨写法 exact-path 命中，同写法不同数字不得 exact', () => {
+  const runDir = makeCoverageRun({
+    snaps: [
+      {
+        seq: 2, ts: BASE_TS + 1000, url: 'https://fixture.local/inv',
+        tree: {
+          tag: 'body', path: 'body',
+          kids: [
+            // 07 侧用裸 :nth —— 与 01 侧 :nth-of-type 跨写法对位
+            { tag: 'button', path: 'div#content>button:nth(2)', name: '正向锁' },
+            // 07 侧用 :nth-of-type —— 与 01 侧裸 :nth 跨写法对位（对称方向）
+            { tag: 'button', path: 'div#content>button:nth-of-type(7)', name: '反向锁' },
+            // 同写法不同数字：不得 exact 命中（宽松级容忍是另一层的既有语义）；独立 wrapper 隔离其余条目
+            { tag: 'button', path: 'div#side>button:nth(4)', name: '数字漂移' },
+          ],
+        },
+      },
+    ],
+    acts: [
+      { seq: 3, ts: BASE_TS + 2000, kind: 'click', url: 'https://fixture.local/inv', target: { tag: 'button', path: 'div#content>button:nth-of-type(2)' } },
+      { seq: 4, ts: BASE_TS + 3000, kind: 'click', url: 'https://fixture.local/inv', target: { tag: 'button', path: 'div#content>button:nth(7)' } },
+      { seq: 5, ts: BASE_TS + 4000, kind: 'click', url: 'https://fixture.local/inv', target: { tag: 'button', path: 'div#side>button:nth(6)' } },
+    ],
+  });
+  runOrganize(runDir);
+  const cov = coverageOf(runDir);
+  const fwd = cov.discovery.find((x) => x.name === '正向锁')!;
+  assert.equal(fwd.interactions[0]?.how, 'exact-path', '01 侧 :nth-of-type(2) 与 07 侧 :nth(2) 归一后必须 exact（去归一则会降级 path-relaxed）');
+  const rev = cov.discovery.find((x) => x.name === '反向锁')!;
+  assert.equal(rev.interactions[0]?.how, 'exact-path', '对称方向：07 侧 :nth-of-type(7) 与 01 侧 :nth(7) 同样必须 exact');
+  const drift = cov.discovery.find((x) => x.name === '数字漂移')!;
+  assert.equal(drift.interactions[0]?.how, 'path-relaxed', '同写法 nth 数字不同（4 vs 6）不得 exact——归一不得退化为无脑相等；宽容命中属第 4 级既有语义');
+});
+
+test('M5 审查锁 M9：交互行页面归属——ts 守卫（不认领晚于动作的快照）+ page.url 同页优先', () => {
+  // (a) ts 倒挂：seq 前置但 ts 晚于动作的快照（/beta）不得认领；动作落回 /alpha 组（G1）
+  const runA = makeCoverageRun({
+    snaps: [
+      {
+        seq: 2, ts: BASE_TS + 2000, url: 'https://fixture.local/alpha',
+        tree: { tag: 'body', path: 'body', kids: [{ tag: 'div', path: 'div#alpha', kids: [
+          { tag: 'button', path: 'div#alpha>button:nth(1)', name: '目标甲' },
+        ] }] },
+      },
+      {
+        seq: 3, ts: BASE_TS + 5000, url: 'https://fixture.local/beta', // ts 晚于动作（BASE_TS+3000）：守卫必须跳过
+        tree: { tag: 'body', path: 'body', kids: [{ tag: 'div', path: 'div#beta', kids: [
+          { tag: 'button', path: 'div#beta>button:nth(1)', name: '目标乙' },
+        ] }] },
+      },
+    ],
+    acts: [
+      // 动作 url=/gamma 不与任何快照同页 → 走 fallback；守卫在位 → 唯一合法前置 = /alpha（G1）→ 页内 name 命中
+      { seq: 4, ts: BASE_TS + 3000, kind: 'click', url: 'https://fixture.local/gamma', target: { tag: 'button', name: '目标甲', path: 'button#jia' } },
+    ],
+  });
+  runOrganize(runA);
+  const covA = coverageOf(runA);
+  const jia = covA.discovery.find((x) => x.name === '目标甲')!;
+  assert.equal(jia.interactions[0]?.how, 'name', '守卫在位：归属 G1 后页内 name 命中（去守卫则倒挂快照抢走归属，降级 cross-page-name）');
+  const yi = covA.discovery.find((x) => x.name === '目标乙')!;
+  assert.equal(yi.status, 'discovered-only');
+
+  // (b) page.url 同页优先：动作落同 url 的较早快照（G1），而非 seq 更近的他页快照（G2）
+  const runB = makeCoverageRun({
+    snaps: [
+      {
+        seq: 2, ts: BASE_TS + 1000, url: 'https://fixture.local/same',
+        tree: { tag: 'body', path: 'body', kids: [{ tag: 'div', path: 'div#same', kids: [
+          { tag: 'button', path: 'div#same>button:nth(1)', name: '同页按钮' },
+        ] }] },
+      },
+      {
+        seq: 3, ts: BASE_TS + 2000, url: 'https://fixture.local/other', // seq 更近但异页
+        tree: { tag: 'body', path: 'body', kids: [{ tag: 'div', path: 'div#other', kids: [
+          { tag: 'button', path: 'div#other>button:nth(1)', name: '他页按钮' },
+        ] }] },
+      },
+    ],
+    acts: [
+      { seq: 4, ts: BASE_TS + 3000, kind: 'click', url: 'https://fixture.local/same', target: { tag: 'button', name: '同页按钮', path: 'button#same' } },
+    ],
+  });
+  runOrganize(runB);
+  const covB = coverageOf(runB);
+  const same = covB.discovery.find((x) => x.name === '同页按钮')!;
+  assert.equal(same.interactions[0]?.how, 'name', '同页优先：信封 page.url 命中 G1 后页内 name 命中（去优先级则归属漂到 G2，降级 cross-page-name）');
+  const other = covB.discovery.find((x) => x.name === '他页按钮')!;
+  assert.equal(other.status, 'discovered-only');
+});
