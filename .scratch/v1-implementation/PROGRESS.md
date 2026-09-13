@@ -46,7 +46,30 @@
 20 V1 端到端验收与人工核验 ← 19
 ```
 
-**前沿**：16 / 17（两票无阻塞）。**收敛点**：19（机器核验总入口）、20（端到端验收 + 人工核验）。
+**前沿**：16 / 17。**收敛点**：19（机器核验总入口）、20（端到端验收 + 人工核验）。
+
+### 1.3 Post-merge closure 与集成 smoke（2026-09-14，票 16/17 开工前门）
+
+**POST-MERGE REVIEW CLOSURE = PASS**（两个未参与实现的干净 reviewer，各出独立报告；不重开全局 Stabilization Gate）：
+
+| 对象 | 审查范围 | 判定 | 关键证据 |
+|---|---|---|---|
+| 票 13 N1 补丁 `62d48b3` | review 后新增 delta + 变异证伪 + 原 Spec 保持 | **PASS**（四问全过） | 仅 +34 行测试（src 零改动）；变异 `if(false)` 亲手复现 18/18→恰 1 例 FAIL 且失败点=门禁断言→复原 18/18；`git diff ac6bd5d 9d87ff5 -- src/organize/flows.ts` 为空（门禁行自 ac6bd5d 逐字未变） |
+| 票 14 rebase delta `1580c64→56d548a` | 最终 master 上的冲突解决全量 hunk + 9/9 Spec | **PASS** | endpoints.ts/correlation.ts 在 delta 中**逐字节等价**（0 silent change）；`git merge-file` 重建三方合并：organize-cli.ts 恰 17 冲突区（全仓含测试文件共 20，均机械并集）；「2 处跨票过期断言」属实且均为**强化**（正则→精确 equality+存在性）；path 归一单份、窗口 150/1500/300 无漂移方向正确、双接线共存、m3 18/18+m4 14/14 实测 |
+
+（口径注记：自述「17 处冲突区」= organize-cli.ts 单文件口径，全仓实为 20 处，实质成立——reviewer 非阻塞备注，如实登记。）
+
+**PRODUCTION INTEGRATION SMOKE = PASS**（正式 production path 现拍两个同源 demo run，`.scratch/smoke-16-17/`（可再生，未入库））：
+
+- 全链产物齐：M1/M2（snapshots/pages）→ flows → endpoints（6 组）/correlation（5/6 归因）→ redaction 三件套（rules/log/review-checklist）；`verify:archive` PASS（seq 1..76 连续）。
+- **raw 只读**：organize 前后 raw 全文件 sha256 逐一相同；**字节稳定**：同 raw 三份 analysis 树两两比较**仅 runId 身份字段差异**（目录名派生，既定规则），其余 0 差异。
+- **evidence 追溯 0 断裂**：run1 63 个 + run2 109 个 evidence seq 全部解析；kept 快照 shot/struct sha256 全对；run2 `resultEvidence={snapSeq:84→snap-00004.bySubmitSeq=72, submitSeq:72}` 主证据路径在生产路径触发且双向可溯（run1 未触发该路径=诚实缺口，由 18 项 M3 测试覆盖）；correlation forward 5 条候选归因可溯。
+- **脱敏链诚实**：已知敏感值 `Demo@Passw0rd#2026` 在 raw/**与** analysis/** 明文均 0 命中（capture-time `keyValueHits=1` 源头占位 `<password>`，export-time processed=0 属实非漏）；rulesFingerprint + `captureEngineEquivalence{relation:same-source-registered}` 在位；黑名单自检 0 命中。
+
+**票 16/17 依赖判定（正式条文比对结论）= B：先 17（覆盖报告），再 16（证据包 final）**：
+1. A 不成立——票 17 Blocked by 12/13，输入为 timeline/snapshots/pages/struct，**不消费**任何已成形 evidence bundle；
+2. C 不成立——两票**同时修改 index.json 枢纽**（entries.coverage/entries.evidence、summary、vocabulary；16 另设 `selfContained:true`），且票 16 第 11 条「覆盖报告与 flows 引用的 action.* 种类在包内齐全（防悬空引用复发）」**要消费 17 的产物做完整性校验**→ 并行将重演「merge 后需重新验收」空档；
+3. B 成立——coverage.json 是自包含 analysis/ 的 B 类正式产物（spec M5 七清单、ADR-0003、index `entries.coverage` 槽位已预留），先 17 后 16 可让 `assertEvidenceReachable` 对**完整七清单**验收，无二次重开。
 
 ---
 
@@ -195,7 +218,7 @@ npm run verify:archive -- <run 绝对路径>  # 档案完整性核验
 > **✅ 2026-09-13 主线连续推进：票 08 → 票 11 → 票 12 → 票 13/14（并行波①，worktree 分支 `ac6bd5d`/`1580c64`，审查 N1 补测 `62d48b3`、rebase 集成 `56d548a`）→ 票 15（波② `c9c106a`）**，五票均 PASS WITH NOTES。票 12 baseline 及票 13/14/15 提交已按用户「按进度推进」指令推送核实。
 > **§3.1.2 消费口径的落点总结（12/13/14/15 四票，如实）**：整理侧 M1–M4 均无 `target.path` 消费点——身份分组由 struct 内容相似度承载、归属按 `page.url`、M3 动作归属按身份窗口、M4 归因按 `byActionSeq` 到达序 + URL 证据（均为既有正式语义，未新造 resolver）；`target.path` 的真正消费落点 = **票 16（证据包对齐链）/ 票 17（五级对齐链）**。
 
-1. **票 16（证据包）/ 17（覆盖报告）**—— 前沿两票均无阻塞。**票 16 的强制接缝纪律**：§3.1.5 NOTE 1（`submit.fields` pair-aware 键名规则）+ NOTE 2（fixture 必含 capture 期预指纹值）+ `suggestedFilenameRedacted` 权威覆盖（producer 已由票 15 就位，见 §3.1 残留行）。**票 17** 消费 pages.json / snapshots.json 的七类视图素材 + flows 的 resultUnobserved / 灰区对 / structMissing。
+1. **票 16 / 17 依 §1.3 判定按 B 序推进：先 17（覆盖报告），后 16（证据包）**。**票 16 的强制接缝纪律**（开工时生效）：§3.1.5 NOTE 1（`submit.fields` pair-aware 键名规则）+ NOTE 2（fixture 必含 capture 期预指纹值）+ `suggestedFilenameRedacted` 权威覆盖（producer 已由票 15 就位，见 §3.1 残留行）+ rulesFingerprint 同源兑现。**票 17** 消费 pages.json / snapshots.json 的七类视图素材 + flows 的 resultUnobserved / 灰区对 / structMissing；五级对齐链 = `target.path` 的真正消费落点（§3.1.2 口径：path 是候选定位依据之一、未锚定视为待消歧、证据不足显式 unresolved）。
 2. 之后 18 ← 16 17；票 19 是机器核验总入口（已吸收票 08/11/12/13/14/15 的 NOTE 去向），票 20 是 V1 端到端验收（含真人 run 与人工核验，**HITL 拍板归用户**）。
 
 **实测吞吐 ≈ 2.2 小时/票**（15 票 / 约 33 小时，含每票独立审核与 BLOCK 修复回合；13/14 并行波实际节省约 1 个票时）。余 5 票按此速率约需 11 小时。
