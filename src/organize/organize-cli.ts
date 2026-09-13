@@ -1,5 +1,5 @@
 /**
- * organize/organize-cli.ts — 整理子进程（工单01 最小版 → 工单12 整理骨架 M1/M2）
+ * organize/organize-cli.ts — 整理子进程（工单01 最小版 → 工单12 整理骨架 M1/M2 → 工单13 M3 流程）
  *
  * 职责（工单 checklist）：
  *  - **只读 raw**、写 analysis：产出 B 类唯一入口 `analysis/index.json`
@@ -11,14 +11,20 @@
  *  - **M2 页面归类**（工单09 Answer ②）：四类判据（dialog 硬信号 / home 双判据分歧并列不硬选 /
  *    module 前进出边 ≥2 / detail 入 1 出 0）+ 前进/回归转移边 + 弹窗 overlay；
  *    产出 `analysis/pages.json`（页面身份清单，每条目带 evidence seq）；
+ *  - **M3 流程切片**（工单09 Answer ③ + 工单23 反证扩展，spec §6 V1 必修 2 动作归属修复）：
+ *    片段 = page-open ∪ 相邻快照 gap > FLOW_GAP_MS；步 = 身份变化；enterVia/returnTo/submit 标注；
+ *    动作按「所在片段 + 所属身份段」归步（60s STEP_ACTION_BACK_MS 只是段头回看上限，不串步）；
+ *    提交后身份未变 → resultUnobserved=1，23 反证（主证据 bySubmitSeq 自归因 / 辅证据值变化，
+ *    上界=下一 submit、显式排除 submit-before）命中置 0 并附 step.resultEvidence；
+ *    产出 `analysis/flows.json`（片段 + 步骤序列，每条带 evidence seq）；
  *  - 确定性：`generatedAt` 由原始时间线最大时间戳**确定性推导**，冻结键名保留并
  *    并列新增 `rawCompletedAt` 同值（schema CHANGELOG 工单21 追记）——同一份 raw
  *    反复整理产出字节一致（接线层补写行带 repairedAt 的不参与推导）；
  *  - 未正常封口的 raw 仍可整理，并在 index.json 如实标注降级（不假装链路完整）。
  *
- * 整理骨架（为后续票留接缝）：管线步骤化——M3 流程切片（工单13）与 M4 接口整理（工单14）
- * 在 `runOrganize` 的管线序列中接续（消费 M1 身份时间序列 / net.* 行），本票不实现其内容；
- * entries.flows / endpoints / correlation / coverage 如实标注「未生成」。
+ * 整理骨架（为后续票留接缝）：管线步骤化——M4 接口整理（工单14）
+ * 在 `runOrganize` 的管线序列中接续（消费 net.* 行），本票不实现其内容；
+ * entries.endpoints / correlation / coverage 如实标注「未生成」。
  *
  * 用法：node dist/src/organize/organize-cli.js <runId|runDir> [--out <outRoot>]
  * 单独重跑：npm run organize -- <runId>
@@ -31,11 +37,13 @@ import { readTimelineRowsWithBad, listTimelineShards } from '../timeline/writer'
 import { loadParams } from '../capture/params';
 import { groupIdentities, type SnapRowLike, type LoadedStruct, type M1Result } from './identity-groups';
 import { classifyPages, type M2Result } from './page-classify';
+import { extractFlows, type M3Result } from './flows';
 
 export interface OrganizeResult {
   indexFile: string;
   pagesFile: string;
   snapshotsFile: string;
+  flowsFile: string;
   rawCompletedAt: number;
   timelineRows: number;
   badJsonRows: number;
@@ -45,6 +53,8 @@ export interface OrganizeResult {
   identities: number;
   groups: number;
   slimmed: number;
+  /** M3 计数（工单13 additive）。 */
+  flows: { segments: number; steps: number; resultUnobserved: number };
 }
 
 interface ParsedRow {
@@ -87,7 +97,7 @@ function deriveRawCompletedAt(rows: ParsedRow[]): number {
 
 const ENTRIES_TEMPLATE: Record<string, string> = {
   pages: 'pages.json',
-  flows: '未生成（工单13 接入：业务流程切片 M3）',
+  flows: 'flows.json',
   endpoints: '未生成（工单14 接入：接口表与归因 M4）',
   correlation: '未生成（工单14 接入：候选因果关联 M4）',
   snapshots: 'snapshots.json',
@@ -141,6 +151,42 @@ const VOCABULARY: Record<string, string> = {
     '最大回归次数身份双判据（一致才定案 summary.home，分歧 → homeCandidates 并列不硬选）；' +
     'module = 前进出边目标身份数 ≥2；detail = 前进入边 1 且前进出边 0；其余 = unclassified',
   urlPattern: '代表 URL 的模式归一（数字段→{n}、UUID→{uuid}、≥16位hex→{hash}）——仅辅助输出，不参与硬分类',
+  // ---- 工单13 M3 流程（B 类字段释义自包含，工单09 登记 V1 要求）----
+  '片段（flows）':
+    'flows.json 的一个条目 = 一段连续业务操作（segment）：边界 = action.page-open（跨文档落新页，' +
+    '发生在上一片段末拍之后）∪ 相邻 kept 快照间隔 > FLOW_GAP_MS（时间断层）。每段带 pageOpenSeq（锚点行）' +
+    '与 evidence（成员快照 seq）',
+  '步（路径步）':
+    '片段内页面身份（M1 组）变化即一步：同身份连续快照合并为一步的停留。步带 startSnapSeq/endSnapSeq/snaps' +
+    '（证据快照 seq）与 identity（= pages.json 的页面身份，可互查）',
+  enterVia:
+    '进入该步的方式（步首拍之前 ENTER_NEAR_MS=10000 窗内最近的 nav/route 行）：nav=跨文档导航 / ' +
+    'route=SPA 路由 / interaction=页内交互（10s 窗内无 nav/route 证据，如实不猜）；enterViaSeq = 证据行 seq',
+  returnTo:
+    '该步的页面身份在本片段早前出现过（返回/回归；按片段判定）；returnToSeq = 早前同身份步的首拍 seq；' +
+    'stepLabel=return-home 表示返回的是 home 身份（M2 home 双判据一致定案时）',
+  actions:
+    '步内操作计数（click/input/change/key/paste/submit，键不带 action. 前缀）。归属以身份窗口为界' +
+    '（票 13 修复，spec V1 必修 2）：动作归给其发生时所在的身份段——步末拍之后、下一步首拍之前的动作' +
+    '（含触发换页的点击/提交）归上一步；STEP_ACTION_BACK_MS=60000 只是片段首步的回看上限' +
+    '（不越过本片段 page-open 锚），不会把上一步动作罩进下一步',
+  'submit（步）':
+    '该步首个 action.submit 行的 seq（步内提交）；「一步多次提交、仅部分观察到结果」的逐 submit 粒度为 V2 候选（口径 C），本版不展开',
+  resultUnobserved:
+    '结果态未观察到（1 = 缺口如实暴露，不假装链路完整）：提交后本片段第一个 kept 快照身份未变' +
+    '（工单09 冻结判据）。下游 coverage.gaps 与 index.summary.flows 的计数由 flows.flows 派生；' +
+    '确无结果态快照（真漏拍）时如实报 1，不以任何自报标记抵扣',
+  resultEvidence:
+    '反证留痕（工单23 additive）：仅对已标 resultUnobserved=1 的步评估——主证据 = 结果态快照行 ' +
+    'bySubmitSeq === 本 submit.seq（自归因，无窗全段搜索、延迟到达也认）；辅证据 = why ∈ ' +
+    '{dom-change, after-response} 且 valueFp.changed > 0（上界 = 下一 submit.ts，显式排除 ' +
+    'submit-before 残差）。命中 → 置 0 并附 {snapSeq, why, submitSeq, via: result-anchor|value-fp, ' +
+    'bySubmitSeq?, valueChanged?}；只信时间线实际证据。老数据（无证据字段）不产生该字段',
+  FLOW_GAP_MS: '流程切片时间断层阈值（冻结 300000ms=5min，工单09/20）：相邻 kept 快照间隔超过它即切开片段；经 config/params.json organize 组可覆盖、非法值回落',
+  ENTER_NEAR_MS: 'enterVia 判定窗（冻结 10000ms=10s，工单09/20）：步首拍之前该窗内最近的 nav/route 行决定进入方式',
+  STEP_ACTION_BACK_MS:
+    '段头动作回看上限（冻结 60000ms=60s，工单09/20）：片段首步可回看收录首拍之前 60s 内的动作' +
+    '（不越过本片段 page-open 锚）；仅此一处回看，步间归属以身份窗口为界、不靠回看窗',
   evidence: '条目的证据指针 = raw/timeline.ndjson 的 seq 数组（每条派生记录都可回查原始行）',
 };
 
@@ -205,6 +251,22 @@ function buildPagesDoc(runId: string, rawCompletedAt: number, m2: M2Result): Rec
   };
 }
 
+/** 组装 flows.json 文档（B 类条目自带 evidence；resultUnobserved 反证语义见工单23 追记）。 */
+function buildFlowsDoc(runId: string, rawCompletedAt: number, m3: M3Result): Record<string, unknown> {
+  return {
+    v: 1,
+    kind: 'b-archive.flows',
+    schema:
+      'docs/schema-v0.1.md CHANGELOG 工单09 追记（业务流程切片与路径步）+ 工单23 追记' +
+      '（resultUnobserved 反证与 step.resultEvidence；老数据不产生该字段）；字段释义见 index.json vocabulary',
+    runId,
+    generatedAt: rawCompletedAt,
+    rawCompletedAt,
+    flows: m3.flows,
+    summary: m3.summary,
+  };
+}
+
 function writeJson(file: string, obj: unknown): void {
   fs.writeFileSync(file, JSON.stringify(obj, null, 1) + '\n', 'utf8');
 }
@@ -212,16 +274,16 @@ function writeJson(file: string, obj: unknown): void {
 /**
  * 整理管线本体（对 raw 只读）。抛异常表示整理失败；CLI 壳负责 manifest 回写与退出码。
  *
- * 管线步骤（步骤化骨架——票 13（M3 流程）/ 票 14（M4 接口）在此序列接续）：
+ * 管线步骤（步骤化骨架——票 14（M4 接口）在此序列接续）：
  *   1. 读时间线（含坏行计数、seq 确定化）
  *   2. 确定性时钟推导（工单21 方案甲）
- *   3. 参数装载（IDENT_TH；非法值回落冻结值）
+ *   3. 参数装载（IDENT_TH / FLOW_GAP_MS / ENTER_NEAR_MS / STEP_ACTION_BACK_MS；非法值回落冻结值）
  *   4. 快照收集与 struct 装载
  *   5. M1 身份分组（工单09 ①）
  *   6. M2 页面归类（工单09 ②）
- *   7. M3 流程切片（工单13 —— 未实现，entries.flows 如实未生成）
+ *   7. M3 流程切片（工单13：page-open ∪ gap 切片 + 步骤-动作归属修复 + resultUnobserved/23 反证）
  *   8. M4 接口整理（工单14 —— 未实现，entries.endpoints/correlation 如实未生成）
- *   9. B 类产物落盘（pages / snapshots / index）+ manifest 回写（CLI 壳）
+ *   9. B 类产物落盘（pages / snapshots / flows / index）+ manifest 回写（CLI 壳）
  */
 export function runOrganize(runDir: string): OrganizeResult {
   const runId = path.basename(runDir);
@@ -252,6 +314,9 @@ export function runOrganize(runDir: string): OrganizeResult {
   const params = loadParams();
   const identTh = params.params.organize.IDENT_TH;
   const identThSource = params.sources.organize.IDENT_TH;
+  const flowGapMs = params.params.organize.FLOW_GAP_MS;
+  const enterNearMs = params.params.organize.ENTER_NEAR_MS;
+  const stepActionBackMs = params.params.organize.STEP_ACTION_BACK_MS;
 
   // ---- 概览 / 统计（index.json，工单01 既有语义不变）----
   const session = rows.find((r) => r.kind === 'meta.session');
@@ -294,7 +359,13 @@ export function runOrganize(runDir: string): OrganizeResult {
   // ---- step 6: M2 页面归类（工单09 Answer ②）----
   const m2 = classifyPages(m1, snapRows, rows as unknown as Array<Record<string, unknown>>);
 
-  // ---- step 7（工单13 M3 流程切片）：未实现 —— 消费 m1.groupOf 身份时间序列 + submit/valueFp 行；entries.flows 维持未生成
+  // ---- step 7（工单13 M3 流程切片）：page-open ∪ gap 切片、步=身份变化、动作归属修复、
+  //      resultUnobserved（工单23 反证：主证据 bySubmitSeq 自归因 / 辅证据值变化，上界=下一 submit）
+  const m3 = extractFlows(m1, m2, snapRows, rows as unknown as Array<Record<string, unknown>>, {
+    flowGapMs,
+    enterNearMs,
+    stepActionBackMs,
+  });
   // ---- step 8（工单14 M4 接口整理）：未实现 —— 消费 net.* 行 + 08 归因；entries.endpoints/correlation 维持未生成
 
   // ---- step 9: B 类产物落盘（先明细后入口；键序 = 组装序，确定）----
@@ -302,9 +373,11 @@ export function runOrganize(runDir: string): OrganizeResult {
   fs.mkdirSync(analysisDir, { recursive: true });
   const snapshotsFile = path.join(analysisDir, 'snapshots.json');
   const pagesFile = path.join(analysisDir, 'pages.json');
+  const flowsFile = path.join(analysisDir, 'flows.json');
   const indexFile = path.join(analysisDir, 'index.json');
   writeJson(snapshotsFile, buildSnapshotsDoc(runId, rawCompletedAt, identTh, identThSource, m1));
   writeJson(pagesFile, buildPagesDoc(runId, rawCompletedAt, m2));
+  writeJson(flowsFile, buildFlowsDoc(runId, rawCompletedAt, m3));
 
   const index = {
     v: 1,
@@ -371,6 +444,12 @@ export function runOrganize(runDir: string): OrganizeResult {
         home: m2.summary.home,
         homeCandidates: m2.summary.homeCandidates,
       },
+      // 工单13 additive：M3 统计（细节见 flows.json；resultUnobserved 由 flows.flows 派生，含 23 反证后计数）
+      flows: {
+        segments: m3.summary.segments,
+        steps: m3.summary.steps,
+        resultUnobserved: m3.summary.resultUnobserved,
+      },
     },
     entries: { ...ENTRIES_TEMPLATE },
     vocabulary: VOCABULARY,
@@ -391,6 +470,7 @@ export function runOrganize(runDir: string): OrganizeResult {
     indexFile,
     pagesFile,
     snapshotsFile,
+    flowsFile,
     rawCompletedAt,
     timelineRows: rows.length,
     badJsonRows,
@@ -399,6 +479,7 @@ export function runOrganize(runDir: string): OrganizeResult {
     identities: m2.summary.identities,
     groups: m1.summary.groups,
     slimmed: m1.summary.slimmed,
+    flows: m3.summary,
   };
 }
 
@@ -432,22 +513,24 @@ function main(): void {
         finishedAt: Date.now(), // 墙上时钟只出现在 manifest 过程段，不进 B 类产物
         durationMs: Date.now() - t0,
         outDir: 'analysis/',
-        files: ['analysis/index.json', 'analysis/pages.json', 'analysis/snapshots.json'],
+        files: ['analysis/index.json', 'analysis/pages.json', 'analysis/snapshots.json', 'analysis/flows.json'],
         degraded: result.degraded,
         determinism: {
           rawCompletedAt: result.rawCompletedAt,
           timelineRows: result.timelineRows,
           badJsonRows: result.badJsonRows,
-          note: '同一份 raw 反复整理，analysis/index.json、pages.json、snapshots.json 字节一致。',
+          note: '同一份 raw 反复整理，analysis/index.json、pages.json、snapshots.json、flows.json 字节一致。',
         },
         identities: result.identities,
         groups: result.groups,
         slimmed: result.slimmed,
+        flows: result.flows,
       },
     });
     console.log(
-      `[整理] 完成：index/pages/snapshots 三件（${result.timelineRows} 行时间线，` +
-        `${result.groups} 身份组 / ${result.identities} 页面身份 / slimmed ${result.slimmed}，降级=${result.degraded}），耗时 ${Date.now() - t0}ms`,
+      `[整理] 完成：index/pages/snapshots/flows 四件（${result.timelineRows} 行时间线，` +
+        `${result.groups} 身份组 / ${result.identities} 页面身份 / ${result.flows.segments} 片段 ${result.flows.steps} 步 / ` +
+        `slimmed ${result.slimmed} / resultUnobserved ${result.flows.resultUnobserved}，降级=${result.degraded}），耗时 ${Date.now() - t0}ms`,
     );
   } catch (err) {
     const msg = String((err as Error)?.message ?? err);
