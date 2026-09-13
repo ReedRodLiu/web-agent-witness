@@ -97,6 +97,16 @@
  *    测试用小阈值走 env `AC_STRUCT_LIMITS_JSON`（冻结默认值不变）；触达预算 → 降级码 `struct.budget-hit`；
  *  - `--also-dom` 是**对比开关**（默认关）：开启时才落 `raw/blobs/dom/snap-<id>.html`（DOM 不默认落盘）。
  *
+ * 票 08 接线（结果态快照保护，spec §2.5 / 工单 19 定案，全部 additive）：
+ *  - **触发（B 路径）**：网络通道在白名单（`xhr` / `fetch` / `document`，见
+ *    `RESULT_TRIGGER_RESOURCE_TYPES`）响应结束点（`requestfinished`）回调
+ *    `onResponseFinished` → `SnapshotCapture.afterResponse` 挂 `why:'after-response'` 的
+ *    「待观察」候选；页面稳定后经 no-change 前置门才建快照（口径见 snapshot.ts 文件头）；
+ *  - **触发（C 机制）**：`action.submit` 行落盘后 `noteSubmitSeq(row.seq, row.ts)` 记 submit 到达序
+ *    锚点——结果态行 `bySubmitSeq` 的锚点 + `SUBMIT_GRACE_MS=5000` 宽限窗口的起点（宽限内免 min-interval）；
+ *  - **去重 / 限流兜底 / 行标注**：值指纹 D1 旁路与兜底三件套（same-value / result-merge /
+ *    result-cap）、结果态行 `bySubmitSeq` 均在 `snapshot.ts` 内实现，本文件只做接线。
+ *
  * 硬约束：manifest 任何写入不携带宿主绝对路径（会被复制进外发包）；采集器不接管输入；
  * 框架代码（本文件与 inject-script / snap-glue / snapshot / struct）不针对 fixture 硬编码选择器/URL/登录页形态。
  */
@@ -360,6 +370,8 @@ async function run(opts: ParsedCli): Promise<void> {
         snapshotCapture?.noteActionSeq(row.seq);
         // 票 10：download.record 的 triggerSeq（同口径「最近操作」到达序标注，非因果）
         downloadCapture?.noteActionSeq(row.seq);
+        // 票 08（19 定案）：submit 到达序锚点（结果态快照行的 bySubmitSeq + SUBMIT_GRACE_MS 宽限起点）。
+        if (input.kind === 'action.submit') snapshotCapture?.noteSubmitSeq(row.seq, row.ts);
       }
       if (input.kind === 'net.request' && typeof input.requestId === 'string') {
         netCapture?.noteRequestSeq(input.requestId, row.seq);
@@ -409,6 +421,11 @@ async function run(opts: ParsedCli): Promise<void> {
       onWarn: (m) => log('[警告] ' + m),
       // 票 10：响应带 Content-Disposition 的导航请求 → 登记为预期下载（后续 ERR_ABORTED 带 expectedDownload 标注）
       onDownloadCandidate: (info) => downloadCapture?.noteCandidate(info),
+      // 票 08（19 定案 B 路径）：白名单（xhr/fetch/document）响应结束点 → 快照通道挂 after-response
+      // 「待观察」候选（页面稳定后经 no-change 前置门才建快照；document 型覆盖「表单提交整页刷新」）。
+      onResponseFinished: (info) => {
+        if (snapshotCapture) snapshotCapture.afterResponse(info.page, info.resourceType);
+      },
     },
   );
   // 下载通道（票 10）：单 kind + state 生命周期；默认校验和+嗅探、≤5MB 文本白名单落盘、≥50MB 采样兜底。

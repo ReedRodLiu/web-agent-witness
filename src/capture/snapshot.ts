@@ -21,6 +21,55 @@
  *  - **决策留痕**：keep / skip（含被去重、被限流）逐条落 `raw/meta/snapshots.json`
  *    （验收清单 §2.10 检查对象明写该文件）——「不因相似度高或来得太密而被悄悄吞掉」。
  *
+ * 结果态快照保护（票 08；工单 19 定案 B+C 触发 + D1 值指纹 + 兜底三件套，**全部 additive**）：
+ *
+ *  1. `after-response` 触发（B 路径）：白名单响应结束点（`xhr` / `fetch` / `document`——含「表单提交
+ *     整页刷新」的 document 型；挂接点在 `network.ts` 的 `requestfinished` 落行处，见
+ *     `RESULT_TRIGGER_RESOURCE_TYPES`）挂 `why:'after-response'` 的「待观察」候选，页面稳定后经
+ *     **no-change 前置门**才建快照。优先级取 **3**（非 important，<6）：高于 `dom-change`(2)——
+ *     响应到达是比泛化 DOM 变更更具体的结果态信号，接管挂起的 dom-change；低于 `nav`(4)——
+ *     跨文档加载语义优先（document 型提交的结果态行由 `nav` 承载，结果锚点由 `bySubmitSeq` 携带）。
+ *
+ *  2. **no-change 前置门口径**（「无变化的轮询响应不拍」）：与**上一次 kept 快照**的读数做严格对比——
+ *     结构 sim ≥ `SIM_THRESHOLD` **且** 值指纹无变化（`valueChanged === false`）→ skip `'no-change'`。
+ *     为什么不用「候选挂起时刻」做基准：响应结束点的页内求值与页内渲染存在竞态（渲染几乎必然先于
+ *     Node 侧 `evaluate` 落地），基准会变成渲染后状态 → 真实结果态会被误判为「无变化」而吞掉；
+ *     而「与上次 kept 一致」在无变化轮询下于任何时刻读数都相同（无竞态），有变化时二者必然不同。
+ *     基准缺失（本页尚无 kept 快照 / 指纹求值失败）→ 门保持开放（宁可多拍不静默吞）。
+ *
+ *  3. `SUBMIT_GRACE_MS=5000` 宽限（C 机制）：`action.submit` 行落盘后 5s 内**临时免除 min-interval
+ *     压制**（专修 F4「快返回结果被吞」；仅提交后窄窗口，不扩大普通限流范围——宽限外的轮询响应
+ *     照常受 min-interval 约束）。宽限起点 = 最近一次 `action.submit` 行的落盘时刻（到达序，非因果；
+ *     17 定案下快照只拍活动页，提交即发生在活动页）。
+ *
+ *  4. 值指纹 D1 旁路：值指纹 `valueFp`（表格/列表文本，`snap-fingerprint.ts` 下半部）**任何值变化**
+ *     即 bypass 06 的结构 dup 判定（`sim ≥ 0.92` 但值变了 → 照常 keep，救回「值变化型更新
+ *     sim 0.92–0.96 被判重丢弃」难例）；keep 与 skip 决策留痕都带 `valueFp` / `valueChanged` / `vSim`
+ *     （schema 工单 19 追记②）。06 纯结构去重逻辑原样保留（D1 只是旁路分支）。值指纹求值失败 →
+ *     `valueChanged=null` → 不旁路（新维度不可用时 06 独自决定，additive 不改既有路径）。
+ *
+ *  5. 兜底三件套（`ADD.*` 命名空间，**在 06 kept 决策之后做二次压缩**，不改 06 判定本身；仅作用
+ *     结果态快照，**不作用 important**）：`same-value`（相邻同值合并——与上一次 kept **结果态**的
+ *     值指纹相同）/ `result-merge`（与上一次 kept 结果态间隔 < `RESULT_MIN_GAP_MS=1000`）/
+ *     `result-cap`（60s 滚动窗口内 kept 结果态已达 `RESULT_CAP_PER_MIN=15`）。被压制的候选各自
+ *     在 ledger 里留 skip 决策 + 对应 skipReason（每个候选仍恰好一个终局）。
+ *     「结果态候选」判定：非 important 且（`why==='after-response'` 或 候选建立时刻落在最近一次
+ *     submit 的宽限窗口内）。逐 page 记账（17 定案下快照只拍活动页，与全局口径等效）。
+ *
+ *  6. `bySubmitSeq`：kept 的结果态快照行携带 submit 到达序标注（additive，08 byActionSeq 之外；
+ *     供 09 M3 / 23 反证消费：主证据 = `bySubmitSeq === 本 submit.seq`）。锚点 = 候选建立时刻
+ *     「最近一次 `action.submit` 行」的 seq（到达序标注、**非因果**，与 byActionSeq 同口径；
+ *     因果判读归 organize 侧）。`submit-before` / `manual-save` 是前置态/用户主动态，**不带**
+ *     `bySubmitSeq`（23 定案显式排除 submit-before；原型实测教训：api 秒回时响应可能先于
+ *     submit-before 截图落地，前置态误标会污染判据）。
+ *
+ *  残留收口（PROGRESS §3.1 两条 owner=08）：
+ *  - `fireNow` 的 rejection 处理：立即拍照通道（manual-save / submit-before）内任何异常都不再
+ *    逃逸为 unhandled rejection；写盘异常按「行未落盘」同口径清理孤儿文件并留 fail 终局。
+ *  - 手动保存静默丢弃：页面已关闭（`handleManualSave` 单页兜底 / `fireNow` 的 `ps.closed` 早期返回）
+ *    时如实记 fail 决策（不新增状态种类）。注意 `fireNow` 的 `!isActivePage` 早期返回是 17 定案的
+ *    有意行为（快照只拍活动页），**不是缺陷，保持现状**（已计 `inactiveSkipped`）。
+ *
  * 负载外置（F7）：视口截图外置 `raw/blobs/shot/snap-<id>-v.png`（schema §1 命名），
  *  `snap.mark` 行内只留 `shot.ref{file,sha256,size}`；体积超 5MB 提醒阈值（18）→ 记 `snap.viewport-oversize`
  *  （**提醒不丢，仍落盘**）。行内 / manifest 一律不含宿主绝对路径。
@@ -34,7 +83,8 @@
  *
  * 范围边界（工单 05 明示，避免越界）：
  *  - **视频 / 长图归票 07**（本模块只做视口截图，不做 screencast / longPage 分块）；
- *  - **结果态保护归票 08**（after-response / 值指纹 valueFp / 限流兜底三件套 / bySubmitSeq 不在本票）。
+ *  - 结果态保护（after-response / 值指纹 valueFp / SUBMIT_GRACE_MS / 限流兜底三件套 / bySubmitSeq）
+ *    原计划归票 08——**本版已在本模块内落地**（见上「结果态快照保护」节，全部 additive）。
  */
 import crypto from 'crypto';
 import fs from 'fs';
@@ -49,7 +99,12 @@ import {
   classifyRoute,
   pageReadyState,
   pageStructuralFingerprint,
+  pageValueFingerprint,
   structuralSimilarity,
+  valueChangedCount,
+  valueFingerprintHex,
+  valueSimilarity,
+  type ValueFingerprint,
 } from './snap-fingerprint';
 /**
  * 相似度阈值（06 冻结值；仅内部构造注入点可在测试中调小，冻结默认值不变）。 */
@@ -66,7 +121,7 @@ function frozenStructLimits(): Record<string, number> {
   return STRUCT_PARAMS as unknown as Record<string, number>;
 }
 
-/** 触发优先级（06 表；≥6 = 重要态）。 */
+/** 触发优先级（06 表 + 票 08 `after-response`；≥6 = 重要态）。 */
 const PRIORITY: Record<string, number> = {
   'submit-before': 8,
   'dialog-open': 6,
@@ -81,6 +136,9 @@ const PRIORITY: Record<string, number> = {
   'edit-exit': 6,
   route: 5,
   nav: 4,
+  // 票 08（19 定案 B 路径）：非 important（3 < 6）。取值理由见文件头「结果态快照保护」第 1 条：
+  // 高于 dom-change(2)（更具体的结果态信号，接管挂起的 dom-change）、低于 nav(4)（跨文档加载语义优先）。
+  'after-response': 3,
   'dom-change': 2,
 };
 
@@ -170,16 +228,31 @@ interface PendingCandidate {
    * 之后任何 `settlePending` 调用对它都是 no-op → 保证每个候选**恰好一次**可审计终局。
    */
   settled?: boolean;
+  /** 候选建立时刻（epoch ms；结果态判定「是否落在 submit 宽限窗口内」的基准）。 */
+  createdAt?: number;
+  /** 建立时刻「最近一次 action.submit 行」的 seq（到达序；无则 null）。`bySubmitSeq` 的锚点。 */
+  submitSeq?: number | null;
+  /** 建立时刻「最近一次 action.submit 行」的落盘时刻（epoch ms；无则 null）。 */
+  submitTs?: number | null;
 }
 
 interface PageState {
   page: Page;
   prevSig: StructuralFingerprint | null;
   prevSeq: number | null;
+  /** 上一次 kept 快照的值指纹（票 08 D1 旁路与 no-change 门的对比基准；null = 尚无可比对象）。 */
+  prevValue: ValueFingerprint | null;
   lastAutoTs: number;
   lastRouteUrl: string;
   pending: PendingCandidate | null;
   closed: boolean;
+  // ---- 票 08 兜底三件套的逐 page 记账（只记 **kept 的结果态**快照；skip 不更新） ----
+  /** 上一次 kept 结果态快照的时刻（result-merge 的间隔基准）。 */
+  lastResultTs: number | null;
+  /** 上一次 kept 结果态快照的值指纹 hex（same-value 的同值判定基准）。 */
+  lastResultValueFp: string | null;
+  /** kept 结果态快照时刻序列（result-cap 的 60s 滚动窗口；读取前先剪枝）。 */
+  resultTimes: number[];
 }
 
 interface DecisionRecord {
@@ -195,6 +268,13 @@ interface DecisionRecord {
   seq?: number;
   waited?: number;
   error?: string;
+  // ---- 票 08 additive 决策留痕（schema 工单 19 追记②；随 keep/skip 决策落盘） ----
+  /** 值指纹（表格/列表文本 sha256 hex；求值失败或不可得时缺省/null）。 */
+  valueFp?: string | null;
+  /** 值是否变化（相对上一次 kept 快照；无可比对象 = null——不可伪造「没变」）。 */
+  valueChanged?: boolean | null;
+  /** 值相似度（0–1；无可比对象 = null）。 */
+  vSim?: number | null;
 }
 
 export interface SnapshotSummary {
@@ -366,6 +446,31 @@ export class SnapshotCapture {
 
   private lastActionSeq: number | null = null;
 
+  /**
+   * `action.submit` 行落盘后回填（票 08）：submit 到达序锚点（`bySubmitSeq`）与
+   * `SUBMIT_GRACE_MS` 宽限窗口的起点。接线范式与 `noteActionSeq` 相同
+   * （capture-child 在 `action.submit` 行落盘的 `onRowWritten` 回调里调用）。
+   */
+  noteSubmitSeq(seq: number, ts: number): void {
+    this.lastSubmit = { seq, ts };
+  }
+
+  private lastSubmit: { seq: number; ts: number } | null = null;
+
+  /**
+   * 白名单响应结束点 → `why:'after-response'` 的「待观察」候选（票 08，19 定案 B 路径）。
+   *
+   * 挂接点在 `network.ts` 的 `requestfinished` 落行处（触发白名单 `xhr` / `fetch` / `document`，
+   * 见 `RESULT_TRIGGER_RESOURCE_TYPES`——document 型覆盖「表单提交整页刷新」路径）。
+   * 候选照常经稳定判据（双静默窗口 + 网络在途 + MAX_WAIT 兜底），稳定后经 no-change 前置门
+   * 才建快照（见文件头「结果态快照保护」第 2 条口径）。本方法不做页内求值——no-change 门的
+   * 对比基准是「上一次 kept 快照」的读数（见口径注释的竞态论证），候选建立时刻无需额外取样。
+   */
+  afterResponse(page: Page, _resourceType: string): void {
+    if (this.stopped || this.isFinalizing()) return;
+    this.scheduleCandidate(page, 'after-response', {});
+  }
+
   /** 按 URL 解析 Page（与 01/06 同口径：先精确匹配 page.url，再退到 frame.url）。 */
   resolvePage(url: string): Page | null {
     if (!url) return null;
@@ -435,7 +540,18 @@ export class SnapshotCapture {
       const only = [...this.states.values()][0];
       if (only && !only.closed) {
         void this.fireNow(only.page, 'manual-save');
+        return;
       }
+      // 票 08 残留收口（PROGRESS §3.1）：唯一页面已关闭 → 手动保存无法拍照。
+      // 不再静默 return——如实记 fail 终局（既有词汇 + 自由文本 error，不新增状态种类）。
+      this.recordDecision({
+        ts: Date.now(),
+        page: url,
+        why: 'manual-save',
+        important: 1,
+        decision: 'fail',
+        error: '手动保存时页面已关闭，无法截图（如实记录，不伪装成已拍）',
+      });
       return;
     }
     if (!page) {
@@ -498,10 +614,14 @@ export class SnapshotCapture {
         page,
         prevSig: null,
         prevSeq: null,
+        prevValue: null,
         lastAutoTs: 0,
         lastRouteUrl: '',
         pending: null,
         closed: false,
+        lastResultTs: null,
+        lastResultValueFp: null,
+        resultTimes: [],
       };
       this.states.set(page, ps);
       try {
@@ -538,6 +658,8 @@ export class SnapshotCapture {
       why === 'route'
         ? opts.routeInfo?.type === 'path'
         : isImportantWhy(why);
+    // 票 08：候选建立时刻的 submit 到达序锚点（bySubmitSeq 的锚点 + 结果态判定的宽限基准）。
+    const anchor = this.lastSubmit;
     const prev = ps.pending;
     if (prev) {
       // 挂起候选合并：开合对以结算态落行；更高优先级 why 接管；important 一旦为真即保持。
@@ -545,9 +667,21 @@ export class SnapshotCapture {
       else if ((PRIORITY[why] ?? 0) > (PRIORITY[prev.why] ?? 0)) prev.why = why;
       if (important) prev.important = true;
       if (opts.routeInfo) prev.routeInfo = opts.routeInfo;
+      // submit 锚点按到达序取最新（后到的 submit 覆盖旧锚点；候选自身沿用原建立时刻）。
+      if (anchor && (prev.submitTs == null || anchor.ts >= prev.submitTs)) {
+        prev.submitSeq = anchor.seq;
+        prev.submitTs = anchor.ts;
+      }
       return;
     }
-    const cand: PendingCandidate = { why, important, routeInfo: opts.routeInfo ?? null };
+    const cand: PendingCandidate = {
+      why,
+      important,
+      routeInfo: opts.routeInfo ?? null,
+      createdAt: Date.now(),
+      submitSeq: anchor ? anchor.seq : null,
+      submitTs: anchor ? anchor.ts : null,
+    };
     ps.pending = cand;
     void this.settleLoop(page, ps, cand).catch(() => {
       // 保留 .catch：异步循环不得产生未处理 rejection；结算走唯一出口，不裸置 pending=null。
@@ -555,22 +689,66 @@ export class SnapshotCapture {
     });
   }
 
-  /** 立即拍照（不等稳定窗口）：submit-before / manual-save 这类「时点即语义」的调用点。 */
+  /**
+   * 立即拍照（不等稳定窗口）：submit-before / manual-save 这类「时点即语义」的调用点。
+   *
+   * 票 08 残留收口（PROGRESS §3.1）：本通道过去经 `void this.fireNow(...)` 调用、内部异常
+   * （如 `sink.emit` → `writer.append` 写盘 I/O 失败）会逃逸成 unhandled rejection 且该次拍照
+   * **无终局留痕**。现在：① `ps.closed` 早期返回改为如实记 fail（不再静默丢弃）；
+   * ② 整个 `fireSnapshot` 包裹 try/catch——异常时若该候选尚无终局（`settled` 守卫防与
+   * keep/skip/fail 重复记账），补一条 fail 决策（既有词汇 + 自由文本 error，不新增状态种类）。
+   * 注意：`!isActivePage` 早期返回是 **17 定案的有意行为**（快照只拍活动页），**不是缺陷，
+   * 保持现状**（已计 `inactiveSkipped`）。
+   */
   private async fireNow(page: Page, why: string): Promise<void> {
     const ps = this.getState(page);
-    if (ps.closed) return;
+    if (ps.closed) {
+      this.recordDecision({
+        ts: Date.now(),
+        page: this.safeUrl(page),
+        why,
+        important: 1,
+        decision: 'fail',
+        error: '页面已关闭，无法立即拍照（如实记录，不伪装成已拍）',
+      });
+      return;
+    }
     if (!this.isActivePage(page)) {
       this.inactiveSkipped++;
       return;
     }
-    await this.fireSnapshot(page, ps, { why, important: true, routeInfo: null }, {
-      waited: 0,
-      sinceSig: 0,
-      sinceAny: 0,
-      sinceLong: 0,
-      netInflight: this.inflight(),
-      readyState: 'immediate',
-    });
+    const cand: PendingCandidate = {
+      why,
+      important: true,
+      routeInfo: null,
+      createdAt: Date.now(),
+      submitSeq: null,
+      submitTs: null,
+    };
+    try {
+      await this.fireSnapshot(page, ps, cand, {
+        waited: 0,
+        sinceSig: 0,
+        sinceAny: 0,
+        sinceLong: 0,
+        netInflight: this.inflight(),
+        readyState: 'immediate',
+      });
+    } catch (e) {
+      // 异常兜底：fireSnapshot 内部各步骤已尽量自捕（截图/结构/落行），此处只接「仍漏出」的异常。
+      // settled 守卫保证：真实终局已记（keep/skip/fail）时不得追加第二条。
+      if (!cand.settled) {
+        cand.settled = true;
+        this.recordDecision({
+          ts: Date.now(),
+          page: this.safeUrl(page),
+          why,
+          important: 1,
+          decision: 'fail',
+          error: '立即拍照通道异常：' + String((e as Error)?.message ?? e).slice(0, 200),
+        });
+      }
+    }
   }
 
   private sleep(ms: number): Promise<void> {
@@ -648,7 +826,11 @@ export class SnapshotCapture {
     this.settlePending(ps, cand, '稳定窗口等待因收尾/结束信号中止，候选未拍照（如实记录，不伪装成已拍）');
   }
 
-  /** 拍照决策（06 骨架）：限流 → 指纹 → 去重 → 截图 → 落行 → 决策留痕。 */
+  /**
+   * 拍照决策（06 骨架 + 票 08 additive 层，顺序即原型 19 定案）：
+   * 限流（含 submit 宽限免除）→ 结构/值指纹 → no-change 前置门（after-response）→
+   * 去重（含 D1 值指纹旁路）→ 兜底三件套（结果态二次压缩）→ 截图 → 落行 → 决策留痕。
+   */
   private async fireSnapshot(
     page: Page,
     ps: PageState,
@@ -679,8 +861,12 @@ export class SnapshotCapture {
     const now = Date.now();
 
     // ① 限流：`MIN_INTERVAL_MS` **仅约束 generic 自动快照**（important 与手动/提交前不受约束）。
+    //    票 08（19 定案 C 机制）：最近一次 `action.submit` 行落盘后 `SUBMIT_GRACE_MS` 内**临时免除**——
+    //    专修 F4「快返回结果被 min-interval 吞掉」；仅提交后窄窗口，不扩大普通限流范围。
     const isAutoGeneric = why !== 'manual-save' && why !== 'submit-before' && !important;
-    if (isAutoGeneric && ps.lastAutoTs && now - ps.lastAutoTs < this.params.MIN_INTERVAL_MS) {
+    const inSubmitGrace =
+      this.lastSubmit != null && now - this.lastSubmit.ts < this.params.SUBMIT_GRACE_MS;
+    if (isAutoGeneric && !inSubmitGrace && ps.lastAutoTs && now - ps.lastAutoTs < this.params.MIN_INTERVAL_MS) {
       this.recordDecision({
         ts: now,
         page: url,
@@ -695,17 +881,62 @@ export class SnapshotCapture {
       return;
     }
 
-    // ② 结构指纹（去重输入；页内求值）。
+    // ② 指纹（页内求值）：结构指纹（06 冻结口径，去重输入）+ 值指纹（票 08 新维度，恒观测）。
+    //    任一求值失败 → null（不伪造）：值指纹不可得时 `valueChanged=null` → D1 不旁路（06 独自决定）。
     let sig: StructuralFingerprint | null = null;
     try {
       sig = (await page.evaluate(pageStructuralFingerprint)) as StructuralFingerprint;
     } catch {
       sig = null; // 指纹不可得：不伪造，按「无可比对象」处理（去重不生效，宁可多拍不静默吞）
     }
+    let value: ValueFingerprint | null = null;
+    try {
+      value = (await page.evaluate(pageValueFingerprint)) as ValueFingerprint;
+    } catch {
+      value = null;
+    }
     const sim = ps.prevSig && sig ? structuralSimilarity(ps.prevSig, sig) : null;
+    const curValueFp = valueFingerprintHex(value);
+    const vSim = ps.prevValue && value ? valueSimilarity(ps.prevValue, value) : null;
+    const valueChanged: boolean | null =
+      ps.prevValue && value ? valueFingerprintHex(ps.prevValue) !== curValueFp : null;
+    const changedCount = valueChangedCount(ps.prevValue, value);
+    // 决策留痕公共段（schema 工单 19 追记②：随 keep/skip 决策落盘；无可比对象 = null，不伪造）
+    const valueTrace = { valueFp: curValueFp, valueChanged, vSim };
 
-    // ③ 去重：sim ≥ SIM_THRESHOLD 且非重要态 → skip（决策留痕含被去重一类）。
-    if (!important && sim != null && sim >= this.simThreshold) {
+    // ③ no-change 前置门（票 08，19 定案 B 路径）：`after-response` 候选必须证明「页面确实变了」
+    //    才建快照——「无变化的轮询响应不拍」。口径：结构 sim ≥ SIM_THRESHOLD **且** 值指纹无变化。
+    //    基准 = 上一次 kept 快照的读数（竞态论证见文件头「结果态快照保护」第 2 条）；
+    //    基准缺失（本页尚无 kept 快照 / 指纹求值失败）→ 门保持开放（宁可多拍不静默吞）。
+    if (
+      why === 'after-response' &&
+      !important &&
+      sim != null &&
+      sim >= this.simThreshold &&
+      valueChanged === false
+    ) {
+      this.recordDecision({
+        ts: now,
+        page: url,
+        why,
+        important: 0,
+        decision: 'skip',
+        skipReason: 'no-change',
+        sim,
+        threshold: this.simThreshold,
+        prevSeq: ps.prevSeq,
+        waited: stable.waited,
+        ...valueTrace,
+      });
+      cand.settled = true;
+      return;
+    }
+
+    // ④ 去重：sim ≥ SIM_THRESHOLD 且非重要态 → skip（决策留痕含被去重一类）。
+    //    票 08（19 定案 D1 值指纹严格）：**任何值变化即 bypass 本判定**（sim 0.92–0.96 的值变化型
+    //    更新照常 keep）；06 纯结构去重逻辑原样保留，本分支只是 additive 旁路。值指纹不可得
+    //    （valueChanged=null）时不旁路——新维度不可用时 06 独自决定（additive 零漂移）。
+    if (!important && sim != null && sim >= this.simThreshold && valueChanged !== true) {
       this.recordDecision({
         ts: now,
         page: url,
@@ -717,12 +948,78 @@ export class SnapshotCapture {
         threshold: this.simThreshold,
         prevSeq: ps.prevSeq,
         waited: stable.waited,
+        ...valueTrace,
       });
       cand.settled = true; // 真实终局（skip）→ 后续任何 settlePending 不得追加伪 fail
       return;
     }
 
-    // ④ 视口截图 → 外置 blobs/shot/（真实文件；kept 快照必有图）
+    // ⑤ 兜底三件套（票 08，19 定案；`ADD.*` 命名空间）：**在 06 kept 决策之后做二次压缩**，
+    //    不改 06 判定本身；仅作用结果态快照，不作用 important。逐 page 记账（17 定案下快照只拍
+    //    活动页，与全局口径等效）；只记 **kept** 的结果态（skip 不更新基准）。
+    const resultState =
+      !important &&
+      (why === 'after-response' ||
+        (cand.submitTs != null && (cand.createdAt ?? now) - cand.submitTs <= this.params.SUBMIT_GRACE_MS));
+    if (resultState) {
+      ps.resultTimes = ps.resultTimes.filter((t) => now - t <= 60_000);
+      // same-value：与上一次 kept 结果态**同值** → 合并（相邻同值不拍；结构维度由 06/④ 已判过）。
+      if (ps.lastResultValueFp != null && curValueFp != null && curValueFp === ps.lastResultValueFp) {
+        this.recordDecision({
+          ts: now,
+          page: url,
+          why,
+          important: 0,
+          decision: 'skip',
+          skipReason: 'same-value',
+          sim,
+          threshold: this.simThreshold,
+          prevSeq: ps.prevSeq,
+          waited: stable.waited,
+          ...valueTrace,
+        });
+        cand.settled = true;
+        return;
+      }
+      // result-merge：与上一次 kept 结果态间隔 < RESULT_MIN_GAP_MS（冻结 1000）→ 短间隔合并。
+      if (ps.lastResultTs != null && now - ps.lastResultTs < this.params.RESULT_MIN_GAP_MS) {
+        this.recordDecision({
+          ts: now,
+          page: url,
+          why,
+          important: 0,
+          decision: 'skip',
+          skipReason: 'result-merge',
+          sim,
+          threshold: this.simThreshold,
+          prevSeq: ps.prevSeq,
+          waited: stable.waited,
+          ...valueTrace,
+        });
+        cand.settled = true;
+        return;
+      }
+      // result-cap：60s 滚动窗口内 kept 结果态已达 RESULT_CAP_PER_MIN（冻结 15）→ 每分钟上限。
+      if (ps.resultTimes.length >= this.params.RESULT_CAP_PER_MIN) {
+        this.recordDecision({
+          ts: now,
+          page: url,
+          why,
+          important: 0,
+          decision: 'skip',
+          skipReason: 'result-cap',
+          sim,
+          threshold: this.simThreshold,
+          prevSeq: ps.prevSeq,
+          waited: stable.waited,
+          ...valueTrace,
+        });
+        cand.settled = true;
+        return;
+      }
+    }
+
+    // ⑥ 视口截图 → 外置 blobs/shot/（真实文件；kept 快照必有图）
     const snapshotId = 'snap-' + String(++this.snapCounter).padStart(5, '0');
     const shotName = snapshotId + '-v.png';
     const shotAbs = path.join(this.shotsDir, shotName);
@@ -734,6 +1031,12 @@ export class SnapshotCapture {
       try {
         shot = await this.captureViewportShot(page, shotAbs, shotName);
       } catch (e2) {
+        // 清理可能已写出的半截截图文件（口径纪律：失败路径不留孤儿文件、不产生 ±1 错位或复用）。
+        try {
+          fs.rmSync(shotAbs, { force: true });
+        } catch {
+          /* 清理失败不影响事实记录 */
+        }
         this.recordDecision({
           ts: now,
           page: url,
@@ -793,11 +1096,27 @@ export class SnapshotCapture {
     if (longField) row.longShot = longField;
     if (cand.routeInfo) row.routeInfo = cand.routeInfo;
     if (this.lastActionSeq != null) row.byActionSeq = this.lastActionSeq;
+    // 票 08 additive 行字段：值指纹维度（观测与决策解耦，恒记录；求值失败时如实缺省——不伪造）。
+    // 形态 `{fp, n, changed, vSim}`：23 反证辅证据读 `valueFp.changed > 0`（schema 工单 23 追记②）。
+    if (curValueFp != null) {
+      row.valueFp = { fp: curValueFp, n: value ? value.nodes : null, changed: changedCount, vSim };
+    }
+    // 票 08 additive 行字段：submit 到达序标注。仅 **kept 的结果态**快照携带（见文件头第 6 条口径）：
+    // submit-before / manual-save 是前置态/用户主动态，不带（23 定案显式排除 submit-before）。
+    if (resultState && cand.submitSeq != null) row.bySubmitSeq = cand.submitSeq;
 
-    const written = this.sink.emit(row);
+    // 落行（票 08 残留收口：sink.emit 抛错——时间线 I/O 失败等——与「行未落盘」同口径处理，
+    // 不再逃逸为 unhandled rejection）。
+    let written: number | null = null;
+    let emitError: unknown = null;
+    try {
+      written = this.sink.emit(row);
+    } catch (e) {
+      emitError = e;
+    }
     if (written == null) {
-      // 行被丢弃（收尾抢先 / 启动窗口缓冲未定序）→ 不静默：如实记 fail，并清掉这张**无人引用**的
-      // 截图与结构文件（避免 blobs/ 里留下孤儿文件；决策留痕已记下「这次没拍成」）。
+      // 行被丢弃（收尾抢先 / 启动窗口缓冲未定序 / 写盘异常）→ 不静默：如实记 fail，并清掉这张
+      // **无人引用**的截图与结构文件（避免 blobs/ 里留下孤儿文件；决策留痕已记下「这次没拍成」）。
       try {
         fs.rmSync(shotAbs, { force: true });
       } catch {
@@ -816,7 +1135,10 @@ export class SnapshotCapture {
         why,
         important: important ? 1 : 0,
         decision: 'fail',
-        error: 'snap.mark 行未落盘（写入被收尾抢先），截图已清理',
+        error:
+          emitError != null
+            ? 'snap.mark 行未落盘（写盘异常：' + String((emitError as Error)?.message ?? emitError).slice(0, 160) + '），截图已清理'
+            : 'snap.mark 行未落盘（写入被收尾抢先），截图已清理',
       });
       cand.settled = true; // 真实终局（fail）→ 幂等守卫，防后续追加第二条
       return;
@@ -824,7 +1146,14 @@ export class SnapshotCapture {
 
     if (why !== 'manual-save') ps.lastAutoTs = now;
     ps.prevSig = sig;
+    ps.prevValue = value;
     ps.prevSeq = written;
+    if (resultState) {
+      // 兜底三件套的 kept 记账（结果态快照的间隔 / 同值 / 上限基准；skip 不更新）。
+      ps.lastResultTs = now;
+      ps.lastResultValueFp = curValueFp;
+      ps.resultTimes.push(now);
+    }
     this.shotsBytes += shot.size;
     this.whyCounts[why] = (this.whyCounts[why] ?? 0) + 1;
     if (st.row.ref) {
@@ -857,6 +1186,7 @@ export class SnapshotCapture {
       threshold: this.simThreshold,
       seq: written,
       waited: stable.waited,
+      ...valueTrace,
     });
     cand.settled = true; // 真实终局（keep / keep-important）→ 后续 settlePending 不得追加伪 fail
     // 票 09 additive 接缝：kept 快照落行后触发「随快照采」浏览器状态（storage.snapshot / storage.cookies）。
@@ -871,6 +1201,7 @@ export class SnapshotCapture {
     this.onLog(
       '  #' + written + ' snap.mark why=' + why + (important ? ' [重要]' : '') +
         ' sim=' + (sim == null ? '-' : sim.toFixed(3)) + ' wait=' + stable.waited + 'ms shot=' + shotName +
+        (resultState ? ' [结果态]' : '') +
         (st.row.ref
           ? ' struct=' + String((st.row.ref as { file: string }).file) + ' nodes=' + String(st.row.nodes) +
             (st.row.budgetHit ? ' [budgetHit]' : '')
@@ -1055,8 +1386,17 @@ export class SnapshotCapture {
     const doc = {
       schema: 'docs/schema-v0.1.md §2（snap.mark 决策留痕；验收清单 §2.10 检查对象 raw/meta/snapshots.json）',
       runId: this.runId,
-      purpose: '快照 keep / skip 决策逐条留痕——被去重（dup）与被限流（min-interval）不得静默跳过',
-      params: { QUIET_SIG_MS: this.params.QUIET_SIG_MS, QUIET_ANY_MS: this.params.QUIET_ANY_MS, MIN_INTERVAL_MS: this.params.MIN_INTERVAL_MS, MAX_WAIT_MS: this.params.MAX_WAIT_MS },
+      purpose: '快照 keep / skip 决策逐条留痕——被去重（dup）与被限流（min-interval）不得静默跳过；票 08 起含结果态保护（after-response / no-change 门 / same-value / result-merge / result-cap）与值指纹维度（valueFp / valueChanged / vSim）',
+      params: {
+        QUIET_SIG_MS: this.params.QUIET_SIG_MS,
+        QUIET_ANY_MS: this.params.QUIET_ANY_MS,
+        MIN_INTERVAL_MS: this.params.MIN_INTERVAL_MS,
+        MAX_WAIT_MS: this.params.MAX_WAIT_MS,
+        // 票 08（19 定案，additive）：结果态三参数的实际生效值。
+        SUBMIT_GRACE_MS: this.params.SUBMIT_GRACE_MS,
+        RESULT_MIN_GAP_MS: this.params.RESULT_MIN_GAP_MS,
+        RESULT_CAP_PER_MIN: this.params.RESULT_CAP_PER_MIN,
+      },
       simThreshold: this.simThreshold,
       decisions: this.decisions,
       // 结构序列化事实（票 06；只出事实，不下结论）：落盘数 / 字节 / 失败 / 触达预算 / 跨域 frame / DOM 对比件。

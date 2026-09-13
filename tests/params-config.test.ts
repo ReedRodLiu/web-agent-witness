@@ -3,7 +3,8 @@
  *
  * 覆盖：
  *  - `config/params.json` 真实落盘且被读取（`fileLoaded`）；
- *  - **11 个参数**（snapshot 4 / attribution 3 / organize 4）生效值 = spec §7 冻结值总表 + ADR-0004；
+ *  - **14 个参数**（snapshot 4+3 / attribution 3 / organize 4）生效值 = spec §7 冻结值总表 + ADR-0004
+ *    + 19 定案结果态三参数（票 08 additive 只增不改：SUBMIT_GRACE_MS / RESULT_MIN_GAP_MS / RESULT_CAP_PER_MIN）；
  *  - `source: default|override` 判定真实可 FAIL（改一个值必须被标 override）；
  *  - 非法覆盖值（字符串 / 0 / 负数 / NaN）如实忽略，**绝不因配置错误改变冻结语义**；
  *  - 配置文件缺失 → 回落内置冻结值；
@@ -27,27 +28,30 @@ import { classifyRoute, structuralSimilarity, StructuralFingerprint } from '../s
 
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
 
-/** 独立事实源：spec §7 冻结值总表 + ADR-0004（MAX_WAIT_MS 3000 → 8000）。手写，不从实现读。 */
+/** 独立事实源：spec §7 冻结值总表 + ADR-0004（MAX_WAIT_MS 3000 → 8000）+ 19 定案结果态三参数。手写，不从实现读。 */
 const SPEC_FROZEN = {
-  snapshot: { QUIET_SIG_MS: 800, QUIET_ANY_MS: 300, MIN_INTERVAL_MS: 2000, MAX_WAIT_MS: 8000 },
+  snapshot: {
+    QUIET_SIG_MS: 800, QUIET_ANY_MS: 300, MIN_INTERVAL_MS: 2000, MAX_WAIT_MS: 8000,
+    SUBMIT_GRACE_MS: 5000, RESULT_MIN_GAP_MS: 1000, RESULT_CAP_PER_MIN: 15,
+  },
   attribution: { PRE_MS: 150, POST_MS: 1500, TIME_ADJACENCY_MS: 300 },
   organize: { IDENT_TH: 0.92, FLOW_GAP_MS: 300000, ENTER_NEAR_MS: 10000, STEP_ACTION_BACK_MS: 60000 },
 };
 
-test('判据⑩ 参数集中化：config/params.json 落盘、11 参数等于冻结值、source=default', () => {
+test('判据⑩ 参数集中化：config/params.json 落盘、14 参数等于冻结值、source=default', () => {
   const cfgPath = path.join(REPO_ROOT, PARAM_FILE_REL);
   assert.ok(fs.existsSync(cfgPath), 'config/params.json 必须存在于仓库（20 定案：参数集中配置）');
   const resolved = loadParams({ env: {}, configPath: cfgPath });
   assert.equal(resolved.fileLoaded, true, '应成功读取 config/params.json');
   assert.equal(resolved.schemaVersion, PARAM_SCHEMA_VERSION, 'schemaVersion 应为模块常量');
   assert.equal(resolved.file, PARAM_FILE_REL, 'manifest 只记相对路径');
-  assert.deepEqual(resolved.params.snapshot, SPEC_FROZEN.snapshot, '快照四参数必须等于冻结值（含 ADR-0004 的 8000）');
+  assert.deepEqual(resolved.params.snapshot, SPEC_FROZEN.snapshot, '快照七参数（06 四 + 19 三）必须等于冻结值（含 ADR-0004 的 8000）');
   assert.deepEqual(resolved.params.attribution, SPEC_FROZEN.attribution, '归因三参数必须等于冻结值');
   assert.deepEqual(resolved.params.organize, SPEC_FROZEN.organize, '整理四参数必须等于冻结值');
   assert.deepEqual(FROZEN_PARAMS, SPEC_FROZEN, '内置冻结值必须与 spec §7 逐项一致（防实现私自改冻结值）');
   const flat = [...Object.values(resolved.sources.snapshot), ...Object.values(resolved.sources.attribution), ...Object.values(resolved.sources.organize)];
-  assert.equal(flat.length, 11, '恰好 11 个参数');
-  assert.deepEqual(flat, new Array(11).fill('default'), '未被覆盖时 11 个参数 source 应全为 default');
+  assert.equal(flat.length, 14, '恰好 14 个参数（20 定案 11 + 19 定案 3，additive）');
+  assert.deepEqual(flat, new Array(14).fill('default'), '未被覆盖时全部参数 source 应为 default');
   assert.equal(resolved.source, 'default');
 });
 
@@ -103,7 +107,7 @@ test('判据⑩ manifest.params 落盘形态：schemaVersion + 分组生效值 +
   assert.deepEqual(view.snapshot, SPEC_FROZEN.snapshot);
   const sources = view.sources as Record<string, Record<string, string>>;
   assert.deepEqual(Object.keys(sources).sort(), ['attribution', 'organize', 'snapshot']);
-  assert.equal(Object.keys(sources.snapshot).length + Object.keys(sources.attribution).length + Object.keys(sources.organize).length, 11);
+  assert.equal(Object.keys(sources.snapshot).length + Object.keys(sources.attribution).length + Object.keys(sources.organize).length, 14, '20 定案 11 + 19 定案 3（additive）');
   // 不得含宿主绝对路径
   assert.equal(/[A-Za-z]:[\\/]/.test(JSON.stringify(view)), false, 'manifest.params 不得含宿主绝对路径');
 });

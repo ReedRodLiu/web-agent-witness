@@ -74,6 +74,13 @@ import type { BlobRef, TimelineRowInput } from '../timeline/writer';
 export const NET_CHANNEL_WHITELIST = ['xhr', 'fetch', 'document', 'eventsource'] as const;
 /** body 白名单（F5 字面：xhr/fetch/eventsource；document 只记元数据）。 */
 export const NET_BODY_WHITELIST = ['xhr', 'fetch', 'eventsource'] as const;
+/**
+ * 结果态触发白名单（票 08；19 定案 B 路径 + Ticket 22 carry-over「document 提交白名单」）：
+ * 这些 resourceType 的响应结束点（`requestfinished`）挂 `why:'after-response'` 的「待观察」候选。
+ * `document` 必须纳入——覆盖「表单提交整页刷新」路径；`eventsource` 是永不结束的流（无
+ * `requestfinished` 语义），不在触发面内。
+ */
+export const RESULT_TRIGGER_RESOURCE_TYPES = ['xhr', 'fetch', 'document'] as const;
 /** 逐请求 body 上限 10MB（spec §7）。 */
 export const BODY_MAX_BYTES_DEFAULT = 10 * 1024 * 1024;
 /** body 可靠读取上界 5MB（18 实测：≤5MB 可靠、≥10MB 可能被 inspector 逐出）。 */
@@ -244,6 +251,20 @@ export interface NetworkCaptureOptions {
     contentDisposition: string;
     pageUrl?: string;
   }) => void;
+  /**
+   * 「白名单响应结束」通知（票 08；19 定案 B 路径的挂接点）：`requestfinished` 落行点处、
+   * 且 `resourceType ∈ RESULT_TRIGGER_RESOURCE_TYPES`（xhr / fetch / document）时回调。
+   * 收方（capture-child → `SnapshotCapture.afterResponse`）据此挂 `why:'after-response'` 的
+   * 「待观察」快照候选。纯通知，不改变任何抓取行为。
+   */
+  onResponseFinished?: (info: {
+    page: Page;
+    /** 响应 URL（net.response 行同源）。 */
+    url: string;
+    resourceType: string;
+    /** 对应 `net.request` 行的 seq（未定序时 null）。 */
+    requestSeq: number | null;
+  }) => void;
 }
 
 /** 内部：一个 Playwright 请求的采集上下文。 */
@@ -395,6 +416,12 @@ export class NetworkCapture {
     contentDisposition: string;
     pageUrl?: string;
   }) => void;
+  private readonly onResponseFinished: (info: {
+    page: Page;
+    url: string;
+    resourceType: string;
+    requestSeq: number | null;
+  }) => void;
   private readonly pages: PageState[] = [];
   private readonly attachPromises = new Map<Page, Promise<void>>();
   private stopped = false;
@@ -441,6 +468,7 @@ export class NetworkCapture {
     this.onDegrade = opts?.onDegrade ?? (() => {});
     this.onWarn = opts?.onWarn ?? (() => {});
     this.onDownloadCandidate = opts?.onDownloadCandidate ?? (() => {});
+    this.onResponseFinished = opts?.onResponseFinished ?? (() => {});
   }
 
   get effectiveLimits(): NetLimits {
@@ -833,6 +861,16 @@ export class NetworkCapture {
     st.finished = true;
     state.awaitingFinish.delete(req);
     this.inflightCount = Math.max(0, this.inflightCount - 1);
+    // 票 08（19 定案 B 路径）：白名单响应结束点 → 通知快照通道挂 `after-response`「待观察」候选。
+    // 挂接点 = `requestfinished` 事件（net.response 的落行点所在事件）；document 型覆盖「表单提交
+    // 整页刷新」路径（Ticket 22 carry-over「document 提交白名单」）。
+    if ((RESULT_TRIGGER_RESOURCE_TYPES as readonly string[]).includes(st.resourceType)) {
+      try {
+        this.onResponseFinished({ page: state.page, url: st.url, resourceType: st.resourceType, requestSeq: st.seq });
+      } catch {
+        /* 通知异常不影响网络采集本身 */
+      }
+    }
     // sizes 与 net.response 同行（02 §6 草案：net.response 含 sizes / encodedDataLength）
     req
       .sizes()
