@@ -11,31 +11,27 @@
  *  - 与网络层（Set-Cookie 观测）**双来源合并去重**：同一 Cookie 只出现**一行**，行内用
  *    `sources:['cdp'|'network']` 标注来源（V1 口径）。
  *
- * **KR10 缺口修复（spec §6 V1 必修项 5，归本票）**：16/13 的原型里 `password` 一类规则是 jsonKey 靶向，
- * 未进 storage 键名索引，导致 storage 的 `password` 键漏拦、原值落盘。本文件把
- * **password 类规则并入 storage 键名索引**（`STORAGE_PASSWORD_KEY_RE` 先于通用秘密键判定），
- * 让「采集期写盘前」对 storage 的 password 键也成立；`tests/console-storage.test.ts` 配**可 FAIL** 的反向 fixture。
+ * **KR10 缺口修复（spec §6 V1 必修项 5；票 09 落地、票 11 统一）**：16/13 的原型里 `password` 一类规则
+ * 是 jsonKey 靶向，未进 storage 键名索引，导致 storage 的 `password` 键漏拦、原值落盘。
+ * **票 11 起键名规则统一来自 `capture/suppress.ts` 的规则引擎**（本文件不再自带词表）——统一词表含
+ * password 类（`PASSWORD_KEY_RE` 先于通用秘密键判定），KR10 修复语义不变；词表为既有窄词表的超集
+ * （additive：refresh_token / sessionid 等并入）。
  *
- * 复用既有的窄范围值形态范式（不另造规则引擎）：指纹走票 10 导出的同一 `fingerprint8`；
- * 本文件的窄键名规则与票 11 的统一规则集之间的关系是「先落最小实现、由票 11 吸收」。
+ * 复用统一引擎（不另造规则引擎）：指纹走全仓库唯一的 `fingerprint8`（capture/suppress.ts）。
  *
  * 时钟纪律（schema §3）：本通道无事件自带刻度，`ts` 取 Node 侧采集时刻 `Date.now()`（best-effort）。
  * 通用框架纪律（硬约束③）：不含任何靶场键名 / 选择器 / URL 特判 / 端口硬编码——键名规则由通用词表给出。
  */
 import type { CDPSession, Page } from 'playwright';
 import type { TimelineRowInput } from '../timeline/writer';
-import { fingerprint8 } from './download';
+import { PASSWORD_KEY_RE, SECRET_KEY_RE, fingerprint8 } from './suppress';
 import type { CookieObservation } from './network';
 
-// ------------------------------------------------------------------ 秘密键词表（窄规则；票 11 吸收）
-/**
- * storage 秘密键词表（键名匹配；含 **password 类**，即 KR10 修复的落点）。
- * 边界约束 `(^|[^a-z0-9])…([^a-z0-9]|$)` 防止 `design` 里的 `sig` 一类误命中。
- */
-export const STORAGE_SECRET_KEY_RE =
-  /(^|[^a-z0-9])(password|passwd|pwd|token|session|auth|authorization|jwt|ticket|credential|secret|api_?key|access_?key|client_?secret|signature|sign|sig|sid)([^a-z0-9]|$)/i;
+// ------------------------------------------------------------------ 秘密键词表（票 11 统一引擎；保留导出名供既有引用/测试）
+/** storage 秘密键词表 = 统一引擎词表（键名匹配；含 **password 类**，KR10 修复的落点）。 */
+export const STORAGE_SECRET_KEY_RE = SECRET_KEY_RE;
 /** password 类专表（走 `<password>` 占位符；先于通用秘密键判定——KR10 修复的核心）。 */
-export const STORAGE_PASSWORD_KEY_RE = /(^|[^a-z0-9])(password|passwd|pwd)([^a-z0-9]|$)/i;
+export const STORAGE_PASSWORD_KEY_RE = PASSWORD_KEY_RE;
 
 export type StorageArea = 'local' | 'session';
 
@@ -72,7 +68,10 @@ export function storageValueForm(key: string, value: unknown): { secret: boolean
  * 逐键只留 `{area, key, valueType, valueLen}`；秘密键附加 `valueForm`（指纹 / `<password>`）。
  * **原值一律不进入返回结构**——写盘前即已只剩指纹/占位符。
  */
-export function suppressStorageEntries(list: readonly StorageRawEntry[]): StorageEntry[] {
+export function suppressStorageEntries(
+  list: readonly StorageRawEntry[],
+  engine?: { suppressStorageValue(key: string, value: string): { secret: boolean; valueForm?: string } },
+): StorageEntry[] {
   return list.map((e) => {
     const out: StorageEntry = {
       area: e.area,
@@ -80,7 +79,8 @@ export function suppressStorageEntries(list: readonly StorageRawEntry[]): Storag
       valueType: String(e.valueType ?? 'undefined'),
       valueLen: typeof e.valueLen === 'number' && Number.isFinite(e.valueLen) ? e.valueLen : 0,
     };
-    const form = storageValueForm(out.key, e.value);
+    // 票 11：注入统一引擎实例时走引擎（命中计数入 manifest）；缺省用同一规则库的模块级实现（语义一致）
+    const form = engine ? engine.suppressStorageValue(out.key, typeof e.value === 'string' ? e.value : String(e.value ?? '')) : storageValueForm(out.key, e.value);
     if (form.secret) {
       out.secret = true;
       out.valueForm = form.valueForm;
@@ -220,6 +220,11 @@ export interface StorageSink {
 export interface StorageCaptureOptions {
   /** 网络层 Set-Cookie 观测来源（网络通道提供；双来源合并去重用）。 */
   networkCookieSource?: () => CookieObservation[];
+  /**
+   * capture-time 统一规则引擎实例（票 11；由组合根注入）——秘密键判定经它处理，
+   * 命中计数汇入 `manifest.capture.suppression`。缺省时用模块级实现（同一规则库，仅无计数）。
+   */
+  engine?: { suppressStorageValue(key: string, value: string): { secret: boolean; valueForm?: string } };
   onWarn?: (message: string) => void;
 }
 
@@ -284,6 +289,7 @@ export class StorageCapture {
   private readonly sink: StorageSink;
   private readonly networkCookieSource: () => CookieObservation[];
   private readonly onWarn: (message: string) => void;
+  private readonly engine: { suppressStorageValue(key: string, value: string): { secret: boolean; valueForm?: string } } | null;
   private readonly cdp = new Map<Page, CDPSession>();
   private stopped = false;
   private cdpFailures = 0;
@@ -301,6 +307,7 @@ export class StorageCapture {
     this.sink = sink;
     this.networkCookieSource = opts?.networkCookieSource ?? (() => []);
     this.onWarn = opts?.onWarn ?? (() => {});
+    this.engine = opts?.engine ?? null;
   }
 
   /** 逐 page 接线：为 `storage.cookies`（CDP `Network.getCookies`）准备独立 CDP 会话（幂等）。 */
@@ -332,7 +339,7 @@ export class StorageCapture {
     } catch (e) {
       this.onWarn('随快照读浏览器状态失败（该快照仍保留截图与 snap.mark 行）：' + String((e as Error)?.message ?? e));
     }
-    const entries = suppressStorageEntries([...(state.local ?? []), ...(state.session ?? [])]);
+    const entries = suppressStorageEntries([...(state.local ?? []), ...(state.session ?? [])], this.engine ?? undefined);
     const secret = entries.filter((e) => e.secret === true).length;
     const snapSeqWritten = this.sink.emit({
       kind: 'storage.snapshot',

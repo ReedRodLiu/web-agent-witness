@@ -66,7 +66,7 @@
  * 见 `resolveNetLimits`）；真实 >5MB / >10MB body 的 inspector 逐出行为**未在本票实测**，
  * 归 spec §8 未验证项（「>3s 慢接口」「大 body 逐出」）。
  */
-import type { CDPSession, Page, Request, Response } from 'playwright';
+import type { BrowserContext, CDPSession, Page, Request, Response } from 'playwright';
 import type { BlobRef, TimelineRowInput } from '../timeline/writer';
 
 // ------------------------------------------------------------------ 冻结值（spec §7）
@@ -99,6 +99,18 @@ export const BODY_READ_TIMEOUT_MS_DEFAULT = 30 * 1000;
 export const INLINE_MAX_BYTES = 256 * 1024;
 /** SSE 单条消息内联上限（复用 A 类 4000 截断冻结值，spec §7）。 */
 export const SSE_DATA_INLINE_MAX = 4000;
+/**
+ * 请求侧 Cookie 补捕获的**有界等待**（票 11；13 定案「走 context.cookies() 补捕获，有微小时间差，接受」）：
+ * Playwright `request.headers()` 不暴露浏览器自动附加的 Cookie，须异步 `context.cookies(url)` 补采。
+ * `net.request` 行落盘前至多等这么久（本地 CDP 往返 1–5ms 量级；超时则该行如实缺该字段，不伪造）。
+ * 代码内常量（非冻结值）；响应事件先到时仍按既有保序逻辑同步补落 request 行（Cookie 字段如实缺省）。
+ */
+export const REQUEST_COOKIE_WAIT_MS = 250;
+/** 请求侧 Cookie 的行内形态（票 11 additive：`[{name, value}]`，value 在写盘前由统一引擎落指纹）。 */
+export interface RequestCookiePair {
+  name: string;
+  value: string;
+}
 /**
  * CDP 配对宽限（实现细节，非冻结值）：Playwright 高层事件与 raw CDP 事件走**两条独立 CDP 会话**，
  * Chromium 实测把 `Network.requestWillBeSent` 晚于 Playwright `request` 事件投递（差一两轮任务队列）。
@@ -225,8 +237,8 @@ export function parseSetCookie(header: string, requestUrl: string): CookieObserv
 export interface NetworkSink {
   /** 提交一行，返回已分配的 seq（未落盘 / 尚在启动窗口缓冲时返回 null）。 */
   emit(input: TimelineRowInput): number | null;
-  /** 大负载外置（`raw/blobs/`），行内只留 ref。 */
-  writeBlob(content: Buffer | string, opts?: { prefix?: string; ext?: string }): BlobRef;
+  /** 大负载外置（`raw/blobs/`），行内只留 ref。`mime` 供 capture-time 引擎判定高危 MIME（票 11）。 */
+  writeBlob(content: Buffer | string, opts?: { prefix?: string; ext?: string; mime?: string }): BlobRef;
 }
 
 export interface NetworkCaptureOptions {
@@ -294,6 +306,12 @@ interface ReqState {
   postData: string | null;
   postDataBuf: Buffer | null;
   requestHeaders: Record<string, string>;
+  /** 请求侧 Cookie 补捕获（票 11）：`context.cookies(url)` 结果（原始值仅在内存；写盘前由统一引擎落指纹）。 */
+  requestCookies: RequestCookiePair[] | null;
+  cookiesPromise: Promise<void> | null;
+  rowScheduled: boolean;
+  /** 调度落行完成信号（票 11）：响应/失败行落盘前据此保序等待（net.response 恒后于其 net.request）。 */
+  rowEmittedPromise: Promise<void> | null;
 }
 
 /** 内部：一个 page 的 CDP 会话状态。 */
@@ -445,6 +463,8 @@ export class NetworkCapture {
   private noRequestFinished = 0;
   private bodyReadFailures = 0;
   private expectedDownloadAborted = 0;
+  /** 请求侧 Cookie 补捕获生效的行数（票 11；additive 只出事实）。 */
+  private requestCookieRows = 0;
   /**
    * 在途请求数（白名单通道内、已 `request` 未 `finished`/`failed` 的请求）。
    * 用途：**稳定判据的「网络在途」输入**（票 05 `snapshot.ts` 的 settle 轮询）——页面还在发请求时不拍照。
@@ -613,6 +633,7 @@ export class NetworkCapture {
       metaQuotaHit: this.metaQuotaHit,
       noRequestFinished: this.noRequestFinished,
       expectedDownload: this.expectedDownloadAborted,
+      requestCookieRows: this.requestCookieRows,
       bodyReadFailures: this.bodyReadFailures,
       tCdpUnmatched: this.tCdpUnmatched,
       cdpAttachFailures: this.cdpAttachFailures,
@@ -688,15 +709,22 @@ export class NetworkCapture {
       postData,
       postDataBuf,
       requestHeaders: headers,
+      requestCookies: null,
+      cookiesPromise: null,
+      rowScheduled: false,
+      rowEmittedPromise: null,
     };
     state.inflight.set(req, st);
     this.inflightCount++;
+    // 票 11：请求侧 Cookie 补捕获（13 定案④）——`request.headers()` 不暴露自动附加 Cookie，
+    // 异步 `context.cookies(url)` 补采；`net.request` 行落盘前经 scheduleRequestRow 有界等待。
+    this.captureRequestCookies(state, st);
 
     const key = this.pairKey(url, method, resourceType);
     if (!state.cdp) {
-      // 无 CDP 增强会话：立即落行（tCDP 缺失如实计数；不挂起等待永不到来的事件）
+      // 无 CDP 增强会话：走同一调度落行（tCDP 缺失如实计数；不挂起等待永不到来的事件）
       this.tCdpUnmatched++;
-      this.emitRequestRow(state, st);
+      this.scheduleRequestRow(state, st);
       return;
     }
     const queue = state.pending.get(key);
@@ -704,7 +732,7 @@ export class NetworkCapture {
       const hit = queue.shift()!;
       if (!queue.length) state.pending.delete(key);
       this.applyCdpHit(state, st, hit);
-      this.emitRequestRow(state, st);
+      this.scheduleRequestRow(state, st);
       return;
     }
     // Playwright 事件先到（实测常见）：挂起等 CDP 事件补全原始刻度；超宽限则如实落行。
@@ -712,17 +740,80 @@ export class NetworkCapture {
     waiters.push(st);
     state.waiting.set(key, waiters);
     const timer = setTimeout(() => {
-      if (st.rowEmitted) return;
-      this.tCdpUnmatched++;
+      // 等待簿记先行清理（请求行可能已被下载候选等路径同步补落——不重复计数/落行）
       const arr = state.waiting.get(key);
       if (arr) {
         const i = arr.indexOf(st);
         if (i >= 0) arr.splice(i, 1);
         if (!arr.length) state.waiting.delete(key);
       }
-      this.emitRequestRow(state, st);
+      if (st.rowEmitted) return;
+      this.tCdpUnmatched++;
+      this.scheduleRequestRow(state, st);
     }, CDP_PAIR_GRACE_MS);
     if (typeof timer.unref === 'function') timer.unref();
+  }
+
+  /**
+   * 请求侧 Cookie 补捕获（票 11）：异步取 `context.cookies(url)`，存原始对（**仅内存**；
+   * 写盘前由统一引擎把 value 落为 `sha256:前8` 指纹，原值永不落盘）。失败如实留 null（不伪造）。
+   */
+  private captureRequestCookies(state: PageState, st: ReqState): void {
+    let context: BrowserContext | null = null;
+    try {
+      context = state.page.context();
+    } catch {
+      context = null;
+    }
+    if (!context || typeof context.cookies !== 'function' || !st.url) return;
+    st.cookiesPromise = context
+      .cookies(st.url)
+      .then((list) => {
+        st.requestCookies = (list ?? [])
+          .map((c) => ({ name: String(c?.name ?? ''), value: String(c?.value ?? '') }))
+          .filter((c) => c.name);
+      })
+      .catch(() => {
+        st.requestCookies = null; // 补捕获失败：该行如实缺该字段，不伪造
+      });
+  }
+
+  /**
+   * `net.request` 行落盘调度（票 11）：等请求侧 Cookie 补捕获（有界 `REQUEST_COOKIE_WAIT_MS`）后落行。
+   * 保序不变量不受影响——`onResponse` / `onFailed` / `flush` 仍按既有逻辑**同步**补落 request 行
+   * （彼时 Cookie 若尚未取到则该行如实缺字段）。重复调度 / 已落盘一律幂等。
+   */
+  private scheduleRequestRow(state: PageState, st: ReqState): void {
+    if (st.rowScheduled || st.rowEmitted) return;
+    st.rowScheduled = true;
+    let resolveEmitted: () => void = () => {};
+    st.rowEmittedPromise = new Promise<void>((r) => {
+      resolveEmitted = r;
+    });
+    const gate: Promise<void> = st.cookiesPromise ?? Promise.resolve();
+    const bounded = new Promise<void>((resolve) => {
+      const t = setTimeout(resolve, REQUEST_COOKIE_WAIT_MS);
+      if (typeof t.unref === 'function') t.unref();
+    });
+    void Promise.race([gate, bounded])
+      .catch(() => undefined)
+      .then(() => {
+        this.emitRequestRow(state, st);
+        resolveEmitted();
+      });
+  }
+
+  /**
+   * 保序等待（票 11）：net.response / net.failed 落盘前确保其 net.request 行已落盘。
+   * 调度中 → 等调度完成（内部有 REQUEST_COOKIE_WAIT_MS 上界）；未调度（flush 等路径）→ 同步补落。
+   */
+  private async ensureRequestRowEmitted(state: PageState, st: ReqState): Promise<void> {
+    if (st.rowEmitted) return;
+    if (st.rowScheduled && st.rowEmittedPromise) {
+      await st.rowEmittedPromise;
+      return;
+    }
+    this.emitRequestRow(state, st);
   }
 
   private applyCdpHit(
@@ -756,6 +847,11 @@ export class NetworkCapture {
       // 到达序「最近操作」标注（非因果断言；在**事件时刻**取样）
       byActionSeq: st.byActionSeq,
     };
+    // 票 11：请求侧 Cookie 补捕获（13 定案④）。原始值仅内存流转——写盘前由统一引擎落指纹（suppressRow）。
+    if (st.requestCookies && st.requestCookies.length) {
+      row.requestCookies = st.requestCookies;
+      this.requestCookieRows++;
+    }
     if (st.cdpRequestId) row.cdpRequestId = st.cdpRequestId;
     if (st.frameId) row.frameId = st.frameId;
     if (tCDP) row.tCDP = tCDP;
@@ -800,7 +896,9 @@ export class NetworkCapture {
     const req = res.request();
     const st = state.inflight.get(req);
     if (!st) return; // 白名单外 / 未接线的请求：不落行（元数据只覆盖白名单）
-    // 保序：net.request 行必须先于其 net.response 行落盘（配对挂起时在此同步补落）
+    // 保序：net.request 行必须先于其 net.response 行落盘。票 11 起请求行走统一调度（等 Cookie
+    // 补捕获有界窗口）；此处只做 CDP 配对回填与调度登记，落盘次序由 emitResponse 前的
+    // ensureRequestRowEmitted 保序等待承载（scheduleRequestRow 幂等，重复登记无副作用）。
     if (!st.rowEmitted) {
       const key = this.pairKey(st.url, st.method, st.resourceType);
       const queue = state.pending.get(key);
@@ -817,7 +915,7 @@ export class NetworkCapture {
           if (!arr.length) state.waiting.delete(key);
         }
       }
-      this.emitRequestRow(state, st);
+      this.scheduleRequestRow(state, st);
     }
     st.response = res;
     st.respActionSeq = this.lastActionSeq;
@@ -828,6 +926,9 @@ export class NetworkCapture {
     try {
       const cd = String(res.headers()['content-disposition'] ?? '');
       if (cd && /attachment/i.test(cd) && st.isNav) {
+        // 票 10 冻结语义：候选下载必须带 requestSeq（响应已到达）→ 该 request 行**同步补落**，
+        // 不走 Cookie 补捕获调度（该行 Cookie 字段如实缺省；下载导航请求为少数路径）。
+        if (!st.rowEmitted) this.emitRequestRow(state, st);
         this.onDownloadCandidate({
           url: st.url,
           seq: typeof st.seq === 'number' ? st.seq : null,
@@ -874,13 +975,15 @@ export class NetworkCapture {
     // sizes 与 net.response 同行（02 §6 草案：net.response 含 sizes / encodedDataLength）
     req
       .sizes()
-      .then((sz) => {
+      .then(async (sz) => {
         if (this.stopped) return;
+        await this.ensureRequestRowEmitted(state, st); // 保序：request 行先于 response 行
         this.emitResponse(state, st, { sizes: sz });
         void this.captureResponseBody(state, st);
       })
-      .catch(() => {
+      .catch(async () => {
         if (this.stopped) return;
+        await this.ensureRequestRowEmitted(state, st); // 保序：request 行先于 response 行
         this.emitResponse(state, st, {});
         void this.captureResponseBody(state, st);
       });
@@ -926,10 +1029,13 @@ export class NetworkCapture {
     if (st.cdpRequestId) row.cdpRequestId = st.cdpRequestId;
     if (st.response) row.hadResponse = true;
     if (expectedDownload) row.expectedDownload = true;
-    this.sink.emit(row);
-    this.stats.failed++;
-    if (expectedDownload) this.expectedDownloadAborted++;
-    state.inflight.delete(req);
+    // 票 11 保序：net.failed 落盘前确保其 net.request 行已落盘（调度中则等调度完成，有界）
+    void this.ensureRequestRowEmitted(state, st).then(() => {
+      this.sink.emit(row);
+      this.stats.failed++;
+      if (expectedDownload) this.expectedDownloadAborted++;
+      state.inflight.delete(req);
+    });
   }
 
   /** 落 `net.response` 行（requestfinished 时 / 收尾兜底 flush 时共用同一实现）。 */
@@ -1110,7 +1216,8 @@ export class NetworkCapture {
   /** 外置 body 到 `raw/blobs/body/` 并落 `net.body` 行（行内只留 ref，F7 冻结）。 */
   private storeBody(state: PageState, st: ReqState, dir: 'request' | 'response', buf: Buffer, mimeType: string): void {
     const isText = isTextualMime(mimeType);
-    const ref = this.sink.writeBlob(isText ? buf.toString('utf8') : buf, { prefix: 'body', ext: isText ? 'txt' : 'bin' });
+    // 票 11：mime 随 blob 交给写盘前接缝——「超 128KB 跳过全量扫描、已知高危 MIME 仍扫」（13 定案）
+    const ref = this.sink.writeBlob(isText ? buf.toString('utf8') : buf, { prefix: 'body', ext: isText ? 'txt' : 'bin', mime: mimeType || undefined });
     this.sessionBodyBytes += buf.length;
     this.stats.bodies++;
     this.emitBodyRow(state, st, dir, {
@@ -1172,7 +1279,8 @@ export class NetworkCapture {
         if (!waiters.length) state.waiting.delete(key);
         this.applyCdpHit(state, st, hit);
         if (!st.rowEmitted) {
-          this.emitRequestRow(state, st);
+          // 票 11：走统一调度（等请求侧 Cookie 补捕获有界窗口），落盘次序与幂等不变
+          this.scheduleRequestRow(state, st);
         } else {
           // 极端情形：响应事件先到、request 行已被保序补落 → 只回填刻度（供后续 net.response 行使用）
           st.tCDPReq = { mono: hit.mono, wall: hit.wall };

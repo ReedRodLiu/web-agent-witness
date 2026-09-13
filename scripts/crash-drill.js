@@ -153,6 +153,11 @@ function afterRepairFacts(runDir, pre, opts) {
   const codes = degrade.map((d) => d.code);
 
   return {
+    // 票 11 注（crash-drill 本地修复）：evidence 不再内嵌**完整行数组**——16MB×N 压力行随 I/O 速度
+    // 方差可超过 Node 字符串上限（实测 33 行 = 536,875,869 字符 > 536,870,888 → JSON.stringify
+    // RangeError，证据文件写入崩溃）。checks 只消费行数与 badJsonRows 计数，故此处落**摘要**；
+    // 完整行仍在 run 目录磁盘上可查（runDir 随 evidence 一并登记）。
+    postSummary: { rows: post.rows.length, badJsonRows: post.badJsonRows },
     repair: {
       path: opts && opts.viaScan ? 'scanAndRepairAll（生产入口）' : 'repairRun',
       scanSummary,
@@ -163,7 +168,6 @@ function afterRepairFacts(runDir, pre, opts) {
       tornTailFileRel: repair.tornTail ? repair.tornTail.fileRel : null,
       degradeCodes: repair.degradeCodes,
     },
-    post,
     tornTail: repair.tornTail
       ? { fileRel: repair.tornTail.fileRel, bytes: repair.tornTail.bytes, sha256: sha256(binBytes), originalShard: repair.tornTail.originalShard }
       : null,
@@ -368,10 +372,10 @@ function main() {
       'A 杀点在中后段：已滚动多分片': a.pre.shards.length >= 2,
       'A 强杀后全部完整行可解析（badJsonRows=0）': a.pre.badJsonRows === 0,
       'A 修复前未封口（末行非 meta.seal）': a.pre.lastRowKind !== 'meta.seal',
-      'A 修复后全部行可解析（badJsonRows=0）': a.after.post.badJsonRows === 0,
+      'A 修复后全部行可解析（badJsonRows=0）': a.after.postSummary.badJsonRows === 0,
       'A 启动补封口 reason=seal-repaired-crash 且 repaired=true': !!a.after.sealRow && a.after.sealRow.reason === 'seal-repaired-crash' && a.after.sealRow.repaired === true,
       'A seal 标注「非采集进程原笔」': !!a.after.sealRow && String(a.after.sealRow.note || '').includes('非采集进程原笔'),
-      'A seal.count 与总行数自洽': !!a.after.sealRow && a.after.sealRow.count === a.after.post.rows.length,
+      'A seal.count 与总行数自洽': !!a.after.sealRow && a.after.sealRow.count === a.after.postSummary.rows,
       'A manifest capture.status 纠正为 crash-recovered': a.after.manifestAfter.captureStatus === 'crash-recovered',
       'A manifest sealReason 纠正': a.after.manifestAfter.sealReason === 'seal-repaired-crash',
       'A degrade[] 含 session.seal-repaired': a.after.manifestAfter.degrade.includes('session.seal-repaired'),
@@ -384,14 +388,14 @@ function main() {
     const bChecks = {
       'B 修复前 badJsonRows>0（FAIL 路径真实）': b.pre.badJsonRows > 0,
       'B 修复前末行非 meta.seal（未封口）': b.pre.lastRowKind !== 'meta.seal',
-      'B 修复后 badJsonRows=0': b.after.post.badJsonRows === 0,
+      'B 修复后 badJsonRows=0': b.after.postSummary.badJsonRows === 0,
       'B 撕裂尾行原样隔离（sha256 相等）': b.after.tornTailByteExact,
       'B 完整区逐字节未动（只砍掉半截行）': b.after.completeRegionIntact,
       'B 半截行已从原分片移除': b.after.halfLineRemoved,
       'B integrity 如实标注撕裂尾行（相对 raw/ 路径）': !!(b.after.integrity && b.after.integrity.tornTail && b.after.integrity.tornTail.fileRel && b.after.integrity.badJsonRows === 0),
       'B integrity 不含宿主绝对路径': !/[A-Za-z]:[\\/]/.test(JSON.stringify(b.after.integrity)),
       'B 补写 seal 且标注「非采集进程原笔」': !!b.after.sealRow && b.after.sealRow.repaired === true && String(b.after.sealRow.note || '').includes('非采集进程原笔'),
-      'B seal.count 与总行数自洽': !!b.after.sealRow && b.after.sealRow.count === b.after.post.rows.length,
+      'B seal.count 与总行数自洽': !!b.after.sealRow && b.after.sealRow.count === b.after.postSummary.rows,
       'B 时间线内 meta.integrity 留痕（quarantine 为相对 raw/ 路径）': !!(b.after.integrityRow && b.after.integrityRow.issue === 'torn-tail-line' && b.after.integrityRow.quarantine === b.after.tornTail.fileRel && !/[A-Za-z]:[\\/]/.test(String(b.after.integrityRow.quarantine))),
       'B manifest 纠正为 crash-recovered + sealReason': b.after.manifestAfter.captureStatus === 'crash-recovered' && b.after.manifestAfter.sealReason === 'seal-repaired-crash',
       'B degrade[] 含两码（seal-repaired + crash-recovered）': b.after.manifestAfter.degrade.includes('session.seal-repaired') && b.after.manifestAfter.degrade.includes('session.crash-recovered'),

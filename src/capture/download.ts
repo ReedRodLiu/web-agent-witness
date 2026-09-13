@@ -45,6 +45,7 @@ import crypto from 'crypto';
 import fs from 'fs';
 import type { BrowserContext, Download, Page } from 'playwright';
 import type { BlobRef, TimelineRowInput } from '../timeline/writer';
+import { createSuppressEngine, type SuppressEngine } from './suppress';
 
 // ------------------------------------------------------------------ 冻结值（spec §7，不得擅改）
 /** 白名单完整落盘的单文件上限：5MB（spec §7「下载」行）。 */
@@ -89,31 +90,23 @@ export type DownloadState = 'started' | 'finished' | 'canceled' | 'failed' | 'in
 /** 下载来源类型（4 值冻结）。 */
 export type DownloadSourceType = 'content-disposition' | 'a-download-blob' | 'form-submit' | 'token-url';
 
-// ------------------------------------------------------------------ capture-time 窄范围 URL 阻断（票 11 接手）
+// ------------------------------------------------------------------ capture-time 窄范围 URL 阻断（已由票 11 统一引擎吸收）
 /**
  * 把 URL 中**鉴权类 query 参数的值**替换为 `sha256:前8` 指纹（同值同指纹）。
- * - 仅按键名命中（见 `AUTH_QUERY_KEY_RE`），不做任何值形态推断、不做 header/body 处理；
+ * **票 11 起＝统一引擎 `suppressUrl` 的委托薄壳**：键名清单与值形态均由 `capture/suppress.ts`
+ * 的统一规则库承载（本函数保留同名导出仅为既有引用/测试兼容，不再自带第二套规则）。
  * - **幂等**：已是 `sha256:<8hex>` 的值原样保留（避免二次改写产生新指纹）；
  * - 非 URL 字符串（如 `blob:`）原样返回，不抛错。
- * 这是 ADR-0002 拦截点①「request 的 url」的**最小实现**，将由票 11 的规则集吸收/统一。
  */
 export function suppressAuthParamsInUrl(rawUrl: string): string {
-  if (typeof rawUrl !== 'string' || !rawUrl) return rawUrl;
-  let u: URL;
-  try {
-    u = new URL(rawUrl);
-  } catch {
-    return rawUrl; // blob:/data:/相对路径等：不适用（也无可泄漏的 query 拼接）
-  }
-  let changed = false;
-  for (const key of Array.from(u.searchParams.keys())) {
-    if (!AUTH_QUERY_KEY_RE.test(key)) continue;
-    const value = u.searchParams.get(key) ?? '';
-    if (!value || /^sha256:[0-9a-f]{8}$/.test(value)) continue; // 空值 / 已是指纹：不动（幂等）
-    u.searchParams.set(key, 'sha256:' + fingerprint8(value));
-    changed = true;
-  }
-  return changed ? u.toString() : rawUrl;
+  return getDefaultEngine().suppressUrl(rawUrl);
+}
+
+/** 票 11 统一引擎的模块级缺省实例（供各窄规则薄壳委托；capture-child 另建带统计实例用于 manifest 登记）。 */
+let defaultEngine: SuppressEngine | null = null;
+export function getDefaultEngine(): SuppressEngine {
+  if (!defaultEngine) defaultEngine = createSuppressEngine();
+  return defaultEngine;
 }
 
 /** URL 是否携带鉴权类 query 参数（用于 `token-url` 来源判定；只看键名，不看值）。 */
@@ -130,12 +123,10 @@ export function hasAuthParam(rawUrl: string): boolean {
 
 /**
  * `sha256` 前 8 位指纹（ADR-0002「同值同指纹」）。
- * 导出以便 storage 通道（票 09）复用**同一**指纹实现——不在别处另造一套值形态规则
- * （本函数属票 10 的窄范围最小实现，将由票 11 的规则集统一吸收）。
+ * **票 11 起**实现在统一引擎 `capture/suppress.ts`（全仓库唯一实现）；此处保留同名再导出，
+ * 供 storage / console 通道与既有测试按原引用路径取用——不在别处另造第二套值形态规则。
  */
-export function fingerprint8(value: string): string {
-  return crypto.createHash('sha256').update(value, 'utf8').digest('hex').slice(0, 8);
-}
+export { fingerprint8 } from './suppress';
 
 /**
  * 文件名身份类掩码**预览**（organize 期 export-time 掩码的预览值，外发用）。
@@ -216,8 +207,8 @@ export function decideDownloadSavePolicy(
 export interface DownloadSink {
   /** 提交一行（经首行门 + TimelineWriter；**绝不绕开写盘出口**），返回已分配的 seq。 */
   emit(input: TimelineRowInput): number | null;
-  /** 大负载外置（`raw/blobs/`）；返回相对 `raw/` 的 ref。 */
-  writeBlob(content: Buffer | string, opts?: { prefix?: string; ext?: string }): BlobRef;
+  /** 大负载外置（`raw/blobs/`）；返回相对 `raw/` 的 ref。`mime` 供 capture-time 引擎判定高危 MIME（票 11）。 */
+  writeBlob(content: Buffer | string, opts?: { prefix?: string; ext?: string; mime?: string }): BlobRef;
 }
 
 export interface DownloadNetLink {

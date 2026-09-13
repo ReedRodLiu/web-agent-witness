@@ -91,7 +91,7 @@ test('大负载写盘前接缝（ADR-0002 第 3 个拦截点）：blob 内容先
   const onDisk1 = fs.readFileSync(path.join(rawDir, ref1.file), 'utf8');
   assert.equal(onDisk1, 'SECRET-ORIGINAL-VALUE', '未注册接缝时原样落盘');
 
-  let sawMeta: { prefix: string; ext: string } | null = null;
+  let sawMeta: { prefix: string; ext: string; mime?: string } | null = null;
   w.setBlobSanitizer((buf, meta) => {
     sawMeta = meta;
     return Buffer.from(buf.toString('utf8').replace('SECRET-ORIGINAL-VALUE', 'sha256:abc12345'), 'utf8');
@@ -100,6 +100,11 @@ test('大负载写盘前接缝（ADR-0002 第 3 个拦截点）：blob 内容先
   const onDisk2 = fs.readFileSync(path.join(rawDir, ref2.file), 'utf8');
   assert.equal(onDisk2, 'sha256:abc12345', '接缝在写盘前生效：磁盘上不再有原值');
   assert.notEqual(ref2.sha256, ref1.sha256, 'ref.sha256 反映改写后的字节（消费方可据此核验）');
-  assert.deepEqual(sawMeta, { prefix: 'body', ext: 'txt' }, '接缝能拿到 prefix/ext 元数据');
+  // 票 11 additive：meta 增可选 mime（供统一引擎判定「已知高危 MIME 超 128KB 仍扫」）；prefix/ext 语义不变。
+  const saw = sawMeta as { prefix: string; ext: string; mime?: string } | null; // 闭包内赋值：显式还原类型
+  assert.ok(saw, '接缝被调用且拿到元数据');
+  assert.equal(saw!.prefix, 'body');
+  assert.equal(saw!.ext, 'txt');
+  assert.equal(saw!.mime, undefined, '未传 mime 时该字段缺省（可选项）');
   fs.rmSync(runDir, { recursive: true, force: true });
 });
