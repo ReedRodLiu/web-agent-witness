@@ -35,6 +35,21 @@
 > 详细进度、已修缺陷、未消除隐患与逐票去向见 [`.scratch/v1-implementation/PROGRESS.md`](./.scratch/v1-implementation/PROGRESS.md)。
 > **所有工单均未标记 resolved** —— 按既定纪律，HITL 拍板权归用户。
 
+### ⚠️ 稳定化恢复审计（2026-09-13）：`STABILIZATION GATE = FAIL`
+
+**暂停认领新票。** 对 9 张已闭合票做了恢复性审计（含基线重跑、生产全链路 smoke、路径唯一性探针、剪枝变异测试）：
+
+| 票 | 判定 | 依据 |
+|---|---|---|
+| 03 | **REOPEN** | `target.path` 对「同 tag 同 class 无 id」的兄弟控件**指错元素**（探针实测复现；票 03 自身判据⑤「可定位回原元素」不成立） |
+| 05 | **REOPEN** | 账本不自洽（`decisions.length ≠ kept+skipped+failed`）+ 关页时挂起快照候选**零留痕** |
+| 06 | **RETEST** | 判据无法察觉回归：删掉 `display:none` 剪枝，测试**仍 13/13 全过**（生产实现本身正确，是**测试**缺陷） |
+| 01 / 02 / 04 / 07 / 09 / 10 | KEEP | 见审计报告逐票证据 |
+
+底座**未结构性崩坏**（`typecheck` PASS · `npm test` 186/186 · `crash-drill` ALL PASS · 全链路 smoke exit 0 · `verify:archive` PASS 均已本轮独立复现），但**判据可信度不足** + **两处采集期代码缺陷** → 不进入 Ticket 10+。完整矩阵、root-cause 映射、恢复执行序见 [`.scratch/v1-implementation/STABILIZATION-AUDIT.md`](./.scratch/v1-implementation/STABILIZATION-AUDIT.md)。
+
+**HITL 裁定（2026-09-13）**：票 03 采用「最小 additive 消歧」（仅在 segment 对同 tag / 同 class sibling 不唯一时追加 `:nth-of-type(N)`，保持现有 path 稳定；不把消歧责任推迟给票 11）；**不新增 tracker `Status:` 词表**（完成度以 `PROGRESS.md` 为权威）；**未 implementation 的 08 / 11 / 12 / 14 记为 `dependency-sensitive future ticket`**（不适用 RETEST，不运行不存在的 downstream retest）。恢复顺序：`Audit checkpoint → 03 → 05 → 06 → 受影响已完成票回归 → 新开干净子代理重跑 Stabilization Gate`。
+
 ---
 
 ## 运行与验证
@@ -97,6 +112,7 @@ npm run demo -- --out <临时目录>
 | [`.scratch/v1-implementation/spec.md`](./.scratch/v1-implementation/spec.md) | V1 实现规格（64 条 user story / Implementation Decisions / 冻结值总表） |
 | [`.scratch/v1-implementation/tickets.md`](./.scratch/v1-implementation/tickets.md) | 20 张实现票索引：依赖图 / 前沿 / 工作纪律 |
 | [`.scratch/v1-implementation/PROGRESS.md`](./.scratch/v1-implementation/PROGRESS.md) | **实现进度与隐患交接**：逐票提交号 / 已修缺陷 / 未消除隐患与去向 / 验证入口 / 环境依赖 |
+| [`.scratch/v1-implementation/STABILIZATION-AUDIT.md`](./.scratch/v1-implementation/STABILIZATION-AUDIT.md) | **实现稳定化恢复审计（2026-09-13）**：9 票 KEEP/RETEST/REOPEN 矩阵、root-cause 映射、实测取证、**Stabilization Gate = FAIL** 与最小重开集 |
 | [`.scratch/v1-implementation/issues/`](./.scratch/v1-implementation/issues/) | 20 张实现票全文（checklist 即验收判据） |
 | [`.scratch/v1-roadmap/map.md`](./.scratch/v1-roadmap/map.md) | Wayfinder 决策地图：23 张决策工单索引、雾区、范围外清单 |
 | [`docs/post-wayfinder-audit.md`](./docs/post-wayfinder-audit.md) | Post-Wayfinder Roadmap Audit：七条不变量符合性 + KEEP/VERIFY/REVISE/ADD 分类 |
@@ -147,7 +163,7 @@ npm run demo -- --out <临时目录>
 
 ## 决策阶段历史（已完成，备查）
 
-V1 技术路线决策阶段已收口：Wayfinder 决策地图（[`.scratch/v1-roadmap/map.md`](./.scratch/v1-roadmap/map.md)）**全部 23 张工单 resolve**，放行闸（工单 22 端到端 Vertical Slice）于 2026-09-10 以**真人 run** 通过（`run-2026-09-10T15-44-34-5b96`：A1–A12 全 PASS、零明文命中 0、包内悬空 0、盲读八问 0 实质偏差、独立双轴终审 PASS、用户完成截图目视）。
+V1 技术路线决策阶段已收口：Wayfinder 决策地图（[`.scratch/v1-roadmap/map.md`](./.scratch/v1-roadmap/map.md)）**全部 23 张工单 resolve**，放行闸（工单 22 端到端 Vertical Slice）于 2026-09-10 以**真人 run** 通过（`run-2026-09-10T15-44-34-5b96`：**A1–A9 / A11 / A12 PASS；A10 = N/A**（该次以 `--skip-a10` 运行，A10 证据跨引自动化 run）、零明文命中 0、包内悬空 0、盲读八问 0 实质偏差、独立双轴终审 PASS WITH NOTES、用户完成 11 张截图目视并回填 `review-checklist.md`）。
 
 核心通道与契约决策（01–09）一句话：
 
