@@ -43,7 +43,7 @@
 |---|---|---|
 | 03 | **REOPEN**→**已修复** | `target.path` 对「同 tag 同 class 无 id」的兄弟控件**指错元素**（探针实测复现；票 03 自身判据⑤「可定位回原元素」不成立）。**修复**=段不唯一时按需追加 `:nth-of-type(N)`（最小 additive，保 path 稳定）；独立变异性复核 PASS WITH NON-BLOCKING NOTES，**待终局 Gate** |
 | 05 | **REOPEN**→**已修复** | 账本不自洽（`decisions.length ≠ kept+skipped+failed`）+ 挂起候选**无痕丢弃**（多条出口）。**修复**=候选级 `settled` 幂等终局出口（`settlePending`/`settleAnyPending`）+ `recordDecision` 成为唯一计数出口；独立复核 PASS WITH NON-BLOCKING NOTES（自跑变异三连 + 真实 run 对账），**待终局 Gate** |
-| 06 | **RETEST** | 判据无法察觉回归：删掉 `display:none` 剪枝，测试**仍 13/13 全过**（生产实现本身正确，是**测试**缺陷） |
+| 06 | **RETEST**→**已修复** | 判据无法察觉回归：删掉 `display:none` 剪枝，测试**仍 13/13 全过**（生产实现本身正确，是**测试**缺陷）。**修复**=fixture 加纯文本哨兵 + 整文档字节级泄漏检查 + 阳性对照；独立复核自跑变异三态（13/13 → 11/2 → 13/13），**待终局 Gate** |
 | 01 / 02 / 04 / 07 / 09 / 10 | KEEP | 见审计报告逐票证据 |
 
 底座**未结构性崩坏**（`typecheck` PASS · `npm test` 186/186 · `crash-drill` ALL PASS · 全链路 smoke exit 0 · `verify:archive` PASS 均已本轮独立复现），但**判据可信度不足** + **两处采集期代码缺陷** → 不进入 Ticket 10+。完整矩阵、root-cause 映射、恢复执行序见 [`.scratch/v1-implementation/STABILIZATION-AUDIT.md`](./.scratch/v1-implementation/STABILIZATION-AUDIT.md)。
