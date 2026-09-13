@@ -11,10 +11,10 @@
 
 | 指标 | 值 |
 |---|---|
-| 已闭合票（实现 + 独立审核通过） | **12 / 20** |
-| 未开工票 | 8（13–20） |
-| 本地领先 `origin/master` | 2 个提交（`41c83d6` 票 12 实现 + 收口 docs 提交；票 11 baseline 已推送核实 remote = local；**远程写操作须用户当次显式授权**，票 12 提交未推送） |
-| 当前门禁 | `npm run typecheck` PASS · `npm test` **263/263**（票 12 落地后主会话独立复跑实测）· `node scripts/crash-drill.js` ALL PASS（票 11 后未触及崩溃安全网，沿用票 11 结论） |
+| 已闭合票（实现 + 独立审核通过） | **15 / 20** |
+| 未开工票 | 5（16–20） |
+| 本地领先 `origin/master` | 收口时点 5 个提交（票 13 `ac6bd5d`+`62d48b3`、票 14 `56d548a`、票 15 `c9c106a` + 收口 docs 提交；票 12 baseline 已推送核实 remote = local；票 12/13/14/15 提交按用户「按进度推进」指令于本会话推送） |
+| 当前门禁 | `npm run typecheck` PASS · `npm test` **306/306**（票 15 落地后主会话独立复跑实测；13/14 并入与 15 落地时各复跑一轮全绿）· `node scripts/crash-drill.js` ALL PASS（票 11 后未触及崩溃安全网，沿用票 11 结论） |
 
 ### 1.1 已闭合票
 
@@ -32,21 +32,21 @@
 | 10 下载行为记录 | `b76334a` | PASS WITH NOTES |
 | 11 capture-time 高危秘密阻断 | `106cc09` | PASS WITH NOTES（**硬探针 Outcome A**：ARCHIVE EVIDENCE SUFFICIENT；独立审查 3 组变异证伪全部成功并字节级复原） |
 | 12 整理骨架与 M1/M2（身份分组瘦身 + 页面归类） | `41c83d6` | PASS WITH NOTES（独立审查 5 组变异证伪全部命中守门测试并字节级复原；M1/M2 与工单 09 原型逐式一致） |
+| 13 M3 流程与结果态判据（含 23 反证） | `ac6bd5d` → `62d48b3` | PASS WITH NOTES（并行波①；独立审查 6 组变异命中，N1 测试缺口由 `62d48b3` 补齐封堵并变异自证） |
+| 14 M4 接口整理与关联模型（08 双向归因） | `1580c64` → `56d548a` | PASS WITH NOTES（并行波①；独立审查 5 组变异命中；窗口算子裁定经三源独立复核取原型算子正确） |
+| 15 B 类脱敏（export-time redaction） | `c9c106a` | PASS WITH NOTES（波②；独立审查 5 组变异命中；介质矩阵诚实性经逐字段审计核实） |
 
 ### 1.2 未开工票及其依赖
 
 ```
-13 M3 流程 ← 12✓ 08✓             （可立即开工）
-14 M4 接口 ← 12✓ 04✓             （可立即开工）
-15 B 类脱敏 ← 12✓ 11✓            （可立即开工）
-16 证据包 ← 15 13 14
-17 覆盖报告 ← 12✓ 13
+16 证据包 ← 15✓ 13✓ 14✓          （可立即开工）
+17 覆盖报告 ← 12✓ 13✓            （可立即开工）
 18 外发包装配 ← 02✓ 07✓ 09✓ 10✓ 11✓ 16 17
 19 验收 harness verify:v1 ← 18
 20 V1 端到端验收与人工核验 ← 19
 ```
 
-**前沿**：13 / 14 / 15（三票无阻塞，均消费票 12 骨架的接缝）。**收敛点**：19（机器核验总入口）、20（端到端验收 + 人工核验）。
+**前沿**：16 / 17（两票无阻塞）。**收敛点**：19（机器核验总入口）、20（端到端验收 + 人工核验）。
 
 ---
 
@@ -127,6 +127,36 @@
 | 5 | M3/M4 接缝 = `runOrganize` 管线步骤 7/8 显式留白（消费 m1.groupOf 身份时间序列 / net.* 行） | 无需处理；**票 13/14 直接在此接续**（接缝设计经审查确认干净） |
 | 6 | 消费口径落点（如实结论）：M1/M2 产出面**不存在 `target.path` 消费点**（分组仅由 struct 内容相似度决定、归属仅按 `page.url`，无第二套 resolver）；「path/URL 不作身份键」反向回归已锁门（变异④证伪成功：禁用内容比较 → 该用例 FAIL） | 已按 §3.1.2 口径落 regression coverage（schema 追记 ⑤）；票 14（M4 归因）才是 path 消费的真正落点 |
 
+### 3.1.4 票 13/14 独立审查 NOTES（2026-09-13，并行波①，均 PASS WITH NOTES；去向已登记）
+
+**执行方式登记**：13/14 按用户指令**并行推进**——各在独立 git worktree 分支实现（`v1-ticket-13` / `v1-ticket-14`）+ 并行独立审查；13 先并入 master，14 由原实现子代理 rebase 解冲突（17 处冲突区全部机械合并、双方接线共存，2 处跨票过期断言如实更新）后并入；15 于两票落地后在 master 开工（脱敏面须覆盖 13/14 新产出）。
+
+| 票 | # | NOTE | 去向 |
+|---|---|---|---|
+| 13 | N1 | 「仅对已标 1 的步评估」反证门禁无反向锁定（变异下 17/17 仍 PASS） | **已收口**：`62d48b3` 补反向用例并变异自证（删门禁恰此例 FAIL） |
+| 13 | N2 | M3 动作归属不按 pageId/page.url 过滤（多标签下他页动作计入当前步；gap 切段无锚时 60s 仅受时长约束）——与 09 原型同病、非本票回归 | 已随 schema 票 13 追记 ⑧ 登记；多标签语义细化随票 17 面 |
+| 13 | N3 | 工单 23 追记③「snap.result.bySubmitSeq」与实落扁平字段 `snap.mark.bySubmitSeq` 措辞歧义 | 已随 schema 票 13 追记 ⑤ 澄清 |
+| 13 | N4 | 测试助手 4 函数跨两文件重复约 40 行 + 测试文件 762 行 | 重构候选（同 §3.1.3 NOTE 4 模式，下次触碰时收） |
+| 13 | N5 | `gidOf==null` 快照跳过不入步（原型会造 null 身份步）——M1 保证有组、实际不可达 | 备案，无需处理 |
+| 14 | 1 | 窗口算子裁定（08 Answer Q1 括号速记不自洽，V1 取原型算子 `[start−POST_MS, start+PRE_MS]`）经独立三源复核正确，但登记未落已提交产物 | **已收口**：schema 票 14 追记 ⑧ 落库 |
+| 14 | 2 | WS evidence 面收窄（open/close 行 seq；帧级按 wsUrl 回查） | 已随 schema 票 14 追记 ③ 登记 |
+| 14 | 3 | snap.mark 无 pageId，反向候选不做页级排除（multi:N 承载） | 已随 schema 票 14 追记 ⑨ 登记 |
+| 14 | 4 | vocabulary 2 键未断言；无「PRE/POST 来自 params 而非常量」直接断言 | 下次触碰该测试时补；后者随票 19 断言强度候选 |
+| 14 | 5 | 提交信息称 correlation.json 顶层含 items（实为 forward/reverse/chains） | 无需处理；schema 追记以实际键名为准 |
+| 14 | 6 | `hasSeq` 双份、organize-cli 内外双重扫描轻微冗余 | 重构候选 |
+
+### 3.1.5 票 15 独立审查 NOTES（2026-09-13，PASS WITH NOTES；去向已登记）
+
+| # | NOTE | 去向 |
+|---|---|---|
+| 1 | `userDataKeys:true` 对 `submit.fields[{name,value}]` 的「具名控件按键名」覆盖是**过度承诺**（walk 只匹配叶子自身键、不查兄弟 `name`；body/storage 键值对形态已覆盖） | **票 16 强制接缝纪律**（pair-aware 或修注释 + 反向 fixture）；已随 schema 票 15 追记 ② 点名登记 |
+| 2 | capture 期指纹幂等跳过（`REDACTED_FORM_RE`/`PLACEHOLDER_FORMS`）**零测试覆盖**（审查探针变异 11/11 仍 PASS）——防二次哈希/防重复记账全靠此护栏 | **票 19**（断言强度）；**票 16 fixture 必含预指纹值** |
+| 3 | `textAuto` 在介质开关被用户禁用时可能虚报（scanned 先于 mediumOn 门计数） | 票 19 或下次触碰 redaction.ts 顺手收（门后计数） |
+| 4 | 日志 `seq` 是条目级 evidence 锚（非「承载该值的精确行」） | 读档口径随票 19/18 文档落字 |
+| 5 | KR00==词表逐字相等仅由测试锁门，装载期无运行时校验 | 可留测试锁门；下次触碰补一行运行时校验 |
+| 6 | 工单 10 Answer「12 键名规则」与原型 13 条的文字偏差（default-rules 全量吸收无缺漏） | awareness，无需处理 |
+| 7 | `buildReviewChecklist` 两段表格平行复制、覆盖合并双循环、`ACTION_KEYS` 含无产出方别名 | 重构候选（随下次大改顺手收） |
+
 ### 3.2 卫生问题
 
 - `profile/` 目录已堆积 **282+** 个 Chromium profile（各票历史遗留）；每个 run 只清理自己的，其余**永不回收**。属磁盘卫生问题，与主线无关。
@@ -162,12 +192,12 @@ npm run verify:archive -- <run 绝对路径>  # 档案完整性核验
 
 > **✅ 2026-09-13 恢复链已完成：`STABILIZATION GATE = PASS`。** 执行序与存证（权威版本见 [`STABILIZATION-AUDIT.md`](./STABILIZATION-AUDIT.md) §H.3）：
 > `① Audit checkpoint（3e723a9）→ ② REOPEN 03（82f5689）→ ③ REOPEN 05（4e09c25）→ ④ RETEST 06（a97d18a，测试侧、src/ 零改动）→ ⑤ 受影响已完成票回归（198/198 · crash-drill ALL PASS · smoke · verify:archive PASS）→ ⑥ 新开干净验证子代理重跑完整 Gate → PASS`。
-> **✅ 2026-09-13 恢复主线重启：仓库卫生 commit（`be08d57`）→ 票 08 落地（`015a801`，PASS WITH NOTES）→ 票 11 落地（`106cc09`，PASS WITH NOTES，硬探针 Outcome A）→ 票 12 落地（`41c83d6`，PASS WITH NOTES）**。票 11 baseline 已推送并核实 remote = local；票 12 实现提交及其后的 docs 提交仍在本地（远程写操作须用户当次显式授权）。见 §3.1.1 / §3.1.2 / §3.1.3 与 §1.1。
-> 未 implementation 的 **14 = `dependency-sensitive future ticket`**：实现时须消费 03 修复后的 `target.path` 方言与票 11 硬探针验证过的证据组合（§3.1.2 消费口径）并补相应 regression coverage——**票 12 已落其整理侧回归**（M1/M2 产出面无 path 消费点，见 §3.1.3 NOTE 6；M4 归因才是 path 消费落点）。
+> **✅ 2026-09-13 主线连续推进：票 08 → 票 11 → 票 12 → 票 13/14（并行波①，worktree 分支 `ac6bd5d`/`1580c64`，审查 N1 补测 `62d48b3`、rebase 集成 `56d548a`）→ 票 15（波② `c9c106a`）**，五票均 PASS WITH NOTES。票 12 baseline 及票 13/14/15 提交已按用户「按进度推进」指令推送核实。
+> **§3.1.2 消费口径的落点总结（12/13/14/15 四票，如实）**：整理侧 M1–M4 均无 `target.path` 消费点——身份分组由 struct 内容相似度承载、归属按 `page.url`、M3 动作归属按身份窗口、M4 归因按 `byActionSeq` 到达序 + URL 证据（均为既有正式语义，未新造 resolver）；`target.path` 的真正消费落点 = **票 16（证据包对齐链）/ 票 17（五级对齐链）**。
 
-1. **票 13（M3 流程）/ 14（M4 接口）/ 15（B 类脱敏）**—— 前沿三票均无阻塞：13/14 在 `runOrganize` 管线步骤 7/8 的显式接缝接续（§3.1.3 NOTE 5），15 落 `default-rules.json` 时须建立与 capture 引擎词表同源或等价性登记（§3.1.2 NOTE 5）。
-2. 之后按 §1.2 依赖图推进（16 ← 15 13 14；17 ← 13）；票 19 是机器核验总入口（已吸收票 08/11/12 的 NOTE 去向），票 20 是 V1 端到端验收（含真人 run 与人工核验，**HITL 拍板归用户**）。
+1. **票 16（证据包）/ 17（覆盖报告）**—— 前沿两票均无阻塞。**票 16 的强制接缝纪律**：§3.1.5 NOTE 1（`submit.fields` pair-aware 键名规则）+ NOTE 2（fixture 必含 capture 期预指纹值）+ `suggestedFilenameRedacted` 权威覆盖（producer 已由票 15 就位，见 §3.1 残留行）。**票 17** 消费 pages.json / snapshots.json 的七类视图素材 + flows 的 resultUnobserved / 灰区对 / structMissing。
+2. 之后 18 ← 16 17；票 19 是机器核验总入口（已吸收票 08/11/12/13/14/15 的 NOTE 去向），票 20 是 V1 端到端验收（含真人 run 与人工核验，**HITL 拍板归用户**）。
 
-**实测吞吐 ≈ 2.2 小时/票**（12 票 / 约 26 小时，含每票独立审核与 BLOCK 修复回合）。余 8 票按此速率约需 18 小时。
+**实测吞吐 ≈ 2.2 小时/票**（15 票 / 约 33 小时，含每票独立审核与 BLOCK 修复回合；13/14 并行波实际节省约 1 个票时）。余 5 票按此速率约需 11 小时。
 
 **所有工单均未标记 resolved**——按既定纪律，HITL 拍板权归用户。
