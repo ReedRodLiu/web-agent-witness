@@ -2,20 +2,23 @@
 
 Protocol: Repo Relay v0.2
 State: ACTIVE
-Base commit: 7816056f727d18c55f03453430f15cfcd42ac5d5
+Base commit: ce8f535 (2026-09-13, 票 08 收口 docs)
 Branch: master
-Working tree: DIRTY
+Working tree: CLEAN（仅 1 个已知未跟踪遗留 `.scratch/v1-roadmap/prototypes/17-.../run.log`，审计裁定无需处理）
 Environment: Windows-Public-Machevo
-Sync: REQUIRED
-Last updated: 2026-09-03 13:57 +08:00
+Sync: REQUIRED（本地领先 origin/master 多个提交，未推送——远程写操作须用户当次显式授权）
+Last updated: 2026-09-13 (票 08 验收会话)
 
 ## Current
 
-内网业务平台完整信息采集器——通用 Web 业务平台信息采集框架。当前仅完成仓库初始化与 Matt Pocock 工程技能配置；V1 总体技术路线地图已建立（`.scratch/v1-roadmap/map.md` + 12 个 issue）。尚未进入功能开发。本地 master 领先 origin/master 1 个提交（"docs: wayfinder V1 采集框架总体技术路线地图"），工作区有未跟踪的 `.workbuddy/`（含本次 onboard 产生的 memory 文件）。
+内网业务平台完整信息采集器——V1 implementation 主线进行中：**10 / 20 票已闭合**（01–10，每票实现 + 独立双轴审查）。2026-09-13 稳定化恢复已完成（`STABILIZATION GATE = PASS`，03/05/06 最小重开集收口）；同日恢复主线：仓库卫生 commit（retest-zip 停止跟踪）+ 票 08「结果态快照保护」落地（`015a801`，PASS WITH NOTES，含 05 两条残留收口）。测试基线：typecheck PASS · `npm test` 223/223 · crash-drill ALL PASS。
 
 ## Resume
 
-Canonical artifact: `.scratch/v1-roadmap/map.md`（Wayfinder V1 采集框架总体技术路线地图）
+Canonical artifact: `.scratch/v1-implementation/PROGRESS.md`（实现进度、隐患登记 §3.1/§3.1.1、下一步 §5）
+
+- **前沿 = 票 11（capture-time 阻断，含未锚定 target.path 验收探针）、票 12（整理骨架 M1/M2）**。
+- 稳定化审计全文：`.scratch/v1-implementation/STABILIZATION-AUDIT.md`。
 
 ## Blocker
 
