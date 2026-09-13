@@ -52,3 +52,6 @@ dist/
 
 # V1 采集浏览器持久化用户目录（每次 run 前清空重建，运行时状态非源码）
 /profile/
+
+# Wayfinder 期 retest 原型证据包（自包含临时产物，已裁定不入库；本地文件保留）
+.scratch/retest-zip/
