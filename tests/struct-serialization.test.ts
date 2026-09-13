@@ -71,6 +71,14 @@ const LEGEND_REQUIRED = [
   'guardrails',
 ] as const;
 
+/**
+ * fixture `#st-hidden-zone`（`display:none` 区）内的**纯文本哨兵**（无控件包裹；见 `fixture/server.js`
+ * 的 `/struct-table` 页 `#st-hidden-sentinel`）。剪枝一旦失效，控件节点仍会被 `isVisible` 的
+ * rect/computed 检查滤掉，但**文本节点没有可见性闸门** → 该 token 必然泄漏；故用它做判据⑤的
+ * 整文档级泄漏检查。全仓唯一，子串断言无歧义。
+ */
+const HIDDEN_SENTINEL = 'ST-HIDDEN-TEXT-SENTINEL-DO-NOT-LEAK';
+
 interface Row {
   v: number;
   seq: number;
@@ -442,10 +450,18 @@ export function budgetHitVerdict(
   return { ok: true, why: 'budgetHit 可见（row.struct.budgetHit=true + meta.budgetReason=' + reason + ' + degrade codestruct.budget-hit），nodes=' + st.nodes + ' > 注入上限 ' + limit };
 }
 
-/** 判据⑤：`display:none` 剪枝 + 其余不可见容器 FLATTEN 透传（容器误剪枝 → 控件缺席 = FAIL）。 */
+/**
+ * 判据⑤：`display:none` 剪枝 + 其余不可见容器 FLATTEN 透传（容器误剪枝 → 控件缺席 = FAIL）。
+ *
+ * `leakToken` = fixture `#st-hidden-zone`（`display:none` 区）内的**纯文本哨兵**。结构化节点名检查
+ * （`prunedName`）只覆盖「控件节点」——而剪枝一旦失效，真正必然泄漏的是**文本块**（控件自身仍会被
+ * `isVisible` 的 rect/computed 检查滤掉，文本节点却没有任何可见性闸门）。故此处再做一次
+ * **整文档字节级检查**：`JSON.stringify(doc)` 任何位置（文本块 / 控件 / 区域 / frame / 任意字段）
+ * 都不得出现该哨兵 → 覆盖任意节点形态的泄漏。
+ */
 export function pruneFlattenVerdict(
   doc: StructDoc,
-  expect: { flattenName: string; prunedName: string },
+  expect: { flattenName: string; prunedName: string; leakToken: string },
 ): { ok: boolean; why: string } {
   const nodes = allNodesIncludingSameOrigin(doc.tree);
   const flat = nodes.filter((n) => n.name === expect.flattenName);
@@ -459,9 +475,17 @@ export function pruneFlattenVerdict(
   if (typeof doc.meta.hidden !== 'number' || (doc.meta.hidden as number) < 1) {
     return { ok: false, why: 'meta.hidden 应 ≥1（不可见判定确实命中过）：' + String(doc.meta.hidden) };
   }
+  // 整文档级：display:none 区内的纯文本哨兵不得出现在序列化文档的任何位置（含文本块）。
+  const serialized = JSON.stringify(doc);
+  if (serialized.includes(expect.leakToken)) {
+    return {
+      ok: false,
+      why: 'display:none 区内的纯文本哨兵泄漏进结构文档（剪枝失效）：「' + expect.leakToken + '」出现在 JSON.stringify(doc) 中（文本节点无可见性闸门，剪枝一旦失效必然泄漏）',
+    };
+  }
   return {
     ok: true,
-    why: 'FLATTEN 透传：「' + expect.flattenName + '」落树（path=' + flat[0].path + '）；display:none 剪枝：「' + expect.prunedName + '」0 次；meta.hidden=' + doc.meta.hidden,
+    why: 'FLATTEN 透传：「' + expect.flattenName + '」落树（path=' + flat[0].path + '）；display:none 剪枝：「' + expect.prunedName + '」0 次 + 纯文本哨兵「' + expect.leakToken + '」在整文档中 0 次；meta.hidden=' + doc.meta.hidden,
   };
 }
 
@@ -970,8 +994,35 @@ test('票06 结构序列化：语义树单留 / 护栏 / budgetHit / 三重定�
       expectFail('列表 count 被改成展开项数 5（总量丢失）', listSampleVerdict(bad3, { count: 8 }));
     });
 
-    await t.test('⑥ 剪枝规则：display:none 整树剪枝 + 其余不可见容器 FLATTEN 透传', () => {
-      const v = pruneFlattenVerdict(tableDoc, { flattenName: '刷 新', prunedName: '隐藏按钮（display:none 区内）' });
+    await t.test('⑥ 剪枝规则：display:none 整树剪枝 + 其余不可见容器 FLATTEN 透传', async () => {
+      // 阳性对照（防新负断言恒真）：哨兵须真实存在于活页 DOM，且其所在容器 computed display:none。
+      // 若 fixture 被改名/删除，这里先 FAIL，而非让「文档中不含哨兵」的负断言因哨兵根本不存在而恒真。
+      const probe = await browser.newPage();
+      try {
+        await probe.goto(fixture.structTableUrl, { waitUntil: 'domcontentloaded' });
+        const live = await probe.evaluate((token: string) => {
+          const g = globalThis as unknown as {
+            document: {
+              getElementById: (id: string) => { textContent: string | null } | null;
+            };
+            getComputedStyle: (el: object) => { display: string };
+          };
+          const sentinel = g.document.getElementById('st-hidden-sentinel');
+          const zone = g.document.getElementById('st-hidden-zone');
+          return {
+            found: !!sentinel && String(sentinel.textContent ?? '').includes(token),
+            display: zone ? g.getComputedStyle(zone).display : null,
+          };
+        }, HIDDEN_SENTINEL);
+        assert.ok(live.found, '阳性对照失败：活页 DOM 未渲染哨兵「' + HIDDEN_SENTINEL + '」（fixture 改名/丢失会使负断言恒真）');
+        assert.equal(live.display, 'none', '阳性对照失败：#st-hidden-zone 活页 computed display 应为 none：' + String(live.display));
+        console.log('  阳性对照 ✓ 活页 DOM 含哨兵「' + HIDDEN_SENTINEL + '」，#st-hidden-zone computed display=none');
+      } finally {
+        await probe.close();
+      }
+
+      const expect = { flattenName: '刷 新', prunedName: '隐藏按钮（display:none 区内）', leakToken: HIDDEN_SENTINEL };
+      const v = pruneFlattenVerdict(tableDoc, expect);
       assert.ok(v.ok, v.why);
       console.log('  ' + v.why);
       // 反向 fixture（本票头号 FAIL 形态）：容器被误整树剪枝 → 内部控件缺席
@@ -982,7 +1033,7 @@ test('票06 结构序列化：语义树单留 / 护栏 / budgetHit / 三重定�
         for (const k of node.kids) if ((k as SNode).tag) strip(k as SNode);
       };
       strip(defect.tree);
-      expectFail('FLATTEN 容器被误剪枝 → 「刷 新」控件缺席', pruneFlattenVerdict(defect, { flattenName: '刷 新', prunedName: '隐藏按钮（display:none 区内）' }));
+      expectFail('FLATTEN 容器被误剪枝 → 「刷 新」控件缺席', pruneFlattenVerdict(defect, expect));
       // 反向 fixture：display:none 区内的控件混进树 → 判据必须判失败
       const defect2: StructDoc = JSON.parse(JSON.stringify(tableDoc));
       const inject = (node: SNode | null | undefined): boolean => {
@@ -995,7 +1046,21 @@ test('票06 结构序列化：语义树单留 / 护栏 / budgetHit / 三重定�
         return false;
       };
       inject(defect2.tree);
-      expectFail('display:none 区内的控件未被剪枝（剪枝失效）', pruneFlattenVerdict(defect2, { flattenName: '刷 新', prunedName: '隐藏按钮（display:none 区内）' }));
+      expectFail('display:none 区内的控件未被剪枝（剪枝失效）', pruneFlattenVerdict(defect2, expect));
+      // 反向 fixture：只把纯文本哨兵注入为**文本块**（剪枝失效时的真实泄漏形态——控件被 isVisible 滤掉、
+      // 文本节点却无闸门）→ 前面所有结构化检查都会通过，唯有整文档级哨兵检查必须判失败。
+      const defect3: StructDoc = JSON.parse(JSON.stringify(tableDoc));
+      const injectText = (node: SNode | null | undefined): boolean => {
+        if (!node || !Array.isArray(node.kids)) return false;
+        if (node.kids.some((k) => (k as SNode).name === '刷 新')) {
+          node.kids.push({ t: HIDDEN_SENTINEL } as unknown as SNode);
+          return true;
+        }
+        for (const k of node.kids) if ((k as SNode).tag && injectText(k as SNode)) return true;
+        return false;
+      };
+      injectText(defect3.tree);
+      expectFail('display:none 区内的纯文本哨兵以文本块形式泄漏（剪枝失效）', pruneFlattenVerdict(defect3, expect));
     });
 
     // ---------------------------------------------------------------- ③ iframe + canvas + svg

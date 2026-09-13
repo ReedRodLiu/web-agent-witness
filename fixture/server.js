@@ -804,6 +804,8 @@ function structFormHtml() {
  * 形态二：表格列表型页。刻意包含三类结构判据的驱动面：
  *  - `#st-toolbar`：**rect 退化但子控件可见**的容器（height:0 + overflow:visible）→ 必须 FLATTEN 透传；
  *  - `#st-hidden-zone`：`display:none` → 必须整树剪枝（其后代不得出现在语义树里）；
+ *    区内除隐藏控件外，另置一条**纯文本哨兵** `#st-hidden-sentinel`（无控件包裹）：
+ *    剪枝一旦失效，文本块会（且控件不一定）泄漏 → 供判据做整文档级泄漏检查；
  *  - `#st-orders`（8 行 × 8 列）/ `#st-pager`（8 项）：采样必须留**总量字段**（rows/cols/count）；
  *  - `#st-deep`：12 层嵌套（正常深度内，供 maxDepth 注入触发路径）。
  */
@@ -852,6 +854,7 @@ function structTableHtml() {
       </div>
       <div id="st-hidden-zone" style="display:none">
         <button id="st-hidden-btn" type="button">隐藏按钮（display:none 区内）</button>
+        <p id="st-hidden-sentinel">ST-HIDDEN-TEXT-SENTINEL-DO-NOT-LEAK</p>
       </div>
       <table id="st-orders">
         <thead><tr>${cols.map((c) => '<th>' + c + '</th>').join('')}</tr></thead>
