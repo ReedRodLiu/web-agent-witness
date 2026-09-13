@@ -1,16 +1,24 @@
 /**
- * organize/organize-cli.ts — 整理子进程（工单01 最小版）
+ * organize/organize-cli.ts — 整理子进程（工单01 最小版 → 工单12 整理骨架 M1/M2）
  *
  * 职责（工单 checklist）：
  *  - **只读 raw**、写 analysis：产出 B 类唯一入口 `analysis/index.json`
  *    （概览 / 统计 / entries 指针 / 词汇表 / 脱敏声明）；
+ *  - **M1 身份分组**（工单09 Answer ①）：跨时间贪心代表制分组（IDENT_TH=0.92 冻结，参数纪律
+ *    经 capture/params.ts；非法值回落）+ 三重保护（important 永不 slim / dialogOpen 异态 sim=0 /
+ *    身份归属按 `snap.mark` 的 `page.url`、内容滞后件带 staleContent 注记）+ 灰区拒归留痕；
+ *    产出 `analysis/snapshots.json`（身份组 + slimmed 瘦身映射，成员只保留 seq 证据，不删 A 类数据）；
+ *  - **M2 页面归类**（工单09 Answer ②）：四类判据（dialog 硬信号 / home 双判据分歧并列不硬选 /
+ *    module 前进出边 ≥2 / detail 入 1 出 0）+ 前进/回归转移边 + 弹窗 overlay；
+ *    产出 `analysis/pages.json`（页面身份清单，每条目带 evidence seq）；
  *  - 确定性：`generatedAt` 由原始时间线最大时间戳**确定性推导**，冻结键名保留并
  *    并列新增 `rawCompletedAt` 同值（schema CHANGELOG 工单21 追记）——同一份 raw
  *    反复整理产出字节一致（接线层补写行带 repairedAt 的不参与推导）；
  *  - 未正常封口的 raw 仍可整理，并在 index.json 如实标注降级（不假装链路完整）。
  *
- * 本票（工单01）不做：pages/flows/endpoints/correlation/snapshots/coverage 六清单、
- * 脱敏四档管线（工单15）、evidence 证据包（工单16）—— entries 指针如实标注「未生成」。
+ * 整理骨架（为后续票留接缝）：管线步骤化——M3 流程切片（工单13）与 M4 接口整理（工单14）
+ * 在 `runOrganize` 的管线序列中接续（消费 M1 身份时间序列 / net.* 行），本票不实现其内容；
+ * entries.flows / endpoints / correlation / coverage 如实标注「未生成」。
  *
  * 用法：node dist/src/organize/organize-cli.js <runId|runDir> [--out <outRoot>]
  * 单独重跑：npm run organize -- <runId>
@@ -20,18 +28,29 @@ import path from 'path';
 import { readManifest, updateManifest } from '../manifest';
 import { resolveOutRoot } from '../paths';
 import { readTimelineRowsWithBad, listTimelineShards } from '../timeline/writer';
+import { loadParams } from '../capture/params';
+import { groupIdentities, type SnapRowLike, type LoadedStruct, type M1Result } from './identity-groups';
+import { classifyPages, type M2Result } from './page-classify';
 
 export interface OrganizeResult {
   indexFile: string;
+  pagesFile: string;
+  snapshotsFile: string;
   rawCompletedAt: number;
   timelineRows: number;
   badJsonRows: number;
   degraded: boolean;
+  /** M1/M2 计数（工单12 additive）。 */
+  identTh: number;
+  identities: number;
+  groups: number;
+  slimmed: number;
 }
 
 interface ParsedRow {
   kind: string;
   ts: number;
+  seq?: number;
   recv?: number;
   page?: { url?: string; title?: string };
   repairedAt?: number;
@@ -44,10 +63,15 @@ const GENERATED_AT_BASIS =
   '作为本次采集的截止时刻，不是「整理程序运行的时刻」。同一份原始记录整理两次得到字节完全一致的产物，' +
   '可直接用哈希核验「结论没变」。整理程序的真实运行时刻记录在 run 根目录 manifest.json 的 organize 段。';
 
-/** 读 raw 全部分片（只读），返回可解析行与坏行计数。 */
+/** 读 raw 全部分片（只读），返回可解析行（按 seq 升序确定化）与坏行计数。 */
 function readTimeline(runDir: string): { rows: ParsedRow[]; badJsonRows: number } {
   const { rows, badJsonRows } = readTimelineRowsWithBad(path.join(runDir, 'raw'));
-  return { rows: rows as ParsedRow[], badJsonRows };
+  const sorted = [...rows].sort((a, b) => seqOf(a) - seqOf(b)); // V8 排序稳定：seq 相同保持文件序
+  return { rows: sorted as ParsedRow[], badJsonRows };
+}
+
+function seqOf(row: Record<string, unknown>): number {
+  return typeof row.seq === 'number' && Number.isFinite(row.seq) ? row.seq : Number.MAX_SAFE_INTEGER;
 }
 
 function deriveRawCompletedAt(rows: ParsedRow[]): number {
@@ -62,11 +86,11 @@ function deriveRawCompletedAt(rows: ParsedRow[]): number {
 }
 
 const ENTRIES_TEMPLATE: Record<string, string> = {
-  pages: '未生成（工单12 接入：页面身份与归类）',
-  flows: '未生成（工单13 接入：业务流程切片）',
-  endpoints: '未生成（工单14 接入：接口表与归因）',
-  correlation: '未生成（工单14 接入：候选因果关联）',
-  snapshots: '未生成（工单12 接入：快照身份分组与瘦身）',
+  pages: 'pages.json',
+  flows: '未生成（工单13 接入：业务流程切片 M3）',
+  endpoints: '未生成（工单14 接入：接口表与归因 M4）',
+  correlation: '未生成（工单14 接入：候选因果关联 M4）',
+  snapshots: 'snapshots.json',
   coverage: '未生成（工单17 接入：覆盖报告）',
 };
 
@@ -83,10 +107,121 @@ const VOCABULARY: Record<string, string> = {
   'action.page-open/page-close': '页面生命周期锚点（多标签归属）',
   target: '操作对象 {tag,name,type,href,path}：name=可见文字（可缺），path=CSS 短路径（匿名控件以此定位，工单01 F7）',
   byActionSeq: '到达序「最近操作」标注（非因果断言）——工单08 接入',
+  // ---- 工单12 M1/M2 新概念（B 类字段释义自包含，工单09 登记 V1 要求）----
+  页面身份:
+    'pages.json 的一个条目 = 一个页面身份（id 形如 pg-001）：同一种页面状态在过程中反复出现时被收拢为一条；' +
+    '分组只由 struct 内容相似度决定（工单09 M1，IDENT_TH=0.92），不以 URL 或操作 target.path 为身份键' +
+    '（SPA 同 URL 不同结构 = 不同身份）；身份归属按 snap.mark 的 page.url（触发时刻）',
+  slimmed:
+    '快照瘦身标记（true = 该成员在 B 类不展开详情）：同身份非代表、非 important 的重复快照只保留 seq 证据；' +
+    '代表与 important 成员（manual-save/submit-before 等）详情独立展开。不删除任何 A 类数据，' +
+    '原始行与截图/结构树仍在 raw/（工单09 M1）',
+  staleContent:
+    '内容滞后注记（1 = 是）：快照触发时刻的 page.url 与其结构文件（struct-v0.1）内的 url 的 path 不一致——' +
+    '即内容采集滞后于触发（工单06 S3 实证形态），读档方须按触发时刻 page.url 理解身份归属；' +
+    'null = 该快照无可用结构文件、无法判定',
+  structMissing:
+    '该快照没有可用结构文件（行内 struct.ref 为 null、或指向的 blobs/struct/ 文件缺失/不可读）。' +
+    '此类快照保守自成一组（无法比较相似度），如实标注、不整链失败',
+  simToRep: '该成员与所在身份组代表的结构相似度（三位小数；代表的 simToRep 为 null）',
+  greyZonePairs:
+    '灰区相似对留痕：sim 落在 [IDENT_TH-0.02, IDENT_TH) 且同 path 的跨时间相似对，**拒归**（不合并为同一身份）' +
+    '并成对留痕 {a=代表seq, b=被拒快照seq, sim} 供复核——降阈/改主键有害（工单20 裁定），本档案不降阈',
+  'IDENT_TH': '身份分组阈值（冻结 0.92，工单09/20）：struct 离线树相似度 ≥ 该值才并入同一身份；' +
+    '经 config/params.json organize 组可覆盖、非法值回落冻结值（params.identThSource 标注 default/override）',
+  '前进边/回归边':
+    '身份时间序列上相邻两拍身份不同的转移：目标身份此前出现过 = 回归边（returnEdges，不算下钻）；' +
+    '否则 = 前进边（forwardEdges，下钻）。每条边 evidence = 相邻两拍的 timeline seq；' +
+    'module（前进出边 ≥2）/ detail（前进入边 1 且前进出边 0）判据只使用前进边',
+  dialogOverlays:
+    '弹窗转移 overlay：来源身份 → 弹窗态身份（struct.dialogOpen 硬信号）的转移，不算下钻也不算返回；' +
+    '弹窗态身份的 overlayOn 字段列出叠加它的来源身份',
+  'category（页面归类）':
+    '四类判据（工单09 M2 定案）：dialog-state = struct.dialogOpen 硬信号；home = 首个内容页身份与' +
+    '最大回归次数身份双判据（一致才定案 summary.home，分歧 → homeCandidates 并列不硬选）；' +
+    'module = 前进出边目标身份数 ≥2；detail = 前进入边 1 且前进出边 0；其余 = unclassified',
+  urlPattern: '代表 URL 的模式归一（数字段→{n}、UUID→{uuid}、≥16位hex→{hash}）——仅辅助输出，不参与硬分类',
+  evidence: '条目的证据指针 = raw/timeline.ndjson 的 seq 数组（每条派生记录都可回查原始行）',
 };
+
+// ============================================================ 管线步骤（工单12 整理骨架；票 13/14 在此接续）
+
+/** step M1-prep：收集 snap.mark kept 行（seq 升序）并装载各自 struct 文件（只读 raw/blobs/struct/）。 */
+function collectSnapshots(rows: ParsedRow[], runDir: string): {
+  snapRows: SnapRowLike[];
+  structs: Map<number, LoadedStruct>;
+} {
+  const snapRows = rows
+    .filter((r) => r.kind === 'snap.mark')
+    .sort((a, b) => seqOf(a) - seqOf(b)) as unknown as SnapRowLike[];
+  const structs = new Map<number, LoadedStruct>();
+  for (const row of snapRows) {
+    const st = row.struct as { ref?: { file?: unknown } | null } | null | undefined;
+    const file = st && st.ref && typeof st.ref === 'object' ? st.ref.file : null;
+    if (typeof file !== 'string' || !file) {
+      structs.set(row.seq, { doc: null, status: 'missing' });
+      continue;
+    }
+    try {
+      const abs = path.join(runDir, 'raw', file);
+      const doc = JSON.parse(fs.readFileSync(abs, 'utf8')) as LoadedStruct['doc'];
+      structs.set(row.seq, { doc, status: 'ok' });
+    } catch {
+      // ref 指向的文件缺失/不可读：保守自成组并如实标注（structMissing），不让整理整链失败。
+      // 不落错误原文进 B 类——fs 错误消息含宿主绝对路径，违反 B 类无宿主路径纪律。
+      structs.set(row.seq, { doc: null, status: 'unreadable' });
+    }
+  }
+  return { snapRows, structs };
+}
+
+/** 组装 snapshots.json 文档（B 类条目自带 evidence）。 */
+function buildSnapshotsDoc(runId: string, rawCompletedAt: number, identTh: number, identThSource: string, m1: M1Result): Record<string, unknown> {
+  return {
+    v: 1,
+    kind: 'b-archive.snapshots',
+    schema: 'docs/schema-v0.1.md CHANGELOG 工单09 追记（跨时间身份分组 + slimmed 瘦身映射；字段释义见 index.json vocabulary）',
+    runId,
+    generatedAt: rawCompletedAt,
+    rawCompletedAt,
+    params: { identTh, identThSource },
+    groups: m1.groups,
+    greyZonePairs: m1.greyZonePairs,
+    summary: m1.summary,
+  };
+}
+
+/** 组装 pages.json 文档（B 类条目自带 evidence）。 */
+function buildPagesDoc(runId: string, rawCompletedAt: number, m2: M2Result): Record<string, unknown> {
+  return {
+    v: 1,
+    kind: 'b-archive.pages',
+    schema: 'docs/schema-v0.1.md CHANGELOG 工单09 追记（页面身份与四类归类；字段释义见 index.json vocabulary）',
+    runId,
+    generatedAt: rawCompletedAt,
+    rawCompletedAt,
+    pages: m2.pages,
+    summary: m2.summary,
+  };
+}
+
+function writeJson(file: string, obj: unknown): void {
+  fs.writeFileSync(file, JSON.stringify(obj, null, 1) + '\n', 'utf8');
+}
 
 /**
  * 整理管线本体（对 raw 只读）。抛异常表示整理失败；CLI 壳负责 manifest 回写与退出码。
+ *
+ * 管线步骤（步骤化骨架——票 13（M3 流程）/ 票 14（M4 接口）在此序列接续）：
+ *   1. 读时间线（含坏行计数、seq 确定化）
+ *   2. 确定性时钟推导（工单21 方案甲）
+ *   3. 参数装载（IDENT_TH；非法值回落冻结值）
+ *   4. 快照收集与 struct 装载
+ *   5. M1 身份分组（工单09 ①）
+ *   6. M2 页面归类（工单09 ②）
+ *   7. M3 流程切片（工单13 —— 未实现，entries.flows 如实未生成）
+ *   8. M4 接口整理（工单14 —— 未实现，entries.endpoints/correlation 如实未生成）
+ *   9. B 类产物落盘（pages / snapshots / index）+ manifest 回写（CLI 壳）
  */
 export function runOrganize(runDir: string): OrganizeResult {
   const runId = path.basename(runDir);
@@ -97,9 +232,10 @@ export function runOrganize(runDir: string): OrganizeResult {
     throw new Error(`找不到时间线：${path.join(rawDir, 'timeline-*.ndjson')}（raw 未采集或 run 目录不完整）`);
   }
 
+  // ---- step 1: 读时间线 ----
   const { rows, badJsonRows } = readTimeline(runDir);
 
-  // ---- 确定性时钟（工单21 方案甲）----
+  // ---- step 2: 确定性时钟（工单21 方案甲）----
   let rawCompletedAt = deriveRawCompletedAt(rows);
   let timeBasisFallback: string | null = null;
   if (rawCompletedAt === 0) {
@@ -112,7 +248,12 @@ export function runOrganize(runDir: string): OrganizeResult {
     }
   }
 
-  // ---- 概览 / 统计 ----
+  // ---- step 3: 参数（工单20 纪律：config/params.json + AC_PARAMS_JSON，非法值回落冻结值）----
+  const params = loadParams();
+  const identTh = params.params.organize.IDENT_TH;
+  const identThSource = params.sources.organize.IDENT_TH;
+
+  // ---- 概览 / 统计（index.json，工单01 既有语义不变）----
   const session = rows.find((r) => r.kind === 'meta.session');
   const sealRow = [...rows].reverse().find((r) => r.kind === 'meta.seal');
   const sealRepaired = !!sealRow && sealRow.repaired === true;
@@ -143,6 +284,27 @@ export function runOrganize(runDir: string): OrganizeResult {
   const degraded = !sealRow || badJsonRows > 0 || sealRepaired || integrityUnreadable || sealDegraded;
   const firstTs = session && typeof session.ts === 'number' ? session.ts : null;
   const durationMs = firstTs != null && rawCompletedAt >= firstTs ? rawCompletedAt - firstTs : null;
+
+  // ---- step 4: 快照收集与 struct 装载（只读 raw/blobs/struct/）----
+  const { snapRows, structs } = collectSnapshots(rows, runDir);
+
+  // ---- step 5: M1 身份分组（工单09 Answer ①）----
+  const m1 = groupIdentities(snapRows, structs, identTh);
+
+  // ---- step 6: M2 页面归类（工单09 Answer ②）----
+  const m2 = classifyPages(m1, snapRows, rows as unknown as Array<Record<string, unknown>>);
+
+  // ---- step 7（工单13 M3 流程切片）：未实现 —— 消费 m1.groupOf 身份时间序列 + submit/valueFp 行；entries.flows 维持未生成
+  // ---- step 8（工单14 M4 接口整理）：未实现 —— 消费 net.* 行 + 08 归因；entries.endpoints/correlation 维持未生成
+
+  // ---- step 9: B 类产物落盘（先明细后入口；键序 = 组装序，确定）----
+  const analysisDir = path.join(runDir, 'analysis');
+  fs.mkdirSync(analysisDir, { recursive: true });
+  const snapshotsFile = path.join(analysisDir, 'snapshots.json');
+  const pagesFile = path.join(analysisDir, 'pages.json');
+  const indexFile = path.join(analysisDir, 'index.json');
+  writeJson(snapshotsFile, buildSnapshotsDoc(runId, rawCompletedAt, identTh, identThSource, m1));
+  writeJson(pagesFile, buildPagesDoc(runId, rawCompletedAt, m2));
 
   const index = {
     v: 1,
@@ -194,6 +356,21 @@ export function runOrganize(runDir: string): OrganizeResult {
       badJsonRows,
       byKind,
       durationMs,
+      // 工单12 additive：M1/M2 统计（细节见 pages.json / snapshots.json）
+      snapshots: {
+        snapshots: m1.summary.snapshots,
+        groups: m1.summary.groups,
+        slimmed: m1.summary.slimmed,
+        greyZonePairs: m1.summary.greyZonePairs,
+        structMissingSnaps: m1.summary.structMissingSnaps,
+        identTh,
+      },
+      pages: {
+        identities: m2.summary.identities,
+        byCategory: m2.summary.byCategory,
+        home: m2.summary.home,
+        homeCandidates: m2.summary.homeCandidates,
+      },
     },
     entries: { ...ENTRIES_TEMPLATE },
     vocabulary: VOCABULARY,
@@ -208,18 +385,20 @@ export function runOrganize(runDir: string): OrganizeResult {
         '但在两条脱敏管线接入之前，本档案仅限内网工程验证，不得外发。',
     },
   };
-
-  const analysisDir = path.join(runDir, 'analysis');
-  fs.mkdirSync(analysisDir, { recursive: true });
-  const indexFile = path.join(analysisDir, 'index.json');
-  fs.writeFileSync(indexFile, JSON.stringify(index, null, 1) + '\n', 'utf8');
+  writeJson(indexFile, index);
 
   return {
     indexFile,
+    pagesFile,
+    snapshotsFile,
     rawCompletedAt,
     timelineRows: rows.length,
     badJsonRows,
     degraded,
+    identTh,
+    identities: m2.summary.identities,
+    groups: m1.summary.groups,
+    slimmed: m1.summary.slimmed,
   };
 }
 
@@ -253,17 +432,23 @@ function main(): void {
         finishedAt: Date.now(), // 墙上时钟只出现在 manifest 过程段，不进 B 类产物
         durationMs: Date.now() - t0,
         outDir: 'analysis/',
-        files: ['analysis/index.json'],
+        files: ['analysis/index.json', 'analysis/pages.json', 'analysis/snapshots.json'],
         degraded: result.degraded,
         determinism: {
           rawCompletedAt: result.rawCompletedAt,
           timelineRows: result.timelineRows,
           badJsonRows: result.badJsonRows,
-          note: '同一份 raw 反复整理，analysis/index.json 字节一致。',
+          note: '同一份 raw 反复整理，analysis/index.json、pages.json、snapshots.json 字节一致。',
         },
+        identities: result.identities,
+        groups: result.groups,
+        slimmed: result.slimmed,
       },
     });
-    console.log(`[整理] 完成：${path.basename(result.indexFile)}（${result.timelineRows} 行时间线，降级=${result.degraded}），耗时 ${Date.now() - t0}ms`);
+    console.log(
+      `[整理] 完成：index/pages/snapshots 三件（${result.timelineRows} 行时间线，` +
+        `${result.groups} 身份组 / ${result.identities} 页面身份 / slimmed ${result.slimmed}，降级=${result.degraded}），耗时 ${Date.now() - t0}ms`,
+    );
   } catch (err) {
     const msg = String((err as Error)?.message ?? err);
     try {
