@@ -11,10 +11,10 @@
 
 | 指标 | 值 |
 |---|---|
-| 已闭合票（实现 + 独立审核通过） | **15 / 20** |
-| 未开工票 | 5（16–20） |
-| 本地领先 `origin/master` | 收口时点 5 个提交（票 13 `ac6bd5d`+`62d48b3`、票 14 `56d548a`、票 15 `c9c106a` + 收口 docs 提交；票 12 baseline 已推送核实 remote = local；票 12/13/14/15 提交按用户「按进度推进」指令于本会话推送） |
-| 当前门禁 | `npm run typecheck` PASS · `npm test` **306/306**（票 15 落地后主会话独立复跑实测；13/14 并入与 15 落地时各复跑一轮全绿）· `node scripts/crash-drill.js` ALL PASS（票 11 后未触及崩溃安全网，沿用票 11 结论） |
+| 已闭合票（实现 + 独立审核通过） | **16 / 20** |
+| 未开工票 | 4（16、18、19、20） |
+| 本地领先 `origin/master` | 收口时点见 git log（票 17 `cb95e58`+`6fbcffd`、closure docs `e793af2`；推送按用户「按进度推进」口径另行核实） |
+| 当前门禁 | `npm run typecheck` PASS · `npm test` **333/333**（票 17 补锁后主会话独立复跑实测）· `node scripts/crash-drill.js` ALL PASS（票 11 后未触及崩溃安全网，沿用票 11 结论） |
 
 ### 1.1 已闭合票
 
@@ -35,18 +35,19 @@
 | 13 M3 流程与结果态判据（含 23 反证） | `ac6bd5d` → `62d48b3` | PASS WITH NOTES（并行波①；独立审查 6 组变异命中，N1 测试缺口由 `62d48b3` 补齐封堵并变异自证） |
 | 14 M4 接口整理与关联模型（08 双向归因） | `1580c64` → `56d548a` | PASS WITH NOTES（并行波①；独立审查 5 组变异命中；窗口算子裁定经三源独立复核取原型算子正确） |
 | 15 B 类脱敏（export-time redaction） | `c9c106a` | PASS WITH NOTES（波②；独立审查 5 组变异命中；介质矩阵诚实性经逐字段审计核实） |
+| 17 覆盖报告与补漏合并 | `cb95e58` → `6fbcffd` | PASS WITH NOTES（独立审查 12/12 bullet 全映射、5 项「定案 vs 原型」裁定逐句核实为真、9 组变异＝6 杀 + 3 真空；3 处测试真空由 `6fbcffd` 就地补锁并三组变异自证；**B 序先于 16**，见 §1.3） |
 
 ### 1.2 未开工票及其依赖
 
 ```
-16 证据包 ← 15✓ 13✓ 14✓          （可立即开工）
-17 覆盖报告 ← 12✓ 13✓            （可立即开工）
-18 外发包装配 ← 02✓ 07✓ 09✓ 10✓ 11✓ 16 17
+16 证据包 ← 15✓ 13✓ 14✓ 17✓        （可立即开工；对完整七清单做 assertEvidenceReachable）
+17 覆盖报告 ← 12✓ 13✓              （已闭合 `cb95e58`+`6fbcffd`）
+18 外发包装配 ← 02✓ 07✓ 09✓ 10✓ 11✓ 16 17✓
 19 验收 harness verify:v1 ← 18
 20 V1 端到端验收与人工核验 ← 19
 ```
 
-**前沿**：16 / 17。**收敛点**：19（机器核验总入口）、20（端到端验收 + 人工核验）。
+**前沿**：16（唯一）。**收敛点**：19（机器核验总入口）、20（端到端验收 + 人工核验）。
 
 ### 1.3 Post-merge closure 与集成 smoke（2026-09-14，票 16/17 开工前门）
 
@@ -180,6 +181,22 @@
 | 6 | 工单 10 Answer「12 键名规则」与原型 13 条的文字偏差（default-rules 全量吸收无缺漏） | awareness，无需处理 |
 | 7 | `buildReviewChecklist` 两段表格平行复制、覆盖合并双循环、`ACTION_KEYS` 含无产出方别名 | 重构候选（随下次大改顺手收） |
 
+### 3.1.6 票 17 独立审查 NOTES 与补锁登记（2026-09-14，PASS WITH NOTES；均不阻塞）
+
+**执行方式登记**：票 17 在 master 上单票推进（B 序第一票）。独立审查未参与实现，报告要点：12/12 bullet 全映射无缺项；实现方 5 项「定案 vs 原型」裁定**逐句回定案原文核对全部为真**（①五级链级序按工单 11 Answer 权威表 name=3/宽松=4，原型 2.5 草案序确未采纳；②`--gap-fill-for` 入口 + base 缺 coverage.json 显式失败且 raw 零触碰；③unexploredEntries 按 Q2 字面只有 link+menuitem 且按 footer/nav/content 分区，原型含 button 未采纳属正确取材；④页面归属=最近前置 snap.mark + ts 守卫 + page.url 同页优先，与 PROGRESS §3.1.2 口径同源；⑤div 菜单/Tab 识别为 generic 规则无靶场特判）；9 组变异＝**6 杀 + 3 真空**；确定性独立字节复现（对同 run 重跑 organize，10 个 analysis 文件 sha256 与实现方产物逐一相同）。
+
+| # | NOTE | 去向 |
+|---|---|---|
+| M7 | 五级链级序（name 第 3 级 vs 宽松第 4 级）无冲突用例锁门——换原型草案序后聚焦件仍全绿（测试真空） | **已收口（`6fbcffd`）**：name 候选与宽松候选并存的 fixture + `how='name'` 断言；变异换级序 → 恰此例 FAIL |
+| M8 | `:nth-of-type(N)→:nth(N)` 归一半区无测试（反转与 id 去 class 两半已锁） | **已收口（`6fbcffd`）**：跨写法正反双向 exact-path 断言 + 同写法数字漂移负例；变异去归一 → 恰此例 FAIL |
+| M9 | 交互行页面归属的 ts 守卫 + page.url 同页优先两成分无回归锁（schema ⑪ 声称的覆盖侧收窄） | **已收口（`6fbcffd`）**：ts 倒挂 fixture（seq 前置但 ts 晚于动作不认领）+ 同 url 早快照优先于 seq 更近他页快照；手术式中和两条件 → 恰此例 FAIL |
+| 注 1（低） | 自报聚焦拆分「18+6」实为 **19+5**（总数 24 正确） | 计数口径说明；`6fbcffd` 后为 22+6 |
+| 注 2（低） | `.scratch/t17-verify` 产物早于实现提交 6 分钟，其 `manifest.determinism.note` 为旧文案（不含 coverage.json） | 可再生 scratch 产物，实质无影响；已由审查方用 `cb95e58` 重跑核验 sha256 全同 |
+| 注 6（低） | `actionPageId` 同 URL 多条前置快照取**最早**一条（首个同页命中即 return），非最近同页快照；现有数据未触发 | 多访问同 URL 场景的归属边界，随下次触碰该函数评估；**M9 锁已固化现行语义** |
+| 注 7（低） | `unexploredEntries` 行不带 href、link 侧以「有可访问名」替代 Q2 字面「带 href 导向性」作过滤 | href 在 discovery[]/links 视图可查，信息不丢失；awareness |
+| 注 8（低） | div 型菜单项点击而 struct 未拍到时原因码落 `region-click-no-interactive-ancestor`（tag 非交互集） | 按工单 11 两码字面成立但语义属菜单盲区；如实登记 |
+| 环境 | 沙箱全量首跑 `console-storage.test.js` 文件级 flake（单跑 24/24 过、复跑全量过）；主仓库 330/333 稳定 | 环境资源竞争，非代码缺陷（对齐 §3.1 环境 flake 行） |
+
 ### 3.2 卫生问题
 
 - `profile/` 目录已堆积 **282+** 个 Chromium profile（各票历史遗留）；每个 run 只清理自己的，其余**永不回收**。属磁盘卫生问题，与主线无关。
@@ -201,7 +218,7 @@ export PATH="/usr/bin:/bin:/mingw64/bin:$PATH"
 cd D:/development/网页采集
 
 npm run typecheck                       # 类型检查
-npm test                                # 全量测试（186 项，含多次 headful，约 80s）
+npm test                                # 全量测试（333 项，含多次 headful，约 80s）
 node scripts/crash-drill.js             # 崩溃安全网实测（含真 taskkill，单独跑）
 npm run demo -- --out <临时目录>         # 端到端一次 run
 npm run verify:archive -- <run 绝对路径>  # 档案完整性核验
@@ -216,11 +233,12 @@ npm run verify:archive -- <run 绝对路径>  # 档案完整性核验
 > **✅ 2026-09-13 恢复链已完成：`STABILIZATION GATE = PASS`。** 执行序与存证（权威版本见 [`STABILIZATION-AUDIT.md`](./STABILIZATION-AUDIT.md) §H.3）：
 > `① Audit checkpoint（3e723a9）→ ② REOPEN 03（82f5689）→ ③ REOPEN 05（4e09c25）→ ④ RETEST 06（a97d18a，测试侧、src/ 零改动）→ ⑤ 受影响已完成票回归（198/198 · crash-drill ALL PASS · smoke · verify:archive PASS）→ ⑥ 新开干净验证子代理重跑完整 Gate → PASS`。
 > **✅ 2026-09-13 主线连续推进：票 08 → 票 11 → 票 12 → 票 13/14（并行波①，worktree 分支 `ac6bd5d`/`1580c64`，审查 N1 补测 `62d48b3`、rebase 集成 `56d548a`）→ 票 15（波② `c9c106a`）**，五票均 PASS WITH NOTES。票 12 baseline 及票 13/14/15 提交已按用户「按进度推进」指令推送核实。
-> **§3.1.2 消费口径的落点总结（12/13/14/15 四票，如实）**：整理侧 M1–M4 均无 `target.path` 消费点——身份分组由 struct 内容相似度承载、归属按 `page.url`、M3 动作归属按身份窗口、M4 归因按 `byActionSeq` 到达序 + URL 证据（均为既有正式语义，未新造 resolver）；`target.path` 的真正消费落点 = **票 16（证据包对齐链）/ 票 17（五级对齐链）**。
+> **§3.1.2 消费口径的落点总结（12–17 六票，如实）**：整理侧 M1–M4 均无 `target.path` 消费点——身份分组由 struct 内容相似度承载、归属按 `page.url`、M3 动作归属按身份窗口、M4 归因按 `byActionSeq` 到达序 + URL 证据（均为既有正式语义，未新造 resolver）；**`target.path` 的真正消费落点 = 票 17（五级对齐链，`src/organize/path-normalize.ts` 实现侧唯一归一）与票 16（证据包对齐链，届时复用同一模块）**。票 17 已把 §3.1.2 口径落为回归锁：path 只是候选定位依据之一、未锚定视为待消歧、证据不足显式 unresolved 进 gaps（带原因码）。
+> **✅ 2026-09-14 主线推进：票 16/17 开工前门 + 票 17 闭合**。开工前门 = POST-MERGE REVIEW CLOSURE PASS + PRODUCTION INTEGRATION SMOKE PASS + 依赖判定 B（§1.3）；随后票 17 单票推进（B 序第一票）`cb95e58` 实现 + 独立审查 PASS WITH NOTES + `6fbcffd` 补锁（M7/M8/M9 测试真空，三组变异自证）→ **16 / 20 票闭合**。
 
-1. **票 16 / 17 依 §1.3 判定按 B 序推进：先 17（覆盖报告），后 16（证据包）**。**票 16 的强制接缝纪律**（开工时生效）：§3.1.5 NOTE 1（`submit.fields` pair-aware 键名规则）+ NOTE 2（fixture 必含 capture 期预指纹值）+ `suggestedFilenameRedacted` 权威覆盖（producer 已由票 15 就位，见 §3.1 残留行）+ rulesFingerprint 同源兑现。**票 17** 消费 pages.json / snapshots.json 的七类视图素材 + flows 的 resultUnobserved / 灰区对 / structMissing；五级对齐链 = `target.path` 的真正消费落点（§3.1.2 口径：path 是候选定位依据之一、未锚定视为待消歧、证据不足显式 unresolved）。
-2. 之后 18 ← 16 17；票 19 是机器核验总入口（已吸收票 08/11/12/13/14/15 的 NOTE 去向），票 20 是 V1 端到端验收（含真人 run 与人工核验，**HITL 拍板归用户**）。
+1. **票 16（证据包）为当前唯一前沿**（B 序第二票，§1.3）。必读：工单 14 八条定案 + ADR-0003 三判据（自包含 / `evidence` 双写 / 两跳可达）+ 50MB 软上限 + `assertEvidenceReachable` 七类检查配反向用例。**三条强制接缝**：§3.1.5 NOTE 1（`submit.fields` pair-aware 键名规则，`redaction.ts:259` 已预留接缝注释）+ NOTE 2（fixture 必含 capture 期预指纹值）+ `suggestedFilenameRedacted` 权威覆盖（capture 期 preview 在 `download.ts:709`，organize 期权威产出须覆盖之，`organize-cli.ts:808` 附近为落点）+ rulesFingerprint 同源兑现。零悬空引用是硬判据（**不得再现 Audit 已发现的「analysis 说有证据 → ref 指向不能外发的 raw」回归**）。
+2. 之后 18 ← 16 17；票 19 是机器核验总入口（已吸收票 08/11/12/13/14/15 的 NOTE 去向，票 17 §3.1.6 新增 M7/M8/M9 已就地收口、注 6/7/8 待评估），票 20 是 V1 端到端验收（含真人 run 与人工核验，**HITL 拍板归用户**）。
 
-**实测吞吐 ≈ 2.2 小时/票**（15 票 / 约 33 小时，含每票独立审核与 BLOCK 修复回合；13/14 并行波实际节省约 1 个票时）。余 5 票按此速率约需 11 小时。
+**实测吞吐 ≈ 2.2 小时/票**（17 票 / 约 37 小时，含每票独立审核与 BLOCK 修复回合；13/14 并行波实际节省约 1 个票时）。余 4 票按此速率约需 9 小时（票 16 因证据包面宽可能略高）。
 
 **所有工单均未标记 resolved**——按既定纪律，HITL 拍板权归用户。
