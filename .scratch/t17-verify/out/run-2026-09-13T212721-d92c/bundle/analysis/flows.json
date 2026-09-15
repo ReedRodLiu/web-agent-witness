@@ -1,0 +1,137 @@
+{
+ "v": 1,
+ "kind": "b-archive.flows",
+ "schema": "docs/schema-v0.1.md CHANGELOG 工单09 追记（业务流程切片与路径步）+ 工单23 追记（resultUnobserved 反证与 step.resultEvidence；老数据不产生该字段）；字段释义见 index.json vocabulary",
+ "runId": "run-2026-09-13T212721-d92c",
+ "generatedAt": 1789334846213,
+ "rawCompletedAt": 1789334846213,
+ "flows": [
+  {
+   "segment": 1,
+   "startTs": 1789334842353,
+   "endTs": 1789334843713,
+   "pageOpenSeq": 2,
+   "evidence": [
+    35,
+    63
+   ],
+   "steps": [
+    {
+     "idx": 1,
+     "identity": "pg-001",
+     "startSnapSeq": 35,
+     "endSnapSeq": 35,
+     "enterVia": "route",
+     "enterViaSeq": 24,
+     "snaps": [
+      35
+     ],
+     "actions": {
+      "input": 5,
+      "click": 9,
+      "submit": 1,
+      "change": 2,
+      "key": 2,
+      "paste": 1
+     },
+     "submit": {
+      "seq": 13
+     },
+     "resultUnobserved": 1,
+     "returnTo": 0,
+     "stepLabel": null,
+     "evidence": [
+      9,
+      11,
+      12,
+      13,
+      22,
+      24,
+      26,
+      28,
+      29,
+      34,
+      35,
+      43,
+      46,
+      48,
+      49,
+      51,
+      53,
+      54,
+      56,
+      57,
+      58,
+      59
+     ]
+    },
+    {
+     "idx": 2,
+     "identity": "pg-002",
+     "startSnapSeq": 63,
+     "endSnapSeq": 63,
+     "enterVia": "nav",
+     "enterViaSeq": 38,
+     "snaps": [
+      63
+     ],
+     "actions": {},
+     "submit": null,
+     "resultUnobserved": 0,
+     "returnTo": 0,
+     "stepLabel": null,
+     "evidence": [
+      38,
+      63
+     ]
+    }
+   ]
+  },
+  {
+   "segment": 2,
+   "startTs": 1789334844905,
+   "endTs": 1789334844905,
+   "pageOpenSeq": 62,
+   "evidence": [
+    77
+   ],
+   "steps": [
+    {
+     "idx": 1,
+     "identity": "pg-003",
+     "startSnapSeq": 77,
+     "endSnapSeq": 77,
+     "enterVia": "nav",
+     "enterViaSeq": 74,
+     "snaps": [
+      77
+     ],
+     "actions": {
+      "input": 2,
+      "click": 1,
+      "submit": 1
+     },
+     "submit": {
+      "seq": 72
+     },
+     "resultUnobserved": 1,
+     "returnTo": 0,
+     "stepLabel": null,
+     "evidence": [
+      68,
+      70,
+      71,
+      72,
+      74,
+      77
+     ]
+    }
+   ]
+  }
+ ],
+ "summary": {
+  "segments": 2,
+  "steps": 3,
+  "resultUnobserved": 2
+ }
+}

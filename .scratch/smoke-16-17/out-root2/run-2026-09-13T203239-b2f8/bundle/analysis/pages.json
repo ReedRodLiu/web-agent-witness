@@ -1,0 +1,162 @@
+{
+ "v": 1,
+ "kind": "b-archive.pages",
+ "schema": "docs/schema-v0.1.md CHANGELOG 工单09 追记（页面身份与四类归类；字段释义见 index.json vocabulary）",
+ "runId": "run-2026-09-13T203239-b2f8",
+ "generatedAt": 1789331564795,
+ "rawCompletedAt": 1789331564795,
+ "pages": [
+  {
+   "id": "pg-001",
+   "category": "unclassified",
+   "homeCandidate": true,
+   "homeBy": [
+    "first-content-page"
+   ],
+   "repSnapSeq": 35,
+   "repUrl": "http://127.0.0.1:10650/login",
+   "path": "/login",
+   "title": "DEMO 业务平台",
+   "urlPattern": {
+    "host": "127.0.0.1:10650",
+    "path": "/login",
+    "queryKeys": []
+   },
+   "occurrences": 1,
+   "returns": 0,
+   "overlayOn": [],
+   "inSources": [],
+   "outTargets": [
+    "pg-002"
+   ],
+   "evidence": [
+    35
+   ]
+  },
+  {
+   "id": "pg-002",
+   "category": "unclassified",
+   "homeCandidate": false,
+   "homeBy": [],
+   "repSnapSeq": 63,
+   "repUrl": "http://127.0.0.1:10650/lab",
+   "path": "/lab",
+   "title": "DEMO 业务平台 · 采集实验台",
+   "urlPattern": {
+    "host": "127.0.0.1:10650",
+    "path": "/lab",
+    "queryKeys": []
+   },
+   "occurrences": 1,
+   "returns": 0,
+   "overlayOn": [],
+   "inSources": [
+    "pg-001"
+   ],
+   "outTargets": [
+    "pg-003"
+   ],
+   "evidence": [
+    63
+   ]
+  },
+  {
+   "id": "pg-003",
+   "category": "unclassified",
+   "homeCandidate": false,
+   "homeBy": [],
+   "repSnapSeq": 77,
+   "repUrl": "http://127.0.0.1:10650/lab",
+   "path": "/lab",
+   "title": "DEMO 业务平台",
+   "urlPattern": {
+    "host": "127.0.0.1:10650",
+    "path": "/lab",
+    "queryKeys": []
+   },
+   "occurrences": 1,
+   "returns": 0,
+   "overlayOn": [],
+   "inSources": [
+    "pg-002"
+   ],
+   "outTargets": [
+    "pg-004"
+   ],
+   "evidence": [
+    77
+   ]
+  },
+  {
+   "id": "pg-004",
+   "category": "detail",
+   "homeCandidate": false,
+   "homeBy": [],
+   "repSnapSeq": 84,
+   "repUrl": "http://127.0.0.1:10650/about",
+   "path": null,
+   "title": null,
+   "urlPattern": {
+    "host": "127.0.0.1:10650",
+    "path": "/about",
+    "queryKeys": []
+   },
+   "occurrences": 1,
+   "returns": 0,
+   "overlayOn": [],
+   "inSources": [
+    "pg-003"
+   ],
+   "outTargets": [],
+   "evidence": [
+    84
+   ]
+  }
+ ],
+ "summary": {
+  "identities": 4,
+  "byCategory": {
+   "unclassified": 3,
+   "detail": 1
+  },
+  "home": "pg-001",
+  "homeCandidates": [],
+  "homeCriteria": {
+   "firstContentPageId": "pg-001",
+   "maxReturnsId": "pg-001",
+   "maxReturns": 0
+  },
+  "firstContentEvidence": [
+   2,
+   35
+  ],
+  "forwardEdges": [
+   {
+    "from": "pg-001",
+    "to": "pg-002",
+    "evidence": [
+     35,
+     63
+    ]
+   },
+   {
+    "from": "pg-002",
+    "to": "pg-003",
+    "evidence": [
+     63,
+     77
+    ]
+   },
+   {
+    "from": "pg-003",
+    "to": "pg-004",
+    "evidence": [
+     77,
+     84
+    ]
+   }
+  ],
+  "returnEdges": [],
+  "dialogOverlays": []
+ }
+}

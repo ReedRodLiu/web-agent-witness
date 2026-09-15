@@ -1,0 +1,235 @@
+{
+ "v": 1,
+ "kind": "b-archive.correlation",
+ "schema": "docs/schema-v0.1.md CHANGELOG 工单09 追记（08 因果关联独立承载：正向归因 basis 三档 url-evidence > window > last-of-many + Δ≤300ms 候选因果 / >300ms 只标时间邻近 + alts 留痕；反向关联窗口 =（前 kept 快照, 本快照]、四分类 single/multi:N/ws/other，manual-save 与 submit-before 不参与；WS 帧级并列无 payload 语义。因果词表只有候选强度分级，无确认级——§7.5 不臆测。字段释义见 index.json vocabulary）",
+ "runId": "run-2026-09-13T212721-d92c",
+ "generatedAt": 1789334846213,
+ "rawCompletedAt": 1789334846213,
+ "params": {
+  "preMs": 150,
+  "preMsSource": "default",
+  "postMs": 1500,
+  "postMsSource": "default",
+  "timeAdjacencyMs": 300,
+  "timeAdjacencyMsSource": "default"
+ },
+ "forward": [
+  {
+   "reqSeq": 14,
+   "requestId": "r2",
+   "actionSeq": 13,
+   "actionKind": "submit",
+   "actionName": "form#login-form",
+   "basis": "last-of-many",
+   "alts": [
+    8,
+    9,
+    10,
+    11,
+    12
+   ],
+   "deltaMs": 2,
+   "causality": "candidate",
+   "evidence": [
+    14,
+    13,
+    8,
+    9,
+    10,
+    11,
+    12
+   ]
+  },
+  {
+   "reqSeq": 17,
+   "requestId": "r3",
+   "actionSeq": 13,
+   "actionKind": "submit",
+   "actionName": "form#login-form",
+   "basis": "last-of-many",
+   "alts": [
+    8,
+    9,
+    10,
+    11,
+    12
+   ],
+   "deltaMs": 12,
+   "causality": "candidate",
+   "evidence": [
+    17,
+    13,
+    8,
+    9,
+    10,
+    11,
+    12
+   ]
+  },
+  {
+   "reqSeq": 30,
+   "requestId": "r4",
+   "actionSeq": 34,
+   "actionKind": "click",
+   "actionName": "采集实验台",
+   "basis": "last-of-many",
+   "alts": [
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    22,
+    25,
+    26,
+    27,
+    28,
+    29
+   ],
+   "deltaMs": -38,
+   "causality": "candidate",
+   "evidence": [
+    30,
+    34,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    22,
+    25,
+    26,
+    27,
+    28,
+    29
+   ]
+  },
+  {
+   "reqSeq": 36,
+   "requestId": "r5",
+   "actionSeq": 43,
+   "actionKind": "click",
+   "actionName": "div#lab-icon.icon-btn",
+   "basis": "last-of-many",
+   "alts": [
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    22,
+    25,
+    26,
+    27,
+    28,
+    29,
+    34
+   ],
+   "deltaMs": -137,
+   "causality": "candidate",
+   "evidence": [
+    36,
+    43,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    22,
+    25,
+    26,
+    27,
+    28,
+    29,
+    34
+   ]
+  },
+  {
+   "reqSeq": 73,
+   "requestId": "r6",
+   "actionSeq": 72,
+   "actionKind": "submit",
+   "actionName": "form#lab-form",
+   "basis": "url-evidence",
+   "alts": [
+    59,
+    60,
+    61,
+    67,
+    68,
+    69,
+    70,
+    71
+   ],
+   "deltaMs": 9,
+   "causality": "candidate",
+   "evidence": [
+    73,
+    72,
+    59,
+    60,
+    61,
+    67,
+    68,
+    69,
+    70,
+    71
+   ]
+  }
+ ],
+ "reverse": [
+  {
+   "snapSeq": 63,
+   "snapshotId": "snap-00002",
+   "why": "dropdown-change",
+   "cls": "multi:3",
+   "candidates": [
+    20,
+    32,
+    42
+   ],
+   "wsFrames": 0,
+   "windowStart": 1789334842353,
+   "evidence": [
+    63,
+    20,
+    32,
+    42
+   ]
+  }
+ ],
+ "chains": [],
+ "summary": {
+  "actions": 38,
+  "requests": {
+   "total": 6,
+   "whitelisted": 6,
+   "attributed": 5,
+   "nonWhitelisted": 0,
+   "noActionInWindow": 1,
+   "byBasis": {
+    "last-of-many": 4,
+    "url-evidence": 1
+   },
+   "byCausality": {
+    "candidate": 5
+   }
+  },
+  "reverse": {
+   "participating": 1,
+   "excluded": 2,
+   "byClass": {
+    "multi:3": 1
+   }
+  },
+  "chains": {
+   "assembled": 0,
+   "complete": 0
+  },
+  "bannedKeyHits": 0
+ }
+}

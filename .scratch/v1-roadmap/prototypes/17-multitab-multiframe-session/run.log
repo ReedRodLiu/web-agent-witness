@@ -1,0 +1,12 @@
+[ok] 靶场 + collector 就绪
+[S1] done. sealAfterB=false asserts={"pageOpens":4,"pageCloses":4,"ghostCloses":0,"unclosedOpens":0,"noGhost":true,"sealPresent":true,"sealIsLast":true,"countMatch":true,"ownershipChecksTotal":12,"ownershipOk":true,"pass":true}
+[framegate S2-gate-off] controls=3 sameFrameCaptured=3 crossCaptured=1
+[framegate S3-gate-on] controls=1 sameFrameCaptured=3 crossCaptured=1
+[video S4-video-1p] pages=1 files=2 totalMB=0.43
+[video S5-video-2p] pages=2 files=3 totalMB=0.70
+[throttle] fg.min=62 bg.min=61
+
+[done] 全部场景完成。产物在 out/
+[ok] evidence.json 已生成
+[ok] 演示报告.md 已生成
+crossContam=0 ratio=1.65 pass=true

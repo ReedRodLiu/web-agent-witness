@@ -1,0 +1,55 @@
+{
+ "v": 1,
+ "kind": "b-archive.pages",
+ "schema": "docs/schema-v0.1.md CHANGELOG 工单09 追记（页面身份与四类归类；字段释义见 index.json vocabulary）",
+ "runId": "run-2026-09-13T202457-c446",
+ "generatedAt": 1789331102765,
+ "rawCompletedAt": 1789331102765,
+ "pages": [
+  {
+   "id": "pg-001",
+   "category": "unclassified",
+   "homeCandidate": true,
+   "homeBy": [
+    "first-content-page"
+   ],
+   "repSnapSeq": 75,
+   "repUrl": "http://127.0.0.1:11940/login",
+   "path": "/login",
+   "title": "DEMO 业务平台",
+   "urlPattern": {
+    "host": "127.0.0.1:11940",
+    "path": "/login",
+    "queryKeys": []
+   },
+   "occurrences": 1,
+   "returns": 0,
+   "overlayOn": [],
+   "inSources": [],
+   "outTargets": [],
+   "evidence": [
+    75
+   ]
+  }
+ ],
+ "summary": {
+  "identities": 1,
+  "byCategory": {
+   "unclassified": 1
+  },
+  "home": "pg-001",
+  "homeCandidates": [],
+  "homeCriteria": {
+   "firstContentPageId": "pg-001",
+   "maxReturnsId": "pg-001",
+   "maxReturns": 0
+  },
+  "firstContentEvidence": [
+   2,
+   75
+  ],
+  "forwardEdges": [],
+  "returnEdges": [],
+  "dialogOverlays": []
+ }
+}

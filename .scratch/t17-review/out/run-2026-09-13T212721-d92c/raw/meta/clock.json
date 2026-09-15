@@ -1,0 +1,61 @@
+{
+ "schema": "docs/schema-v0.1.md §3（页面级时钟校准样本，权威校准记录）",
+ "pages": [
+  {
+   "pageId": "http://127.0.0.1:4849/login",
+   "timeOrigin": 1789334842064.4,
+   "syncedAt": 1789334842178,
+   "nodeNow": 1789334842178,
+   "perfNow": 113.90000000596046,
+   "offsetSamples": [
+    10.60009765625,
+    -0.2998046875
+   ]
+  },
+  {
+   "pageId": "http://127.0.0.1:4849/",
+   "timeOrigin": 1789334842350.4,
+   "syncedAt": 1789334842373,
+   "nodeNow": 1789334842373,
+   "perfNow": 14.199999988079071,
+   "offsetSamples": [
+    8.400146484375
+   ]
+  },
+  {
+   "pageId": "http://127.0.0.1:4849/lab",
+   "timeOrigin": 1789334842652.3,
+   "syncedAt": 1789334842726,
+   "nodeNow": 1789334842726,
+   "perfNow": 63.80000001192093,
+   "offsetSamples": [
+    9.89990234375
+   ]
+  },
+  {
+   "pageId": "about:blank",
+   "timeOrigin": 1789334843796.7,
+   "syncedAt": 1789334843837,
+   "nodeNow": 1789334843837,
+   "perfNow": 14.599999994039536,
+   "offsetSamples": [
+    25.699951171875
+   ]
+  },
+  {
+   "pageId": "http://127.0.0.1:4849/about",
+   "timeOrigin": 1789334844905.7,
+   "syncedAt": 1789334844926,
+   "nodeNow": 1789334844926,
+   "perfNow": 13,
+   "offsetSamples": [
+    7.300048828125
+   ]
+  }
+ ],
+ "summary": {
+  "sampleCount": 5,
+  "offsetMedianMs": 9.89990234375,
+  "note": "epoch = page.timeOrigin + perfNow；offset = nodeNow - (timeOrigin+perfNow)。用于修正历史行 ts，而非重采。"
+ }
+}

@@ -1,0 +1,127 @@
+{
+ "v": 1,
+ "kind": "b-archive.pages",
+ "schema": "docs/schema-v0.1.md CHANGELOG 工单09 追记（页面身份与四类归类；字段释义见 index.json vocabulary）",
+ "runId": "run-2026-09-13T212721-d92c",
+ "generatedAt": 1789334846213,
+ "rawCompletedAt": 1789334846213,
+ "pages": [
+  {
+   "id": "pg-001",
+   "category": "unclassified",
+   "homeCandidate": true,
+   "homeBy": [
+    "first-content-page"
+   ],
+   "repSnapSeq": 35,
+   "repUrl": "http://127.0.0.1:4849/login",
+   "path": "/login",
+   "title": "DEMO 业务平台",
+   "urlPattern": {
+    "host": "127.0.0.1:4849",
+    "path": "/login",
+    "queryKeys": []
+   },
+   "occurrences": 1,
+   "returns": 0,
+   "overlayOn": [],
+   "inSources": [],
+   "outTargets": [
+    "pg-002"
+   ],
+   "evidence": [
+    35
+   ]
+  },
+  {
+   "id": "pg-002",
+   "category": "unclassified",
+   "homeCandidate": false,
+   "homeBy": [],
+   "repSnapSeq": 63,
+   "repUrl": "http://127.0.0.1:4849/lab",
+   "path": "/lab",
+   "title": "DEMO 业务平台 · 采集实验台",
+   "urlPattern": {
+    "host": "127.0.0.1:4849",
+    "path": "/lab",
+    "queryKeys": []
+   },
+   "occurrences": 1,
+   "returns": 0,
+   "overlayOn": [],
+   "inSources": [
+    "pg-001"
+   ],
+   "outTargets": [
+    "pg-003"
+   ],
+   "evidence": [
+    63
+   ]
+  },
+  {
+   "id": "pg-003",
+   "category": "detail",
+   "homeCandidate": false,
+   "homeBy": [],
+   "repSnapSeq": 77,
+   "repUrl": "http://127.0.0.1:4849/lab",
+   "path": "/lab",
+   "title": "DEMO 业务平台",
+   "urlPattern": {
+    "host": "127.0.0.1:4849",
+    "path": "/lab",
+    "queryKeys": []
+   },
+   "occurrences": 1,
+   "returns": 0,
+   "overlayOn": [],
+   "inSources": [
+    "pg-002"
+   ],
+   "outTargets": [],
+   "evidence": [
+    77
+   ]
+  }
+ ],
+ "summary": {
+  "identities": 3,
+  "byCategory": {
+   "unclassified": 2,
+   "detail": 1
+  },
+  "home": "pg-001",
+  "homeCandidates": [],
+  "homeCriteria": {
+   "firstContentPageId": "pg-001",
+   "maxReturnsId": "pg-001",
+   "maxReturns": 0
+  },
+  "firstContentEvidence": [
+   2,
+   35
+  ],
+  "forwardEdges": [
+   {
+    "from": "pg-001",
+    "to": "pg-002",
+    "evidence": [
+     35,
+     63
+    ]
+   },
+   {
+    "from": "pg-002",
+    "to": "pg-003",
+    "evidence": [
+     63,
+     77
+    ]
+   }
+  ],
+  "returnEdges": [],
+  "dialogOverlays": []
+ }
+}

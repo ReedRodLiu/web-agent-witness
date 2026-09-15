@@ -1,0 +1,235 @@
+{
+ "v": 1,
+ "kind": "b-archive.endpoints",
+ "schema": "docs/schema-v0.1.md CHANGELOG 工单09 追记（接口表 = method+host+path 归一分组、参数只记键名、状态分布只出事实、WS 帧级计数并列无 payload 语义；§7.5 红线：无用途/语义字段，序列化键黑名单自检零命中；字段释义见 index.json vocabulary）",
+ "runId": "run-2026-09-13T203239-b2f8",
+ "generatedAt": 1789331564795,
+ "rawCompletedAt": 1789331564795,
+ "endpoints": [
+  {
+   "endpoint": "GET 127.0.0.1:10650/",
+   "method": "GET",
+   "host": "127.0.0.1:10650",
+   "pathPattern": "/",
+   "resourceTypes": [
+    "document"
+   ],
+   "calls": 1,
+   "responses": 1,
+   "statusDist": {
+    "2xx": 1
+   },
+   "paramKeys": [],
+   "firstTs": 1789331560754,
+   "lastTs": 1789331560754,
+   "triggeredBy": [
+    {
+     "action": "submit[form#login-form]",
+     "actionKind": "submit",
+     "actionName": "form#login-form",
+     "basis": "last-of-many",
+     "causality": "candidate",
+     "count": 1,
+     "actionSeqs": [
+      13
+     ],
+     "evidence": [
+      17
+     ]
+    }
+   ],
+   "attributed": "candidate-causality",
+   "evidence": [
+    17
+   ]
+  },
+  {
+   "endpoint": "GET 127.0.0.1:10650/lab",
+   "method": "GET",
+   "host": "127.0.0.1:10650",
+   "pathPattern": "/lab",
+   "resourceTypes": [
+    "document"
+   ],
+   "calls": 1,
+   "responses": 1,
+   "statusDist": {
+    "2xx": 1
+   },
+   "paramKeys": [],
+   "firstTs": 1789331561071,
+   "lastTs": 1789331561071,
+   "triggeredBy": [
+    {
+     "action": "click[div#lab-icon.icon-btn]",
+     "actionKind": "click",
+     "actionName": "div#lab-icon.icon-btn",
+     "basis": "last-of-many",
+     "causality": "candidate",
+     "count": 1,
+     "actionSeqs": [
+      43
+     ],
+     "evidence": [
+      36
+     ]
+    }
+   ],
+   "attributed": "candidate-causality",
+   "evidence": [
+    36
+   ]
+  },
+  {
+   "endpoint": "GET 127.0.0.1:10650/login",
+   "method": "GET",
+   "host": "127.0.0.1:10650",
+   "pathPattern": "/login",
+   "resourceTypes": [
+    "document"
+   ],
+   "calls": 1,
+   "responses": 1,
+   "statusDist": {
+    "2xx": 1
+   },
+   "paramKeys": [],
+   "firstTs": 1789331560448,
+   "lastTs": 1789331560448,
+   "triggeredBy": [],
+   "attributed": "none",
+   "evidence": [
+    3
+   ]
+  },
+  {
+   "endpoint": "POST 127.0.0.1:10650/about",
+   "method": "POST",
+   "host": "127.0.0.1:10650",
+   "pathPattern": "/about",
+   "resourceTypes": [
+    "document"
+   ],
+   "calls": 1,
+   "responses": 1,
+   "statusDist": {
+    "2xx": 1
+   },
+   "paramKeys": [],
+   "firstTs": 1789331563348,
+   "lastTs": 1789331563348,
+   "triggeredBy": [
+    {
+     "action": "submit[form#lab-form]",
+     "actionKind": "submit",
+     "actionName": "form#lab-form",
+     "basis": "url-evidence",
+     "causality": "candidate",
+     "count": 1,
+     "actionSeqs": [
+      72
+     ],
+     "evidence": [
+      73
+     ]
+    }
+   ],
+   "attributed": "candidate-causality",
+   "evidence": [
+    73
+   ]
+  },
+  {
+   "endpoint": "POST 127.0.0.1:10650/api/login",
+   "method": "POST",
+   "host": "127.0.0.1:10650",
+   "pathPattern": "/api/login",
+   "resourceTypes": [
+    "fetch"
+   ],
+   "calls": 1,
+   "responses": 1,
+   "statusDist": {
+    "2xx": 1
+   },
+   "paramKeys": [],
+   "firstTs": 1789331560745,
+   "lastTs": 1789331560745,
+   "triggeredBy": [
+    {
+     "action": "submit[form#login-form]",
+     "actionKind": "submit",
+     "actionName": "form#login-form",
+     "basis": "last-of-many",
+     "causality": "candidate",
+     "count": 1,
+     "actionSeqs": [
+      13
+     ],
+     "evidence": [
+      14
+     ]
+    }
+   ],
+   "attributed": "candidate-causality",
+   "evidence": [
+    14
+   ]
+  },
+  {
+   "endpoint": "POST 127.0.0.1:10650/api/query",
+   "method": "POST",
+   "host": "127.0.0.1:10650",
+   "pathPattern": "/api/query",
+   "resourceTypes": [
+    "fetch"
+   ],
+   "calls": 1,
+   "responses": 1,
+   "statusDist": {
+    "2xx": 1
+   },
+   "paramKeys": [],
+   "firstTs": 1789331561009,
+   "lastTs": 1789331561009,
+   "triggeredBy": [
+    {
+     "action": "click[采集实验台]",
+     "actionKind": "click",
+     "actionName": "采集实验台",
+     "basis": "last-of-many",
+     "causality": "candidate",
+     "count": 1,
+     "actionSeqs": [
+      34
+     ],
+     "evidence": [
+      30
+     ]
+    }
+   ],
+   "attributed": "candidate-causality",
+   "evidence": [
+    30
+   ]
+  }
+ ],
+ "ws": [],
+ "summary": {
+  "endpoints": 6,
+  "requests": 6,
+  "responses": 6,
+  "byAttribution": {
+   "candidate-causality": 5,
+   "none": 1
+  },
+  "ws": {
+   "connections": 0,
+   "opens": 0,
+   "closes": 0,
+   "framesSent": 0,
+   "framesReceived": 0
+  },
+  "bannedKeyHits": 0
+ }
+}

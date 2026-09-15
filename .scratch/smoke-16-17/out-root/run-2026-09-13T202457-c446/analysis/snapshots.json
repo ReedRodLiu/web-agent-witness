@@ -1,0 +1,49 @@
+{
+ "v": 1,
+ "kind": "b-archive.snapshots",
+ "schema": "docs/schema-v0.1.md CHANGELOG 工单09 追记（跨时间身份分组 + slimmed 瘦身映射；字段释义见 index.json vocabulary）",
+ "runId": "run-2026-09-13T202457-c446",
+ "generatedAt": 1789331102765,
+ "rawCompletedAt": 1789331102765,
+ "params": {
+  "identTh": 0.92,
+  "identThSource": "default"
+ },
+ "groups": [
+  {
+   "id": "pg-001",
+   "repSeq": 75,
+   "repSnapshotId": "snap-00001",
+   "repUrl": "http://127.0.0.1:11940/login",
+   "path": "/login",
+   "title": "DEMO 业务平台",
+   "dialogOpen": false,
+   "occurrences": 1,
+   "firstTs": 1789331098758,
+   "lastTs": 1789331098758,
+   "evidence": [
+    75
+   ],
+   "members": [
+    {
+     "seq": 75,
+     "ts": 1789331098758,
+     "why": "submit-before",
+     "important": true,
+     "simToRep": null,
+     "slimmed": false,
+     "staleContent": 1
+    }
+   ]
+  }
+ ],
+ "greyZonePairs": [],
+ "summary": {
+  "snapshots": 1,
+  "groups": 1,
+  "slimmed": 0,
+  "identTh": 0.92,
+  "greyZonePairs": 0,
+  "structMissingSnaps": 0
+ }
+}
