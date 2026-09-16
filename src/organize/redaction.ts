@@ -341,6 +341,47 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
     });
   };
 
+  /**
+   * 键值对**文本内联扫描**（截断/内嵌 JSON 的兜底，票 16 复审 BLOCK 后收口）。
+   *
+   * 必要性：JSON 感知递归只在「整串可 `JSON.parse`」时生效；但内容副本在生产形态下常被截断
+   * （证据包对 WS 帧 `slice(0, 200)`；下载 head 由 capture 侧 `TEXT_HEAD_SAMPLE_BYTES=256` 截取），
+   * 截断后 `JSON.parse` 必失败 → 键名规则永不生效 → 会话/凭证键值明文穿透。此外用户备注等
+   * 散文内嵌的 JSON 片段也不以 `{` 开头。本函数对文本做 `"key": "value"` 形状的**键名靶向扫描**
+   * （工单 10 介质矩阵「网络 body：JSON 感知递归（键名+值）」与「文本内嵌 `key=value` 形态
+   * （VR08）」的同类扩展），命中则按介质规则改写该值；零命中逐字节返回原串。
+   *
+   * 只作用于**内容副本**上下文（调用方在 userDataKeys 门内调用），不做整串重排，故不改格式。
+   */
+  const scanInlineJsonPairs = (text: string, medium: string, where: string, evidence: number[] | null): string => {
+    if (!mediumOn(medium)) return text;
+    const rewrite = (m: string, keyRaw: string, valRaw: string): string => {
+      const kr = matchKeyRule(String(keyRaw), medium, ['jsonKey']);
+      if (!kr) return m;
+      // 幂等护栏：capture 期已指纹/占位化的值不二次改写
+      if (REDACTED_FORM_RE.test(valRaw) || PLACEHOLDER_FORMS.has(valRaw)) return m;
+      // 含转义的原文按 JSON 语义取原值（指纹须与递归路径同源）；改写值本身无特殊字符，可安全回填
+      let orig = valRaw;
+      try {
+        orig = JSON.parse('"' + valRaw + '"') as string;
+      } catch {
+        /* 转义不完整（截断切断转义序列）：以字面值参与指纹，仍完成脱敏 */
+      }
+      recordHit(medium, where, kr.rule, orig, evidence);
+      return '"' + String(keyRaw) + '": "' + applyAction(kr.rule, orig) + '"';
+    };
+    let out = text.replace(/"([^"\\]{1,120})"\s*:\s*"((?:[^"\\]|\\.){0,4000})"/g, rewrite);
+    // 收尾形态：值被截断在中间（无闭合引号，直达串尾）——键名仍可依，故一并处理
+    out = out.replace(/"([^"\\]{1,120})"\s*:\s*"((?:[^"\\]|\\.){0,4000})$/, (m, k: string, v: string) => {
+      const kr = matchKeyRule(String(k), medium, ['jsonKey']);
+      if (!kr) return m;
+      if (REDACTED_FORM_RE.test(v) || PLACEHOLDER_FORMS.has(v)) return m;
+      recordHit(medium, where, kr.rule, v, evidence);
+      return '"' + String(k) + '": "' + applyAction(kr.rule, v); // 保留无闭合引号的截断形态
+    });
+    return out;
+  };
+
   /** 值形态规则兜底（介质开关 + 规则介质面双重门控；多规则可依次命中同一文本）。 */
   const applyValueRules = (text: string, medium: string, where: string, evidence: number[] | null, record = true): string => {
     if (!mediumOn(medium)) return text;
@@ -457,6 +498,9 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
       //    保持逐字节不变。解析成功且确有命中才回写；否则返回原串，保全字节与格式。
       //    必要性实证（票 16 独立审查后）：WS 帧 payload / 下载 textHeadSample 的 JSON 键名
       //    若无此递归则永不被键名规则看见 → 会话/凭证键值明文穿透。
+      // ④ 内联键值对扫描（票 16 复审 BLOCK 后收口）：整串 JSON 递归只在**完整可解析**时生效；
+      //    截断形态（WS 帧 slice(0,200) / 下载 head 256B 截断）与散文内嵌 JSON 会漏。故递归不适用时
+      //    补做 `"key": "value"` 键名靶向扫描（含值被截断在中间的收尾形态），再叠值形态兜底。
       if (userDataKeys) {
         const head = node.trimStart();
         if (head.startsWith('{') || head.startsWith('[')) {
@@ -464,7 +508,7 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
           try {
             parsed = JSON.parse(node);
           } catch {
-            parsed = undefined; // 非 JSON（或截断）：回落普通文本值形态兜底
+            parsed = undefined; // 非 JSON（或截断）→ 交内联扫描兜底
           }
           if (parsed !== undefined && parsed !== null && typeof parsed === 'object') {
             const red = walk(parsed, key, pointer, file, evidence, depth + 1, userDataKeys, headerKeys, false, fallback);
@@ -472,6 +516,8 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
             return node; // 零命中：保留原串（不因 re-stringify 改变字节/格式）
           }
         }
+        // 截断 JSON / 散文内嵌 `"key": "value"` 片段：键名靶向扫描 → 再叠值形态兜底
+        return applyValueRules(scanInlineJsonPairs(node, medium, where, evidence), medium, where, evidence);
       }
       return applyValueRules(node, medium, where, evidence);
     }
@@ -630,6 +676,21 @@ export function resolveRedactionWhere(analysisDir: string, where: string): unkno
   let cur: unknown = doc;
   for (const rawSeg of pointer.split('/').slice(1)) {
     const seg = String(rawSeg).replace(/~1/g, '/').replace(/~0/g, '~');
+    // 【票 16 复审 BLOCK 后收口】JSON 感知递归/内联扫描的命中落在**字符串内**（如
+    // `/payload/text/jsessionid`）：当前值若为 JSON 字符串则先解析再继续下钻，否则该类 where
+    // 指针无法回查，破坏「日志 ↔ B 类叶子」三方对应。解析失败即如实返回 undefined（不假装可达）。
+    if (typeof cur === 'string') {
+      const t = cur.trimStart();
+      if (t.startsWith('{') || t.startsWith('[')) {
+        try {
+          cur = JSON.parse(cur) as unknown;
+        } catch {
+          return undefined;
+        }
+      } else {
+        return undefined;
+      }
+    }
     if (Array.isArray(cur)) cur = cur[Number(seg)];
     else if (cur != null && typeof cur === 'object') cur = (cur as Record<string, unknown>)[seg];
     else return undefined;
