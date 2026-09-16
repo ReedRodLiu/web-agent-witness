@@ -591,11 +591,14 @@ export function writeEvidencePack(args: WriteEvidenceArgs): EvidencePackResult {
     textFiles.push('evidence/body-digests.ndjson');
   }
   if (wsRows.length) {
-    pending.push({ rel: 'evidence/net-ws.ndjson', kind: 'ndjson', rows: wsRows });
+    // WS 帧载荷 = raw 网络内容副本 → 键名按 netBody 判定（帧 payload 常为 JSON，经 JSON 感知递归；
+    // 落 struct 兜底会使会话/凭证键明文穿透——独立审查后实证并修复）。
+    pending.push({ rel: 'evidence/net-ws.ndjson', kind: 'ndjson', rows: wsRows, fallbackMedium: 'netBody' });
     textFiles.push('evidence/net-ws.ndjson');
   }
   if (downloads.length) {
-    pending.push({ rel: 'evidence/downloads.ndjson', kind: 'ndjson', rows: downloads });
+    // 下载 textHeadSample 截取自 raw 响应体（网络内容副本）→ 键名按 netBody 判定（同上）。
+    pending.push({ rel: 'evidence/downloads.ndjson', kind: 'ndjson', rows: downloads, fallbackMedium: 'netBody' });
     textFiles.push('evidence/downloads.ndjson');
   }
 

@@ -451,6 +451,28 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
       }
       // ② URL 通道（query 参数键名+值形态；主机/路径段值形态）或纯值形态兜底（匿名控件）
       if (medium === 'netUrl') return redactUrlString(node, where, evidence);
+      // ③ JSON 字符串感知递归（工单 10 介质矩阵「网络 body：JSON 感知递归（键名+值）」+ 设计缺口 ③
+      //    「LS/JSON 字符串值需 JSON 感知递归」——工单明列「V1 实现必带」；原型 redact-demo.js
+      //    redactJson 逐式移植）。仅在**内容副本**上下文（userDataKeys 门）启用，七清单 schema 文本
+      //    保持逐字节不变。解析成功且确有命中才回写；否则返回原串，保全字节与格式。
+      //    必要性实证（票 16 独立审查后）：WS 帧 payload / 下载 textHeadSample 的 JSON 键名
+      //    若无此递归则永不被键名规则看见 → 会话/凭证键值明文穿透。
+      if (userDataKeys) {
+        const head = node.trimStart();
+        if (head.startsWith('{') || head.startsWith('[')) {
+          let parsed: unknown;
+          try {
+            parsed = JSON.parse(node);
+          } catch {
+            parsed = undefined; // 非 JSON（或截断）：回落普通文本值形态兜底
+          }
+          if (parsed !== undefined && parsed !== null && typeof parsed === 'object') {
+            const red = walk(parsed, key, pointer, file, evidence, depth + 1, userDataKeys, headerKeys, false, fallback);
+            if (red !== parsed) return JSON.stringify(red);
+            return node; // 零命中：保留原串（不因 re-stringify 改变字节/格式）
+          }
+        }
+      }
       return applyValueRules(node, medium, where, evidence);
     }
     if (Array.isArray(node)) {

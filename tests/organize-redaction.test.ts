@@ -419,9 +419,17 @@ test('票15 index.json.redaction 真实声明：{profile, rulesFile, log, mediaC
   assert.equal(r.rulesFile, 'redaction/rules.json');
   assert.equal(r.log, 'redaction/log.json');
   assert.ok(Array.isArray(r.mediaCoverage.textAuto) && r.mediaCoverage.textAuto.length > 0);
-  // 本 fixture 无 headers 也无 net.body 行（证据包的 netHeader/netBody 介质不存在）→ textAuto 不变；
   // textAuto 是**实际扫描过的通道**（未出现的介质不虚报，禁止静默覆盖上游标注）。
-  assert.deepEqual(r.mediaCoverage.textAuto, ['netUrl', 'struct', 'action'], 'textAuto = 本档案实际过自动脱敏的文本介质通道（本 fixture 无 header/body 介质）');
+  // 票 16 修复后：本 fixture 含 `download.record` 行，其内容副本（textHeadSample /
+  // suggestedFilenameRedacted）按 netBody 通道判定（工单 10 介质矩阵：网络 body 键名+值规则；
+  // 修复前误落 struct 兜底，使 KR11–KR13 凭证/会话键名规则在该介质失效）→ netBody 如实出现。
+  // 本 fixture 仍无 HTTP headers 行 → netHeader 不出现（「未出现的介质不列」由下一行显式锁住）。
+  assert.deepEqual(
+    r.mediaCoverage.textAuto,
+    ['netUrl', 'netBody', 'struct', 'action'],
+    'textAuto = 本档案实际过自动脱敏的文本介质通道（含下载记录内容副本的 netBody；无 headers 故不含 netHeader）',
+  );
+  assert.ok(!r.mediaCoverage.textAuto.includes('netHeader'), '无 headers 行 → netHeader 不虚报（未出现的介质不列）');
   const mr = r.mediaCoverage.manualReview;
   assert.ok(Array.isArray(mr) && mr.length === 2, 'manualReview 覆盖截图与视频两介质');
   const shot = mr.find((m: { medium: string }) => m.medium === 'screenshot');
