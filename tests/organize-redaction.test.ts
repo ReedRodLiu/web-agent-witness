@@ -24,7 +24,7 @@ import path from 'path';
 import { runOrganize } from '../src/organize/organize-cli';
 import { createManifest } from '../src/manifest';
 import { generateRunId } from '../src/run-id';
-import { loadRedactionRules, createRedactionEngine } from '../src/organize/redaction';
+import { loadRedactionRules, createRedactionEngine, resolveRedactionWhere } from '../src/organize/redaction';
 import { SECRET_KEY_RE_SOURCE } from '../src/capture/suppress';
 
 // ============================================================ 合成 raw 构造（仅走档案形态；敏感值全部 DEMO 假值）
@@ -280,21 +280,13 @@ function snapshotTree(dir: string): Map<string, string> {
   return out;
 }
 
-/** 按日志 where（<file>#<json-pointer>）解析 B 类脱敏值（RFC 6901 子集：/ 与 ~0 ~1 转义）。 */
+/**
+ * 按日志 where（`<file>#<json-pointer>`）解析 B 类脱敏值。
+ * 解析实现由 src 侧 `resolveRedactionWhere` 提供（**唯一实现**：票 16 起 where 还覆盖 evidence/*.ndjson，
+ * ndjson 的指针约定为 `/rows/<行下标>/…`——测试与复核脚本共用同一处解析逻辑，不在测试里复制一份）。
+ */
 function resolveWhere(runDir: string, where: string): unknown {
-  const hashIdx = where.indexOf('#');
-  const file = where.slice(0, hashIdx);
-  const pointer = where.slice(hashIdx + 1);
-  const doc = JSON.parse(fs.readFileSync(path.join(runDir, 'analysis', file), 'utf8')) as unknown;
-  if (!pointer) return doc;
-  let cur: unknown = doc;
-  for (const rawSeg of pointer.split('/').slice(1)) {
-    const seg = String(rawSeg).replace(/~1/g, '/').replace(/~0/g, '~');
-    if (Array.isArray(cur)) cur = cur[Number(seg)];
-    else if (cur != null && typeof cur === 'object') cur = (cur as Record<string, unknown>)[seg];
-    else return undefined;
-  }
-  return cur;
+  return resolveRedactionWhere(path.join(runDir, 'analysis'), where);
 }
 
 // ============================================================ 用例
@@ -427,7 +419,9 @@ test('票15 index.json.redaction 真实声明：{profile, rulesFile, log, mediaC
   assert.equal(r.rulesFile, 'redaction/rules.json');
   assert.equal(r.log, 'redaction/log.json');
   assert.ok(Array.isArray(r.mediaCoverage.textAuto) && r.mediaCoverage.textAuto.length > 0);
-  assert.deepEqual(r.mediaCoverage.textAuto, ['netUrl', 'struct', 'action'], 'textAuto = 本档案实际过自动脱敏的文本介质通道');
+  // 本 fixture 无 headers 也无 net.body 行（证据包的 netHeader/netBody 介质不存在）→ textAuto 不变；
+  // textAuto 是**实际扫描过的通道**（未出现的介质不虚报，禁止静默覆盖上游标注）。
+  assert.deepEqual(r.mediaCoverage.textAuto, ['netUrl', 'struct', 'action'], 'textAuto = 本档案实际过自动脱敏的文本介质通道（本 fixture 无 header/body 介质）');
   const mr = r.mediaCoverage.manualReview;
   assert.ok(Array.isArray(mr) && mr.length === 2, 'manualReview 覆盖截图与视频两介质');
   const shot = mr.find((m: { medium: string }) => m.medium === 'screenshot');

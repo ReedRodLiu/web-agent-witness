@@ -62,6 +62,7 @@ import {
   type ChecklistShot,
   type ChecklistVideo,
 } from './redaction';
+import { writeEvidencePack, applyEvidenceDoubleWrite, EVIDENCE_SOFT_CAP_BYTES } from './evidence';
 import { extractCoverage, type CoverageResult } from './coverage';
 
 export interface OrganizeResult {
@@ -91,6 +92,19 @@ export interface OrganizeResult {
   coverage: CoverageResult['summary'];
   /** 票 15 additive：export-time redaction 统计（细节见 analysis/redaction/ 三件）。 */
   redaction: { processed: number; fingerprint: string; overrideApplied: boolean };
+  /** 票 16 additive：证据包统计（细节见 analysis/evidence/index.json）。 */
+  evidence: {
+    entries: number;
+    textFiles: string[];
+    visualFiles: number;
+    videoSegments: number;
+    totalBytes: number;
+    softCapBytes: number;
+    withinCap: boolean;
+    sizeWarning: string | null;
+    media: Record<string, { produced: boolean; rows?: number; files?: number }>;
+    doubleWrite: Record<string, number>;
+  };
 }
 
 interface ParsedRow {
@@ -138,6 +152,8 @@ const ENTRIES_TEMPLATE: Record<string, string> = {
   correlation: 'correlation.json',
   snapshots: 'snapshots.json',
   coverage: 'coverage.json',
+  // 票 16（ADR-0003 第 3 条「六清单 → 七清单」）：证据包落点 + 唯一入口
+  evidence: 'evidence/index.json',
   redaction: 'redaction/（工单10 三件：rules.json 规则快照 / log.json 脱敏日志 / review-checklist.md 人工复核清单）',
 };
 
@@ -224,7 +240,7 @@ const VOCABULARY: Record<string, string> = {
   STEP_ACTION_BACK_MS:
     '段头动作回看上限（冻结 60000ms=60s，工单09/20）：片段首步可回看收录首拍之前 60s 内的动作' +
     '（不越过本片段 page-open 锚）；仅此一处回看，步间归属以身份窗口为界、不靠回看窗',
-  evidence: '条目的证据指针 = raw/timeline.ndjson 的 seq 数组（每条派生记录都可回查原始行）',
+  evidence: '条目的证据指针 = A 类统一时间线的 seq 数组（每条派生记录都可回查原始行；外发副本见 evidence/ 证据包）',
   // ---- 工单14 M4 新概念（候选因果分级 / basis 三档 / src 分类 / 反向四分类；B 类字段释义自包含，工单09 登记 V1 要求）----
   'endpoint 组':
     '接口表的一条 = 同类请求的收敛组：method + host + path 归一（数字段→{n}、UUID→{uuid}、≥16位hex→{hash}）' +
@@ -316,6 +332,26 @@ const VOCABULARY: Record<string, string> = {
     '同键多页面身份保留全部 pageId 证据、不因键碰撞丢条目）；输出五类转移 already-interacted / ' +
     'promoted-by-gap-fill（补漏成功直接证据）/ new-in-delta-and-interacted / new-in-delta-discovered-only / ' +
     'still-uncovered（第三轮候选）。原始档案（A 类 raw 与各 run 的 analysis/）不物理合并',
+  // ---- 票 16 证据包（ADR-0003 / 工单 14；字段释义自包含）----
+  '证据包（evidence/）':
+    'analysis/evidence/ = 可外发的**已脱敏证据副本**（ADR-0003）：把 analysis/ 单独拷到没有 raw 的机器上，' +
+    '读档方仍能逐条打开每条结论背后的证据原文。必选介质 = actions.ndjson（操作事件行，含 submit.fields）/ ' +
+    'network.ndjson（网络元数据行，url 与 header 已过脱敏）/ page-states.ndjson（每 kept 快照的页面状态锚点）/ ' +
+    'structs/（struct-v0.1 结构树文本副本）/ screenshots/（视口图 + 长图，视觉介质走人工复核）；' +
+    '按需介质 = body-digests.ndjson（body 键结构 + 截断采样）/ net-ws.ndjson（WS 帧）/ downloads.ndjson（下载记录元数据，' +
+    '文件内容不进包）/ 视频段引用（只登记段与时间窗）。**按需介质无内容时如实不产出**（media[].produced=false），不伪造',
+  evidencePack:
+    '外发必达证据引用（ADR-0003 第 2 条双写）：`["evidence/<file>#<seq>",…]`——与 `evidence:[seq]`（A 类内网溯源锚）' +
+    '逐条对应。从 analysis/index.json 出发两跳以内可打开（index → 清单条目内嵌 evidencePack → 打开对应文件按 seq 定位）。' +
+    '长数组（如 endpoint evidence ≥8 条）取首 4 + 尾 4 并附 evidencePackTotal/evidencePackCapped，其余 seq 同文件可达',
+  seqIndex:
+    'evidence/index.json 的 seq → 介质文件定位表：每个**实际产出**的介质文件声明 kinds（含哪些 raw kind）、' +
+    'rows（行数）与 seqRange（seq 区间）——不确定某 seq 属于哪个文件时据此选文件。只声明实际存在的文件（不虚报）。' +
+    '`assertEvidenceReachable` 的 F 项逐条核验本声明与实际文件内容一致',
+  selfContained:
+    'index.json 顶层声明（ADR-0003 第 3 条）：true = 本包不含任何 A 类（raw/）依赖——证据副本随包携带，' +
+    '外部读档方不看 raw 即可独立复核 pages/flows/endpoints/correlation/coverage 的每条结论；' +
+    'false/缺失表示不满足外发自包含要求（验收判据：把 analysis/ 单独拷贝后八问仍可回答）',
 };
 
 // ============================================================ 管线步骤（工单12 整理骨架；票 14 M4 已接入，票 13 在步骤 7 接续）
@@ -464,7 +500,7 @@ function writeJson(file: string, obj: unknown): void {
  *      index 过同一 pass → 截图/视频人工复核清单 → index.redaction 真实声明回填
  *  10. B 类产物落盘（pages / snapshots / flows / endpoints / correlation / coverage / index + redaction/ 三件）+ manifest 回写（CLI 壳）
  */
-export function runOrganize(runDir: string, opts?: { gapFillFor?: string }): OrganizeResult {
+export function runOrganize(runDir: string, opts?: { gapFillFor?: string; evidence?: { shots?: 'all' | 'rep-important' | 'reps'; structs?: 'all' | 'reps' } }): OrganizeResult {
   const runId = path.basename(runDir);
   const manifest = readManifest(runDir);
   const rawDir = path.join(runDir, 'raw');
@@ -613,6 +649,29 @@ export function runOrganize(runDir: string, opts?: { gapFillFor?: string }): Org
     timeAdjacencyMsSource: params.sources.attribution.TIME_ADJACENCY_MS,
   }, corr);
   const coverageDoc = coverage.doc;
+
+  // ---- step 10.0（票 16 证据包）：先按类型分文件 + seq 索引生成 `analysis/evidence/`，再双写六清单 ----
+  // 职责 = 打包/索引/引用已存在的证据（不重新解释业务）。文本介质全部走**上面同一** redactionEngine
+  // （同一 pass / 同一生效规则集）；视觉介质不做自动脱敏，走 review-checklist 人工复核（工单 10 裁定）。
+  // 落位 = `<runId>/analysis/evidence/`（spec §430 冲突 1 裁定：冻结文档为准），出包侧递归复制自然同步进
+  // `bundle/analysis/evidence/`（export-bundle.copyDir）。
+  const evidencePack = writeEvidencePack({
+    runDir,
+    analysisDir,
+    runId,
+    rawCompletedAt,
+    rows: rows as unknown as Array<Record<string, unknown>>,
+    engine: redactionEngine,
+    loaded: redactionLoaded,
+    identityReps: m1.groups.map((g) => g.repSeq),
+    opts: { shots: opts?.evidence?.shots, structs: opts?.evidence?.structs },
+  });
+  // evidence 双写：`evidence:[seq]` 原样保留 + 新增 `evidencePack`（外发必达）；correlation 逐条 actionPack/reqPack。
+  const doubleWrite = applyEvidenceDoubleWrite(
+    { pages: pagesDoc, flows: flowsDoc, endpoints: endpointsDoc, correlation: correlationDoc, snapshots: snapshotsDoc, coverage: coverageDoc },
+    evidencePack.seqIndex,
+  );
+  // 双写后再过同一脱敏 pass（evidencePack 引用本身无敏感值；与六清单同 pass 保证口径一致）
   redactionEngine.redactDoc(snapshotsDoc, 'snapshots.json');
   redactionEngine.redactDoc(pagesDoc, 'pages.json');
   redactionEngine.redactDoc(flowsDoc, 'flows.json');
@@ -654,7 +713,7 @@ export function runOrganize(runDir: string, opts?: { gapFillFor?: string }): Org
         repaired: sealRepaired || undefined,
         degraded: sealDegraded || undefined,
         note: sealRepaired
-          ? '时间线由崩溃安全网补写封口（reason=seal-repaired-crash，非采集进程原笔）；原始完整性见 raw/meta/integrity.json'
+          ? '时间线由崩溃安全网补写封口（reason=seal-repaired-crash，非采集进程原笔）；原始完整性记录见 A 类元数据目录（内网留存、不外发）'
           : sealRow
             ? (sealDegraded
                 ? String(sealRow.note ?? '时间线被采集进程如实标注为降级（启动期截断）。')
@@ -732,6 +791,15 @@ export function runOrganize(runDir: string, opts?: { gapFillFor?: string }): Org
     },
     entries: { ...ENTRIES_TEMPLATE },
     vocabulary: VOCABULARY,
+    // 票 16（ADR-0003 三判据 / 14 Answer 6）：B 类自包含声明 + 证据包入口。
+    // `selfContained:true` = 本包不含任何 A 类（raw/）依赖：把 analysis/ 单独拷到无 raw 环境，
+    // 七清单每条结论背后的证据副本都随包携带、两跳以内可打开（verify 的 assertEvidenceReachable 核验）。
+    selfContained: true,
+    selfContainedNote:
+      '本包不含任何 A 类（raw/）依赖。evidence 双写：evidence=[seq] 为 A 类内网溯源锚（本包同时携带其已脱敏副本，故同样可达），' +
+      'evidencePack=["evidence/<file>#<seq>"] 为外发必达引用——从 analysis/index.json 出发两跳以内可打开每条证据。' +
+      '证据包落位 analysis/evidence/（入口 evidence/index.json）；视觉介质走 redaction/review-checklist.md 人工复核。',
+    evidence: null as Record<string, unknown> | null,
     // 票 15：占位段 → 真实声明。先以 null 占位（index 自身也过同一脱敏 pass），pass 后回填真实声明。
     redaction: null as Record<string, unknown> | null,
   };
@@ -758,6 +826,21 @@ export function runOrganize(runDir: string, opts?: { gapFillFor?: string }): Org
       snapshotId: typeof r.snapshotId === 'string' ? r.snapshotId : null,
       shotFile: file,
     });
+  }
+  // 票 16 互认（ADR-0003 ⑤ / 票面第 6 条）：证据包内每个视觉引用都必须能在本清单中被定位。
+  // 证据包截图/长图是 raw 截图的**已改名副本**（`evidence/screenshots/<basename>`）——按 basename
+  // 回挂到同一行（`packPath` 列），不重复造行；找不到宿主行的独立副本单列一行（如实，不隐藏）。
+  const packByBase = new Map<string, string>();
+  for (const rel of evidencePack.visualFiles) packByBase.set(path.basename(rel), rel);
+  for (const s of checklistShots) {
+    const own = packByBase.get(path.basename(s.shotFile));
+    if (own) {
+      s.packPath = own;
+      packByBase.delete(path.basename(s.shotFile));
+    }
+  }
+  for (const [base, rel] of packByBase) {
+    checklistShots.push({ seq: 0, ts: 0, snapshotId: base.replace(/-v\.png$/, '').replace(/-full(-\d+)?\.jpg$/, ''), shotFile: '(仅证据包内存在)', packPath: rel });
   }
   const checklistVideos: ChecklistVideo[] = [];
   for (const r of rows) {
@@ -794,7 +877,24 @@ export function runOrganize(runDir: string, opts?: { gapFillFor?: string }): Org
       byAction: redactionStats.byAction,
       byMedium: redactionStats.byMedium,
       byRule: redactionStats.byRule,
-      files: ['correlation.json', 'coverage.json', 'endpoints.json', 'flows.json', 'index.json', 'pages.json', 'snapshots.json'],
+      // 票 16 additive：证据包文本介质同走同一 pass，逐个如实列出（读档方可核对覆盖范围）
+      files: [
+        'correlation.json',
+        'coverage.json',
+        'endpoints.json',
+        'evidence/actions.ndjson',
+        'evidence/body-digests.ndjson',
+        'evidence/downloads.ndjson',
+        'evidence/index.json',
+        'evidence/net-ws.ndjson',
+        'evidence/network.ndjson',
+        'evidence/page-states.ndjson',
+        'evidence/structs/',
+        'flows.json',
+        'index.json',
+        'pages.json',
+        'snapshots.json',
+      ],
     },
     sourceNote:
       '诚实标注：本档案（B 类 analysis/）为外发交付单元，A 类 raw/ 不外发（外发纪律）。' +
@@ -803,15 +903,45 @@ export function runOrganize(runDir: string, opts?: { gapFillFor?: string }): Org
       '截图与视频不做自动脱敏（工单 10 用户裁定），外传前按 review-checklist 逐张人工过目。' +
       '本档案当前不包含 netHeader/netBody/console/storage/html 介质文本（票 16 证据包接入时由同一 pass 覆盖），' +
       'textAuto 只列实际出现的通道——未覆盖的介质如实声明，禁止静默覆盖上游标注。',
+    // 票 16 additive：sourceNote 原文**逐字保留**（禁止静默覆盖上游标注）；票 16 带来的口径变化
+    // 以独立字段如实追加，明确标注「属票 16 修订」，不改写原文。
+    sourceNoteAmendment:
+      '【票 16 证据包修订，additive】evidence/ 证据包已接入同一 redactDoc pass：evidence/network.ndjson 的 ' +
+      'headers 走 headerKey 靶层（netHeader 通道生效）、net.body 摘要走 netBody、action.submit.fields 走 ' +
+      'pair-aware（name 决定 value 规则）——故 sourceNote 原文「本档案当前不包含 netHeader/netBody 介质文本」' +
+      '仅对**七清单本体**成立，对 evidence/ 证据包不成立（见 mediaCoverage.textAuto 的实际通道与 ' +
+      'evidence/index.json.redaction）。console/storage/html 仍未纳入证据包介质（如实声明）。',
+    evidence: {
+      index: 'evidence/index.json',
+      selfContained: true,
+      doubleWrite: 'evidence:[seq]（A 类内网溯源，本包同时携带其副本故亦可达）+ evidencePack:["evidence/<file>#<seq>"]（外发必达）',
+      media: Object.fromEntries(Object.entries(evidencePack.media).map(([k, v]) => [k, v.produced])),
+      rulesFingerprint: redactionEngine.fingerprint,
+      size: { measuredBytes: evidencePack.totalBytes, softCapBytes: evidencePack.softCapBytes, withinCap: evidencePack.sizeWarning === null },
+      counts: evidencePack.counts,
+      doubleWriteRefs: doubleWrite,
+    },
     downloads: {
       // 票 15 权威覆盖登记（PROGRESS §3.1 残留）：schema 工单 15 追记⑤「organize 期 10 掩码预览」的权威产出点。
       suggestedFilenameRedacted: {
         authoritative: 'organize（export-time）',
-        consumer: '票 16 证据包（当前 B 类无下载清单，本票不虚构新 B 类文件；capture 期预览值在接入时被权威覆盖）',
+        // 票 16 additive：消费落点由「当前无清单」转为**实际落点** evidence/downloads.ndjson；
+        // capture 期 previewRedactedFilename（src/capture/download.ts）的预览值被本权威值覆盖（不得沿用）。
+        consumer: 'evidence/downloads.ndjson（票 16 已落地：每行 suggestedFilenameRedacted = engine.redactFilename(原文件名)，并标 suggestedFilenameRedactedSource=organize-export-time；capture 期预览值被权威覆盖）',
         capability: 'engine.redactFilename（10 值规则；掩码形态含星号/尖括号，作落盘名使用前由消费方按平台约束映射）',
         downloadRecords: rows.filter((r) => r.kind === 'download.record').length,
       },
     },
+  };
+  // 票 16：顶层 `evidence` 入口声明（票面第 4 条 / 14 Answer 6）。
+  index.evidence = {
+    index: 'evidence/index.json',
+    selfContained: true,
+    mediaSummary: Object.fromEntries(
+      Object.entries(evidencePack.media).map(([k, v]) => [k, v.rows != null ? v.rows : (v.files ?? 0)]),
+    ),
+    notIncluded: 'evidence/index.json#notIncluded（未纳入的 raw kind 与理由，如实声明，不假装全量）',
+    size: { measuredBytes: evidencePack.totalBytes, softCapBytes: evidencePack.softCapBytes, withinCap: evidencePack.sizeWarning === null, warning: evidencePack.sizeWarning },
   };
   writeJson(indexFile, index);
 
@@ -872,6 +1002,18 @@ export function runOrganize(runDir: string, opts?: { gapFillFor?: string }): Org
       fingerprint: redactionLoaded.fingerprint,
       overrideApplied: redactionLoaded.overrideApplied,
     },
+    evidence: {
+      entries: evidencePack.seqIndex.size,
+      textFiles: evidencePack.textFiles,
+      visualFiles: evidencePack.visualFiles.length,
+      videoSegments: evidencePack.videoSegments.length,
+      totalBytes: evidencePack.totalBytes,
+      softCapBytes: evidencePack.softCapBytes,
+      withinCap: evidencePack.sizeWarning === null,
+      sizeWarning: evidencePack.sizeWarning,
+      media: Object.fromEntries(Object.entries(evidencePack.media).map(([k, v]) => [k, { produced: v.produced, rows: v.rows, files: v.files }])),
+      doubleWrite,
+    },
   };
 }
 
@@ -904,13 +1046,26 @@ function main(): void {
   }
   if (!runDir) {
     console.error('[整理] 找不到 run：' + (runArg ?? '(未提供)'));
-    console.error('用法: npm run organize -- <runId> [--gap-fill-for <baseRunId>]   （runId 形如 run-2026-09-11T003045-abcd，run 目录位于 out/）');
+    console.error('用法: npm run organize -- <runId> [--gap-fill-for <baseRunId>] [--evidence-shots all|rep-important|reps] [--evidence-structs all|reps]   （runId 形如 run-2026-09-11T003045-abcd，run 目录位于 out/）');
     process.exit(2);
   }
+  // 票 16 证据包裁剪档（工单 14 Answer 2：截图永远是第一贡献者，超 50MB 软上限时切档，不静默截断）
+  const shotsIdx = args.indexOf('--evidence-shots');
+  const structsIdx = args.indexOf('--evidence-structs');
+  const pick = <T extends string>(flag: string | undefined, allowed: readonly T[], dflt: T): T => {
+    if (flag === undefined || flag.startsWith('--')) return dflt;
+    if ((allowed as readonly string[]).includes(flag)) return flag as T;
+    console.error('[整理] 非法裁剪档：' + flag + '（允许 ' + allowed.join('|') + '），回落默认档 ' + dflt);
+    return dflt;
+  };
+  const evidenceOpts = {
+    shots: pick(shotsIdx >= 0 ? args[shotsIdx + 1] : undefined, ['all', 'rep-important', 'reps'] as const, 'rep-important' as const),
+    structs: pick(structsIdx >= 0 ? args[structsIdx + 1] : undefined, ['all', 'reps'] as const, 'all' as const),
+  };
   const runId = path.basename(runDir);
   const t0 = Date.now();
   try {
-    const result = runOrganize(runDir, { gapFillFor: gapFillForDir });
+    const result = runOrganize(runDir, { gapFillFor: gapFillForDir, evidence: evidenceOpts });
     updateManifest(runDir, {
       organize: {
         status: 'ok',
@@ -926,6 +1081,12 @@ function main(): void {
           'analysis/endpoints.json',
           'analysis/correlation.json',
           'analysis/coverage.json',
+          'analysis/evidence/index.json',
+          'analysis/evidence/actions.ndjson',
+          'analysis/evidence/network.ndjson',
+          'analysis/evidence/page-states.ndjson',
+          'analysis/evidence/structs/',
+          'analysis/evidence/screenshots/',
           'analysis/redaction/rules.json',
           'analysis/redaction/log.json',
           'analysis/redaction/review-checklist.md',
@@ -935,7 +1096,7 @@ function main(): void {
           rawCompletedAt: result.rawCompletedAt,
           timelineRows: result.timelineRows,
           badJsonRows: result.badJsonRows,
-          note: '同一份 raw 反复整理，analysis/index.json、pages.json、snapshots.json、flows.json、endpoints.json、correlation.json、coverage.json 与 redaction/ 三件字节一致。',
+          note: '同一份 raw 反复整理，analysis/index.json、pages.json、snapshots.json、flows.json、endpoints.json、correlation.json、coverage.json、evidence/ 证据包（含截图/长图/结构树副本，按内容拷贝）与 redaction/ 三件字节一致。',
         },
         identities: result.identities,
         groups: result.groups,
@@ -944,10 +1105,13 @@ function main(): void {
         endpoints: result.endpoints,
         attributedRequests: result.attributedRequests,
         redaction: result.redaction,
+        evidence: result.evidence,
       },
     });
     console.log(
-      `[整理] 完成：index/pages/snapshots/flows/endpoints/correlation/coverage 七件 + redaction 三件（${result.timelineRows} 行时间线，` +
+      `[整理] 完成：index/pages/snapshots/flows/endpoints/correlation/coverage 七件 + evidence 证据包（${result.evidence.entries} 条 seq 索引 / ` +
+        `${result.evidence.textFiles.length} 个文本介质 / ${result.evidence.visualFiles} 个视觉介质，整包 ${(result.evidence.totalBytes / 1048576).toFixed(2)}MB，软上限 ${(result.evidence.softCapBytes / 1048576).toFixed(0)}MB，` +
+        `自包含同 Pass 脱敏）+ redaction 三件（${result.timelineRows} 行时间线，` +
         `${result.groups} 身份组 / ${result.identities} 页面身份 / ${result.flows.segments} 片段 ${result.flows.steps} 步（resultUnobserved ${result.flows.resultUnobserved}）/ ` +
         `${result.endpoints} endpoint 组（正向归因 ${result.attributedRequests} 请求）/ ${result.wsConnections} WS 连接，` +
         `slimmed ${result.slimmed}，脱敏命中 ${result.redaction.processed}，降级=${result.degraded}），耗时 ${Date.now() - t0}ms`,

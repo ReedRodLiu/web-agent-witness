@@ -458,8 +458,11 @@ test('M4 反向关联四分类：single / multi:N（列全部候选不选主）/
   assert.equal(s3.cls, 'multi:2');
   assert.deepEqual(s3.candidates, [8, 9], '多候选全部列出（不替分析方选主）');
   const s3Keys = Object.keys(s3).sort();
-  assert.deepEqual(s3Keys, ['candidates', 'cls', 'evidence', 'snapSeq', 'snapshotId', 'why', 'windowStart', 'wsFrames'],
-    '反向条目形状锁门：不存在「主候选/唯一因果」类字段（多候选并列不出唯一因果的反向用例）');
+  // 票 16（证据包双写）如实追加 evidencePack/evidencePackTotal：`evidence:[seq]` 内网溯源锚**原样保留**，
+  // 新增外发必达引用（ADR-0003 第 2 条「七清单条目的 evidence 全部双写」）；形状锁门的原意图
+  //（不存在「主候选/唯一因果」类字段）不变——两个新键都是**引用**，不是因果断言。
+  assert.deepEqual(s3Keys, ['candidates', 'cls', 'evidence', 'evidencePack', 'evidencePackTotal', 'snapSeq', 'snapshotId', 'why', 'windowStart', 'wsFrames'],
+    '反向条目形状锁门：不存在「主候选/唯一因果」类字段（多候选并列不出唯一因果的反向用例）；票 16 additive 双写引用除外');
 
   assert.equal(bySnap.get(11), undefined, 'manual-save 不参与反向关联');
   assert.equal(bySnap.get(12), undefined, 'submit-before 不参与反向关联');
