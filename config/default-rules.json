@@ -19,7 +19,7 @@
   "keyRules": [
     { "id": "KR01", "target": "headerKey", "pattern": "^(authorization|proxy-authorization)$", "action": "hash", "mediums": ["netHeader"], "note": "请求凭证头：保留『同一凭证跨哪些请求出现』的关联语义，真实值不可恢复" },
     { "id": "KR02", "target": "headerKey", "pattern": "^(cookie|set-cookie)$", "action": "hash", "mediums": ["netHeader"], "note": "会话 Cookie：逐值 hash（一值一指纹），保留会话流转语义" },
-    { "id": "KR03", "target": "headerKey", "pattern": "x-?api-?key|api-?key|x-?auth-?token|x-?access-?token|x-?csrf-?token|x-?xsrf-?token|x-amz-security-token", "action": "hash", "mediums": ["netHeader"], "note": "行业常见 API/token 头（HAR sanitizer 先例清单）" },
+    { "id": "KR03", "target": "headerKey", "pattern": "x-?api-?key|api-?key|x-?app-?key|x-?auth-?token|x-?access-?token|x-?csrf-?token|x-?xsrf-?token|x-amz-security-token", "action": "hash", "mediums": ["netHeader"], "note": "行业常见 API/token 头（HAR sanitizer 先例清单；x-app-key 为票 16 复审 BLOCK 后补入）" },
     { "id": "KR04", "target": "headerKey", "pattern": "token|secret|credential|signature|session", "action": "hash", "mediums": ["netHeader"], "note": "模式匹配兜底：头名含 token/secret/credential/signature/session 词根即命中（行业双层：固定清单+模式）" },
     { "id": "KR05", "target": "headerKey", "pattern": "^(x-forwarded-for|x-real-ip|x-originating-ip)$", "action": "mask", "mask": "intranetIp", "mediums": ["netHeader"], "note": "IP 类头：网段保留掩码，拓扑语义保留" },
     { "id": "KR10", "target": "jsonKey", "pattern": "^(password|passwd|pwd|password_confirm)$", "action": "placeholder", "value": "<password>", "mediums": ["netBody", "struct", "action", "storage"], "note": "密码字段：capture 期已掩码，B 类幂等兜底（服务器响应回显场景）；键保留——表单结构理解需要知道有此字段" },

@@ -28,7 +28,7 @@ import { assertEvidenceReachable } from '../src/verify/evidence-reachability';
 import { exportBundle } from '../src/export/export-bundle';
 import { createManifest } from '../src/manifest';
 import { generateRunId } from '../src/run-id';
-import { loadRedactionRules } from '../src/organize/redaction';
+import { loadRedactionRules, createRedactionEngine, resolveRedactionWhere } from '../src/organize/redaction';
 import { SECRET_KEY_RE_SOURCE } from '../src/capture/suppress';
 
 // ============================================================ 合成 raw（DEMO 假值）
@@ -1014,4 +1014,95 @@ test('同类介质泄漏锁：WS 载荷 / 下载样本 / submit 具名凭证键 
   const stByName = new Map(ctrls.map((c) => [c.name, c.value]));
   assert.match(String(stByName.get('appsecret')), /^sha256:[0-9a-f]{8}$/, 'struct 具名控件 appsecret → hash（KR11 含 struct）');
   assert.match(String(stByName.get('jsessionid')), /^sha256:[0-9a-f]{8}$/, 'struct 具名控件 jsessionid → hash（KR12 含 struct）');
+});
+
+// ============================================================ 复审 BLOCK 第二轮回归锁（2026-09-17）
+// 第二轮复审发现：JSON 递归只在「整串可 JSON.parse」时生效 → 截断形态（生产常态）与散文内嵌 JSON
+// 仍明文；递归命中的 where 指针在 resolveRedactionWhere 下不可解析。四项逐条锁定。
+
+test('复审锁②：截断/内嵌形态——WS 帧超 200B 截断、下载样本 256B 截断、散文内嵌 JSON 均不得明文', () => {
+  const runDir = makeLeakProbeRun();
+  runOrganize(runDir);
+  // 前提：本 fixture 的两个内容副本介质确实入包
+  const wsPath = path.join(runDir, 'analysis', 'evidence', 'net-ws.ndjson');
+  const dlPath = path.join(runDir, 'analysis', 'evidence', 'downloads.ndjson');
+  assert.ok(fs.existsSync(wsPath) && fs.existsSync(dlPath), '前提：WS 与下载介质均入包');
+
+  // 直接对引擎施压：真实生产形态（截断发生在**键值之后**的大载荷上，键值本身在截断区内）
+  // 生产路径的截断点在 evidence.ts（WS slice(0,200)）与 capture（head 256B），此处按同形态构造：
+  // 键值在前、超长 padding 在后 —— 截断后键仍可见但整串已不可 JSON.parse（这正是复审报告的场景）。
+  const eng = createRedactionEngine(loadRedactionRules());
+  const secret = 'REVTRUNC_' + 'a'.repeat(20);
+  const longJson = JSON.stringify({ jsessionid: secret, appsecret: secret, pad: 'x'.repeat(300) });
+  const truncated = longJson.slice(0, 200); // 与 evidence.ts 的 slice(0,200) 同形态
+  assert.ok(truncated.includes(secret), '前提：截断后仍含密钥值（否则本锁无对象）');
+  assert.throws(() => JSON.parse(truncated), '前提：截断串确实不可 JSON.parse');
+  const doc = { rows: [{ payload: { text: truncated } }, { textHeadSample: '{"appsecret":"' + secret }] };
+  eng.redactDoc(doc, 'evidence/net-ws.ndjson', { userDataKeys: true, fallbackMedium: 'netBody' });
+  const out = JSON.stringify(doc);
+  assert.ok(!out.includes(secret), '截断形态（含值截断在中间）零明文——内联键值对扫描兜底');
+
+  // 散文内嵌 JSON（不以 { 开头 → 递归不适用）
+  const eng2 = createRedactionEngine(loadRedactionRules());
+  const prose = { rows: [{ note: '备注 {"jsessionid":"' + secret + '"} 结束' }] };
+  eng2.redactDoc(prose, 'evidence/actions.ndjson', { userDataKeys: true });
+  const proseOut = JSON.stringify(prose);
+  assert.ok(!proseOut.includes(secret), '散文内嵌 JSON 零明文');
+  assert.match(proseOut, /sha256:[0-9a-f]{8}/, '内嵌键名规则实际命中（非仅值形态）');
+});
+
+test('复审锁③：递归/内联命中的 where 指针必须可被 resolveRedactionWhere 解析（三方对应不回断）', () => {
+  const runDir = makeEvidenceRun();
+  runOrganize(runDir);
+  const analysisDir = path.join(runDir, 'analysis');
+  const log = readJson(runDir, 'redaction/log.json') as { entries: Array<{ where: string }> };
+  assert.ok(log.entries.length > 0, '前提：本次整理确实产生脱敏日志');
+  let checked = 0;
+  for (const e of log.entries) {
+    const v = resolveRedactionWhere(analysisDir, e.where);
+    assert.notEqual(v, undefined, `日志 where 必须可回查：${e.where}`);
+    assert.notEqual(v, null, `日志 where 回查值不得为 null：${e.where}`);
+    checked++;
+  }
+  assert.ok(checked > 0, '前提：至少校验了一条（防真空）');
+
+  // JSON 递归命中形态：字符串内键的 where 指针（历史缺陷：/payload/text/<key> 无法下钻）
+  const eng = createRedactionEngine(loadRedactionRules());
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ac-m16where-'));
+  const rel = 'evidence/net-ws.ndjson';
+  fs.mkdirSync(path.join(tmp, 'evidence'), { recursive: true });
+  const secret = 'REVWHERE_' + 'b'.repeat(16);
+  const row = { seq: 1, payload: { text: JSON.stringify({ jsessionid: secret }) } };
+  fs.writeFileSync(path.join(tmp, rel), JSON.stringify(row) + '\n', 'utf8');
+  const doc = { rows: [row] };
+  eng.redactDoc(doc, rel, { userDataKeys: true, fallbackMedium: 'netBody' });
+  const hits = eng.log().filter((e) => e.where.includes('/payload/text'));
+  assert.ok(hits.length > 0, '前提：递归命中确实产生字符串内 where 指针');
+  // 用落盘后的真实文件回查（doc 已脱敏；where 指向脱敏后的叶子）
+  fs.writeFileSync(path.join(tmp, rel), JSON.stringify(doc.rows[0]) + '\n', 'utf8');
+  for (const h of hits) {
+    const v = resolveRedactionWhere(tmp, h.where);
+    assert.match(String(v), /^sha256:[0-9a-f]{8}$/, `字符串内 where 可下钻到脱敏值：${h.where}`);
+  }
+});
+
+test('复审锁④：规则介质面「加」方向守卫——每条键名规则的 mediums 必须落在声明枚举内（不得悄悄多加介质）', () => {
+  const rules = loadRedactionRules();
+  const ALLOWED = new Set([
+    'netHeader', 'netUrl', 'netBody', 'struct', 'action', 'console', 'storage', 'html', 'screenshot', 'video',
+  ]);
+  const keyRules = (rules.ruleset.keyRules ?? []) as Array<{ id: string; mediums: string[] }>;
+  assert.ok(keyRules.length > 0, '前提：内置规则库有键名规则');
+  for (const r of keyRules) {
+    for (const m of r.mediums) {
+      assert.ok(ALLOWED.has(m), `规则 ${r.id} 的介质 ${m} 不在声明枚举内（防悄悄扩大脱敏面）`);
+    }
+  }
+  // 定向锁：console 只做值形态（工单 10 明写「仅值形态兜底（自由文本无键名）」）→
+  // KR11/KR12/KR13 不得含 console（这正是复审变异④「给 KR11 多加 console 无用例识破」的缺口）。
+  for (const id of ['KR11', 'KR12', 'KR13']) {
+    const r = keyRules.find((x) => x.id === id);
+    assert.ok(r, `前提：规则库含 ${id}`);
+    assert.ok(!r!.mediums.includes('console'), `${id} 不得含 console（工单 10：console 仅值形态兜底）`);
+  }
 });
