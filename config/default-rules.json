@@ -4,10 +4,11 @@
   "note": "内置默认脱敏规则库（工单 10 定案，export-time：整理期对 B 类全部敏感字段按四档动作处理）。action 四档：drop=删值/删块；placeholder=类型占位符；hash=sha256 前 8 位（同值同指纹，跨介质可关联）；mask=类型保留掩码。keyRules 按 target 分层：headerKey（HTTP 头名）/ paramKey（URL query 名）/ jsonKey（body/storage/结构/操作 JSON 键名）/ storageKey（LocalStorage/SessionStorage 键名），数组顺序即优先级（首个命中生效）；valueRules 为自由文本值形态兜底；mediums 开关控制每条规则适用的介质。本库由整理期（export-time redaction）装载；capture-time（采集期）高危秘密阻断引擎为 src/capture/suppress.ts（独立实现，冻结不改），本库以 KR00 与其统一秘密键词表建立同源登记（装载时只读导入核验）——两套引擎调用时机与介质面不同、不复用实现（ADR-0002）。",
   "meta": {
     "source": "工单 10 Answer（HITL 拍板）+ 原型 prototypes/10-redaction-scope/rules-draft.json 逐条吸收",
-    "deviations": [
-      "KR00（新增）：凭证类键名 = capture-time 引擎统一秘密键词表的同源兜底规则（PROGRESS §3.1.2 NOTE 5 接缝），置于键名规则末位——具体类目规则（KR10–KR21）优先，词表内未被具体规则覆盖的键（authorization/jwt/auth/sig/sid/private_key 等）由本规则 hash 兜底",
-      "VR02/KR14 介质补 netUrl：原型草案值形态规则未把证件号形态列入 URL query 通道，与票 15 checklist「B 类全量文本零原值」冲突——按工单本体（权威顺序高于原型）补齐并在此登记"
-    ],
+  "deviations": [
+   "KR00（新增）：凭证类键名 = capture-time 引擎统一秘密键词表的同源兜底规则（PROGRESS §3.1.2 NOTE 5 接缝），置于键名规则末位——具体类目规则（KR10–KR21）优先，词表内未被具体规则覆盖的键（authorization/jwt/auth/sig/sid/private_key 等）由本规则 hash 兜底",
+   "VR02/KR14 介质补 netUrl：原型草案值形态规则未把证件号形态列入 URL query 通道，与票 15 checklist「B 类全量文本零原值」冲突——按工单本体（权威顺序高于原型）补齐并在此登记",
+   "KR11/KR12/KR13 介质补 struct/action/html（票 16 独立审查后修复，2026-09-17）：凭证/会话/接口密钥类键名规则原型仅登记 netBody/netUrl/storage；工单 10 介质矩阵明写 action 事件流「input.value / submit.fields：具名键名规则」、且 Q1 拍板「凭证类→hash」为不限介质的字段类策略。缺 struct/action 会使证据包内容副本（submit.fields 具名凭证键、struct 具名控件值）明文穿透。按工单本体（权威顺序高于原型草案）补齐；console 不补（工单 10 明写 console 仅值形态兜底、自由文本无键名）"
+  ],
     "captureEngineEquivalence": {
       "relation": "same-source-registered",
       "engine": "src/capture/suppress.ts（capture-time secret suppression，ADR-0002）",
@@ -22,9 +23,9 @@
     { "id": "KR04", "target": "headerKey", "pattern": "token|secret|credential|signature|session", "action": "hash", "mediums": ["netHeader"], "note": "模式匹配兜底：头名含 token/secret/credential/signature/session 词根即命中（行业双层：固定清单+模式）" },
     { "id": "KR05", "target": "headerKey", "pattern": "^(x-forwarded-for|x-real-ip|x-originating-ip)$", "action": "mask", "mask": "intranetIp", "mediums": ["netHeader"], "note": "IP 类头：网段保留掩码，拓扑语义保留" },
     { "id": "KR10", "target": "jsonKey", "pattern": "^(password|passwd|pwd|password_confirm)$", "action": "placeholder", "value": "<password>", "mediums": ["netBody", "struct", "action", "storage"], "note": "密码字段：capture 期已掩码，B 类幂等兜底（服务器响应回显场景）；键保留——表单结构理解需要知道有此字段" },
-    { "id": "KR11", "target": "jsonKey", "pattern": "token|secret|credential|signature|^sign$|appsecret|secret_?key", "action": "hash", "mediums": ["netBody", "netUrl", "storage"], "note": "凭证/签名类键（含下载鉴权 token/signature）：hash 保关联" },
-    { "id": "KR12", "target": "jsonKey", "pattern": "session|jsessionid|phpsessid|aspsessionid|^sid$|^ssid$", "action": "hash", "mediums": ["netBody", "netUrl", "storage"], "note": "会话标识键" },
-    { "id": "KR13", "target": "jsonKey", "pattern": "^(api_?key|access_?key|app_?key|client_?id|client_?secret)$", "action": "hash", "mediums": ["netBody", "netUrl", "storage"], "note": "接口密钥键" },
+    { "id": "KR11", "target": "jsonKey", "pattern": "token|secret|credential|signature|^sign$|appsecret|secret_?key", "action": "hash", "mediums": ["netBody", "netUrl", "storage", "struct", "action", "html"], "note": "凭证/签名类键（含下载鉴权 token/signature）：hash 保关联（struct/action/html 介质为票 16 修复补齐，见 meta.deviations）" },
+    { "id": "KR12", "target": "jsonKey", "pattern": "session|jsessionid|phpsessid|aspsessionid|^sid$|^ssid$", "action": "hash", "mediums": ["netBody", "netUrl", "storage", "struct", "action", "html"], "note": "会话标识键（struct/action/html 介质为票 16 修复补齐，见 meta.deviations）" },
+    { "id": "KR13", "target": "jsonKey", "pattern": "^(api_?key|access_?key|app_?key|client_?id|client_?secret)$", "action": "hash", "mediums": ["netBody", "netUrl", "storage", "struct", "action", "html"], "note": "接口密钥键（struct/action/html 介质为票 16 修复补齐，见 meta.deviations）" },
     { "id": "KR14", "target": "jsonKey", "pattern": "^(idcard|id_card|identity|idnumber|id_number)$", "action": "placeholder", "value": "<idcard>", "mediums": ["netBody", "netUrl", "struct", "action", "storage"], "note": "证件号键：占位符——业务上只需知道『此处是证件号』，关联价值低、泄露危害高（netUrl 介质为票 15 V1 偏差补齐，见 meta.deviations）" },
     { "id": "KR15", "target": "jsonKey", "pattern": "^(username|user_?name|account|login_?name|nickname|realname|real_?name)$", "action": "mask", "mask": "name", "mediums": ["netBody", "struct", "action", "storage"], "note": "用户名/姓名键：类型保留掩码（首尾保留，张*丰）" },
     { "id": "KR20", "target": "storageKey", "pattern": "token|session|auth|jwt|ticket|credential|secret|key", "action": "hash", "mediums": ["storage"], "note": "浏览器存储键名兜底（LS/SS 是凭证高危介质；storage 键名空间小、值高危，词根从宽，用户可配置收窄）" },

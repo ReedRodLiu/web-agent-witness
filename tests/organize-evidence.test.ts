@@ -886,3 +886,132 @@ test('审查锁 N2：显式传入不可读的 rawTimeline 时 H 项必须 FAIL�
   assert.equal(r2.pass, false, '不可读 raw 必须使整包判定 FAIL');
   assert.ok(String(h2?.detail ?? '').includes('不可读'), 'detail 如实说明原因：' + h2?.detail);
 });
+
+// ============================================================ 同类介质泄漏回归锁（复审 BLOCK 后，2026-09-17）
+// 复审证伪：body-digests 之外，WS 载荷 / 下载样本 / submit 具名凭证键 / struct 具名控件值
+// 仍走 struct 兜底或缺少凭证键规则 → 会话/凭证键值明文穿透。四项逐条锁定。
+
+/** 同类泄漏探针 fixture：四个真实可达的泄漏向量（capture 侧 suppressText 只做值形态、不拦 JSON 键）。 */
+function makeLeakProbeRun(): string {
+  const runDir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ac-m16leak-')), generateRunId());
+  const rawDir = path.join(runDir, 'raw');
+  fs.mkdirSync(rawDir, { recursive: true });
+  createManifest(runDir, {
+    mode: 'demo', startedAt: BASE_TS, targetUrl: LOGIN_URL,
+    tool: { capture: 'v0.1.0' }, capture: { status: 'sealed', sealReason: 'float-stop' },
+  });
+
+  // struct 具名控件值带凭证键名（appsecret）——pair-aware 路径，介质应落 struct（KR11 现已含 struct）
+  const tree: Node = {
+    tag: 'body', path: 'body',
+    kids: [
+      { tag: 'form', path: 'form#cfg', kids: [
+        { tag: 'input', path: 'form#cfg>input#s1', name: 'appsecret', value: DEMO.token },
+        { tag: 'input', path: 'form#cfg>input#s2', name: 'jsessionid', value: DEMO.session },
+      ] },
+    ],
+  };
+  const structJson = writeStruct(rawDir, 'snap-00001', LIST_URL, '配置页', tree);
+  const shotFile = 'blobs/shot/snap-00001-v.png';
+  fs.mkdirSync(path.join(rawDir, 'blobs', 'shot'), { recursive: true });
+  fs.writeFileSync(path.join(rawDir, 'blobs', 'shot', 'snap-00001-v.png'), 'PNG', 'utf8');
+
+  // WS 帧载荷 = JSON 字符串（含会话/凭证键）→ 须经 JSON 感知递归 + netBody 通道
+  const wsPayload = JSON.stringify({ jsessionid: DEMO.session, appsecret: DEMO.token });
+  // 下载 textHeadSample = JSON 字符串（含凭证键）→ 同 netBody 通道
+  const headSample = JSON.stringify({ appsecret: DEMO.token, rows: [{ mobile: DEMO.phone }] });
+
+  const rows: Array<Record<string, unknown>> = [
+    { seq: 1, kind: 'meta.session', ts: BASE_TS, page: { url: LOGIN_URL, title: '' } },
+    { seq: 2, kind: 'action.page-open', ts: BASE_TS + 10, url: LOGIN_URL },
+    // submit 具名凭证键（jsessionid / client_secret）——工单 10 明写 submit.fields 走具名键名规则
+    {
+      seq: 3, kind: 'action.submit', ts: BASE_TS + 100, url: LIST_URL,
+      target: { tag: 'FORM', action: 'https://fixture.local/api/cfg', path: 'form#cfg' },
+      fields: [
+        { name: 'jsessionid', type: 'text', value: DEMO.session },
+        { name: 'client_secret', type: 'text', value: DEMO.token },
+      ],
+    },
+    {
+      seq: 4, kind: 'snap.mark', ts: BASE_TS + 200, url: LIST_URL, page: { url: LIST_URL, title: '配置页' },
+      snapshotId: 'snap-00001', why: 'submit-before', important: 1,
+      stable: { waitMs: 10, quietSig: 800, quietAny: 300, longQuiet: null, netInflight: 0, readyState: 'complete' },
+      sim: { score: null, threshold: 0.92, decision: 'bypass-important', prevSeq: null },
+      shot: { ref: { file: shotFile, sha256: 'a'.repeat(8), size: 10 } },
+      struct: { ref: { file: 'blobs/struct/snap-00001.json', sha256: sha8(structJson), size: structJson.length }, format: 'struct-v0.1', budgetHit: false, nodes: 9, frames: 0, landmarks: 0 },
+    },
+    {
+      seq: 5, kind: 'net.ws.open', ts: BASE_TS + 300, url: LIST_URL, wsUrl: 'wss://fixture.local/ws', direction: 'sent', opcode: 1, size: 20,
+    },
+    {
+      seq: 6, kind: 'net.ws.frame', ts: BASE_TS + 350, url: LIST_URL, wsUrl: 'wss://fixture.local/ws', direction: 'received', opcode: 1, size: wsPayload.length,
+      payload: { text: wsPayload },
+    },
+    {
+      seq: 7, kind: 'download.record', ts: BASE_TS + 400, url: 'https://fixture.local/export?token=' + DEMO.token,
+      downloadId: 'd1', suggestedFilename: DEMO.filenameIdcard, sourceType: 'content-disposition', state: 'finished', ext: 'csv',
+      size: 100, sha256: sha8('dl'), magicBytes: '504b0304', textHeadSample: headSample, savedPath: null, error: null, stage: 'browser',
+    },
+    { seq: 8, kind: 'meta.seal', ts: BASE_TS + 5000, page: { url: '', title: '' }, reason: 'float-stop', count: 8 },
+  ];
+  const final = rows.map((r) => {
+    const { url, ...rest } = r as { url?: string; [k: string]: unknown };
+    const page = (rest.page as { url?: string; title?: string } | undefined) ?? { url: url ?? '', title: '' };
+    return {
+      v: 1, seq: r.seq, kind: r.kind, ts: r.ts, recv: (r.ts as number) + 1, page,
+      ...(url !== undefined ? { url } : {}),
+      ...Object.fromEntries(Object.entries(rest).filter(([k]) => !['seq', 'ts', 'page', 'kind'].includes(k))),
+    };
+  });
+  fs.writeFileSync(path.join(rawDir, 'timeline.ndjson'), final.map((r) => JSON.stringify(r)).join('\n') + '\n', 'utf8');
+  return runDir;
+}
+
+test('同类介质泄漏锁：WS 载荷 / 下载样本 / submit 具名凭证键 / struct 具名控件值 均不得明文入包', () => {
+  const runDir = makeLeakProbeRun();
+  runOrganize(runDir);
+
+  // ① 全包零明文（DEMO.session / DEMO.token 是最强判据：四个向量都用了它们）
+  const text = allText(runDir);
+  for (const [label, v] of [['session', DEMO.session], ['token', DEMO.token]] as const) {
+    assert.ok(!text.includes(v), `原始凭证值不得出现在 analysis/（${label}=${v}）——四向量覆盖 WS/下载/submit/struct`);
+  }
+
+  // ② WS 帧载荷：JSON 感知递归 + netBody 通道
+  const ws = readNdjson(runDir, 'evidence/net-ws.ndjson');
+  const frame = ws.find((r) => r.kind === 'net.ws.frame');
+  assert.ok(frame, '前提：fixture 含 net.ws.frame 行');
+  const wsText = String((frame?.payload as { text?: string } | undefined)?.text ?? '');
+  const wsParsed = JSON.parse(wsText) as Record<string, string>;
+  assert.match(wsParsed.jsessionid, /^sha256:[0-9a-f]{8}$/, 'WS JSON 载荷内 jsessionid → hash（JSON 感知递归 + KR12）');
+  assert.match(wsParsed.appsecret, /^sha256:[0-9a-f]{8}$/, 'WS JSON 载荷内 appsecret → hash（KR11）');
+  assert.ok(!wsText.includes(DEMO.session) && !wsText.includes(DEMO.token), 'WS 载荷零原始凭证值');
+
+  // ③ 下载 textHeadSample：同 netBody 通道
+  const dl = readNdjson(runDir, 'evidence/downloads.ndjson');
+  assert.equal(dl.length, 1, '前提：fixture 含下载记录');
+  const head = String(dl[0].textHeadSample ?? '');
+  assert.ok(!head.includes(DEMO.token), '下载样本零原始 token');
+  const headParsed = JSON.parse(head) as Record<string, unknown>;
+  assert.match(String(headParsed.appsecret), /^sha256:[0-9a-f]{8}$/, '下载样本内 appsecret → hash');
+
+  // ④ submit 具名凭证键（pair-aware，介质 action/struct）
+  const actions = readNdjson(runDir, 'evidence/actions.ndjson');
+  const submit = actions.find((a) => a.kind === 'action.submit');
+  assert.ok(submit, '前提：fixture 含 action.submit 行');
+  const fields = (submit?.fields ?? []) as Array<{ name: string; value: string }>;
+  const byName = new Map(fields.map((f) => [f.name, f.value]));
+  assert.match(String(byName.get('jsessionid')), /^sha256:[0-9a-f]{8}$/, 'submit.fields 具名 jsessionid → hash');
+  assert.match(String(byName.get('client_secret')), /^sha256:[0-9a-f]{8}$/, 'submit.fields 具名 client_secret → hash');
+
+  // ⑤ struct 具名控件值（pair-aware）
+  const stDir = path.join(runDir, 'analysis', 'evidence', 'structs');
+  const stText = fs.readFileSync(path.join(stDir, fs.readdirSync(stDir)[0]), 'utf8');
+  assert.ok(!stText.includes(DEMO.token) && !stText.includes(DEMO.session), 'struct 副本零原始凭证值');
+  const stDoc = JSON.parse(stText) as { tree: { kids: Array<{ kids: Array<{ name: string; value: string }> }> } };
+  const ctrls = stDoc.tree.kids[0].kids;
+  const stByName = new Map(ctrls.map((c) => [c.name, c.value]));
+  assert.match(String(stByName.get('appsecret')), /^sha256:[0-9a-f]{8}$/, 'struct 具名控件 appsecret → hash（KR11 含 struct）');
+  assert.match(String(stByName.get('jsessionid')), /^sha256:[0-9a-f]{8}$/, 'struct 具名控件 jsessionid → hash（KR12 含 struct）');
+});
