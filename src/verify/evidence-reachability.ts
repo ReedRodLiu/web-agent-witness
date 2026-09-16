@@ -247,21 +247,38 @@ function checkActionKindCoverage(analysisDir: string, bundleSeqKinds: Map<number
   return mismatches;
 }
 
-/** H 项：枚举 raw kind，对契约必发集断言「raw 存在 ⇒ 包内存在且 seq 可解析」。 */
+/** H 项：枚举 raw kind，对契约必发集断言「raw 存在 ⇒ 包内存在且 seq 可解析」。
+ *
+ * 未提供 `rawTimelinePath`（undefined/null）→ `provided:false` = 合法 SKIP（票 18/19 未传参时）；
+ * **显式提供了路径但不存在/不可读** → `unreadable` 非空，调用方判 FAIL——不留「传了却静默 PASS」的逃逸口。 */
 export function checkRawKindCoverage(
   rawTimelinePath: string | undefined | null,
   bundleSeqKinds: Map<number, string>,
 ): {
   provided: boolean;
+  /** 非空 = 显式提供了路径但不可读（原因）；H 项此时必须 FAIL 而非 SKIP。 */
+  unreadable: string | null;
   rawKinds: Map<string, number[]>;
   missingKinds: EvidenceReachabilityResult['rawKindMissing'];
   missingSeqs: EvidenceReachabilityResult['rawKindMissingSeqs'];
 } {
-  if (!rawTimelinePath || !exists(rawTimelinePath)) {
-    return { provided: false, rawKinds: new Map(), missingKinds: [], missingSeqs: [] };
+  const empty = (unreadable: string | null) => ({
+    provided: false,
+    unreadable,
+    rawKinds: new Map<string, number[]>(),
+    missingKinds: [] as EvidenceReachabilityResult['rawKindMissing'],
+    missingSeqs: [] as EvidenceReachabilityResult['rawKindMissingSeqs'],
+  });
+  if (!rawTimelinePath) return empty(null);
+  if (!exists(rawTimelinePath)) return empty(`路径不存在：${rawTimelinePath}`);
+  let text: string;
+  try {
+    text = fs.readFileSync(rawTimelinePath, 'utf8');
+  } catch (e) {
+    return empty(`读取失败：${String((e as Error)?.message ?? e)}`);
   }
   const rawKinds = new Map<string, number[]>();
-  for (const line of fs.readFileSync(rawTimelinePath, 'utf8').split('\n')) {
+  for (const line of text.split('\n')) {
     if (!line.trim()) continue;
     let j: { kind?: unknown; seq?: unknown };
     try {
@@ -287,7 +304,7 @@ export function checkRawKindCoverage(
     const miss = seqs.filter((s) => !bundleSeqKinds.has(s));
     if (miss.length) missingSeqs.push({ kind, file, missingCount: miss.length, rawSeqs: miss.slice(0, 10) });
   }
-  return { provided: true, rawKinds, missingKinds, missingSeqs };
+  return { provided: true, unreadable: null, rawKinds, missingKinds, missingSeqs };
 }
 
 export function assertEvidenceReachable(analysisDir: string, opts?: { rawTimeline?: string }): EvidenceReachabilityResult {
@@ -366,14 +383,23 @@ export function assertEvidenceReachable(analysisDir: string, opts?: { rawTimelin
     const seqs = seqsOf(rel);
     if (seqs && !seqs.has(seq)) r.danglingRefs.push({ from, ref, reason: 'seq 不在目标文件中' });
   }
-  chk('B.double-write-reachable', r.danglingRefs.length === 0, `包引用总数=${refs.length}（防真空：应 > 0），悬空=${r.danglingRefs.length}`);
+  // 防真空：不仅要求「悬空=0」，还要求「确实扫到了引用」——否则把双写整体删掉也会 PASS（审查 N1）。
+  chk(
+    'B.double-write-reachable',
+    r.danglingRefs.length === 0 && refs.length > 0,
+    `包引用总数=${refs.length}（防真空：应 > 0），悬空=${r.danglingRefs.length}`,
+  );
 
   // ---- B2/B3. 数字 seq 引用 + 动作种类覆盖 ----
   const seqRes = checkTimelineSeqRefs(analysisDir, seqKinds);
   r.seqRefs.scanned = seqRes.refs.length;
   r.seqRefDangling = seqRes.dangling.map((d) => ({ ...d, reason: 'seq 在证据包任何 ndjson 中都不存在' }));
   r.actionKindMismatches = checkActionKindCoverage(analysisDir, seqKinds);
-  chk('B2.timeline-seq-refs-reachable', r.seqRefDangling.length === 0, `数字 seq 引用总数=${seqRes.refs.length}（防真空：应 > 0），解析不到=${r.seqRefDangling.length}`);
+  chk(
+    'B2.timeline-seq-refs-reachable',
+    r.seqRefDangling.length === 0 && seqRes.refs.length > 0,
+    `数字 seq 引用总数=${seqRes.refs.length}（防真空：应 > 0），解析不到=${r.seqRefDangling.length}`,
+  );
   chk('B3.action-kinds-covered', r.actionKindMismatches.length === 0, `动作种类/计数不符=${r.actionKindMismatches.length}`);
 
   // ---- C. 视觉锚点 ----
@@ -480,7 +506,10 @@ export function assertEvidenceReachable(analysisDir: string, opts?: { rawTimelin
   r.rawKindsEnumerated = rawRes.rawKinds.size;
   r.rawKindMissing = rawRes.missingKinds;
   r.rawKindMissingSeqs = rawRes.missingSeqs;
-  if (!rawRes.provided) {
+  if (rawRes.unreadable) {
+    // 显式提供了 rawTimeline 却打不开：判 FAIL（不留「传了却静默 PASS」的 N/A 逃逸口，审查 N2）。
+    chk('H.raw-kind-coverage', false, `已提供 rawTimeline 但不可读——${rawRes.unreadable}`);
+  } else if (!rawRes.provided) {
     chk('H.raw-kind-coverage', null, '未提供 raw/timeline.ndjson（opts.rawTimeline）——本次未验证 raw→包 kind 覆盖（1 参数即启用）');
   } else {
     const bad = rawRes.missingKinds.length + rawRes.missingSeqs.length;

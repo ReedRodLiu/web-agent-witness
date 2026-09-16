@@ -242,8 +242,24 @@ function makeEvidenceRun(): string {
   fs.writeFileSync(path.join(rawDir, 'blobs', 'shot', 'snap-00002-full.jpg'), 'JPG-DEMO-FULL', 'utf8');
   fs.mkdirSync(path.join(rawDir, 'blobs', 'video'), { recursive: true });
   fs.writeFileSync(path.join(rawDir, 'blobs', 'video', 'seg-00001.webm'), 'WEBM-DEMO', 'utf8');
-  fs.writeFileSync(path.join(rawDir, 'blobs', 'body-demo.txt'), JSON.stringify({ code: 0, data: { rows: [{ mobile: DEMO.phone, note: 'ok' }] }, total: 1 }), 'utf8');
-
+  // body 内容刻意带**凭证族键名**（jsessionid / appsecret / client_secret）：这些键名只登记在
+  // netBody 介质的键名规则里（KR11 token/secret/appsecret、KR12 session/jsessionid、KR13 api_key 族）。
+  // 证据包 body-digests.ndjson 若按 struct 兜底通道扫描，这些值会**明文穿透**——本 fixture 使
+  // bullet5 的「零明文」断言对该路径具判别力（2026-09-17 独立审查后实证并修复的缺陷）。
+  fs.writeFileSync(
+    path.join(rawDir, 'blobs', 'body-demo.txt'),
+    JSON.stringify({
+      code: 0,
+      data: {
+        rows: [{ mobile: DEMO.phone, note: 'ok' }],
+        jsessionid: DEMO.session,
+        appsecret: DEMO.token,
+        client_secret: DEMO.token,
+      },
+      total: 1,
+    }),
+    'utf8',
+  );
   rows.sort((a, b) => a.seq - b.seq);
   const final: object[] = rows.map((r) => {
     const { url, ...rest } = r as RowSpec;
@@ -515,6 +531,15 @@ test('bullet5 证据包全部文本介质过同一 redactDoc pass：原始敏感
   const digests = readNdjson(runDir, 'evidence/body-digests.ndjson');
   assert.equal(digests.length, 1);
   assert.ok(!JSON.stringify(digests[0]).includes(DEMO.phone), 'netBody 通道：body 摘要内手机号已被掩码');
+  // netBody 通道专属键名规则（KR11/KR12/KR13）：body 内的会话/凭证键值必须被 hash，不得因
+  // 落到 struct 兜底通道而明文穿透（独立审查后实证并修复的缺陷的回归锁）。
+  const bodySample = ((digests[0].digest as { sample?: Record<string, unknown> })?.sample ?? {}) as Record<string, unknown>;
+  const bodyData = (bodySample.data ?? {}) as Record<string, unknown>;
+  for (const k of ['jsessionid', 'appsecret', 'client_secret']) {
+    assert.match(String(bodyData[k] ?? ''), /^sha256:[0-9a-f]{8}$/, `netBody 通道专属键名规则命中（${k} → hash，值非明文）`);
+  }
+  assert.ok(!JSON.stringify(digests[0]).includes(DEMO.session), 'body 内 jsessionid 原值零命中');
+  assert.ok(!JSON.stringify(digests[0]).includes(DEMO.token), 'body 内 appsecret/client_secret 原值零命中');
   // 六清单 URL 类字段补过 netUrl 通道（定案 5 的 213 处口径）——pages.repUrl 携带敏感 query 必须被处理；
   // endpoints.endpoint 无 query（M4 归一只出 host+path 模式）故为幂等 no-op，断言其不含原值即可。
   const pagesDoc = readJson(runDir, 'pages.json') as { pages: Array<{ repUrl: string }> };
@@ -532,6 +557,7 @@ test('bullet5 证据包全部文本介质过同一 redactDoc pass：原始敏感
   const log = readJson(runDir, 'redaction/log.json') as { entries: Array<{ medium: string; where: string }>; stats: { byMedium: Record<string, number> } };
   assert.ok(log.entries.some((e) => e.where.startsWith('evidence/')), '证据包命中记入同一脱敏日志');
   assert.ok((log.stats.byMedium.netHeader ?? 0) > 0, 'netHeader 通道命中记账');
+  assert.ok((log.stats.byMedium.netBody ?? 0) > 0, 'netBody 通道命中记账（body 摘要键名规则实际生效，非仅值形态兜底）');
 });
 
 // ============================================================ bullet 6：视觉引用互认
@@ -797,4 +823,66 @@ test('E 项非误报锁门：struct-v0.1 legend 的 `{t:\\"…\\"}` 文本块示
   const r = assertEvidenceReachable(path.join(runDir, 'analysis'));
   assert.deepEqual(r.hostPathHits, [], 'legend 文档示例不得被判为宿主盘符路径（E 项无假阳性）');
   assert.equal(r.pass, true, '整包断言仍 PASS');
+});
+
+// ============================================================ 审查补锁（独立审查 N1/N2，2026-09-17）
+
+test('审查锁 N1：双写被整体删除时 B/B2 项必须 FAIL（防真空——「悬空=0」不得被零引用满足）', () => {
+  const runDir = makeEvidenceRun();
+  runOrganize(runDir);
+  const rawTimeline = path.join(runDir, 'raw', 'timeline.ndjson');
+  // 前提：阳性对照下确有引用被扫到（否则「应 > 0」断言无对象）
+  const base = assertEvidenceReachable(path.join(runDir, 'analysis'), { rawTimeline });
+  assert.equal(base.pass, true, '阳性对照：原包 PASS');
+  assert.ok(base.seqRefs.scanned > 0, '前提：原包有数字 seq 引用被扫到，实测=' + base.seqRefs.scanned);
+
+  // 变异：把全部 evidencePack / actionPack / reqPack 双写字段整体删除（模拟「双写没实现」）
+  const dst = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ac-m16n1-')), 'noplus');
+  copyTree(path.join(runDir, 'analysis'), dst);
+  let removed = 0;
+  for (const f of ['pages.json', 'flows.json', 'endpoints.json', 'correlation.json', 'snapshots.json', 'coverage.json']) {
+    const p = path.join(dst, f);
+    const doc = JSON.parse(fs.readFileSync(p, 'utf8')) as Record<string, unknown>;
+    const strip = (n: unknown): void => {
+      if (n == null || typeof n !== 'object') return;
+      if (Array.isArray(n)) { n.forEach(strip); return; }
+      const o = n as Record<string, unknown>;
+      for (const k of ['evidencePack', 'actionPack', 'reqPack', 'evidencePackTotal', 'evidencePackCapped']) {
+        if (k in o) { delete o[k]; removed++; }
+      }
+      Object.values(o).forEach(strip);
+    };
+    strip(doc);
+    fs.writeFileSync(p, JSON.stringify(doc, null, 1));
+  }
+  assert.ok(removed > 0, '前提：确实删除了双写字段，实测删除=' + removed);
+  const r = assertEvidenceReachable(dst, { rawTimeline });
+  assert.equal(r.pass, false, '双写整体缺失必须 FAIL（不得因「零引用 ⇒ 零悬空」而 PASS）');
+  const b = r.checks.find((c) => c.name === 'B.double-write-reachable');
+  assert.ok(b && b.pass === false, 'B 项点名 FAIL：' + JSON.stringify(r.checks.map((c) => ({ n: c.name, p: c.pass }))));
+});
+
+test('审查锁 N2：显式传入不可读的 rawTimeline 时 H 项必须 FAIL（不得静默 SKIP 成整包 PASS）', () => {
+  const runDir = makeEvidenceRun();
+  runOrganize(runDir);
+  const analysisDir = path.join(runDir, 'analysis');
+
+  // 阳性对照 1：未传参 → 合法 SKIP（pass=null，不参与判定）
+  const r0 = assertEvidenceReachable(analysisDir);
+  const h0 = r0.checks.find((c) => c.name === 'H.raw-kind-coverage');
+  assert.equal(h0?.pass, null, '未提供 rawTimeline = 合法 SKIP（pass:null）');
+  assert.equal(r0.pass, true, '未传参不阻塞整包判定');
+
+  // 阳性对照 2：传真实 raw → H 项真验证且 PASS
+  const r1 = assertEvidenceReachable(analysisDir, { rawTimeline: path.join(runDir, 'raw', 'timeline.ndjson') });
+  const h1 = r1.checks.find((c) => c.name === 'H.raw-kind-coverage');
+  assert.equal(h1?.pass, true, '带真实 raw：H 项 PASS（非 SKIP）');
+  assert.ok(r1.rawKindsEnumerated > 0, '前提：确实枚举到 raw kind，实测=' + r1.rawKindsEnumerated);
+
+  // 变异：显式传入**不存在**的 raw 路径 → 必须 FAIL（不得被当作「未提供」而 SKIP）
+  const r2 = assertEvidenceReachable(analysisDir, { rawTimeline: path.join(runDir, 'raw', 'timeline-missing.ndjson') });
+  const h2 = r2.checks.find((c) => c.name === 'H.raw-kind-coverage');
+  assert.equal(h2?.pass, false, '显式传入但不可读 → H 项 FAIL（不留 N/A 逃逸口）');
+  assert.equal(r2.pass, false, '不可读 raw 必须使整包判定 FAIL');
+  assert.ok(String(h2?.detail ?? '').includes('不可读'), 'detail 如实说明原因：' + h2?.detail);
 });

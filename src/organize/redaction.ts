@@ -269,8 +269,14 @@ export interface RedactionEngine {
    * `headers` 对象的直接子键按介质 `netHeader` 做 `headerKey` 靶向键名规则（KR01 authorization /
    * KR02 cookie / KR03/KR04 模式），值形态兜底同通道——否则头名（authorization/cookie）不在
    * 用户数据键空间里，会话凭证会原样穿透（票 14 定案①「header/url 已脱敏」由本开关兑现）。
+   *
+   * `opts.fallbackMedium`（默认 `'struct'`）：**无 URL / action 形态的键的兜底介质**。
+   * 证据包 `body-digests.ndjson` 是 **raw 网络 body 的内容副本**，其键名须按 `netBody` 判定——
+   * 与该介质在文档里声明的通道一致（KR11/KR12/KR13 为 netBody 专属键名规则：token/secret/
+   * appsecret/session/jsessionid/api_key…）。若不指定，这些键会落到 struct 兜底通道，
+   * 使 body 内的会话/凭证键值**明文穿透**（2026-09-17 票 16 独立审查后实证并修复）。
    */
-  redactDoc(doc: unknown, file: string, opts?: { userDataKeys?: boolean; headerKeys?: boolean }): void;
+  redactDoc(doc: unknown, file: string, opts?: { userDataKeys?: boolean; headerKeys?: boolean; fallbackMedium?: string }): void;
   log(): RedactionLogEntry[];
   stats(): RedactionStats;
   /** 本次实际扫描过的文本介质通道（textAuto 声明用；未出现的介质不虚报）。 */
@@ -307,10 +313,10 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
     byRule[e.rule] = (byRule[e.rule] ?? 0) + 1;
   };
 
-  const channelOf = (key: string, value: string): string => {
+  const channelOf = (key: string, value: string, fallback: string): string => {
     if (URL_KEYS.has(key) || URL_VALUE_RE.test(value)) return 'netUrl';
     if (ACTION_KEYS.has(key)) return 'action';
-    return 'struct';
+    return fallback;
   };
 
   /** 键名规则匹配（targets 按上下文：叶子 = jsonKey；URL query 参数 = jsonKey+paramKey）。 */
@@ -424,11 +430,12 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
   /**
    * 深遍历：字符串叶子过通道规则；userDataKeys 开启时对象键名命中键名规则的标量值按规则动作处理。
    * `headerScope`：当前对象是 HTTP `headers`（头名 = 键名，靶层 headerKey）。
+   * `fallback`：无 URL/action 形态的键的兜底介质（默认 struct；body 内容副本传 netBody）。
    */
-  const walk = (node: unknown, key: string, pointer: string, file: string, evidence: number[] | null, depth: number, userDataKeys: boolean, headerKeys: boolean, headerScope: boolean): unknown => {
+  const walk = (node: unknown, key: string, pointer: string, file: string, evidence: number[] | null, depth: number, userDataKeys: boolean, headerKeys: boolean, headerScope: boolean, fallback: string): unknown => {
     if (depth > WALK_DEPTH_CAP) return node;
     if (typeof node === 'string') {
-      const medium = headerScope ? 'netHeader' : channelOf(key, node);
+      const medium = headerScope ? 'netHeader' : channelOf(key, node, fallback);
       scanned[medium] = (scanned[medium] ?? 0) + 1;
       if (!mediumOn(medium)) return node;
       const where = file + '#' + pointer;
@@ -449,7 +456,7 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
     if (Array.isArray(node)) {
       let changed = false;
       const out = node.map((x, i) => {
-        const nx = walk(x, key, pointer + '/' + String(i).replace(/~/g, '~0'), file, evidence, depth + 1, userDataKeys, headerKeys, headerScope);
+        const nx = walk(x, key, pointer + '/' + String(i).replace(/~/g, '~0'), file, evidence, depth + 1, userDataKeys, headerKeys, headerScope, fallback);
         if (nx !== x) changed = true;
         return nx;
       });
@@ -468,7 +475,7 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
       for (const [k, v] of Object.entries(obj)) {
         const childPointer = pointer + '/' + k.replace(/~/g, '~0').replace(/\//g, '~1');
         if (pairName && k === 'value' && typeof v === 'string') {
-          const medium = channelOf(k, v);
+          const medium = channelOf(k, v, fallback);
           if (mediumOn(medium)) {
             const kr = matchKeyRule(pairName, medium, ['jsonKey']);
             // 幂等护栏：capture 期已指纹/占位化的值不二次改写
@@ -482,7 +489,7 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
           // name 未命中键名规则（或值已幂等形态）→ 回落常规叶节点处理（值形态兜底）
         }
         const childHeaderScope = headerKeys && k === 'headers' && v != null && typeof v === 'object' && !Array.isArray(v);
-        const nv = walk(v, k, childPointer, file, ctxEv, depth + 1, userDataKeys, headerKeys, headerScope || childHeaderScope);
+        const nv = walk(v, k, childPointer, file, ctxEv, depth + 1, userDataKeys, headerKeys, headerScope || childHeaderScope, fallback);
         if (nv !== v) changed = true;
         out[k] = nv;
       }
@@ -495,9 +502,10 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
     ruleset,
     fingerprint: loaded.fingerprint,
 
-    redactDoc(doc: unknown, file: string, opts?: { userDataKeys?: boolean; headerKeys?: boolean }): void {
+    redactDoc(doc: unknown, file: string, opts?: { userDataKeys?: boolean; headerKeys?: boolean; fallbackMedium?: string }): void {
       // 原位改写调用方文档：walk 返回新值仅在发生命中时替换（零命中文档保持引用不变）
-      const next = walk(doc, '', '', file, null, 0, opts?.userDataKeys === true, opts?.headerKeys === true, false);
+      const fallback = opts?.fallbackMedium ?? 'struct';
+      const next = walk(doc, '', '', file, null, 0, opts?.userDataKeys === true, opts?.headerKeys === true, false, fallback);
       if (next !== doc && doc != null && typeof doc === 'object' && !Array.isArray(doc)) {
         Object.assign(doc as Record<string, unknown>, next as Record<string, unknown>);
       }
