@@ -84,6 +84,7 @@ const NOT_INCLUDED: Array<{ kind: string; reason: string }> = [
   { kind: 'meta.session / meta.seal / meta.integrity', reason: '会话元数据（非证据）：会话要点在 evidence/index.json.session 声明，收尾/完整性事实见 run manifest 与 A 类元数据目录（内网留存、不外发，故本包不写其路径字面量）' },
   { kind: 'console.entry', reason: 'console 通道（16 定案）：本票未纳入证据包介质清单（14 Answer 1 未列）；如需外发须走同一 redactDoc pass 与 schema additive 追记' },
   { kind: 'storage.snapshot', reason: 'storage 通道（16 定案）：同上未纳入；键值多为凭证类高风险面，外发须专门裁定' },
+  { kind: 'storage.cookies', reason: 'storage 通道（16 定案）：同上未纳入；cookie 值在 capture 期已指纹化（ADR-0002），外发形态须专门裁定（与 storage.snapshot 同族）' },
   { kind: 'video.seg 文件内容', reason: '视频为视觉介质（体量大、不做自动脱敏）：包内只登记段与时间窗引用，外传前按 review-checklist 人工复核（工单 10 用户裁定）' },
 ];
 
@@ -292,6 +293,11 @@ interface PendingFile {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   rows?: any[];
   srcPath?: string;
+  /**
+   * 无 URL/action 形态的键的兜底介质（默认 struct）。
+   * `body-digests.ndjson` 是 raw 网络 body 的内容副本 → `netBody`（KR11/KR12/KR13 为该介质专属键名规则）。
+   */
+  fallbackMedium?: string;
 }
 
 function serializePending(f: PendingFile): { rel: string; bytes: Buffer } {
@@ -579,7 +585,9 @@ export function writeEvidencePack(args: WriteEvidenceArgs): EvidencePackResult {
 
   // ---- 7) 按需介质落盘（有内容才产出；无内容如实不产出）----
   if (bodyDigests.length) {
-    pending.push({ rel: 'evidence/body-digests.ndjson', kind: 'ndjson', rows: bodyDigests });
+    // body 内容是 raw 网络 body 的副本 → 键名按 netBody 判定（KR11/KR12/KR13 为该介质专属规则；
+    // 落 struct 兜底会使 body 内的 session/token/secret 键值明文穿透——独立审查后实证并修复）。
+    pending.push({ rel: 'evidence/body-digests.ndjson', kind: 'ndjson', rows: bodyDigests, fallbackMedium: 'netBody' });
     textFiles.push('evidence/body-digests.ndjson');
   }
   if (wsRows.length) {
@@ -600,10 +608,10 @@ export function writeEvidencePack(args: WriteEvidenceArgs): EvidencePackResult {
   for (const f of pending) {
     if (f.kind === 'ndjson') {
       const wrapper: { rows: EvidenceRow[] } = { rows: f.rows ?? [] };
-      engine.redactDoc(wrapper, f.rel, { userDataKeys: true, headerKeys: true });
+      engine.redactDoc(wrapper, f.rel, { userDataKeys: true, headerKeys: true, fallbackMedium: f.fallbackMedium });
       f.rows = wrapper.rows;
     } else if (f.kind === 'json') {
-      engine.redactDoc(f.doc, f.rel, { userDataKeys: true });
+      engine.redactDoc(f.doc, f.rel, { userDataKeys: true, fallbackMedium: f.fallbackMedium });
     }
   }
 
