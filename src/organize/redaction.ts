@@ -259,8 +259,18 @@ export interface RedactionEngine {
    * 工单 10 Q6）。票 16 证据包对 raw 行/结构的**内容副本**（含 submit.fields {name,value} 对、
    * body/storage 用户键值对）开启 userDataKeys=true，同一 pass 即获得「具名控件按键名」覆盖。
    * URL query 参数键名规则不受此门约束（query 键名是 URL 内的用户数据，介质矩阵明定键名规则+值形态兜底）。
+   *
+   * `opts.userDataKeys=true` 时另启用 **pair-aware**（PROGRESS §3.1.5 NOTE 1 的过度承诺修正，
+   * 票 16 强制接缝）：形如 `{name, value}` 的对象（`action.submit.fields[]`、struct 具名控件节点），
+   * `value` 的规则由**兄弟 `name`** 决定（`name` 命中键名规则 → 该规则作用于 `value`），
+   * 而不是把整个 JSON 当普通叶节点扫描。`name` 未命中键名规则时回落值形态兜底（两机制各司其位）。
+   *
+   * `opts.headerKeys`（默认 false）：**HTTP 头名靶层开关**（票 16 证据包网络行用）。开启后
+   * `headers` 对象的直接子键按介质 `netHeader` 做 `headerKey` 靶向键名规则（KR01 authorization /
+   * KR02 cookie / KR03/KR04 模式），值形态兜底同通道——否则头名（authorization/cookie）不在
+   * 用户数据键空间里，会话凭证会原样穿透（票 14 定案①「header/url 已脱敏」由本开关兑现）。
    */
-  redactDoc(doc: unknown, file: string, opts?: { userDataKeys?: boolean }): void;
+  redactDoc(doc: unknown, file: string, opts?: { userDataKeys?: boolean; headerKeys?: boolean }): void;
   log(): RedactionLogEntry[];
   stats(): RedactionStats;
   /** 本次实际扫描过的文本介质通道（textAuto 声明用；未出现的介质不虚报）。 */
@@ -411,17 +421,21 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
     return head + query + (m[3] ?? '');
   };
 
-  /** 深遍历：字符串叶子过通道规则；userDataKeys 开启时对象键名命中键名规则的标量值按规则动作处理。 */
-  const walk = (node: unknown, key: string, pointer: string, file: string, evidence: number[] | null, depth: number, userDataKeys: boolean): unknown => {
+  /**
+   * 深遍历：字符串叶子过通道规则；userDataKeys 开启时对象键名命中键名规则的标量值按规则动作处理。
+   * `headerScope`：当前对象是 HTTP `headers`（头名 = 键名，靶层 headerKey）。
+   */
+  const walk = (node: unknown, key: string, pointer: string, file: string, evidence: number[] | null, depth: number, userDataKeys: boolean, headerKeys: boolean, headerScope: boolean): unknown => {
     if (depth > WALK_DEPTH_CAP) return node;
     if (typeof node === 'string') {
-      const medium = channelOf(key, node);
+      const medium = headerScope ? 'netHeader' : channelOf(key, node);
       scanned[medium] = (scanned[medium] ?? 0) + 1;
       if (!mediumOn(medium)) return node;
       const where = file + '#' + pointer;
       // ① 具名键名规则（工单 10 Q6：具名控件按键名——如 {phone: …} / {idcard: …} / {password: …}）。
       //    仅在 userDataKeys 门下生效（B 类六件 schema 键 ≠ 用户数据键，见 redactDoc 注释）；URL query 参数键名不受此门约束。
-      const kr = userDataKeys ? matchKeyRule(key, medium, ['jsonKey']) : null;
+      //    headerScope 下靶层 = headerKey（HTTP 头名即用户数据键，不受 userDataKeys 门约束）。
+      const kr = headerScope ? matchKeyRule(key, medium, ['headerKey']) : userDataKeys ? matchKeyRule(key, medium, ['jsonKey']) : null;
       if (kr) {
         // capture-time 阻断指纹幂等跳过（不二次改写、不产生重复台账）
         if (REDACTED_FORM_RE.test(node) || PLACEHOLDER_FORMS.has(node)) return node;
@@ -435,7 +449,7 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
     if (Array.isArray(node)) {
       let changed = false;
       const out = node.map((x, i) => {
-        const nx = walk(x, key, pointer + '/' + String(i).replace(/~/g, '~0'), file, evidence, depth + 1, userDataKeys);
+        const nx = walk(x, key, pointer + '/' + String(i).replace(/~/g, '~0'), file, evidence, depth + 1, userDataKeys, headerKeys, headerScope);
         if (nx !== x) changed = true;
         return nx;
       });
@@ -446,10 +460,29 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
       // evidence 锚跟踪：最近祖先条目的 evidence 数组（三方对应的 A 类原文 seq 来源）
       const ev = obj.evidence;
       const ctxEv = Array.isArray(ev) && ev.length > 0 && ev.every((x) => typeof x === 'number') ? (ev as number[]) : evidence;
+      // 【票 16 接缝·pair-aware】形如 {name, value} 的对：value 的规则由兄弟 name 决定（PROGRESS §3.1.5 NOTE 1）。
+      // 只在 userDataKeys 门下启用（六清单 schema 键空间无此形态，避免误伤）。
+      const pairName = userDataKeys && typeof obj.name === 'string' && obj.name && 'value' in obj ? obj.name : null;
       let changed = false;
       const out: Record<string, unknown> = {};
       for (const [k, v] of Object.entries(obj)) {
-        const nv = walk(v, k, pointer + '/' + k.replace(/~/g, '~0').replace(/\//g, '~1'), file, ctxEv, depth + 1, userDataKeys);
+        const childPointer = pointer + '/' + k.replace(/~/g, '~0').replace(/\//g, '~1');
+        if (pairName && k === 'value' && typeof v === 'string') {
+          const medium = channelOf(k, v);
+          if (mediumOn(medium)) {
+            const kr = matchKeyRule(pairName, medium, ['jsonKey']);
+            // 幂等护栏：capture 期已指纹/占位化的值不二次改写
+            if (kr && !(REDACTED_FORM_RE.test(v) || PLACEHOLDER_FORMS.has(v))) {
+              recordHit(medium, file + '#' + childPointer, kr.rule, v, ctxEv);
+              out[k] = applyAction(kr.rule, v);
+              changed = true;
+              continue;
+            }
+          }
+          // name 未命中键名规则（或值已幂等形态）→ 回落常规叶节点处理（值形态兜底）
+        }
+        const childHeaderScope = headerKeys && k === 'headers' && v != null && typeof v === 'object' && !Array.isArray(v);
+        const nv = walk(v, k, childPointer, file, ctxEv, depth + 1, userDataKeys, headerKeys, headerScope || childHeaderScope);
         if (nv !== v) changed = true;
         out[k] = nv;
       }
@@ -462,9 +495,9 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
     ruleset,
     fingerprint: loaded.fingerprint,
 
-    redactDoc(doc: unknown, file: string, opts?: { userDataKeys?: boolean }): void {
+    redactDoc(doc: unknown, file: string, opts?: { userDataKeys?: boolean; headerKeys?: boolean }): void {
       // 原位改写调用方文档：walk 返回新值仅在发生命中时替换（零命中文档保持引用不变）
-      const next = walk(doc, '', '', file, null, 0, opts?.userDataKeys === true);
+      const next = walk(doc, '', '', file, null, 0, opts?.userDataKeys === true, opts?.headerKeys === true, false);
       if (next !== doc && doc != null && typeof doc === 'object' && !Array.isArray(doc)) {
         Object.assign(doc as Record<string, unknown>, next as Record<string, unknown>);
       }
@@ -536,6 +569,44 @@ export function buildRulesSnapshot(loaded: LoadedRules, input: RulesSnapshotInpu
   };
 }
 
+// ------------------------------------------------------------------ where 指针解析（消费侧唯一实现）
+
+/**
+ * 把脱敏日志的 `where`（`<analysis 相对文件>#<RFC6901 JSON Pointer>`）解析回**脱敏后**的值。
+ *
+ * **ndjson 介质的指针约定**（additive：票 16 证据包引入；JSON 文档无需约定）：
+ * ndjson 文件在逻辑上是「一组行」，故其指针以 `/rows/<行下标>` 开头（如
+ * `evidence/actions.ndjson#/rows/0/target/name`）——消费方先按行下标取行，再按余下 pointer 下钻。
+ * 本函数是**该约定在代码中的唯一实现**（测试与复核脚本共用，避免各处复制指针解析逻辑）。
+ *
+ * @returns 解析到的值；文件缺失/指针越界返回 undefined（不抛错——日志复核不应因单条解析失败中断）。
+ */
+export function resolveRedactionWhere(analysisDir: string, where: string): unknown {
+  const hashIdx = where.indexOf('#');
+  if (hashIdx < 0) return undefined;
+  const file = where.slice(0, hashIdx);
+  const pointer = where.slice(hashIdx + 1);
+  const abs = path.join(analysisDir, file);
+  let doc: unknown;
+  try {
+    const text = fs.readFileSync(abs, 'utf8');
+    doc = file.endsWith('.ndjson')
+      ? { rows: text.split('\n').filter((l) => l.trim()).map((l) => JSON.parse(l) as unknown) }
+      : (JSON.parse(text) as unknown);
+  } catch {
+    return undefined;
+  }
+  if (!pointer) return doc;
+  let cur: unknown = doc;
+  for (const rawSeg of pointer.split('/').slice(1)) {
+    const seg = String(rawSeg).replace(/~1/g, '/').replace(/~0/g, '~');
+    if (Array.isArray(cur)) cur = cur[Number(seg)];
+    else if (cur != null && typeof cur === 'object') cur = (cur as Record<string, unknown>)[seg];
+    else return undefined;
+  }
+  return cur;
+}
+
 // ------------------------------------------------------------------ 人工复核清单（截图/视频的脱敏替代机制，工单 10 用户裁定）
 
 /** 视觉介质盘点输入（来自时间线 raw 行，organize 侧只读）。 */
@@ -545,6 +616,11 @@ export interface ChecklistShot {
   snapshotId: string | null;
   /** shot.ref.file（相对 raw/）。 */
   shotFile: string;
+  /**
+   * 票 16 互认（ADR-0003 ⑤）：证据包内对应副本路径（`evidence/screenshots/<name>`，analysis 内相对）
+   * ——同一视觉介质的两个落点同行登记，包内引用可在本清单被定位。
+   */
+  packPath?: string | null;
 }
 
 export interface ChecklistVideo {
@@ -643,10 +719,10 @@ export function buildReviewChecklist(
   lines.push(`## 截图（screenshot）：共 ${shots.length} 张，规则命中标记 ${shotHits.size} 张`);
   lines.push('');
   if (shots.length > 0) {
-    lines.push('| # | ref | snapshotId | snap seq | 命中数 |');
-    lines.push('|---|-----|------------|----------|--------|');
+    lines.push('| # | ref（A 类 raw/，内网留存） | 包内路径（B 类证据包） | snapshotId | snap seq | 命中数 |');
+    lines.push('|---|-----|-----|------------|----------|--------|');
     shots.forEach((s, i) => {
-      lines.push(`| ${i + 1} | ${s.shotFile} | ${s.snapshotId ?? '(无)'} | ${s.seq} | ${shotHits.get(s.seq)?.length ?? 0} |`);
+      lines.push(`| ${i + 1} | ${s.shotFile} | ${s.packPath ?? '—'} | ${s.snapshotId ?? '(无)'} | ${s.seq} | ${shotHits.get(s.seq)?.length ?? 0} |`);
     });
   } else {
     lines.push('（本 run 无截图产物）');
