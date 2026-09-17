@@ -585,11 +585,14 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
       return r !== dec.value ? encodeJsonString(r, dec.mode) : text;
     }
     // canonical 百分号编码（`%7B%22token%22…` 形态，dynamic-key 安全轮收口）：整串恰为自身
-    // canonical 编码时解码→常规管线→命中才重编码；非 canonical（混合散文、双重编码）不触发。
+    // canonical 编码时解码→常规管线（键名靶向 + 值形态兜底）→命中才重编码；非 canonical
+    // （混合散文、双重编码）不触发。**值形态兜底须在解码后的文本上跑**——编码体里的数字
+    // （如 URL 编码内的手机号）其前导字符是 `%` 转义而非边界，直接在编码串上做值匹配会漏网。
     const pct = decodeCanonicalPercent(text);
     if (pct !== null) {
-      const r = scanTextDeep(pct, medium, where, evidence, depth + 1);
-      return r !== pct ? encodeURIComponent(r) : text;
+      const scanned = scanTextDeep(pct, medium, where, evidence, depth + 1);
+      const valued = applyValueRules(scanned, medium, where, evidence);
+      return valued !== pct ? encodeURIComponent(valued) : text;
     }
     return scanPairsLayer(text, medium, where, evidence, depth);
   };

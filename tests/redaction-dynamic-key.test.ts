@@ -281,15 +281,19 @@ test('编码变体与裸 key 头（同轮收口）：单引号 / 无引号键 / 
       { payload: { text: "{'token':'" + K1 + "'}" } },
       { payload: { text: '{token:"' + K2 + '"}' } },
       { payload: { text: encodeURIComponent('{"token":"' + K3 + '"}') } },
+      // 编码体里的**值形态**秘密（手机号）：URL 编码不转义数字，故编码串正视图中可直读——
+      // 值形态兜底必须在**解码后**的文本上跑（前导 `%22` 破坏 `(?<!\d)` 边界，编码串上匹配会漏网）
+      { payload: { text: encodeURIComponent('{"mobile":"13800000000"}') } },
       { headers: { key: HQ } },
     ],
   };
   eng.redactDoc(doc, 'evidence/net-ws.ndjson', { userDataKeys: true, headerKeys: true, fallbackMedium: 'netBody' });
   const out = JSON.stringify(doc);
-  for (const s of [K1, K2, K3, HQ]) assert.ok(!out.includes(s), '编码变体/裸 key 头零明文：' + s);
+  for (const s of [K1, K2, K3, HQ, '13800000000']) assert.ok(!out.includes(s), '编码变体/裸 key 头零明文：' + s);
   const rows = doc.rows as Array<{ payload?: { text: string }; headers?: Record<string, string> }>;
   assert.ok(rows[0].payload!.text.includes(fp(K1)), '单引号对：键锚定 → 值指纹');
   assert.ok(rows[1].payload!.text.includes(fp(K2)), '无引号键：键锚定 → 值指纹');
   assert.ok(decodeURIComponent(rows[2].payload!.text).includes(fp(K3)), '百分号编码：解码后管线命中 → 重编码保留编码形态');
-  assert.equal(rows[3].headers!.key, fp(HQ), '裸 key 头：KR03 补 ^key$ → hash');
+  assert.ok(decodeURIComponent(rows[3].payload!.text).includes('138****0000'), '百分号编码内的值形态秘密：解码后值规则兜底 → 重编码（修复前按编码串匹配漏网）');
+  assert.equal(rows[4].headers!.key, fp(HQ), '裸 key 头：KR03 补 ^key$ → hash');
 });
