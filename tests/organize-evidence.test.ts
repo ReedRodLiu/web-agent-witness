@@ -1484,3 +1484,43 @@ test('复核锁⑰：longShot 支内优先级与空 chunks 的 reason 语义固�
   assert.ok(reasons.includes('envelope-unrecognized'), 'malformed chunk（缺 ref.file）须归 envelope-unrecognized，实测=' + JSON.stringify(reasons));
   assert.ok(reasons.includes('crop-policy'), '空 chunks 须回落 crop-policy，实测=' + JSON.stringify(reasons));
 });
+
+// ============================================================ T15→T16 Contract Recovery 轮补锁（2026-09-17）
+// 独立复审 NOTE 3：三个内容副本 ndjson（net-ws / body-digests / downloads）的
+// `fallbackMedium:'netBody'` 接线此前**无独立回归锁**——单独移除任一接线，全部测试仍绿
+// （KR11/12/13 介质面含 struct，兜底通道取 netBody 或 struct 键名规则都命中，零明文断言
+// 不可观测其差异；复核实测：body-digests/net-ws 单独移除各 51/51 全绿）。
+// 本锁 = 对**日志 medium 归属**的直接断言：内容副本命中必须记在 netBody 通道——
+// 兜底介质声明失效（回落 struct）即失败。
+
+test('复核锁⑱：内容副本命中按 netBody 通道归属（fallbackMedium 接线独立回归锁）', () => {
+  // ① WS 帧（makeLeakProbeRun）与下载样本（makeLeakProbeRun）：内容副本命中须记 netBody
+  const probeDir = makeLeakProbeRun();
+  runOrganize(probeDir);
+  const probeLog = readJson(probeDir, 'redaction/log.json') as { entries: Array<{ medium: string; where: string; rule: string }> };
+  const wsHits = probeLog.entries.filter((e) => e.where.startsWith('evidence/net-ws.ndjson#'));
+  assert.ok(wsHits.length > 0, '前提：WS 帧内容副本产生命中台账');
+  assert.ok(wsHits.some((e) => e.medium === 'netBody' && /jsessionid|appsecret|client_secret/.test(e.where)), 'net-ws.ndjson 命中按 netBody 归属（fallbackMedium 接线在位），实测=' + JSON.stringify(wsHits.map((e) => e.medium)));
+  assert.ok(wsHits.every((e) => e.medium !== 'struct'), 'net-ws.ndjson 命中不得落 struct 兜底通道（接线失效的特征）');
+  const dlHits = probeLog.entries.filter((e) => e.where.startsWith('evidence/downloads.ndjson#'));
+  assert.ok(dlHits.length > 0, '前提：下载样本内容副本产生命中台账');
+  assert.ok(dlHits.some((e) => e.medium === 'netBody' && /token|appsecret|client_secret|session/.test(e.where)), 'downloads.ndjson 命中按 netBody 归属，实测=' + JSON.stringify(dlHits.map((e) => e.medium)));
+
+  // ② body 摘要（主 fixture）：内容副本命中须记 netBody
+  const runDir = makeEvidenceRun();
+  runOrganize(runDir);
+  const log = readJson(runDir, 'redaction/log.json') as { entries: Array<{ medium: string; where: string; rule: string }> };
+  const bodyHits = log.entries.filter((e) => e.where.startsWith('evidence/body-digests.ndjson#'));
+  assert.ok(bodyHits.length > 0, '前提：body 摘要内容副本产生命中台账');
+  assert.ok(bodyHits.some((e) => e.medium === 'netBody' && /jsessionid|appsecret|client_secret/.test(e.where)), 'body-digests.ndjson 命中按 netBody 归属，实测=' + JSON.stringify(bodyHits.map((e) => e.medium)));
+  assert.ok(bodyHits.every((e) => e.medium !== 'struct'), 'body-digests.ndjson 命中不得落 struct 兜底通道（接线失效的特征）');
+
+  // ③ 日志自洽：entries 逐条按 medium 归集必须与 stats.byMedium 完全一致（若 stats 在证据包
+  //    pass 之前被快照，本断言失败——覆盖「统计早于证据包接线」这一类错误）。
+  const byMedium = (readJson(runDir, 'redaction/log.json') as { stats: { byMedium: Record<string, number> } }).stats.byMedium;
+  const bodyEntries = (readJson(runDir, 'redaction/log.json') as { entries: Array<{ medium: string }> }).entries;
+  const grouped: Record<string, number> = {};
+  for (const e of bodyEntries) grouped[e.medium] = (grouped[e.medium] ?? 0) + 1;
+  assert.deepEqual(byMedium, grouped, 'stats.byMedium 与 entries 逐条归集一致（含证据包各通道命中）');
+});
+
