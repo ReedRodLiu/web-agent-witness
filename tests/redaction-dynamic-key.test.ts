@@ -536,6 +536,86 @@ test('复核锁㉕：第三轮复审 BLOCK-A–E 全覆盖（头名 provenance /
   }
 });
 
+test('复核锁㉖：第四轮复审 BLOCK-A–D 全覆盖（name 位无 value 兄弟 / queryKeys 派生视图 / URL fragment / 文本名字位语法族）', () => {
+  const S4 = 'Rk11Zq7xT2mVp';
+  const PH4 = '13911112222';
+
+  // ① BLOCK-A：**name 位与 value 兄弟无关**——`action.focus`/`click` 的 `target.name`、
+  //    struct 无 value 的 button/summary、landmarks[].name。同一 struct 内并置最小反例。
+  {
+    const eng = createRedactionEngine(loadRedactionRules({ env: {} }));
+    const doc: Node = { tree: { kids: [
+      { tag: 'input', name: 'jsessionid', value: S4 },        // 有 value：pair-aware 路径
+      { tag: 'button', name: S4 },                             // 无 value：第四轮 BLOCK-A
+      { tag: 'summary', name: PH4 },                           // 无 value + 手机号（值位语义 → mask）
+    ] } };
+    eng.redactDoc(doc, 'evidence/structs/s.json', { userDataKeys: true, fallbackMedium: 'struct' });
+    const out = JSON.stringify(doc);
+    assert.ok(!out.includes(S4), '无 value 兄弟的 name 位零明文（修复前明文）');
+    assert.ok(out.includes(fp(S4)), '不透明名 → 指纹代理');
+    assert.ok(out.includes('139****2222'), '名字是值位语义：手机号按值形态规则 mask（保持既有契约）');
+  }
+  // ② BLOCK-B：`pages[].urlPattern.queryKeys[].key`（与 endpoints[].paramKeys[] 同语义同派生源）
+  {
+    const eng = createRedactionEngine(loadRedactionRules({ env: {} }));
+    const doc: Node = { pages: [{ urlPattern: { queryKeys: [
+      { key: 'data[sessionMap][' + S4 + ']', n: 1 },
+      { key: PH4, n: 2 },
+    ] } }] };
+    eng.redactDoc(doc, 'pages.json');
+    const out = JSON.stringify(doc);
+    assert.ok(!out.includes(S4) && !out.includes(PH4), 'queryKeys[] 零明文（修复前明文）：' + out.slice(0, 160));
+    // 键位一律指纹代理（整键，非仅秘密段——保持键结构语义一致）；手机号形态亦不例外
+    assert.ok(out.includes(fp('data[sessionMap][' + S4 + ']')), 'queryKeys[] 整键 → 指纹代理');
+    assert.ok(out.includes(fp(PH4)), 'queryKeys[] 手机号形态键名 → 同一代理规则');
+  }
+  // ③ BLOCK-C：URL fragment 名字位（此前 `(#.*)?` 显式丢弃）
+  for (const url of ['https://f.local/p#a=1&' + S4 + '=2', 'https://f.local/p#' + PH4, 'https://f.local/p#q=' + PH4]) {
+    const eng = createRedactionEngine(loadRedactionRules({ env: {} }));
+    const doc: Node = { rows: [{ url }] };
+    eng.redactDoc(doc, 'evidence/network.ndjson', { userDataKeys: true });
+    const out = String((doc.rows as Array<{ url: string }>)[0].url);
+    assert.ok(!out.includes(S4) && !out.includes(PH4), 'fragment 名字位零明文：' + out);
+    assert.ok(out.includes('#'), 'fragment 界定符保留');
+  }
+  // ④ BLOCK-D：文本名字位语法族
+  const families: Array<[string, string]> = [
+    ['multipart 无引号 name=', 'Content-Disposition: form-data; name=data[sessionMap][' + S4 + ']'],
+    ['filename*', "Content-Disposition: form-data; filename*=UTF-8''" + S4 + '.txt'],
+    ['Content-ID 单尖括号', 'Content-ID: <' + S4 + '>'],
+    ['TOML', S4 + ' = 1'],
+    ['XML 元素名', '<' + S4 + '>x</' + S4 + '>'],
+    ['JSON Pointer', '{"$ref":"#/' + S4 + '"}'],
+    ['JSONPath', '$.data.' + S4],
+    ['JS 解构', 'const {' + S4 + '} = obj'],
+    ['JS 模板串', '`x${' + S4 + '}y`'],
+    ['protobuf', 'string ' + S4 + ' = 1;'],
+  ];
+  for (const [label, text] of families) {
+    const eng = createRedactionEngine(loadRedactionRules({ env: {} }));
+    const doc: Node = { rows: [{ payload: { text } }] };
+    eng.redactDoc(doc, 'evidence/net-ws.ndjson', { userDataKeys: true, fallbackMedium: 'netBody' });
+    assert.ok(!JSON.stringify(doc).includes(S4), `文本名字位语法族零明文（${label}）`);
+  }
+  // ⑤ 误伤守卫：语法族的保守判据不得改写派生路径串与普通文本
+  const safeTexts = [
+    'data.sessionMap.sha256:84a7f0bb',           // digest.keys[] 派生路径串（第四轮修复时暴露的误伤）
+    '<config><timeout>30</timeout></config>',
+    'title = "demo"\nport = 8080',
+    'string username = 1;\nint32 age = 2;',
+    'const {a, b} = obj;',
+    '$.data.items[0].name',
+    ':root{--main-color:red}',
+    'Content-Type: text/plain; charset=utf-8',
+  ];
+  for (const t of safeTexts) {
+    const eng = createRedactionEngine(loadRedactionRules({ env: {} }));
+    const doc: Node = { rows: [{ payload: { text: t } }] };
+    eng.redactDoc(doc, 'evidence/net-ws.ndjson', { userDataKeys: true, fallbackMedium: 'netBody' });
+    assert.equal((doc.rows as Array<{ payload: { text: string } }>)[0].payload.text, t, '保守判据不得误伤：' + t);
+  }
+});
+
 test('碰撞安全：同对象内不同原键同代理（含与既有兄弟键名碰撞）→ fail closed，不静默覆盖', () => {
   const eng = createRedactionEngine(loadRedactionRules({ env: {} }));
   // 构造：植入「已有键恰好等于 S1 的代理名」+ S1 本身 → 重命名将撞击既有键 → 必须抛错
