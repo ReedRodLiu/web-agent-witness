@@ -699,6 +699,44 @@ test('复核锁㉗：第五轮复审 BLOCK-A–F 全覆盖（七清单名字位 
   }
 });
 
+test('复核锁㉘：第六轮复审 BLOCK-A–D 全覆盖（开放集路径/指针形态的**结构性收敛**）', () => {
+  const S6 = 'Rk11Zq7xT2mVp';
+
+  // 背景：前五轮沿「逐语法族补规则」推进，每轮都在**同族相邻形态**再发现穿透。第六轮复审的
+  // A–D 四组（CJK 前缀段的内联形态 / JSON Pointer 多段 / CSS `>`·`#` 路径段 / INI section 名与
+  // 带引号键）同属这一开放集，故本轮改用**结构性收敛**：路径/指针类字段与 netBody 内容副本上的
+  // 「独立不透明 token」一律代理（判据 `isPathSecretToken`，比 `isOpaqueKey` 更严以防误伤描述性 id）。
+  const cases: Array<[string, Node, { userDataKeys?: boolean; fallbackMedium?: string }, string]> = [
+    ['A 内联 CJK 前缀段', { rows: [{ payload: { text: 'data.配.' + S6 } }] }, { userDataKeys: true, fallbackMedium: 'netBody' }, S6],
+    ['B JSON Pointer 多段', { rows: [{ payload: { text: '{"$ref":"#/defs/' + S6 + '"}' } }] }, { userDataKeys: true, fallbackMedium: 'netBody' }, S6],
+    ['B2 指针首段', { rows: [{ payload: { text: '#/' + S6 + '/x' } }] }, { userDataKeys: true, fallbackMedium: 'netBody' }, S6],
+    ['C CSS 路径段（七清单）', { discovery: [{ name: 'n', path: 'body>button#' + S6 }] }, {}, S6],
+    ['C2 struct 路径段', { tree: { kids: [{ tag: 'button', path: 'body>button#' + S6, name: 'ok' }] } }, { userDataKeys: true, fallbackMedium: 'struct' }, S6],
+    ['D INI section 名', { rows: [{ payload: { text: '[' + S6 + ']\nkey=1' } }] }, { userDataKeys: true, fallbackMedium: 'netBody' }, S6],
+    ['D2 带引号键（等号形态）', { rows: [{ payload: { text: '"' + S6 + '" = 1' } }] }, { userDataKeys: true, fallbackMedium: 'netBody' }, S6],
+  ];
+  for (const [label, doc, opts, needle] of cases) {
+    const eng = createRedactionEngine(loadRedactionRules({ env: {} }));
+    eng.redactDoc(doc, 'pages.json', opts);
+    assert.ok(!JSON.stringify(doc).includes(needle), `开放集形态零明文（${label}）：` + JSON.stringify(doc).slice(0, 150));
+  }
+
+  // 误伤守卫（结构性收敛必须以「不破坏既有标识/契约」为界）：
+  const safe: Array<[string, Node, string]> = [
+    // 描述性命名的长 id（全小写 + 下划线）：路径类字段中不得被代理（否则破坏跨字段一致性与对齐链）
+    ['描述性 id（路径字段）', { pages: [{ urlPattern: { path: '/item_1_title_link' } }] }, '/item_1_title_link'],
+    // 百分号编码串：不得在路径字段被破坏（由 canonical 分支解码后处理）
+    ['编码串（路径字段）', { pages: [{ normPath: encodeURIComponent('/a b/c') }] }, encodeURIComponent('/a b/c')],
+    // 普通散文 / 业务文本（非路径类、非内容副本）：字节形态保持
+    ['普通散文', { pages: [{ title: '这是一段普通说明文字 internationalization 2026' }] }, '这是一段普通说明文字 internationalization 2026'],
+  ];
+  for (const [label, doc, needle] of safe) {
+    const eng = createRedactionEngine(loadRedactionRules({ env: {} }));
+    eng.redactDoc(doc, 'pages.json');
+    assert.ok(JSON.stringify(doc).includes(needle), `误伤守卫（${label}）不得被改写`);
+  }
+});
+
 test('碰撞安全：同对象内不同原键同代理（含与既有兄弟键名碰撞）→ fail closed，不静默覆盖', () => {
   const eng = createRedactionEngine(loadRedactionRules({ env: {} }));
   // 构造：植入「已有键恰好等于 S1 的代理名」+ S1 本身 → 重命名将撞击既有键 → 必须抛错

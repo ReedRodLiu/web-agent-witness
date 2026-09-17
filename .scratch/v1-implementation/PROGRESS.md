@@ -132,7 +132,7 @@
 
 **过度改写边界（如实）**：凭证作用域内「纯字母词 + 标量值」豁免（`type`/`alg` 等记录字段名）；不透明判据对 UUID/订单号型**非秘密**键亦会改名（复核实测典型业务响应 67 键改名 9 = 13.4%，代价为可读性、不丢关联）→ 记为 HITL 读档口径备忘。
 
-**回归与负向证明**：`tests/redaction-dynamic-key.test.ts` **15 用例**（主回归 / structural 保护 / determinism+只读+幂等 / 引擎判据 / ㉑ 作用域继承独立证据 / ⑲ 首轮 4 类 / ⑳ 过度改写守卫 / ㉒ 幂等护栏 / ㉓ 名字位 4 类 / ㉔ 分段判据独立证据 / ㉕ 三轮 BLOCK-A–E / ㉖ 四轮 BLOCK-A–D / 碰撞 fail-closed / 编码变体+裸 key 头）；变异 **31/32 杀死 + 1 等价变异**（`.scratch/dynkey/mutate2.js`，含五轮 BLOCK 定向变异；等价项如实标注），逐次字节级复原。**独立复审五轮均出 BLOCK 且主会话均亲手复现后才修**（`.scratch/dynkey-review/REPORT.md`、`.scratch/dynkey-review2/REPORT.md`、`.scratch/dynkey-review3/REPORT.md`、`.scratch/dynkey-review4/REPORT.md`、`.scratch/dynkey-review5/REPORT.md`）。**第五轮（BLOCK-A–F）收口内容**：七清单承载的控件/操作名（名字白名单 + action 通道补充，不劫持记账）／`queryKeys[]` 真实 `string[]` 形态（第四轮属空修）／嵌套 URL 内层参数名／单字符前缀段／语法族相邻形态（XML 带属性·PI、CSS 条件、JS 名位实参、裸 form）／负向证明真空修正。**第四轮（BLOCK-A–D）收口内容**：name 位与 value 兄弟解耦（含值位语义按自身动作 mask）／`queryKeys[]` 派生视图补齐／URL fragment 名字位（`#` 与 `?` 共用处理）／文本名字位语法族（multipart·YAML·XML·JSONPath·JS·protobuf 等，用保守判据防误伤派生路径串）。
+**回归与负向证明**：`tests/redaction-dynamic-key.test.ts` **16 用例**（主回归 / structural 保护 / determinism+只读+幂等 / 引擎判据 / ㉑ 作用域继承独立证据 / ⑲ 首轮 4 类 / ⑳ 过度改写守卫 / ㉒ 幂等护栏 / ㉓ 名字位 4 类 / ㉔ 分段判据独立证据 / ㉕ 三轮 BLOCK-A–E / ㉖ 四轮 BLOCK-A–D / 碰撞 fail-closed / 编码变体+裸 key 头）；变异 **30/35 杀死 + 5 冗余/等价存活**（`.scratch/dynkey/mutate2.js`，含六轮 BLOCK 定向变异；冗余与等价项逐条如实标注），逐次字节级复原。**独立复审六轮均出 BLOCK 且主会话均亲手复现后才修**（`.scratch/dynkey-review/REPORT.md`、`.scratch/dynkey-review2/REPORT.md`、`.scratch/dynkey-review3/REPORT.md`、`.scratch/dynkey-review4/REPORT.md`、`.scratch/dynkey-review5/REPORT.md`、`.scratch/dynkey-review6/REPORT.md`）。**第六轮（BLOCK-A–D）转为结构性收敛**：前五轮逐族补规则不可收敛（每轮都在同族相邻形态再破），故新增 `scrubOpaqueTokens`（判据比 `isOpaqueKey` 更严，排除描述性 id），作用面 = netBody 内容副本全文本 + 路径/指针类字段，一次覆盖开放集形态；作用面受控（不改写散文与业务文本），误伤守卫与残余边界均如实登记。**第五轮（BLOCK-A–F）收口内容**：七清单承载的控件/操作名（名字白名单 + action 通道补充，不劫持记账）／`queryKeys[]` 真实 `string[]` 形态（第四轮属空修）／嵌套 URL 内层参数名／单字符前缀段／语法族相邻形态（XML 带属性·PI、CSS 条件、JS 名位实参、裸 form）／负向证明真空修正。**第四轮（BLOCK-A–D）收口内容**：name 位与 value 兄弟解耦（含值位语义按自身动作 mask）／`queryKeys[]` 派生视图补齐／URL fragment 名字位（`#` 与 `?` 共用处理）／文本名字位语法族（multipart·YAML·XML·JSONPath·JS·protobuf 等，用保守判据防误伤派生路径串）。
 
 **S0/S1/S2 分类表（用户 §8 要求，Ticket 17 放行前置）**：
 
@@ -145,10 +145,12 @@
 | VR04 `10/8` 分支掩码 | **S2** | 实测 `10.20.30.40` → `*.40`：**不含完整原 IP**（隐私契约成立：网段语义丢失但主机位不泄露完整地址），原型继承、非本轮引入 | 保留 S2 / HITL note，**不阻塞** |
 | 秘密作 JSON 属性名（§1.5 登记项） | **S0 → 已修复** | 本轮裁定升格 | 见上 |
 | **第五轮新发现 A–F**（七清单名字位 / queryKeys 真形态 / 嵌套 URL / 单字符段 / 相邻语法族 / 长键量词） | **S0 → 已修复**（长键量词项为 S2） | 五轮复审实测明文（主会话逐一复现） | 已收口，回归锁㉗ + 变异 s1–s6 |
+| **第六轮新发现 A–D**（内联 CJK 段 / JSON Pointer 多段 / CSS 路径段 / INI section 名） | **S0 → 已修复** | 六轮复审实测明文（主会话逐一复现） | 已收口（结构性收敛），回归锁㉘ + 变异 t1–t3 |
+| 描述性命名的长 id 在路径类字段（全小写+下划线） | **S2** | 非明文逃逸（仅可读性），且判据已按此收严 | 如实登记 |
 | `paramKeys[].key` 等派生视图未列举落点 | **S2** | 本轮已覆盖该落点；新增派生字段须同列的**维护纪律** | 保留 note，**不阻塞** |
 | keys/values 长度量词上限、`DEEP_SCAN_MAX=6`、跨对象碰撞无检测 | **S2** | 均为**非明文逃逸**的覆盖边界（超限形态可达性低，已在 schema 追记如实登记） | 保留 note，**不阻塞** |
 
-**结论（第五轮复审后重开分诊）：五轮 BLOCK 发现全部收口；当前无未处理 S0。** 长键量词上限、`DEEP_SCAN_MAX=6`、跨对象碰撞无检测、三类编码变体（已修 canonical 形态、其余变体待 HITL）为 S2 登记边界；**S1 项为零**（无「是否处理会实质改变泄密边界但 Spec 无口径」的悬置项——本轮全部 S0 均有工单 10 字面依据或用户直接裁定）。
+**结论（第六轮复审后重开分诊）：六轮 BLOCK 发现全部收口；当前无未处理 S0。** 长键量词上限、`DEEP_SCAN_MAX=6`、跨对象碰撞无检测、三类编码变体（已修 canonical 形态、其余变体待 HITL）为 S2 登记边界；**S1 项为零**（无「是否处理会实质改变泄密边界但 Spec 无口径」的悬置项——本轮全部 S0 均有工单 10 字面依据或用户直接裁定）。
 
 
 ---
