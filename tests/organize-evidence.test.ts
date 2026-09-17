@@ -1106,3 +1106,172 @@ test('复审锁④：规则介质面「加」方向守卫——每条键名规�
     assert.ok(!r!.mediums.includes('console'), `${id} 不得含 console（工单 10：console 仅值形态兜底）`);
   }
 });
+
+// ============================================================ 第三轮复审 BLOCK 回归锁（2026-09-17）
+// 复审证实：内联扫描原被 userDataKeys 门挡住，而七清单调用不传该门 → 内嵌 JSON 形态的用户文本
+// （target.name → correlation.actionName / coverage.name / endpoints.action；标题 → pages / snapshots）
+// 明文穿透。修复 = 内联扫描对全部文本生效（与 VR08 同族）。四处锁定如下。
+
+/** 七清单内嵌 JSON 泄漏 fixture：动作名 / 结构控件名 / 页面标题均内嵌 `"key":"value"` 形态。 */
+function makeSevenListLeakRun(): string {
+  const runDir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ac-m16l7-')), generateRunId());
+  const rawDir = path.join(runDir, 'raw');
+  fs.mkdirSync(rawDir, { recursive: true });
+  createManifest(runDir, {
+    mode: 'demo', startedAt: BASE_TS, targetUrl: LOGIN_URL,
+    tool: { capture: 'v0.1.0' }, capture: { status: 'sealed', sealReason: 'float-stop' },
+  });
+  const SEC = 'L7SECRET_' + 'c'.repeat(16);
+  const embedded = '按钮 {"appsecret":"' + SEC + '"}';
+  const titleEmbedded = '标题 {"jsessionid":"' + SEC + '"}';
+  const tree: Node = {
+    tag: 'body', path: 'body',
+    kids: [
+      { tag: 'div', path: 'div#c', kids: [
+        { tag: 'button', path: 'div#c>button#go', name: embedded, href: null as unknown as string },
+      ] },
+    ],
+  };
+  const structJson = writeStruct(rawDir, 'snap-00001', LIST_URL, titleEmbedded, tree);
+  fs.mkdirSync(path.join(rawDir, 'blobs', 'shot'), { recursive: true });
+  fs.writeFileSync(path.join(rawDir, 'blobs', 'shot', 'snap-00001-v.png'), 'PNG', 'utf8');
+  const rows: Array<Record<string, unknown>> = [
+    { seq: 1, kind: 'meta.session', ts: BASE_TS, page: { url: LOGIN_URL, title: '' } },
+    { seq: 2, kind: 'action.page-open', ts: BASE_TS + 10, url: LOGIN_URL },
+    // 动作可见名内嵌 JSON（传导至 correlation.actionName / endpoints.action / coverage.name）
+    { seq: 3, kind: 'action.click', ts: BASE_TS + 100, url: LIST_URL, target: { tag: 'button', name: embedded, path: 'div#c>button#go' } },
+    {
+      seq: 4, kind: 'snap.mark', ts: BASE_TS + 200, url: LIST_URL, page: { url: LIST_URL, title: titleEmbedded },
+      snapshotId: 'snap-00001', why: 'nav', important: 1,
+      stable: { waitMs: 10, quietSig: 800, quietAny: 300, longQuiet: null, netInflight: 0, readyState: 'complete' },
+      sim: { score: null, threshold: 0.92, decision: 'keep', prevSeq: null },
+      shot: { ref: { file: 'blobs/shot/snap-00001-v.png', sha256: 'a'.repeat(8), size: 10 } },
+      struct: { ref: { file: 'blobs/struct/snap-00001.json', sha256: sha8(structJson), size: structJson.length }, format: 'struct-v0.1', budgetHit: false, nodes: 9, frames: 0, landmarks: 0 },
+    },
+    { seq: 5, kind: 'meta.seal', ts: BASE_TS + 5000, page: { url: '', title: '' }, reason: 'float-stop', count: 5 },
+  ];
+  const final = rows.map((r) => {
+    const { url, ...rest } = r as { url?: string; [k: string]: unknown };
+    const page = (rest.page as { url?: string; title?: string } | undefined) ?? { url: url ?? '', title: '' };
+    return {
+      v: 1, seq: r.seq, kind: r.kind, ts: r.ts, recv: (r.ts as number) + 1, page,
+      ...(url !== undefined ? { url } : {}),
+      ...Object.fromEntries(Object.entries(rest).filter(([k]) => !['seq', 'ts', 'page', 'kind'].includes(k))),
+    };
+  });
+  fs.writeFileSync(path.join(rawDir, 'timeline.ndjson'), final.map((r) => JSON.stringify(r)).join('\n') + '\n', 'utf8');
+  return runDir;
+}
+
+test('复审锁⑤：七清单内嵌 JSON 形态的用户文本不得明文（pages / snapshots / coverage 点名；correlation/endpoints 视承载）', () => {
+  const runDir = makeSevenListLeakRun();
+  runOrganize(runDir);
+  const SEC = 'L7SECRET_' + 'c'.repeat(16);
+  const text = allText(runDir);
+  assert.ok(!text.includes(SEC), '七清单（含 evidence/）内嵌形态的密钥值零明文');
+
+  // 前提：本 fixture 的标题确实内嵌了该形态（否则本锁无对象）
+  assert.ok(allText(runDir).includes('标题'), '前提：页面标题进入产物');
+  const pgText = JSON.stringify(readJson(runDir, 'pages.json'));
+  assert.match(pgText, /sha256:[0-9a-f]{8}/, 'pages 标题内嵌形态已脱敏（键名规则实际命中）');
+  assert.ok(!pgText.includes(SEC), 'pages 标题零明文');
+  const snText = JSON.stringify(readJson(runDir, 'snapshots.json'));
+  assert.ok(!snText.includes(SEC), 'snapshots 标题零明文');
+  const covText = JSON.stringify(readJson(runDir, 'coverage.json'));
+  assert.ok(!covText.includes(SEC), 'coverage.name 零明文');
+  // 本 fixture 有 struct 控件名（内嵌 JSON）→ coverage.discovery 承载，须已脱敏
+  assert.match(covText, /sha256:[0-9a-f]{8}/, 'coverage 内嵌形态已脱敏');
+  // correlation/endpoints 只在有归因链（网络行）时承载动作名——本 fixture 无网络行，故如实不强求；
+  // 但其文本仍不得含明文（若承载也必须已脱敏）。
+  assert.ok(!JSON.stringify(readJson(runDir, 'correlation.json')).includes(SEC), 'correlation（若承载）零明文');
+  assert.ok(!JSON.stringify(readJson(runDir, 'endpoints.json')).includes(SEC), 'endpoints（若承载）零明文');
+});
+
+test('复审锁⑤b：有归因链时 correlation.actionName / endpoints.action 的内嵌形态同样必须脱敏', () => {
+  // 在锁⑤ fixture 基础上补一条网络行，使动作名进入归因链（correlation/endpoints 承载）
+  const runDir = makeSevenListLeakRun();
+  const rawDir = path.join(runDir, 'raw');
+  const SEC = 'L7SECRET_' + 'c'.repeat(16);
+  const emb = '按钮 {"appsecret":"' + SEC + '"}';
+  const tl = fs.readFileSync(path.join(rawDir, 'timeline.ndjson'), 'utf8').trim().split('\n').map((l) => JSON.parse(l) as Record<string, unknown>);
+  const seal = tl.pop()!; // meta.seal 暂存
+  const clickTs = Number((tl.find((r) => r.kind === 'action.click') as { ts: number }).ts);
+  tl.push(
+    { v: 1, seq: 90, kind: 'net.request', ts: clickTs + 20, recv: clickTs + 21, page: { url: 'https://fixture.local/list', title: '' }, url: 'https://fixture.local/api/invoke', requestId: 'r1', method: 'POST', resourceType: 'xhr', headers: {}, byActionSeq: 3 },
+    { v: 1, seq: 91, kind: 'net.response', ts: clickTs + 80, recv: clickTs + 81, page: { url: 'https://fixture.local/list', title: '' }, url: 'https://fixture.local/api/invoke', requestId: 'r1', resourceType: 'xhr', status: 200, statusText: 'OK', headers: {}, timing: { start: clickTs + 25, requestStart: clickTs + 26, responseStart: clickTs + 60, responseEnd: clickTs + 80 }, sizes: { requestBody: 1, requestHeaders: 1, responseBody: 1, responseHeaders: 1 }, byActionSeq: 3 },
+  );
+  const maxSeq = Math.max(...tl.map((r) => Number(r.seq)), 0);
+  seal.seq = maxSeq + 1;
+  seal.count = tl.length + 1;
+  tl.push(seal);
+  tl.sort((a, b) => Number(a.seq) - Number(b.seq));
+  fs.writeFileSync(path.join(rawDir, 'timeline.ndjson'), tl.map((r) => JSON.stringify(r)).join('\n') + '\n', 'utf8');
+
+  runOrganize(runDir);
+  const text = allText(runDir);
+  assert.ok(!text.includes(SEC), '有归因链时仍零明文（含 correlation.actionName / endpoints.action）');
+  const corrText = JSON.stringify(readJson(runDir, 'correlation.json'));
+  const epText = JSON.stringify(readJson(runDir, 'endpoints.json'));
+  assert.ok(!corrText.includes(SEC) && !epText.includes(SEC), 'correlation / endpoints 零明文');
+  // 前提：动作名确实进入了归因链（否则本锁无对象）
+  assert.ok(corrText.includes('按钮') || corrText.includes('sha256:'), '前提：correlation 承载了动作可见名');
+  if (corrText.includes('按钮')) {
+    assert.match(corrText, /sha256:[0-9a-f]{8}/, 'correlation.actionName 内嵌形态已脱敏');
+  }
+});
+
+test('复审锁⑥：内联扫描误伤守卫——非敏感键名与其相邻文本必须逐字节不变', () => {
+  const eng = createRedactionEngine(loadRedactionRules());
+  const cases: Array<[string, string]> = [
+    ['普通键值', '{"a":"b"}'],
+    ['代码片段', 'const x = {"name":"value"};'],
+    ['UI 文案', '提示：{"ok":"done"}'],
+    ['截断普通', '{"a":"b"'],
+    ['含转义', '{"a":"b\\"c"}'],
+    ['Unicode', '{"备注":"完成"}'],
+    ['多键混合', '{"a":"b","c":"d"}'],
+  ];
+  for (const [label, text] of cases) {
+    const doc = { rows: [{ v: text }] };
+    eng.redactDoc(doc, 'pages.json');
+    assert.equal((doc.rows[0] as { v: string }).v, text, `非敏感文本逐字节不变（${label}）`);
+  }
+  // struct-v0.1 legend 的文档示例（07 冻结格式）不得被判为命中
+  const legendDoc = { legend: { '文本块 {t}': '{t:"…"} 是该位置的一段可见文本。' } };
+  createRedactionEngine(loadRedactionRules()).redactDoc(legendDoc, 'evidence/structs/s.json', { userDataKeys: true });
+  assert.ok(String(legendDoc.legend['文本块 {t}']).includes('{t:"…"}'), 'legend 示例不得被改写');
+});
+
+test('复审锁⑦：值以孤立反斜杠收尾（截断切断转义序列）仍须完成脱敏', () => {
+  const BS = String.fromCharCode(92);
+  const SEC = 'BSECRET_' + 'd'.repeat(16);
+  const eng = createRedactionEngine(loadRedactionRules());
+  const doc = { rows: [{ payload: { text: '{"token":"' + SEC + BS } }] };
+  eng.redactDoc(doc, 'evidence/net-ws.ndjson', { userDataKeys: true, fallbackMedium: 'netBody' });
+  const out = JSON.stringify(doc);
+  assert.ok(!out.includes(SEC), '孤立反斜杠收尾的截断值仍须脱敏（不得明文）');
+  assert.match(out, /sha256:[0-9a-f]{8}/, '确实按规则改写');
+});
+
+test('复审锁⑧：键名规则介质面黄金快照（同时锁「加」「减」两方向）', () => {
+  const rules = loadRedactionRules();
+  const keyRules = (rules.ruleset.keyRules ?? []) as Array<{ id: string; mediums: string[] }>;
+  const actual: Record<string, string[]> = {};
+  for (const r of keyRules) actual[r.id] = [...r.mediums].sort();
+  // 黄金快照：任何介质面的增删都必须在此显式更新（防「悄悄多加介质」与「悄悄收窄」）
+  const expected: Record<string, string[]> = {
+    KR01: ['netHeader'], KR02: ['netHeader'], KR03: ['netHeader'], KR04: ['netHeader'], KR05: ['netHeader'],
+    KR10: ['action', 'netBody', 'storage', 'struct'],
+    KR11: ['action', 'html', 'netBody', 'netUrl', 'storage', 'struct'],
+    KR12: ['action', 'html', 'netBody', 'netUrl', 'storage', 'struct'],
+    KR13: ['action', 'html', 'netBody', 'netUrl', 'storage', 'struct'],
+    KR14: ['action', 'netBody', 'netUrl', 'storage', 'struct'],
+    KR15: ['action', 'netBody', 'storage', 'struct'],
+    KR20: ['storage'], KR21: ['storage'],
+    KR00: ['action', 'console', 'html', 'netBody', 'netHeader', 'netUrl', 'storage', 'struct'],
+  };
+  for (const [id, exp] of Object.entries(expected)) {
+    assert.deepEqual(actual[id], exp, `规则 ${id} 的介质面须与黄金快照一致（增删都要显式更新本锁）`);
+  }
+  assert.deepEqual(Object.keys(actual).sort(), Object.keys(expected).sort(), '键名规则集合不得增删');
+});
