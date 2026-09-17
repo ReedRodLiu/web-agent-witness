@@ -122,6 +122,34 @@
 
 **T16 恢复验证（干净上下文子代理，`.scratch/t16-resumption/REPORT.md`）= `T16 RESUMPTION PASS`**：① 独立 E2E 探针（自写，生产入口 `runOrganize`）——analysis/ 19 文件零明文（5 对抗值）+ 非真空证明（指纹在位）+ raw 8 文件字节只读 + log/rules 零原值 + `resolveRedactionWhere` **entries=77 unresolved=0** + `assertEvidenceReachable` A–H PASS（rawKinds=16 缺失 0）+ 同 raw 重跑字节零差；② KEEP/ADAPT/DISCARD 分类核验属实（T16 两文件零手写脱敏、零 KR/VR 副本、零 legacy/补偿逻辑；三处指纹同值 `sha256:4f3fc075` 且词表===KR00.pattern）；③ delta 复审（b5f75a2）：阳性对照差分断言非恒真（四处全移 → 杀死）、复核锁⑱ 两组变异各恰 1 kill（复原 sha256 回基线）、文档登记逐条实测属实（含两条边界亲手复现）。**其新增登记（本轮入档，见 schema 同日新追记）**：**秘密作 JSON 属性名穿透**——不透明秘密出现在属性名位置时，`digest.keys[]`（不透明串原样）/ `digest.sample`（任何形态的属性名，引擎不重写结构键）穿透、日志零条目；值形态形秘密在 keys[] 被掩码（值规则对数组字符串生效）；同值在值位置正常脱敏（对照）。属既有设计口径（非本轮引入），不在工单 10 授权矩阵明文内，重写属性名属 HITL 决策面 → **如实登记、不修**。
 
+### 1.6 票 15 dynamic-key 安全轮（2026-09-17，用户裁定升格为 S0 后修复 + 三轮复审收口）
+
+**裁定：用户就「秘密出现在 JSON dynamic property name / map key 时穿透 B 类」裁定 `T15 SECURITY DEFECT — dynamic user-data key redaction gap`**（依据工单 10 介质矩阵「JSON 感知递归（键名 + 值）」与「B 类不得保留明文高危秘密」的安全目标），**supersedes §1.5 末段「如实登记、不修」的结论**。执行链：`a28bffb` 首轮补丁 → `94c47c1` 编码体内值形态 → **首轮干净复审 BLOCK**（4 类穿透）→ `59ef07a` 收口 → **第二轮干净复审 BLOCK**（4 类名字位穿透）→ 本轮收口（见下）。
+
+**修复前实测（两轮 BLOCK 均由主会话亲手复现）**：① 对象键位——`sessionMap[<秘密>]` 扁平态、嵌套容器链（`sessionMap.user-1001.<秘密>`、`sessionMap.data.<秘密>`）、根级 `{<秘密>:{}}`、截断副本、socket.io 前缀帧、三类编码变体键位；② **名字位（第二轮）**——URL query 参数名（`?<秘密>=1`、`?手机号`、`data[sessionMap][<秘密>]=1` 编码/未编码两态）、`endpoints[].paramKeys[].key`、HTTP 头名（不透明串/手机号）、`submit.fields[].name`、form-urlencoded 参数名、multipart `name="…"`、HTML 裸属性名。全部零日志条目。
+
+**实现（不建第二套引擎，全部并入既有 export-time 引擎）**：判据中枢 `keyNameRule` 三支 = 值形态 / 不透明高熵串（`isOpaqueKey`：≥12 且字母+数字且无空白/CJK）/ 内嵌敏感片段（`[seg]`/`.seg`/`_seg` 分段）；表示 = 确定性指纹代理 `sha256:<fp8>`（同键同代理、碰撞 fail closed、绝不静默合并）；作用域 = 解析自字符串的 JSON（任意深度/多层序列化/literal+bare）+ 显式声明入口，凭证容器作用域跨层继承，**schema 结构键结构性排除**（`renameMedium=null`）；对象与文本两路径共用同一判据；`resolveRedactionWhere` 同步支持 literal/bare/percent 三形态下钻。相邻收口：三类编码变体（仅 canonical 整串解码，不建通用 decode 引擎）+ 裸 `key` 头名（KR03 补 `^(key)$`）。
+
+**过度改写边界（如实）**：凭证作用域内「纯字母词 + 标量值」豁免（`type`/`alg` 等记录字段名）；不透明判据对 UUID/订单号型**非秘密**键亦会改名（复核实测典型业务响应 67 键改名 9 = 13.4%，代价为可读性、不丢关联）→ 记为 HITL 读档口径备忘。
+
+**回归与负向证明**：`tests/redaction-dynamic-key.test.ts` **12 用例**（主回归 / structural 保护 / determinism+只读+幂等 / 引擎判据 / ㉑ 作用域继承独立证据 / ⑲ 首轮 4 类 / ⑳ 过度改写守卫 / ㉒ 幂等护栏 / ㉓ 名字位 4 类 / ㉔ 分段判据独立证据 / 碰撞 fail-closed / 编码变体+裸 key 头）；变异 **17/17 全杀**（`.scratch/dynkey/mutate2.js`，含两轮 BLOCK 定向变异），逐次字节级复原。**独立复审两轮均出 BLOCK 且主会话均亲手复现后才修**（`.scratch/dynkey-review/REPORT.md`、`.scratch/dynkey-review2/REPORT.md`）。
+
+**S0/S1/S2 分类表（用户 §8 要求，Ticket 17 放行前置）**：
+
+| 项 | 分类 | 依据 | 处置 |
+|---|---|---|---|
+| **dynamic JSON key**（本轮） | **S0** | 真实 fixture 可让秘密进 B 类（两轮 BLOCK 共 8 类向量实测） | **本轮已修复**（三轮复审待收） |
+| 裸 `key` header name | **S0** | 对抗探针实测：高熵不透明值 + 头名字面 `key` → 明文穿透（§9 判定标准） | **本轮已修复**（KR03 补 `^(key)$`） |
+| 三类编码变体（单引号伪 JSON / 无引号键 / canonical 百分号编码） | **S0** | 键锚定秘密在三形态下可恢复（实测 `{'token':'<秘密>'}` 等穿透） | **本轮已修复**（键位+值位双收口） |
+| KR11/KR12/KR13 矩阵 struct 介质追认 | **S2** | 补齐方向为**净增强**（更多介质被覆盖），无明文逃逸；仅为与矩阵字面的措辞张力 | 保留原 owner（HITL 追认），**不阻塞** |
+| VR04 `10/8` 分支掩码 | **S2** | 实测 `10.20.30.40` → `*.40`：**不含完整原 IP**（隐私契约成立：网段语义丢失但主机位不泄露完整地址），原型继承、非本轮引入 | 保留 S2 / HITL note，**不阻塞** |
+| 秘密作 JSON 属性名（§1.5 登记项） | **S0 → 已修复** | 本轮裁定升格 | 见上 |
+| `paramKeys[].key` 等派生视图未列举落点 | **S2** | 本轮已覆盖该落点；新增派生字段须同列的**维护纪律** | 保留 note，**不阻塞** |
+| keys/values 长度量词上限、`DEEP_SCAN_MAX=6`、跨对象碰撞无检测 | **S2** | 均为**非明文逃逸**的覆盖边界（超限形态可达性低，已在 schema 追记如实登记） | 保留 note，**不阻塞** |
+
+**结论：当前无未处理 S0；S1 项为零**（无「是否处理会实质改变泄密边界但 Spec 无口径」的悬置项——本轮全部 S0 均有工单 10 字面依据或用户直接裁定）。
+
+
 ---
 
 ## 2. 本轮发现并已修复的缺陷（全部由独立审核挖出，非实现方自报）
