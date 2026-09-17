@@ -606,7 +606,9 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
       const out: Record<string, unknown> = {};
       for (const [k, v] of Object.entries(obj)) {
         const childPointer = pointer + '/' + k.replace(/~/g, '~0').replace(/\//g, '~1');
-        if (pairName && k === 'value' && typeof v === 'string') {
+        // 空/纯空白值无可脱敏内容：与叶节点/内联两路径同规则地跳过（否则产出无意义的
+        // sha256("") 噪声；capture 侧非密码控件空值即写 ''，生产可达）。
+        if (pairName && k === 'value' && typeof v === 'string' && v.trim() !== '') {
           const medium = channelOf(k, v, fallback);
           if (mediumOn(medium)) {
             const kr = matchKeyRule(pairName, medium, ['jsonKey']);
@@ -814,6 +816,16 @@ export function buildReviewChecklist(
   seqTs: Map<number, number>,
   log: RedactionLogEntry[],
 ): ChecklistResult {
+  /**
+   * ref 契约归一（本清单列头声明「ref 相对 run 目录 raw/」）：输入应为**相对 raw/** 的路径
+   * （冻结 schema §4：视频段外置 `blobs/video/`；shot.ref.file 同形）。早期 run 的
+   * `video.seg.path` 曾带 `raw/` 前缀（冻结前格式），直接渲染会在 B 类交付件里落出
+   * `raw/blobs/...` 字面量——既违背本列契约，也会被 `assertEvidenceReachable` 的 E 项
+   * 判为指向 raw（票 16 端到端核验在含视频的旧 run 上实测命中）。此处统一剥前缀。
+   */
+  const relToRaw = (p: string): string => String(p ?? '').replace(/^raw[\\/]/, '');
+  shots = shots.map((s) => ({ ...s, shotFile: relToRaw(s.shotFile) }));
+  videos = videos.map((v) => ({ ...v, path: relToRaw(v.path) }));
   const tsOf = (e: RedactionLogEntry): number | null => {
     if (typeof e.seq !== 'number' || !Number.isFinite(e.seq)) return null;
     const t = seqTs.get(e.seq);

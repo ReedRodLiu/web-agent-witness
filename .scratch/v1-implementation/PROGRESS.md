@@ -11,10 +11,10 @@
 
 | 指标 | 值 |
 |---|---|
-| 已闭合票（实现 + 独立审核通过） | **16 / 20** |
-| 未开工票 | 4（16、18、19、20） |
-| 本地领先 `origin/master` | 收口时点见 git log（票 17 `cb95e58`+`6fbcffd`、closure docs `e793af2`；推送按用户「按进度推进」口径另行核实） |
-| 当前门禁 | `npm run typecheck` PASS · `npm test` **333/333**（票 17 补锁后主会话独立复跑实测）· `node scripts/crash-drill.js` ALL PASS（票 11 后未触及崩溃安全网，沿用票 11 结论） |
+| 已闭合票（实现 + 独立审核通过） | **16 / 20**（票 16 最终验收 PASS WITH NOTES；**票 15 产物在票 16 期间被修改，已补干净复核 PASS WITH NOTES**，见 §1.4） |
+| 未开工票 | 3（18、19、20） |
+| 本地领先 `origin/master` | 收口时点见 git log（票 16 实现 `38ed555` + 六轮修复/收口 `26fd19f`→`a28d982`；推送按用户「按进度推进」口径另行核实） |
+| 当前门禁 | `npm run typecheck` PASS · `npm test` **365/365**（票 16 收口后主会话独立复跑实测）· `node scripts/crash-drill.js` ALL PASS（票 11 后未触及崩溃安全网，沿用票 11 结论） |
 
 ### 1.1 已闭合票
 
@@ -34,20 +34,21 @@
 | 12 整理骨架与 M1/M2（身份分组瘦身 + 页面归类） | `41c83d6` | PASS WITH NOTES（独立审查 5 组变异证伪全部命中守门测试并字节级复原；M1/M2 与工单 09 原型逐式一致） |
 | 13 M3 流程与结果态判据（含 23 反证） | `ac6bd5d` → `62d48b3` | PASS WITH NOTES（并行波①；独立审查 6 组变异命中，N1 测试缺口由 `62d48b3` 补齐封堵并变异自证） |
 | 14 M4 接口整理与关联模型（08 双向归因） | `1580c64` → `56d548a` | PASS WITH NOTES（并行波①；独立审查 5 组变异命中；窗口算子裁定经三源独立复核取原型算子正确） |
-| 15 B 类脱敏（export-time redaction） | `c9c106a` | PASS WITH NOTES（波②；独立审查 5 组变异命中；介质矩阵诚实性经逐字段审计核实） |
+| 15 B 类脱敏（export-time redaction） | `c9c106a` | PASS WITH NOTES（波②；独立审查 5 组变异命中；介质矩阵诚实性经逐字段审计核实）。**⚠ 2026-09-17：该票产物在票 16 期间被修改（六次提交），已补干净复核 → PASS WITH NOTES，原 PASS 实质成立，见 §1.4** |
+| 16 证据包与 evidence 双写 | `38ed555` + 六轮 `26fd19f`→`a28d982` | PASS WITH NOTES（**五轮 BLOCK → 修复 → 最终验收 PASS WITH NOTES**：11/11 bullet、三条强制接缝实测通过、自建独立解析器零悬空、ADR-0003 三判据满足、`src/capture/**` 零触碰；见 §1.4） |
 | 17 覆盖报告与补漏合并 | `cb95e58` → `6fbcffd` | PASS WITH NOTES（独立审查 12/12 bullet 全映射、5 项「定案 vs 原型」裁定逐句核实为真、9 组变异＝6 杀 + 3 真空；3 处测试真空由 `6fbcffd` 就地补锁并三组变异自证；**B 序先于 16**，见 §1.3） |
 
 ### 1.2 未开工票及其依赖
 
 ```
-16 证据包 ← 15✓ 13✓ 14✓ 17✓        （可立即开工；对完整七清单做 assertEvidenceReachable）
+16 证据包 ← 15✓ 13✓ 14✓ 17✓        （已闭合 `38ed555`+`a28d982`）
 17 覆盖报告 ← 12✓ 13✓              （已闭合 `cb95e58`+`6fbcffd`）
-18 外发包装配 ← 02✓ 07✓ 09✓ 10✓ 11✓ 16 17✓
+18 外发包装配 ← 02✓ 07✓ 09✓ 10✓ 11✓ 16✓ 17✓
 19 验收 harness verify:v1 ← 18
 20 V1 端到端验收与人工核验 ← 19
 ```
 
-**前沿**：16（唯一）。**收敛点**：19（机器核验总入口）、20（端到端验收 + 人工核验）。
+**前沿**：18。**收敛点**：19（机器核验总入口）、20（端到端验收 + 人工核验）。
 
 ### 1.3 Post-merge closure 与集成 smoke（2026-09-14，票 16/17 开工前门）
 
@@ -72,6 +73,29 @@
 2. C 不成立——两票**同时修改 index.json 枢纽**（entries.coverage/entries.evidence、summary、vocabulary；16 另设 `selfContained:true`），且票 16 第 11 条「覆盖报告与 flows 引用的 action.* 种类在包内齐全（防悬空引用复发）」**要消费 17 的产物做完整性校验**→ 并行将重演「merge 后需重新验收」空档；
 3. B 成立——coverage.json 是自包含 analysis/ 的 B 类正式产物（spec M5 七清单、ADR-0003、index `entries.coverage` 槽位已预留），先 17 后 16 可让 `assertEvidenceReachable` 对**完整七清单**验收，无二次重开。
 
+### 1.4 票 16 全程记录与票 15 归属（2026-09-17）
+
+**票 16 结论：PASS WITH NOTES**（最终验收：11/11 bullet、三条强制接缝实测通过、自建独立解析器零悬空、ADR-0003 三判据满足、`src/capture/**` 零触碰）。实现 `38ed555`，随后**五轮独立复审 BLOCK** → 六次提交修复/收口（`26fd19f`→`fea4293`→`1e77910`→`f243270`→`5b2ad74`→`30cd06f`→`a28d982`）。
+
+**本轮连续五次 BLOCK 的共同根因：不在票 16，而在票 15 的产物。** 逐层追查确认两处实现欠账（工单 10 HITL 定案明列，票 15 未兑现）：
+
+| # | 缺陷 | 定案依据 | 暴露路径 |
+|---|---|---|---|
+| T15-1 | **JSON 感知递归完全缺失**（引擎只对 JSON 对象树做键名扫描，字符串内的 JSON 从不解析） | 工单 10 介质矩阵「网络 body：**JSON 感知递归**（键名+值）」+ 设计缺口③「LS/JSON 字符串值需 JSON 感知递归」**「V1 实现必带」**；原型 `redact-demo.js` 的 `redactJson` 已实现 | 票 16 证据包把 raw 网络内容副本（WS 帧 / 下载样本 / body 摘要）放进 B 类包 → 字符串内键名永不被规则看见 |
+| T15-2 | **KR11/KR12/KR13 介质面窄**（凭证/会话/API 键名规则只登记 netBody/netUrl/storage） | 工单 10 介质矩阵 action 行明写「input.value / submit.fields：**具名键名规则**」+ Q1「凭证类→hash」为字段类策略 | 证据包 `submit.fields` 具名凭证键、`structs/` 具名控件值 → 规则不生效 → 明文穿透 |
+
+**票 16 缺陷演进（每轮均由独立复审发现，主会话均独立复现后才修）**：① `body-digests` 键名逃 `struct` 兜底通道 → 明文（主会话核 NOTE 时发现，非复审）；② 四处同类介质（WS/下载/submit/struct）→ BLOCK；③ 截断形态 + 散文内嵌 + 七清单传导 + `where` 回查断裂 → BLOCK；④ 多层序列化 JSON（obj-wrapper/bare re-encode/非-{前缀/截断）→ BLOCK；⑤ 「任意嵌套深度」声明被证伪 → 真收敛（`scanTextDeep` 逐层解码-递归-重编码）。
+
+**票 15 补复核（用户裁定「回头补票 15 复核」）= PASS WITH NOTES，原 PASS 实质成立**：干净 reviewer 按票 15/工单 10 判据审定 `c9c106a→30cd06f` 的引擎/规则库 delta——授权范围判定（pair-aware / JSON 递归 / headerKeys / fallbackMedium 均属定案明列的兑现；KR11/12/13 补 `struct` 与矩阵 struct 行「过值规则」字面冲突，按 Q1 字段类策略 + 票 15 VR02/KR14 先例补齐，**需 HITL 追认矩阵行**）；规则来源纪律（`meta.deviations` 补全 KR03 x-app-key 一条）；介质矩阵逐行兑现；**票 15 原有断言无放水**（3 处 hunk 逐一裁定：「resolveWhere 委托唯一实现」与「textAuto 增 netBody」均为**如实更新+净增强**）；确定性跨进程实测成立。复核提出 8 条 NOTES，其中 N1/N2/N3/N4 已由 `a28d982` 收口（四把补锁 + deviations 补登），N5/N6/N8 如实保留待 HITL。
+
+**票 16 收口 NOTES 处理（`a28d982`）**：验收 NOTE 1（`page-states.omittedInBundle` 把 blob 缺失/信封不识误标为裁剪档 `policy`，违反「缺失须明确表达 gap」）→ 修成三分类 `crop-policy`/`blob-missing`/`envelope-unrecognized`，legacy run 实测由假 policy 更正为 envelope-unrecognized；**验收 NOTE 4（称 `payloadTruncated` 恒报 false）经主会话实测为复核方误判**（代码在 slice 前计算，500B 帧报 true、50B 帧 false），如实记录「已核查、非缺陷」。
+
+**待 HITL 决策的上位边界（如实登记，未擅自扩张匹配器）**：单引号伪 JSON（`{'token':'…'}`）/ 无引号键（`{token:…}`）/ URL 编码变体（`%7B%22token%22…`）——三者经引擎级实测**明文穿透**，但均**不在工单 10 授权规则矩阵内**（矩阵只授权标准 JSON 的 `jsonKey` 与自由文本 `key=value`/VR08），扩张有误伤散文（如 `{name: 张三}`）之虞；另 `DEEP_SCAN_MAX=6`（7 层及以上序列化不保证）、**内联正则量词上限（键 `{1,120}` / 值 `{0,4000}`）**、`WALK_DEPTH_CAP=64`（串内嵌套 ≥62 层不下钻）、**KR00 含 console 与矩阵「console 仅值形态」的潜伏不一致**（当前无 console 文档入 pass，无活体违规）——全部登记于 `docs/schema-v0.1.md` 2026-09-17 各条追记（含收口 delta 复审后新增的一条，登记 `omittedInBundle.reason` 三值词表 + N5/N6 残余边界）。
+
+**需 HITL 追认项（复审 N8）**：KR11/KR12/KR13 补 `struct` 介质与工单 10 矩阵 struct 行字面「节点 name/value/text **过值规则**」存在张力——补齐依据为 Q1 字段类策略 + 票 15 先例（VR02/KR14 补 netUrl）+ KR10/14/15 基线本含 struct；建议 HITL 追认把矩阵 struct 行改为「值规则 + 凭证类键名规则（KR11/12/13）」。
+
+**收口 delta 复审（`a28d982`）= PASS WITH NOTES，无 BLOCK**：note1 三分类经各支 fixture 实测确认可达且对称、note4 经双向实测确认**实现方正确（复核方原 NOTE 是误判）**；同时新发现两处真缺口已收口——`longShot` 省略原因原沿用视口图 map 致「长图 blob 缺失」误标裁剪档、`pair-aware` 路由无空值守卫致 `{name:'sessionid',value:''}` 产出 `sha256:e3b0c442` 噪声——各配独立回归锁（⑮/⑯）与变异自证。全程无泄漏、无冻结语义/脱敏行为回归、无 additive 越界。
+
 ---
 
 ## 2. 本轮发现并已修复的缺陷（全部由独立审核挖出，非实现方自报）
@@ -85,6 +109,18 @@
 | D5 | 07 | 轮转预算用「上一段实测码率」外推 → 单段可达 `segMaxBytes` 的 **8.8×–29×**；且测试**只断言"≥上限"、从不断言"≤上限"** | 冻结上限未被强制 |
 | D6 | 09 | `console.entry.text` 缺 capture-time 值形态抑制 → 页面 `console.log('password=…')` **明文直落 A 类 raw** | 明文凭据落盘（ADR-0002 红线） |
 | D7 | 07 | 本票自带标准档验收测试 **~50% 概率失败** | 测试不可信 |
+
+**2026-09-17 追加（票 16 波，根因在票 15 产物，详见 §1.4）**：
+
+| # | 归属 | 缺陷 | 性质 |
+|---|---|---|---|
+| D8 | 15（16 暴露） | **JSON 感知递归完全缺失**——工单 10 明列「V1 实现必带」且原型已实现，V1 引擎只扫 JSON 对象树、字符串内 JSON 从不解析 → 证据包内 WS 帧/下载样本/body 摘要的会话与凭证键值**明文穿透进 B 类包** | 明文泄漏（ADR-0002/工单 10 红线，`ARCHIVE EVIDENCE` 级） |
+| D9 | 15（16 暴露） | **KR11/KR12/KR13 介质面窄**——凭证/会话/API 键名规则缺 `struct`/`action`，与工单 10 矩阵「action 的 submit.fields 走具名键名规则」不符 → `submit.fields` 具名凭证键、`structs/` 具名控件值明文穿透 | 同上 |
+| D10 | 16 | `page-states.omittedInBundle` 把「blob 缺失 / 信封形态不识」**误标为裁剪档 `policy`** → 外部读档方被告知错误原因 | 契约文档不实（违反「缺失须明确表达 gap」） |
+| D11 | 15 | 脱敏引擎对**截断/内嵌/多层序列化**形态不覆盖（截断后 `JSON.parse` 必失败即回落值形态；散文内嵌不以 `{` 起始不触发；多层转义单遍只见最外层） | 明文泄漏（同上） |
+| D12 | 15 | 递归/内联命中的日志 `where` 指针无法被 `resolveRedactionWhere` 回查（落在字符串内部）→ 破坏「日志 ↔ B 类叶子」三方对应 | 可追溯性断裂 |
+
+**共同模式**：D8/D9/D11/D12 均由**票 16 的独立复审**挖出、主会话逐一独立复现后才修；且全部根因在**已闭合票 15**——票 15 当时拿到 PASS，是因为它的验收面没有消费者把 B 类全量文本喂进引擎。**教训：下游票会为上游票的欠账买单；「定案明列必带但未实现」的项需要在实现票自证清单里逐条点名核验。**
 
 **共同点**：7 项全部是「子代理自评 PASS、独立审核挖出」。**审核方改 `dist/` 编译产物做变异测试、确认断言真的会 FAIL，是本流水线唯一持续有效的护栏。**
 
@@ -234,11 +270,12 @@ npm run verify:archive -- <run 绝对路径>  # 档案完整性核验
 > `① Audit checkpoint（3e723a9）→ ② REOPEN 03（82f5689）→ ③ REOPEN 05（4e09c25）→ ④ RETEST 06（a97d18a，测试侧、src/ 零改动）→ ⑤ 受影响已完成票回归（198/198 · crash-drill ALL PASS · smoke · verify:archive PASS）→ ⑥ 新开干净验证子代理重跑完整 Gate → PASS`。
 > **✅ 2026-09-13 主线连续推进：票 08 → 票 11 → 票 12 → 票 13/14（并行波①，worktree 分支 `ac6bd5d`/`1580c64`，审查 N1 补测 `62d48b3`、rebase 集成 `56d548a`）→ 票 15（波② `c9c106a`）**，五票均 PASS WITH NOTES。票 12 baseline 及票 13/14/15 提交已按用户「按进度推进」指令推送核实。
 > **§3.1.2 消费口径的落点总结（12–17 六票，如实）**：整理侧 M1–M4 均无 `target.path` 消费点——身份分组由 struct 内容相似度承载、归属按 `page.url`、M3 动作归属按身份窗口、M4 归因按 `byActionSeq` 到达序 + URL 证据（均为既有正式语义，未新造 resolver）；**`target.path` 的真正消费落点 = 票 17（五级对齐链，`src/organize/path-normalize.ts` 实现侧唯一归一）与票 16（证据包对齐链，届时复用同一模块）**。票 17 已把 §3.1.2 口径落为回归锁：path 只是候选定位依据之一、未锚定视为待消歧、证据不足显式 unresolved 进 gaps（带原因码）。
-> **✅ 2026-09-14 主线推进：票 16/17 开工前门 + 票 17 闭合**。开工前门 = POST-MERGE REVIEW CLOSURE PASS + PRODUCTION INTEGRATION SMOKE PASS + 依赖判定 B（§1.3）；随后票 17 单票推进（B 序第一票）`cb95e58` 实现 + 独立审查 PASS WITH NOTES + `6fbcffd` 补锁（M7/M8/M9 测试真空，三组变异自证）→ **16 / 20 票闭合**。
+> **✅ 2026-09-14 主线推进：票 16/17 开工前门 + 票 17 闭合**。开工前门 = POST-MERGE REVIEW CLOSURE PASS + PRODUCTION INTEGRATION SMOKE PASS + 依赖判定 B（§1.3）；随后票 17 单票推进（B 序第一票）`cb95e58` 实现 + 独立审查 PASS WITH NOTES + `6fbcffd` 补锁（M7/M8/M9 测试真空，三组变异自证）。
+> **✅ 2026-09-17 票 16 闭合（含票 15 补复核）**。全过程见 §1.4：实现 `38ed555` → **五轮独立复审 BLOCK** → 六次修复/收口至 `a28d982` → 最终验收 **PASS WITH NOTES**（11/11 bullet、三接缝实测、独立解析器零悬空、ADR-0003 满足）。**根因归属**：连续 BLOCK 的共同根因是**票 15 产物**的两处欠账（JSON 感知递归缺失 + KR11/12/13 介质面窄，均为工单 10 HITL 定案「必带」而未兑现）→ 用户裁定回头补票 15 复核 → **票 15 补复核 PASS WITH NOTES（原 PASS 实质成立）**，其 N1–N4 已由 `a28d982` 收口。
 
-1. **票 16（证据包）为当前唯一前沿**（B 序第二票，§1.3）。必读：工单 14 八条定案 + ADR-0003 三判据（自包含 / `evidence` 双写 / 两跳可达）+ 50MB 软上限 + `assertEvidenceReachable` 七类检查配反向用例。**三条强制接缝**：§3.1.5 NOTE 1（`submit.fields` pair-aware 键名规则，`redaction.ts:259` 已预留接缝注释）+ NOTE 2（fixture 必含 capture 期预指纹值）+ `suggestedFilenameRedacted` 权威覆盖（capture 期 preview 在 `download.ts:709`，organize 期权威产出须覆盖之，`organize-cli.ts:808` 附近为落点）+ rulesFingerprint 同源兑现。零悬空引用是硬判据（**不得再现 Audit 已发现的「analysis 说有证据 → ref 指向不能外发的 raw」回归**）。
-2. 之后 18 ← 16 17；票 19 是机器核验总入口（已吸收票 08/11/12/13/14/15 的 NOTE 去向，票 17 §3.1.6 新增 M7/M8/M9 已就地收口、注 6/7/8 待评估），票 20 是 V1 端到端验收（含真人 run 与人工核验，**HITL 拍板归用户**）。
+1. **票 18（外发包装配）为当前前沿**（依赖 02✓ 07✓ 09✓ 10✓ 11✓ 16✓ 17✓ 全部就位）。**进入 18 前须先看 §1.4 的「待 HITL 决策的上位边界」**：三类编码变体（单引号伪 JSON / 无引号键 / URL 编码）与深度上限等如实登记项，是否在 18 的外发装配阶段补强，属 HITL 拍板范围。
+2. 之后 19 是机器核验总入口（已吸收票 08/11/12/13/14/15/16/17 的 NOTE 去向），20 是 V1 端到端验收（含真人 run 与人工核验，**HITL 拍板归用户**）。
 
-**实测吞吐 ≈ 2.2 小时/票**（17 票 / 约 37 小时，含每票独立审核与 BLOCK 修复回合；13/14 并行波实际节省约 1 个票时）。余 4 票按此速率约需 9 小时（票 16 因证据包面宽可能略高）。
+**实测吞吐**：前 17 票约 2.2 小时/票；**票 16 显著超支**（五轮 BLOCK + 票 15 补复核 + 双并行复核，单票耗时远超均值）——根因是脱敏边的形态空间远宽于票面验收面，且暴露了下游票为上游票欠账买单的模式（票 16 是第一个把 B 类全量文本喂给票 15 引擎的消费者）。此模式已作为经验登记，供 18/19/20 估算参考。
 
 **所有工单均未标记 resolved**——按既定纪律，HITL 拍板权归用户。
