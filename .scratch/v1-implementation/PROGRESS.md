@@ -11,10 +11,10 @@
 
 | 指标 | 值 |
 |---|---|
-| 已闭合票（实现 + 独立审核通过） | **16 / 20**（票 16 最终验收 PASS WITH NOTES；**票 15 产物在票 16 期间被修改，已补干净复核 PASS WITH NOTES**，见 §1.4） |
+| 已闭合票（实现 + 独立审核通过） | **17 / 20**（01–17 全部闭合；票 16 最终验收 PASS WITH NOTES；**票 15 产物在票 16 期间被修改，已补干净复核 PASS WITH NOTES**，见 §1.4） |
 | 未开工票 | 3（18、19、20） |
-| 本地领先 `origin/master` | 收口时点见 git log（票 16 实现 `38ed555` + 六轮修复/收口 `26fd19f`→`a28d982`；推送按用户「按进度推进」口径另行核实） |
-| 当前门禁 | `npm run typecheck` PASS · `npm test` **365/365**（票 16 收口后主会话独立复跑实测）· `node scripts/crash-drill.js` ALL PASS（票 11 后未触及崩溃安全网，沿用票 11 结论） |
+| 本地领先 `origin/master` | 收口时点见 git log（票 16 实现 `38ed555` + 七轮修复/收口 `26fd19f`→`d5ae1cd`；推送按用户「按进度推进」口径另行核实） |
+| 当前门禁 | `npm run typecheck` PASS · `npm test` **370/370**（票 16 收口后主会话独立复跑实测）· `node scripts/crash-drill.js` ALL PASS（票 11 后未触及崩溃安全网，沿用票 11 结论） |
 
 ### 1.1 已闭合票
 
@@ -254,7 +254,7 @@ export PATH="/usr/bin:/bin:/mingw64/bin:$PATH"
 cd D:/development/网页采集
 
 npm run typecheck                       # 类型检查
-npm test                                # 全量测试（333 项，含多次 headful，约 80s）
+npm test                                # 全量测试（370 项，含多次 headful，约 80s）
 node scripts/crash-drill.js             # 崩溃安全网实测（含真 taskkill，单独跑）
 npm run demo -- --out <临时目录>         # 端到端一次 run
 npm run verify:archive -- <run 绝对路径>  # 档案完整性核验
