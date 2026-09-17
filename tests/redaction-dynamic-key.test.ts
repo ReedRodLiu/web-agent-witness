@@ -737,6 +737,74 @@ test('复核锁㉘：第六轮复审 BLOCK-A–D 全覆盖（开放集路径/指
   }
 });
 
+test('复核锁㉙：第七轮复审 BLOCK-A–C 全覆盖（按 token 让路 / 分词与判据同源 / 作用面改判据）', () => {
+  const S7 = 'Rk11Zq7xT2mVp';
+  const UUID7 = '3f2504e0-4f89-11d3-9a0c-0305e82c3301';
+
+  // ① BLOCK-A：**同串内的转义序列不再淘汰整串**（此前的整串守卫 `%XX → return` 使同串其余内容
+  //    全部失去保护）——改为「转义序列原样保留 + 其余 token 照常处理」。
+  const escapeCases: Array<[string, string]> = [
+    ['同串混入转义', 'a%20b ' + S7],
+    ['INI section 名前转义', '[%20' + S7 + ']'],
+    ['样本头 + 转义', 'x%2F ' + S7],
+  ];
+  for (const [label, text] of escapeCases) {
+    const eng = createRedactionEngine(loadRedactionRules({ env: {} }));
+    const doc: Node = { rows: [{ payload: { text } }] };
+    eng.redactDoc(doc, 'evidence/net-ws.ndjson', { userDataKeys: true, fallbackMedium: 'netBody' });
+    const out = (doc.rows as Array<{ payload: { text: string } }>)[0].payload.text;
+    assert.ok(!out.includes(S7), `含转义的同串零明文（${label}）：${out}`);
+    assert.ok(out.includes('%'), '转义序列原样保留（不得破坏编码形态）');
+    assert.ok(!/%sha256:/.test(out) && !/%[0-9A-Fa-f]{0,1}sha256:/.test(out), '不得产出坏形态（转义与代理粘连）：' + out);
+  }
+
+  // ② BLOCK-B：**分词与判据同源**——UUID 与连字符令牌在路径类字段整串判定、整体代理
+  //    （此前 `[A-Za-z0-9_]{12,}` 看不见 `-`，导致「UUID 被截断成前缀 + 代理」的部分改写）。
+  for (const val of ['/' + UUID7, '/' + S7 + '-suffix']) {
+    const eng = createRedactionEngine(loadRedactionRules({ env: {} }));
+    const doc: Node = { pages: [{ urlPattern: { path: val } }] };
+    eng.redactDoc(doc, 'pages.json');
+    const out = (doc.pages as Array<{ urlPattern: { path: string } }>)[0].urlPattern.path;
+    assert.ok(!out.includes(UUID7) && !out.includes(S7), '路径类字段零明文：' + out);
+    assert.ok(!/[0-9a-f]{8}-[0-9a-f]{4}-.*sha256:/.test(out), '不得出现部分改写（UUID 前缀残留）：' + out);
+  }
+
+  // ③ BLOCK-C：**作用面改判据**——`pagePath`/`cssPath`/`xpath`/`filePath`/`targetPath` 等
+  //    未知变体（此前枚举 6 个键名，其余漏网）。
+  for (const k of ['pagePath', 'cssPath', 'xpath', 'filePath', 'targetPath']) {
+    const eng = createRedactionEngine(loadRedactionRules({ env: {} }));
+    const doc: Node = { discovery: [{ [k]: 'body>#' + S7 }] };
+    eng.redactDoc(doc, 'coverage.json');
+    assert.ok(!JSON.stringify(doc).includes(S7), '路径类字段判据覆盖未知变体：' + k);
+  }
+
+  // ④ BLOCK-C2：裸 hex 在不透明位置照常代理（此前整叶 hex 守卫会使会话 id 形态漏网）；
+  //    而**摘要字段**（按键名判定）仍原样保留（归档自校验值，非用户文本）。
+  {
+    const HEX = 'a1b2c3d4e5f60718293a4b5c';
+    const eng = createRedactionEngine(loadRedactionRules({ env: {} }));
+    const doc: Node = { rows: [{ payload: { text: HEX } }] };
+    eng.redactDoc(doc, 'evidence/net-ws.ndjson', { userDataKeys: true, fallbackMedium: 'netBody' });
+    assert.ok(!JSON.stringify(doc).includes(HEX), '不透明位置的裸 hex 须代理（会话 id 形态）');
+  }
+  {
+    const HEX = 'a1b2c3d4e5f60718293a4b5c';
+    const eng = createRedactionEngine(loadRedactionRules({ env: {} }));
+    const doc: Node = { rows: [{ sha256: HEX }] };
+    eng.redactDoc(doc, 'pages.json');
+    assert.ok(JSON.stringify(doc).includes(HEX), '摘要字段（按键名判定）原样保留：' + JSON.stringify(doc));
+  }
+
+  // ⑤ 误伤守卫（第七轮收紧判据的实测依据）：机器生成的非秘密 token 不得被代理
+  const machines = ['snap-00001-v.png', 'blobs/shot/snap-00002-v.png', 'item_1_title_link', 'user_profile_avatar'];
+  for (const m of machines) {
+    const eng = createRedactionEngine(loadRedactionRules({ env: {} }));
+    const doc: Node = { rows: [{ packPath: m }] };
+    eng.redactDoc(doc, 'pages.json');
+    assert.ok(JSON.stringify(doc).includes(m), '机器生成 token 不得被代理：' + m);
+  }
+});
+
 test('碰撞安全：同对象内不同原键同代理（含与既有兄弟键名碰撞）→ fail closed，不静默覆盖', () => {
   const eng = createRedactionEngine(loadRedactionRules({ env: {} }));
   // 构造：植入「已有键恰好等于 S1 的代理名」+ S1 本身 → 重命名将撞击既有键 → 必须抛错
