@@ -263,6 +263,128 @@ test('引擎级判据：value-form 键 / 凭证容器映射键 / 多层嵌套；
   assert.ok(JSON.stringify(doc2).includes(fp(S1)), '声明式入口（digest.sample）使用同一确定性代理');
 });
 
+test('复核锁⑲：首轮复审 4 类 BLOCK 全覆盖——嵌套容器 / 根级 / 截断与前缀 / 编码变体键位', () => {
+  // 背景：首轮实现对「扁平 sessionMap[<秘密>]」有效，但复审挖出四类真实穿透（均已亲手复现）：
+  //  BLOCK-1 容器链断裂（改名后下游以新键名判容器、作用域不继承）；
+  //  BLOCK-2 根级/无容器信号的 map 键（判据只认值形态与直接父容器）；
+  //  BLOCK-3 文本路径只处理值不处理键位（截断副本、socket.io 前缀帧）；
+  //  BLOCK-4 三类编码变体只收口了键锚定的值、未收口键位。
+  // 本锁 = 四类向量的直接回归（判据 = B 类零明文 + 代理在位）。
+  const S = 'Rk11Zq7xT2mVp';   // 不透明秘密（≥12、字母+数字、无空白）
+  const run = (label: string, doc: Node, opts: { userDataKeys?: boolean; headerKeys?: boolean; fallbackMedium?: string }): string => {
+    const eng = createRedactionEngine(loadRedactionRules({ env: {} }));
+    const before = JSON.stringify(doc);
+    eng.redactDoc(doc, 'evidence/net-ws.ndjson', opts);
+    const after = JSON.stringify(doc);
+    assert.ok(!after.includes(S), label + '：不得明文（' + after.slice(0, 160) + '）');
+    assert.ok(before.includes(S), label + '：前提断言——改写前确实含秘密（防真空用例）');
+    // 返回**脱敏后**的 payload 文本（改名前读取的字符串是不可变旧值，不能反映改写）
+    return (doc.rows as Array<{ payload?: { text?: string } }>)[0]?.payload?.text ?? after;
+  };
+  const W = { userDataKeys: true, fallbackMedium: 'netBody' } as const;
+  const wrap = (text: string): Node => ({ rows: [{ payload: { text } }] });
+
+  // ① BLOCK-1：容器链（中间层非凭证键名；含 id 型映射键）
+  const b1a = run('BLOCK-1a sessionMap.user-1001.<secret>', wrap(JSON.stringify({ sessionMap: { 'user-1001': { [S]: {} } } })), W);
+  assert.ok(b1a.includes(fp(S)), 'BLOCK-1a：深层代理在位');
+  run('BLOCK-1b sessionMap.data.<secret>', wrap(JSON.stringify({ sessionMap: { data: { [S]: {} } } })), W);
+  // ② BLOCK-2：根级 map 键（无任何容器信号）
+  const b2 = run('BLOCK-2 根级 {<secret>:{}}', wrap(JSON.stringify({ [S]: { a: 1 } })), W);
+  assert.ok(b2.includes(fp(S)), 'BLOCK-2：根级代理在位');
+  // ③ BLOCK-3：截断副本（键在前 200 内、值被截断）+ 非 JSON 前缀帧
+  const full = JSON.stringify({ sessionMap: { [S]: { sid: 1 }, filler: 'x'.repeat(400) } });
+  run('BLOCK-3a 截断副本', wrap(full.slice(0, 200)), W);
+  run('BLOCK-3b socket.io 前缀', wrap('42' + JSON.stringify([{ sessionMap: { [S]: {} } }])), W);
+  // ④ BLOCK-4：三类编码变体的**键位**
+  run('BLOCK-4a 单引号伪 JSON 键位', wrap("{'sessionMap':{'" + S + "':{}}}"), W);
+  run('BLOCK-4b 无引号键的键位', wrap('{sessionMap:{' + S + ':{}}}'), W);
+  const b4c = run('BLOCK-4c 百分号编码的键位', wrap(encodeURIComponent(JSON.stringify({ sessionMap: { [S]: {} } }))), W);
+  assert.ok(decodeURIComponent(b4c).includes(fp(S)), 'BLOCK-4c：编码体解码后代理在位');
+  // ⑤ 声明式入口的嵌套容器（证据包 digest.sample 形态）
+  const decl: Node = { data: { sessionMap: { [S]: { sid: 9 } } } };
+  const engD = createRedactionEngine(loadRedactionRules({ env: {} }));
+  engD.redactUserDataKeys(decl, { file: 'evidence/body-digests.ndjson', pointer: '/rows/0/digest/sample', medium: 'netBody' });
+  assert.ok(!JSON.stringify(decl).includes(S), '声明式入口嵌套零明文');
+  assert.ok(JSON.stringify(decl).includes(fp(S)), '声明式入口嵌套代理在位');
+});
+
+test('复核锁㉑：作用域继承的**独立**证据——非不透明 id 键在凭证容器深层仍被改名', () => {
+  // 背景：`复核锁⑲` 的秘密全部是不透明串，会先被 KEY-OPAQUE 支命中——该支与作用域支的
+  // **纵深冗余**使「禁用作用域继承」的变异在 ⑲ 下存活（实测 n1_no_scope_inherit SURVIVED）。
+  // 本锁用**非不透明**（短纯字母数字，不满足 isOpaqueKey）的 id 键单独考验作用域继承：
+  // 仅当「凭证容器作用域跨层继承」成立时，深层 id 键才被改名（无作用域时两支判据皆不命中）。
+  const IDS = ['ab12', 'cd34'];   // 4 字符：不满足 isOpaqueKey（≥12）——排除不透明支的兜底
+  const deep = { sessionMap: { wrapper: { [IDS[0]]: { sid: 1 }, [IDS[1]]: { sid: 2 } } } };
+  const eng = createRedactionEngine(loadRedactionRules({ env: {} }));
+  const doc: Node = { rows: [{ payload: { text: JSON.stringify(deep) } }] };
+  eng.redactDoc(doc, 'evidence/net-ws.ndjson', { userDataKeys: true, fallbackMedium: 'netBody' });
+  const text = (doc.rows as Array<{ payload: { text: string } }>)[0].payload.text;
+  for (const id of IDS) {
+    assert.ok(!text.includes('"' + id + '"'), `凭证容器深层的 id 键须被改名（作用域继承），实测=${text}`);
+    assert.ok(text.includes(fp(id)), `id 键代理在位（${id}）`);
+  }
+  // 对照组：**同一 id 键置于安全容器**则不得被改名（证明改名由作用域驱动，非键名形态驱动）
+  const safe = { regionsMap: { wrapper: { [IDS[0]]: { pop: 1 } } } };
+  const doc2: Node = { rows: [{ payload: { text: JSON.stringify(safe) } }] };
+  createRedactionEngine(loadRedactionRules({ env: {} })).redactDoc(doc2, 'evidence/net-ws.ndjson', { userDataKeys: true, fallbackMedium: 'netBody' });
+  const text2 = (doc2.rows as Array<{ payload: { text: string } }>)[0].payload.text;
+  assert.ok(text2.includes('"' + IDS[0] + '"'), '安全容器内的同一 id 键不被改名（作用域驱动，非形态驱动）');
+  // 声明式入口的作用域继承（digest.sample 路径）
+  const decl: Node = { wrapper: { sessionMap: { [IDS[0]]: { sid: 3 } } } };
+  const eng3 = createRedactionEngine(loadRedactionRules({ env: {} }));
+  eng3.redactUserDataKeys(decl, { file: 'evidence/body-digests.ndjson', pointer: '/rows/0/digest/sample', medium: 'netBody' });
+  assert.ok(JSON.stringify(decl).includes(fp(IDS[0])), '声明式入口同样继承作用域（wrapper 层的 sessionMap 向下生效）');
+  assert.ok(!JSON.stringify(decl).includes('"' + IDS[0] + '"'), '声明式入口深层 id 键零明文');
+});
+
+test('复核锁⑳：过度改写守卫——描述性键名与结构键不得被代理改写（复审 NOTE-2 收口）', () => {
+  const eng = createRedactionEngine(loadRedactionRules({ env: {} }));
+  const doc: Node = {
+    rows: [
+      // 凭证容器内的**纯字母词标量**（记录字段名形态）：不得被改名
+      { payload: { text: JSON.stringify({ token: { type: 'bearer', alg: 'HS256' } }) } },
+      // 凭证容器内的纯字母词 + 对象值：仍按 map 键处理（id→记录 映射）
+      { payload: { text: JSON.stringify({ sessionMap: { alpha: { sid: 1 } } }) } },
+      // 安全容器中的描述键：任一形态均不得改名
+      { payload: { text: JSON.stringify({ regionsMap: { beijing: { pop: 1 }, shanghai: { pop: 2 } } }) } },
+      // 普通文本里的键值对（非凭证键）：逐字保留
+      { payload: { text: '{"memo":"hello","count":2}' } },
+    ],
+  };
+  eng.redactDoc(doc, 'evidence/net-ws.ndjson', { userDataKeys: true, fallbackMedium: 'netBody' });
+  const texts = (doc.rows as Array<{ payload: { text: string } }>).map((r) => r.payload.text);
+  assert.ok(texts[0].includes('"type"') && texts[0].includes('"alg"'), '凭证容器内的记录字段名（纯字母词 + 标量）不被改名');
+  assert.ok(!texts[1].includes('"alpha"'), '凭证容器内的纯字母词 + 对象值仍按 map 键处理（id→记录）');
+  assert.ok(texts[2].includes('"beijing"') && texts[2].includes('"shanghai"'), '安全容器内的描述键不被改名');
+  assert.equal(texts[3], '{"memo":"hello","count":2}', '普通文本键值对逐字节保持');
+});
+
+test('复核锁㉒：键代理的幂等性——同一内存文档二次 pass 键名稳定、不二次哈希（护栏必要性的直接证据）', () => {
+  // 背景：代理名 `sha256:<8位>` **本身满足不透明键形态**（≥12、字母+数字），若无幂等护栏
+  // （REDACTED_FORM_RE 跳过）会在二次 pass 被再次判定为「不透明键」→ 二次哈希（sha256 的 sha256）。
+  // 生产路径虽每轮从 raw 重新解析（实测两轮字节一致），但同内存对象二次处理是真实可达形态
+  // （证据包 build 期改名 + 行 pass 的先后关系、以及未来调用方复用），故必须锁住。
+  const eng = createRedactionEngine(loadRedactionRules({ env: {} }));
+  const doc: Node = { rows: [{ payload: { text: JSON.stringify({ sessionMap: { [S1]: { sid: 1 }, [S2]: { sid: 2 } } }) } }] };
+  eng.redactDoc(doc, 'evidence/net-ws.ndjson', { userDataKeys: true, fallbackMedium: 'netBody' });
+  const first = JSON.stringify((doc.rows as Array<{ payload: { text: string } }>)[0].payload.text);
+  const logAfterFirst = eng.log().length;
+  assert.ok(first.includes(fp(S1)) && first.includes(fp(S2)), '首轮：两个键各自代理');
+  eng.redactDoc(doc, 'evidence/net-ws.ndjson', { userDataKeys: true, fallbackMedium: 'netBody' });
+  const second = JSON.stringify((doc.rows as Array<{ payload: { text: string } }>)[0].payload.text);
+  assert.equal(second, first, '二次 pass 键名逐字节稳定（无代理的代理）');
+  assert.equal(eng.log().length, logAfterFirst, '二次 pass 不产生新台账（幂等护栏生效）');
+  // 显式反例：代理形态字符串不得被当作「不透明键」再次改写
+  assert.ok(!/sha256:[0-9a-f]{8}":\{"sha256:/.test(second), '不存在嵌套双哈希形态');
+  // 声明式入口同样幂等
+  const decl: Node = { sessionMap: { [S1]: { sid: 3 } } };
+  const eng2 = createRedactionEngine(loadRedactionRules({ env: {} }));
+  eng2.redactUserDataKeys(decl, { file: 'evidence/body-digests.ndjson', pointer: '/rows/0/digest/sample', medium: 'netBody' });
+  const once = JSON.stringify(decl);
+  eng2.redactUserDataKeys(decl, { file: 'evidence/body-digests.ndjson', pointer: '/rows/0/digest/sample', medium: 'netBody' });
+  assert.equal(JSON.stringify(decl), once, '声明式入口二次调用键名稳定');
+});
+
 test('碰撞安全：同对象内不同原键同代理（含与既有兄弟键名碰撞）→ fail closed，不静默覆盖', () => {
   const eng = createRedactionEngine(loadRedactionRules({ env: {} }));
   // 构造：植入「已有键恰好等于 S1 的代理名」+ S1 本身 → 重命名将撞击既有键 → 必须抛错
@@ -272,6 +394,8 @@ test('碰撞安全：同对象内不同原键同代理（含与既有兄弟键�
       assert.ok(!String(err.message).includes(S1), '碰撞错误信息不得包含原键');
       return true;
     }, 'redacted-key collision 必须 fail closed');
+  // 计划-应用两段式：抛错时对象必须逐字节不变（无「后写覆盖前写」的半完成状态）
+  assert.deepEqual(Object.keys(planted.sessionMap).sort(), [S1, fp(S1)].sort(), '碰撞抛错后对象结构不变');
 });
 
 test('编码变体与裸 key 头（同轮收口）：单引号 / 无引号键 / canonical 百分号编码 / headers.key 零明文', () => {

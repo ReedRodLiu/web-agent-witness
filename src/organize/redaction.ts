@@ -219,6 +219,28 @@ function encodeJsonString(s: string, mode: 'literal' | 'bare'): string {
 }
 
 /**
+ * 不透明键形态判别（dynamic-key 安全轮；map key 判据的第二信号）。
+ *
+ * 为什么必需：密钥作 map key 时**自身无任何值形态特征**（`sessionMap[<opaqueSecret>]`），
+ * 值形态规则对键名无从命中；容器规则能覆盖「具名凭证容器下的键」，但**根级/深层无容器信号**
+ * 的 map（如 `{"<opaqueSecret>":{…}}`）仍会穿透——故对「高熵不透明串」直接判定为敏感键。
+ *
+ * 判据（保守，防误伤描述性键名）：长度 ≥ 12 且**同时含字母与数字**且不含空白/中日韩文字。
+ * 由此排除：纯字母描述键（`sessionMap`/`plainTokenValue`/`regionsMap`）、短 id（`user-1001` 9 字符
+ * ——由容器规则覆盖）、纯数字串（值形态规则覆盖）。误伤面（如实登记）：非秘密但形如随机串的键
+ * （UUID、订单号、含字母日期）也会被改名——代价仅为 B 类键名可读性，不触碰 schema 结构键、不丢信息
+ * （valueFp 保留同键可关联语义）。
+ */
+function isOpaqueKey(k: string): boolean {
+  return k.length >= 12 && /[A-Za-z]/.test(k) && /\d/.test(k) && !/[\s\u4e00-\u9fff]/.test(k);
+}
+
+/** 纯 ASCII 字母词（无数字/标点）：判「记录字段名」而非「map 键」用的保守信号。 */
+function isPureLetterWord(k: string): boolean {
+  return /^[A-Za-z]+$/.test(k);
+}
+
+/**
  * canonical 百分号编码判别（dynamic-key 安全轮收口：`%7B%22token%22…` / `token%3D…` 形态）。
  *
  * 仅当「整串恰为自身解码结果的 canonical 编码」时返回解码结果——混合散文、半编码、
@@ -423,35 +445,66 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
   };
 
   /**
-   * 动态/映射键判据：键名自身命中值形态规则（VR*，本 medium 生效者）→ 该规则；否则**父容器
-   * 键名**命中 jsonKey 键名规则（KR*，本 medium 生效者）→ 该规则（凭证/会话/接口密钥容器 ⇒
-   * 其映射键按同类数据判定）。幂等护栏：已是指纹/占位符形态的键不二次改写。未命中返回 null。
+   * 动态/映射键判据（dynamic-key 安全轮；**对象路径**）。命中任一即改名：
+   *  ① 键名自身命中值形态规则（VR*，本 medium 生效者）——手机号/证件号/JWT 等形态的键；
+   *  ② 键名是不透明高熵串（`isOpaqueKey`）——**根级/深层无容器信号的 map 键**（复审 BLOCK-2：
+   *     秘密作属性名时其自身即敏感值，不依赖任何容器信号）；
+   *  ③ **凭证作用域**（`scopeRule` 非 null：本对象的祖先链上任一键名命中 jsonKey 键名规则，
+   *     如 `sessionMap`）下的映射键。豁免「纯字母词 + 标量值」（形如记录字段名 `type`/`data`——
+   *     复审 NOTE-2 过度改写收口）；**纯字母词 + 对象值仍按 map 键处理**（`{sessionMap:{alpha:{…}}}`
+   *     是「id→记录」映射；判据不对称的取向：漏改名 = 明文逃逸（安全），误改名 = 可读性代价
+   *     （valueFp 保留关联），故取安全侧）。
+   * 幂等护栏：已是指纹/占位符形态的键不二次改写。未命中返回 null。
    */
-  const dynamicKeyRule = (k: string, parentKey: string, medium: string): string | null => {
+  const dynamicKeyRule = (k: string, value: unknown, medium: string, scopeRule: string | null): string | null => {
     if (!k || REDACTED_FORM_RE.test(k) || PLACEHOLDER_FORMS.has(k)) return null;
     const vf = valueFormRuleId(k, medium);
     if (vf) return vf;
-    if (parentKey) {
-      const kr = matchKeyRule(parentKey, medium, ['jsonKey']);
-      if (kr) return kr.rule.id;
+    if (isOpaqueKey(k)) return 'KEY-OPAQUE';
+    if (scopeRule) {
+      const objectValue = value !== null && typeof value === 'object';
+      if (objectValue || !isPureLetterWord(k)) return scopeRule;
     }
     return null;
   };
 
   /**
-   * 动态/映射键重写（**单层**，dynamic-key 安全轮）：把对象 `obj` 自身命中判据的**键名**改写为
-   * 确定性指纹代理 `sha256:<fp8>`（复用现有指纹体系；hash 是唯一无合并风险的表示——mask/placeholder
-   * 会把不同原键映射到同一字符串）。判据见 `dynamicKeyRule`（键名自身值形态，或父容器命中 jsonKey
-   * 键名规则）。幂等（已是指纹形态的键不动）；**代理名与既有兄弟键冲突 → fail closed 抛错，绝不
-   * 静默覆盖**（错误信息不含原键）。只改键、不动值（值由主 walk 处理，不双重记账）。返回是否有改写。
+   * **文本路径**的键判据（内联扫描用；无对象层级可依，故只取不依赖作用域的两支：
+   * 值形态 / 不透明键）。容器作用域型改名在文本路径不适用（无可信的层结构信号，如实登记）。
    */
-  const renameDynamicKeysOf = (obj: Record<string, unknown>, containerKey: string, medium: string, file: string, pointer: string, evidence: number[] | null): Array<{ from: string; to: string; rule: string }> => {
+  const textDynamicKeyRule = (k: string, medium: string): string | null => {
+    if (!k || REDACTED_FORM_RE.test(k) || PLACEHOLDER_FORMS.has(k)) return null;
+    const vf = valueFormRuleId(k, medium);
+    if (vf) return vf;
+    return isOpaqueKey(k) ? 'KEY-OPAQUE' : null;
+  };
+
+  /** 键代理改写所需的台账（值由各调用点按需保留）。 */
+  const recordKeyRename = (medium: string, where: string, rule: string, orig: string, evidence: number[] | null): void => {
+    tally({
+      medium,
+      where,
+      rule,
+      action: 'hash',
+      valueFp: FP_PREFIX + fingerprint8(orig),
+      ...(evidence && evidence.length > 0 ? { seq: evidence[0] } : {}),
+    });
+  };
+
+  /**
+   * 动态/映射键重写（**单层对象**，dynamic-key 安全轮）：把对象 `obj` 自身命中判据的**键名**改写为
+   * 确定性指纹代理 `sha256:<fp8>`（复用现有指纹体系；hash 是唯一无合并风险的表示——mask/placeholder
+   * 会把不同原键映射到同一字符串）。幂等（已是指纹形态的键不动）；**代理名与既有兄弟键冲突 →
+   * fail closed 抛错，绝不静默覆盖**（错误信息不含原键）。只改键、不动值（值由主 walk 处理，
+   * 不双重记账）。返回改名计划（调用方据此把**原键**继续向下传递，保证容器语义不断裂）。
+   */
+  const renameDynamicKeysOf = (obj: Record<string, unknown>, medium: string, scopeRule: string | null, file: string, pointer: string, evidence: number[] | null): Array<{ from: string; to: string; rule: string }> => {
     if (!mediumOn(medium)) return [];
     const entries = Object.entries(obj);
     const plans: Array<{ from: string; to: string; rule: string }> = [];
     const reserved = new Set(entries.map(([k]) => k));
-    for (const [k] of entries) {
-      const ruleId = dynamicKeyRule(k, containerKey, medium);
+    for (const [k, v] of entries) {
+      const ruleId = dynamicKeyRule(k, v, medium, scopeRule);
       if (!ruleId) continue;
       const proxy = FP_PREFIX + fingerprint8(k);
       if (proxy !== k && reserved.has(proxy)) {
@@ -465,35 +518,29 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
       delete obj[p.from];
       obj[p.to] = v;
       // 台账：where 用**脱敏后**键段（可回查 B 类叶子）；rule = 命中的规则 id；valueFp = 原键指纹；不含原键
-      tally({
-        medium,
-        where: file + '#' + pointer + '/' + p.to.replace(/~/g, '~0').replace(/\//g, '~1'),
-        rule: p.rule,
-        action: 'hash',
-        valueFp: FP_PREFIX + fingerprint8(p.from),
-        ...(evidence && evidence.length > 0 ? { seq: evidence[0] } : {}),
-      });
+      recordKeyRename(medium, file + '#' + pointer + '/' + p.to.replace(/~/g, '~0').replace(/\//g, '~1'), p.rule, p.from, evidence);
     }
     return plans;
   };
 
   /**
    * 递归版动态键重写（声明式入口，见 `RedactionEngine.redactUserDataKeys`）：对 `node` 子树逐层
-   * 应用单层重写（容器名按**原键**语义向下传递——重命名后的子树仍以原容器名判定）。
+   * 应用单层重写；**作用域跨层继承**（凭证容器的后代同样按同类数据判定，复审 BLOCK-1），且
+   * 向下传递的是**原键名**（改名只改表示、不改容器语义）。
    */
-  const renameDynamicKeysDeep = (node: unknown, containerKey: string, medium: string, file: string, pointer: string, evidence: number[] | null): void => {
+  const renameDynamicKeysDeep = (node: unknown, medium: string, scopeRule: string | null, file: string, pointer: string, evidence: number[] | null): void => {
     if (node == null || typeof node !== 'object' || !mediumOn(medium)) return;
     if (Array.isArray(node)) {
-      node.forEach((x, i) => renameDynamicKeysDeep(x, containerKey, medium, file, pointer + '/' + String(i).replace(/~/g, '~0'), evidence));
+      node.forEach((x, i) => renameDynamicKeysDeep(x, medium, scopeRule, file, pointer + '/' + String(i).replace(/~/g, '~0'), evidence));
       return;
     }
     const obj = node as Record<string, unknown>;
-    const plans = renameDynamicKeysOf(obj, containerKey, medium, file, pointer, evidence);
+    const plans = renameDynamicKeysOf(obj, medium, scopeRule, file, pointer, evidence);
     const origOf = new Map(plans.map((p) => [p.to, p.from]));
     for (const [k, v] of Object.entries(obj)) {
-      // 已改名的键：以原名继续下行（容器语义不因改名的表示而改变）
-      const orig = origOf.get(k) ?? k;
-      renameDynamicKeysDeep(v, orig, medium, file, pointer + '/' + k.replace(/~/g, '~0').replace(/\//g, '~1'), evidence);
+      const origKey = origOf.get(k) ?? k;
+      const childScope = scopeRule ?? matchKeyRule(origKey, medium, ['jsonKey'])?.rule.id ?? null;
+      renameDynamicKeysDeep(v, medium, childScope, file, pointer + '/' + k.replace(/~/g, '~0').replace(/\//g, '~1'), evidence);
     }
   };
 
@@ -552,7 +599,7 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
     // 收尾形态（值被截断/以孤立反斜杠收尾，无闭合引号）：尾反斜杠按原样保留
     out = out.replace(/"([^"\\]{1,120})"\s*:\s*"((?:[^"\\]|\\.){0,4000})(\\)?$/, (m, k: string, v: string, tail: string | undefined) => {
       const rep = handle(String(k), String(v));
-      return rep === null ? m : '"' + String(k) + '": "' + rep + (tail ?? '');
+      return rep === null ? m : '"' + String(k) + '": "' + rep + '"' + (tail ?? '');
     });
     // 单引号伪 JSON（`{'token':'…'}`，dynamic-key 安全轮收口）：键须命中键名规则才改写值，保持单引号形态
     if (text.includes("'")) {
@@ -562,7 +609,7 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
       });
     }
     // 无引号键（`{token:"…"}` / `{token:'…'}` / `{token:裸值}`，dynamic-key 安全轮收口）：仅当键命中
-    // 规则时替换值 token；键本身不在产物中出现敏感形态判定（与 pair 扫描同一键名靶层）。
+    // 规则时替换值 token。
     out = out.replace(/(^|[^A-Za-z0-9_"'])([A-Za-z_][A-Za-z0-9_]{0,120})\s*:\s*("((?:[^"\\]|\\.){0,4000})"|'((?:[^'\\]|\\.){0,4000})'|([A-Za-z0-9._~-]{8,}))/g,
       (m, pre: string, k: string, _w: string, dq: string | undefined, sq: string | undefined, bare: string | undefined) => {
         const raw = dq !== undefined ? dq : sq !== undefined ? sq : bare;
@@ -571,6 +618,30 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
         if (rep === null) return m;
         return pre + k + ': ' + (dq !== undefined ? '"' + rep + '"' : sq !== undefined ? "'" + rep + "'" : rep);
       });
+    // **键位改写**（dynamic-key 安全轮，复审 BLOCK-3/4：文本路径此前只处理值、键位零覆盖）：
+    // 对三种键形态（双引号 / 单引号 / 无引号）按 `textDynamicKeyRule`（值形态或不透明串）判定，
+    // 命中即把**键名本身**替换为确定性指纹代理（与对象路径同一表示/同一指纹体系）。
+    // 零命中逐字节保留；代理名幂等跳过（textDynamicKeyRule 内建）。
+    out = out.replace(/"((?:[^"\\]|\\.){1,120})"\s*:/g, (m, k: string) => {
+      const rule = textDynamicKeyRule(String(k), medium);
+      if (!rule) return m;
+      recordKeyRename(medium, where, rule, String(k), evidence);
+      return '"' + FP_PREFIX + fingerprint8(String(k)) + '":';
+    });
+    if (out.includes("'")) {
+      out = out.replace(/'([^'\\]{1,120})'\s*:/g, (m, k: string) => {
+        const rule = textDynamicKeyRule(String(k), medium);
+        if (!rule) return m;
+        recordKeyRename(medium, where, rule, String(k), evidence);
+        return "'" + FP_PREFIX + fingerprint8(String(k)) + "':";
+      });
+    }
+    out = out.replace(/(^|[{,]\s*)([A-Za-z_][A-Za-z0-9_]{0,120})\s*:/g, (m, pre: string, k: string) => {
+      const rule = textDynamicKeyRule(String(k), medium);
+      if (!rule) return m;
+      recordKeyRename(medium, where, rule, String(k), evidence);
+      return pre + '"' + FP_PREFIX + fingerprint8(String(k)) + '":';
+    });
     return out;
   };
   /**
@@ -689,16 +760,20 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
    * 深遍历：字符串叶子过通道规则；userDataKeys 开启时对象键名命中键名规则的标量值按规则动作处理。
    * `headerScope`：当前对象是 HTTP `headers`（头名 = 键名，靶层 headerKey）。
    * `fallback`：无 URL/action 形态的键的兜底介质（默认 struct；body 内容副本传 netBody）。
-   * `renameScope`：**user-data 键作用域**（dynamic-key 安全轮）——非 null 时（值为该作用域的介质），
-   *   本层对象中命中判据的**动态/映射键**被改写为确定性指纹代理；null = 结构作用域（schema 键绝不参与）。
+   * `renameMedium`：**user-data 键作用域**（dynamic-key 安全轮）——非 null 时（值为该介质的
+   *   解析自字符串内容），本层对象中命中判据的**动态/映射键**被改写为确定性指纹代理；
+   *   null = 结构作用域（schema 键绝不参与）。`scopeRule`：**凭证作用域**（祖先链上任一键名
+   *   命中 jsonKey 键名规则的规则 id）——跨层继承，使 `sessionMap` 深层映射键仍按同类数据判定。
    */
-  const walk = (node: unknown, key: string, pointer: string, file: string, evidence: number[] | null, depth: number, userDataKeys: boolean, headerKeys: boolean, headerScope: boolean, fallback: string, renameScope: string | null = null): unknown => {
+  const walk = (node: unknown, key: string, pointer: string, file: string, evidence: number[] | null, depth: number, userDataKeys: boolean, headerKeys: boolean, headerScope: boolean, fallback: string, renameMedium: string | null = null, scopeRule: string | null = null): unknown => {
     if (depth > WALK_DEPTH_CAP) return node;
     if (typeof node === 'string') {
       const medium = headerScope ? 'netHeader' : channelOf(key, node, fallback);
       scanned[medium] = (scanned[medium] ?? 0) + 1;
       if (!mediumOn(medium)) return node;
       const where = file + '#' + pointer;
+      // 本字符串的解析内容所属凭证作用域（键名命中 jsonKey 规则即建立，跨层继承）
+      const innerScope = scopeRule ?? matchKeyRule(key, medium, ['jsonKey'])?.rule.id ?? null;
       // ① 具名键名规则（工单 10 Q6：具名控件按键名——如 {phone: …} / {idcard: …} / {password: …}）。
       //    仅在 userDataKeys 门下生效（B 类六件 schema 键 ≠ 用户数据键，见 redactDoc 注释）；URL query 参数键名不受此门约束。
       //    headerScope 下靶层 = headerKey（HTTP 头名即用户数据键，不受 userDataKeys 门约束）。
@@ -755,8 +830,9 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
         }
         if (parsed !== undefined && parsed !== null && typeof parsed === 'object') {
           // 传入 true：解析自字符串的内层对象键 = 用户数据键，适用 jsonKey 键名规则；
-          // renameScope = 本介质（dynamic 键在 user-data 作用域内改写）
-          const red = walk(parsed, key, pointer, file, evidence, depth + 1, true, headerKeys, false, fallback, medium);
+          // renameMedium = 本介质（dynamic 键在 user-data 作用域内改写）；innerScope = 凭证作用域
+          // （本字符串自身的键名命中即建立，向解析内容继承）。
+          const red = walk(parsed, key, pointer, file, evidence, depth + 1, true, headerKeys, false, fallback, medium, innerScope);
           if (red !== parsed) {
             let s = JSON.stringify(red);
             for (let i = layerModes.length - 1; i >= 0; i--) s = encodeJsonString(s, layerModes[i]);
@@ -777,7 +853,7 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
     if (Array.isArray(node)) {
       let changed = false;
       const out = node.map((x, i) => {
-        const nx = walk(x, key, pointer + '/' + String(i).replace(/~/g, '~0'), file, evidence, depth + 1, userDataKeys, headerKeys, headerScope, fallback, renameScope);
+        const nx = walk(x, key, pointer + '/' + String(i).replace(/~/g, '~0'), file, evidence, depth + 1, userDataKeys, headerKeys, headerScope, fallback, renameMedium, scopeRule);
         if (nx !== x) changed = true;
         return nx;
       });
@@ -790,13 +866,19 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
       const ctxEv = Array.isArray(ev) && ev.length > 0 && ev.every((x) => typeof x === 'number') ? (ev as number[]) : evidence;
       // 【dynamic-key 安全轮】user-data 作用域内：本层对象的动态/映射键改名为确定性指纹代理
       // （非递归——嵌套对象由本 walk 的下一层继续处理；碰撞 fail closed）。
-      let changed = renameScope != null && renameDynamicKeysOf(obj, key, renameScope, file, pointer, ctxEv).length > 0;
+      const keyPlans = renameMedium != null ? renameDynamicKeysOf(obj, renameMedium, scopeRule, file, pointer, ctxEv) : [];
+      const origOf = new Map(keyPlans.map((p) => [p.to, p.from]));
+      let changed = keyPlans.length > 0;
       // 【票 16 接缝·pair-aware】形如 {name, value} 的对：value 的规则由兄弟 name 决定（PROGRESS §3.1.5 NOTE 1）。
       // 只在 userDataKeys 门下启用（六清单 schema 键空间无此形态，避免误伤）。
       const pairName = userDataKeys && typeof obj.name === 'string' && obj.name && 'value' in obj ? obj.name : null;
       const out: Record<string, unknown> = {};
       for (const [k, v] of Object.entries(obj)) {
         const childPointer = pointer + '/' + k.replace(/~/g, '~0').replace(/\//g, '~1');
+        // 向下传递**原键名**（改名只换表示、不改容器语义：`sessionMap` 的后代仍属凭证作用域——
+        // 复审 BLOCK-1 的根因即此处曾传改名后的键）；同时建立/继承凭证作用域。
+        const origKey = origOf.get(k) ?? k;
+        const childScope = scopeRule ?? matchKeyRule(origKey, renameMedium ?? fallback, ['jsonKey'])?.rule.id ?? null;
         // 空/纯空白值无可脱敏内容：与叶节点/内联两路径同规则地跳过（否则产出无意义的
         // sha256("") 噪声；capture 侧非密码控件空值即写 ''，生产可达）。
         if (pairName && k === 'value' && typeof v === 'string' && v.trim() !== '') {
@@ -814,7 +896,7 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
           // name 未命中键名规则（或值已幂等形态）→ 回落常规叶节点处理（值形态兜底）
         }
         const childHeaderScope = headerKeys && k === 'headers' && v != null && typeof v === 'object' && !Array.isArray(v);
-        const nv = walk(v, k, childPointer, file, ctxEv, depth + 1, userDataKeys, headerKeys, headerScope || childHeaderScope, fallback, renameScope);
+        const nv = walk(v, origKey, childPointer, file, ctxEv, depth + 1, userDataKeys, headerKeys, headerScope || childHeaderScope, fallback, renameMedium, childScope);
         if (nv !== v) changed = true;
         out[k] = nv;
       }
@@ -856,8 +938,8 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
 
     redactUserDataKeys(obj: unknown, opts: { file: string; pointer: string; medium: string; evidence?: number[] | null }): unknown {
       // 声明式入口：调用方**明确声明**该子树是 user-data（如证据包 digest.sample 的内容副本），
-      // 故顶层容器名给中性空串（其根键是否命中由其自身值形态决定，不受外层 schema 键影响）。
-      renameDynamicKeysDeep(obj, '', opts.medium, opts.file, opts.pointer, opts.evidence ?? null);
+      // 故顶层作用域给中性 null（其根键是否命中由自身值形态/不透明串判据决定，不受外层 schema 键影响）。
+      renameDynamicKeysDeep(obj, opts.medium, null, opts.file, opts.pointer, opts.evidence ?? null);
       return obj;
     },
   };
