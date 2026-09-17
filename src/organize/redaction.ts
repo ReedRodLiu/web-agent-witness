@@ -902,6 +902,8 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
       const r = genericNameTokenRule(dec, medium);
       return r ? pre + renameKeyAt(dec, medium, where, r, evidence) : m;
     });
+    // **通用兜底（最后一道）的调用点不在此处**：见 `walk` 字符串分支（须排在 `applyValueRules`
+    // 之后——实测教训：提前执行会抢掉 VR08 等具体规则的台账归属）。
     return out;
   };
   /**
@@ -1007,6 +1009,55 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
     } catch {
       return v;
     }
+  };
+
+  /** 十六进制摘要形态（sha256/哈希字段）：非用户文本，扫描跳过（防误伤归档自校验值）。 */
+  const HEX_DIGEST_RE = /^[0-9a-fA-F]{16,}$/;
+
+  /**
+   * **不透明 token 兜底——限路径类字段**（第六轮复审后的**结构化收敛**，2026-09-17）。
+   *
+   * 前五轮沿「逐语法族补规则」推进，但每轮复审都在**同族相邻形态**上再发现穿透（CJK 前缀段、
+   * JSON Pointer 多段、CSS `>`/`#` 路径段、INI section 名……）——族空间是开放集，枚举不收敛。
+   * 六轮全部发现都落在**路径 / 指针 / 标识符位**（字符串形式上是一个「≥12 位、字母+数字混合、
+   * 不含空白/CJK 的 token」作为路径段出现），故兜底**只作用于路径类字段**（`PATH_LIKE_KEYS`），
+   * 一次覆盖该类全部形态（含未来形态），同时**不触碰普通散文/业务文本**（避免过度改写）。
+   *
+   * 排除面（误伤守卫，有回归锁）：十六进制摘要串；纯字母词与纯数字串；已是代理形态（幂等）；
+   * 带分隔符的派生路径串（各段不满足 token 判据）。
+   * 代价（如实登记）：路径类字段中形如随机串的**非秘密**段（长 id、订单号）也会被代理——取向与
+   * 对象键位一致（漏改名 = 明文逃逸是安全风险；误改名 = 可读性代价，valueFp 保留同键关联）。
+   */
+  const scrubOpaqueTokens = (text: string, medium: string, where: string, evidence: number[] | null): string => {
+    if (!mediumOn(medium)) return text;
+    // 百分号编码串不扫（其形态由 canonical 编码分支解码后处理；直接改写会破坏转义序列——实测教训）
+    if (/%[0-9A-Fa-f]{2}/.test(text)) return text;
+    if (!/[A-Za-z]/.test(text) || !/\d/.test(text)) return text;   // 无混合字符 → 无候选
+    if (HEX_DIGEST_RE.test(text.trim())) return text;              // 摘要字段不扫
+    if (!/[A-Za-z0-9_]{12,}/.test(text)) return text;              // 无候选 token → 快速返回
+    return text.replace(/[A-Za-z0-9_]{12,}/g, (tok) => (isPathSecretToken(tok) ? (() => {
+      recordKeyRename(medium, where, 'KEY-OPAQUE', tok, evidence);
+      return FP_PREFIX + fingerprint8(tok);
+    })() : tok));
+  };
+
+  /** 路径 / 指针 / 标识符类字段（`scrubOpaqueTokens` 的作用面，按键名判定）。 */
+  const PATH_LIKE_KEYS = new Set(['path', 'normPath', 'selector', 'pointer', '$ref', 'ref']);
+
+  /**
+   * **路径类 token 的「像秘密」判据**（比 `isOpaqueKey` 更严，`scrubOpaqueTokens` 专用）。
+   *
+   * 必要性：路径/标识符里大量出现**描述性命名的长 id**（`item_1_title_link`、`user_profile_avatar`）
+   * ——它们满足 `isOpaqueKey`（≥12、字母+数字）但**不是**秘密；若一并代理会破坏跨字段一致性与
+   * 既有契约（实测：coverage 的 path 查找、五级链对齐）。
+   * 收严为：不透明串 **且**（有大小写混合 **或** 不含下划线）——描述性命名的 id 通常全小写且含
+   * 下划线（被排除），而随机串通常含大小写混合或不含下划线（被覆盖）。
+   * 如实登记的残余边界：**全小写且含下划线**的随机串在路径类字段中不保证覆盖（可达性低）。
+   */
+  const isPathSecretToken = (tok: string): boolean => {
+    if (!isOpaqueKey(tok)) return false;
+    if (/[A-Z]/.test(tok) && /[a-z]/.test(tok)) return true;
+    return !tok.includes('_');
   };
 
   /** URL 型字段：query 参数逐个（键名规则 → 值形态兜底）、主机与路径段值形态兜底；结构字符保留；零命中逐字返回。 */
@@ -1188,7 +1239,16 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
       //    语义与 VR08「自由文本内嵌 `key=value`」同族：对**字符串值内部**的 `"key": "value"`
       //    形状做键名靶向扫描，不改对象结构键，故七清单 schema 键不受影响。零命中逐字节返回原串。
       const pairScanned = scanInlineJsonPairs(node, medium, where, evidence);
-      return applyValueRules(pairScanned, medium, where, evidence);
+      const valued = applyValueRules(pairScanned, medium, where, evidence);
+      // ⑤ **不透明 token 兜底（最后一道；作用面受控）**：见 `scrubOpaqueTokens` 注释。
+      //    启用条件（实测标定，避免过度改写既有业务标识）：
+      //      - **内容副本介质**（`netBody`：WS 帧 / body 摘要 / 下载样本——原始用户载荷，
+      //        A/B/D 三组复审发现的落点）→ 全文本启用；
+      //      - **路径 / 指针 / 标识符类字段**（`PATH_LIKE_KEYS`：C 组复审发现的 CSS 路径段）
+      //        → 按字段名启用。
+      //    其余结构化字段（七清单业务文本、struct 文本、散文）不启用，保持既有字节形态。
+      const scrubOn = medium === 'netBody' || PATH_LIKE_KEYS.has(key);
+      return scrubOn ? scrubOpaqueTokens(valued, medium, where, evidence) : valued;
     }
     if (Array.isArray(node)) {
       let changed = false;
