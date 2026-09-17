@@ -1275,3 +1275,46 @@ test('复审锁⑧：键名规则介质面黄金快照（同时锁「加」「�
   }
   assert.deepEqual(Object.keys(actual).sort(), Object.keys(expected).sort(), '键名规则集合不得增删');
 });
+
+test('复审锁⑨：多层序列化 JSON 的任意嵌套深度均不得明文（含七清单文本）', () => {
+  const eng = createRedactionEngine(loadRedactionRules());
+  const S = 'DEEPSECRET_' + 'e'.repeat(16);
+  // 逐层序列化：L1 内层键值 → 每层再包一层 JSON 字符串
+  const l1 = JSON.stringify({ token: S });
+  const l2 = JSON.stringify({ payload: l1 });
+  const l3 = JSON.stringify({ payload: l2 });
+  const l4 = JSON.stringify({ payload: l3 });
+  for (const [label, text] of [['1层', l1], ['2层', l2], ['3层', l3], ['4层', l4]] as const) {
+    const doc = { pages: [{ title: text }] };
+    // 每层用新引擎，避免日志串扰
+    createRedactionEngine(loadRedactionRules()).redactDoc(doc, 'pages.json');
+    const out = JSON.stringify(doc);
+    assert.ok(!out.includes(S), `${label}序列化 JSON 的内层凭证值不得明文（pages.title 形态）`);
+    assert.match(out, /sha256:[0-9a-f]{8}/, `${label}确实按规则脱敏`);
+  }
+  // 内容副本介质同样须穿透（回归：递归不再限门后仍覆盖）
+  const eng2 = createRedactionEngine(loadRedactionRules());
+  const ws = { rows: [{ payload: { text: l3 } }] };
+  eng2.redactDoc(ws, 'evidence/net-ws.ndjson', { userDataKeys: true, fallbackMedium: 'netBody' });
+  assert.ok(!JSON.stringify(ws).includes(S), '内容副本内多层序列化同样零明文');
+  void eng;
+});
+
+test('复审锁⑩：多重嵌套下的误伤守卫——非敏感键与零命中文本逐字节不变', () => {
+  const eng = createRedactionEngine(loadRedactionRules());
+  const cases: Array<[string, string]> = [
+    ['单层普通键', '{"a":"b"}'],
+    ['双层普通键', JSON.stringify({ p: JSON.stringify({ a: 'b' }) })],
+    ['三层普通键', JSON.stringify({ p: JSON.stringify({ p: JSON.stringify({ a: 'b' }) }) })],
+    ['空对象', '{}'],
+    ['空数组', '[]'],
+    ['排版保留', '{ "a" :  1,  "b":"keep" }'],
+    ['数组元素', '["a","b"]'],
+  ];
+  for (const [label, text] of cases) {
+    const doc = { pages: [{ title: text }] };
+    createRedactionEngine(loadRedactionRules()).redactDoc(doc, 'pages.json');
+    assert.equal((doc.pages[0] as { title: string }).title, text, `非敏感/零命中文本逐字节不变（${label}）`);
+  }
+  void eng;
+});
