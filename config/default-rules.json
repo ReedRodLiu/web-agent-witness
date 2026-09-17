@@ -8,7 +8,9 @@
    "KR00（新增）：凭证类键名 = capture-time 引擎统一秘密键词表的同源兜底规则（PROGRESS §3.1.2 NOTE 5 接缝），置于键名规则末位——具体类目规则（KR10–KR21）优先，词表内未被具体规则覆盖的键（authorization/jwt/auth/sig/sid/private_key 等）由本规则 hash 兜底",
    "VR02/KR14 介质补 netUrl：原型草案值形态规则未把证件号形态列入 URL query 通道，与票 15 checklist「B 类全量文本零原值」冲突——按工单本体（权威顺序高于原型）补齐并在此登记",
    "KR11/KR12/KR13 介质补 struct/action/html（票 16 独立审查后修复，2026-09-17）：凭证/会话/接口密钥类键名规则原型仅登记 netBody/netUrl/storage；工单 10 介质矩阵明写 action 事件流「input.value / submit.fields：具名键名规则」、且 Q1 拍板「凭证类→hash」为不限介质的字段类策略。缺 struct/action 会使证据包内容副本（submit.fields 具名凭证键、struct 具名控件值）明文穿透。按工单本体（权威顺序高于原型草案）补齐；console 不补（工单 10 明写 console 仅值形态兜底、自由文本无键名）",
-   "KR03 补 x-app-key（票 15 补复核 NOTE N2，2026-09-17）：头名 `x-app-key` 既不被原 KR03 固定清单也不被 KR04 词根（token|secret|credential|signature|session）命中，属真实缺口（实测明文穿透）→ 纳入 KR03 模式；方向与工单 10 矩阵 netHeader 行「键名规则（KR01–KR05）」一致，登记于此以补全 deviations"
+   "KR03 补 x-app-key（票 15 补复核 NOTE N2，2026-09-17）：头名 `x-app-key` 既不被原 KR03 固定清单也不被 KR04 词根（token|secret|credential|signature|session）命中，属真实缺口（实测明文穿透）→ 纳入 KR03 模式；方向与工单 10 矩阵 netHeader 行「键名规则（KR01–KR05）」一致，登记于此以补全 deviations",
+   "KR03 补裸 `key` 头名（dynamic-key 安全轮，2026-09-17）：对抗探针实测 `headers:{key:\"<高熵不透明串>\"}` 明文穿透（KR01–KR05 均不覆盖字面 key；capture 侧词表因防误伤自由文本而刻意不含裸 key，但 HTTP 头名空间下裸 key 是真实凭证头形态、且头名判定是文件级固定清单而非自由文本，无词表误伤面）→ 以 `^(key)$` 锚定纳入 KR03。四档动作与其余模式无变化。",
+   "dynamic-key 安全轮（2026-09-17）：新增「user-data 动态/映射键」重写能力（引擎 `redactUserDataKeys` + 串内 JSON 递归内的键重写；判据 = 键名命中值形态规则，或父容器键名命中 jsonKey 键名规则）——命中键改写为 `sha256:<fp8>` 指纹代理（复用 KR00 同族指纹体系，非新算法）；同对象代理碰撞 fail closed（不静默合并）；schema 结构键与安全键不受影响（作用域仅限解析自字符串的 user-data 对象 + 声明式入口）。"
   ],
     "captureEngineEquivalence": {
       "relation": "same-source-registered",
@@ -20,7 +22,7 @@
   "keyRules": [
     { "id": "KR01", "target": "headerKey", "pattern": "^(authorization|proxy-authorization)$", "action": "hash", "mediums": ["netHeader"], "note": "请求凭证头：保留『同一凭证跨哪些请求出现』的关联语义，真实值不可恢复" },
     { "id": "KR02", "target": "headerKey", "pattern": "^(cookie|set-cookie)$", "action": "hash", "mediums": ["netHeader"], "note": "会话 Cookie：逐值 hash（一值一指纹），保留会话流转语义" },
-    { "id": "KR03", "target": "headerKey", "pattern": "x-?api-?key|api-?key|x-?app-?key|x-?auth-?token|x-?access-?token|x-?csrf-?token|x-?xsrf-?token|x-amz-security-token", "action": "hash", "mediums": ["netHeader"], "note": "行业常见 API/token 头（HAR sanitizer 先例清单；x-app-key 为票 16 复审 BLOCK 后补入）" },
+    { "id": "KR03", "target": "headerKey", "pattern": "^(key)$|x-?api-?key|api-?key|x-?app-?key|x-?auth-?token|x-?access-?token|x-?csrf-?token|x-?xsrf-?token|x-amz-security-token", "action": "hash", "mediums": ["netHeader"], "note": "行业常见 API/token 头（HAR sanitizer 先例清单；x-app-key 为票 16 复审 BLOCK 后补入；裸 `key` 头名为 dynamic-key 安全轮补入，见 meta.deviations）" },
     { "id": "KR04", "target": "headerKey", "pattern": "token|secret|credential|signature|session", "action": "hash", "mediums": ["netHeader"], "note": "模式匹配兜底：头名含 token/secret/credential/signature/session 词根即命中（行业双层：固定清单+模式）" },
     { "id": "KR05", "target": "headerKey", "pattern": "^(x-forwarded-for|x-real-ip|x-originating-ip)$", "action": "mask", "mask": "intranetIp", "mediums": ["netHeader"], "note": "IP 类头：网段保留掩码，拓扑语义保留" },
     { "id": "KR10", "target": "jsonKey", "pattern": "^(password|passwd|pwd|password_confirm)$", "action": "placeholder", "value": "<password>", "mediums": ["netBody", "struct", "action", "storage"], "note": "密码字段：capture 期已掩码，B 类幂等兜底（服务器响应回显场景）；键保留——表单结构理解需要知道有此字段" },

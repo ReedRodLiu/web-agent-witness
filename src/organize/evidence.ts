@@ -434,6 +434,16 @@ export function writeEvidencePack(args: WriteEvidenceArgs): EvidencePackResult {
         isJsonDoc = false;
       }
       if (isJsonDoc) {
+        // 【dynamic-key 安全轮】内容副本的**用户数据键域**：动态/映射键（键名自身命中值形态，
+        // 或位于凭证/会话/接口密钥容器内）改写为确定性指纹代理（engine 声明式入口，同一
+        // 指纹体系）。`digest.keys[]` 与 `digest.sample` 均由**改名后**的对象派生——同源
+        // 保证代理名同时出现在两处，且原键不再出现在任何一处。
+        engine.redactUserDataKeys(parsed, {
+          file: 'evidence/body-digests.ndjson',
+          pointer: '/rows/' + String(bodyDigests.length) + '/digest/sample',
+          medium: 'netBody',
+          evidence: [seq],
+        });
         digest.keys = collectKeys(parsed, 3);
         digest.sample = truncateSample(parsed);
       } else {

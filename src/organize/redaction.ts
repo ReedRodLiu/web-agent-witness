@@ -187,6 +187,63 @@ export function loadRedactionRules(
 const REDACTED_FORM_RE = /^(?:bearer:|jwt:)?sha256:[0-9a-f]{8}$/;
 const PLACEHOLDER_FORMS = new Set(['<password>', '<idcard>', '<redacted>']);
 
+/**
+ * 解码一层 JSON 字符串，返回 `{value, mode}`；不可解返回 null。
+ *  - `literal`：文本本身是带外层引号的 JSON 字符串字面量（如 `"{\"token\":\"…\"}"`）→ 直接解析；
+ *  - `bare`：文本是**不含外层引号**的转义体（如取自键值对的值 `{\"token\":\"…\"}`）→ 包裹后解析。
+ * 两者解码方向一致，但**重编码方式不同**（literal 需补回外层引号），故必须区分，否则丢结构。
+ *
+ * 模块级唯一实现：引擎（多层序列化收敛）与 `resolveRedactionWhere`（where 回查下钻）共用，
+ * 不在两处复制解码逻辑。
+ */
+function decodeJsonString(s: string): { value: string; mode: 'literal' | 'bare' } | null {
+  if (s.length >= 2 && s.startsWith('"') && s.endsWith('"')) {
+    try {
+      const v = JSON.parse(s) as unknown;
+      if (typeof v === 'string') return { value: v, mode: 'literal' };
+    } catch {
+      /* 非法字面量 → 试裸转义体 */
+    }
+  }
+  try {
+    const v = JSON.parse('"' + s + '"') as unknown;
+    if (typeof v === 'string') return { value: v, mode: 'bare' };
+  } catch {
+    /* 不可解 */
+  }
+  return null;
+}
+
+function encodeJsonString(s: string, mode: 'literal' | 'bare'): string {
+  return mode === 'literal' ? JSON.stringify(s) : JSON.stringify(s).slice(1, -1);
+}
+
+/**
+ * canonical 百分号编码判别（dynamic-key 安全轮收口：`%7B%22token%22…` / `token%3D…` 形态）。
+ *
+ * 仅当「整串恰为自身解码结果的 canonical 编码」时返回解码结果——混合散文、半编码、
+ * 双重编码一律返回 null（**不建立通用 decode 链**，边界见 schema 2026-09-17 追记）。
+ * 转义十六进制大小写宽容（`%7b` 与 `%7B` 等价），转义之外逐字比较，故正文（含中文、
+ * 空格）的字符串不会被误判为编码形态。模块级唯一实现（引擎与 where 回查共用）。
+ */
+const PERCENT_ESCAPE_RE = /%[0-9A-Fa-f]{2}/;
+const percentNorm = (x: string): string => x.replace(/%[0-9A-Fa-f]{2}/g, (m) => m.toUpperCase());
+function decodeCanonicalPercent(s: string): string | null {
+  if (s.length < 3 || !PERCENT_ESCAPE_RE.test(s)) return null;
+  let dec: string;
+  try {
+    dec = decodeURIComponent(s);
+  } catch {
+    return null;
+  }
+  if (dec === s) return null;
+  try {
+    return percentNorm(encodeURIComponent(dec)) === percentNorm(s) ? dec : null;
+  } catch {
+    return null;
+  }
+}
+
 const MASKS: Record<string, (v: string) => string> = {
   phone: (v) => v.slice(0, 3) + '****' + v.slice(-4),
   email: (v) => {
@@ -287,6 +344,16 @@ export interface RedactionEngine {
    * 仅落权威产出能力与登记，不虚构新 B 类文件。
    */
   redactFilename(name: string): string;
+  /**
+   * user-data 对象树的**动态键重写**（dynamic-key 安全轮，2026-09-17）：对 `obj` 子树执行
+   * 「user-data 作用域」遍历——动态/映射键按判据（键名自身命中值形态规则，或父容器键名命中
+   * jsonKey 键名规则）改写为确定性指纹代理 `sha256:<fp8>`，并记入脱敏日志（where 用**脱敏后**
+   * 键段，valueFp = 原键指纹，不含原键）；同对象内代理碰撞 → fail closed 抛错（绝不静默合并）。
+   * **只处理键**，值仍由主 pass 处理（避免双重记账/双重改写；本方法供 `digest.sample` 这类
+   * 「对象形态内容副本」在入包前预置换名，其派生的 `digest.keys[]` 因此天然同源）。
+   * 返回（可能被替换的）子树；`obj` 为对象/数组时原位改写并返回同一引用。
+   */
+  redactUserDataKeys(obj: unknown, opts: { file: string; pointer: string; medium: string; evidence?: number[] | null }): unknown;
 }
 
 export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
@@ -342,6 +409,95 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
   };
 
   /**
+   * 值形态规则匹配（键字符串本体的判定用；不记录台账——键命中的台账由调用处记原键指纹）。
+   */
+  const valueFormRuleId = (text: string, medium: string): string | null => {
+    for (const vr of valueRules) {
+      if (!vr.rule.mediums.includes(medium)) continue;
+      vr.re.lastIndex = 0;
+      const hit = vr.re.test(text);
+      vr.re.lastIndex = 0;
+      if (hit) return vr.rule.id;
+    }
+    return null;
+  };
+
+  /**
+   * 动态/映射键判据：键名自身命中值形态规则（VR*，本 medium 生效者）→ 该规则；否则**父容器
+   * 键名**命中 jsonKey 键名规则（KR*，本 medium 生效者）→ 该规则（凭证/会话/接口密钥容器 ⇒
+   * 其映射键按同类数据判定）。幂等护栏：已是指纹/占位符形态的键不二次改写。未命中返回 null。
+   */
+  const dynamicKeyRule = (k: string, parentKey: string, medium: string): string | null => {
+    if (!k || REDACTED_FORM_RE.test(k) || PLACEHOLDER_FORMS.has(k)) return null;
+    const vf = valueFormRuleId(k, medium);
+    if (vf) return vf;
+    if (parentKey) {
+      const kr = matchKeyRule(parentKey, medium, ['jsonKey']);
+      if (kr) return kr.rule.id;
+    }
+    return null;
+  };
+
+  /**
+   * 动态/映射键重写（**单层**，dynamic-key 安全轮）：把对象 `obj` 自身命中判据的**键名**改写为
+   * 确定性指纹代理 `sha256:<fp8>`（复用现有指纹体系；hash 是唯一无合并风险的表示——mask/placeholder
+   * 会把不同原键映射到同一字符串）。判据见 `dynamicKeyRule`（键名自身值形态，或父容器命中 jsonKey
+   * 键名规则）。幂等（已是指纹形态的键不动）；**代理名与既有兄弟键冲突 → fail closed 抛错，绝不
+   * 静默覆盖**（错误信息不含原键）。只改键、不动值（值由主 walk 处理，不双重记账）。返回是否有改写。
+   */
+  const renameDynamicKeysOf = (obj: Record<string, unknown>, containerKey: string, medium: string, file: string, pointer: string, evidence: number[] | null): Array<{ from: string; to: string; rule: string }> => {
+    if (!mediumOn(medium)) return [];
+    const entries = Object.entries(obj);
+    const plans: Array<{ from: string; to: string; rule: string }> = [];
+    const reserved = new Set(entries.map(([k]) => k));
+    for (const [k] of entries) {
+      const ruleId = dynamicKeyRule(k, containerKey, medium);
+      if (!ruleId) continue;
+      const proxy = FP_PREFIX + fingerprint8(k);
+      if (proxy !== k && reserved.has(proxy)) {
+        throw new Error('redaction: dynamic key surrogate collision（fail closed，禁止静默合并；详情见 schema 追记）');
+      }
+      reserved.add(proxy);
+      plans.push({ from: k, to: proxy, rule: ruleId });
+    }
+    for (const p of plans) {
+      const v = obj[p.from];
+      delete obj[p.from];
+      obj[p.to] = v;
+      // 台账：where 用**脱敏后**键段（可回查 B 类叶子）；rule = 命中的规则 id；valueFp = 原键指纹；不含原键
+      tally({
+        medium,
+        where: file + '#' + pointer + '/' + p.to.replace(/~/g, '~0').replace(/\//g, '~1'),
+        rule: p.rule,
+        action: 'hash',
+        valueFp: FP_PREFIX + fingerprint8(p.from),
+        ...(evidence && evidence.length > 0 ? { seq: evidence[0] } : {}),
+      });
+    }
+    return plans;
+  };
+
+  /**
+   * 递归版动态键重写（声明式入口，见 `RedactionEngine.redactUserDataKeys`）：对 `node` 子树逐层
+   * 应用单层重写（容器名按**原键**语义向下传递——重命名后的子树仍以原容器名判定）。
+   */
+  const renameDynamicKeysDeep = (node: unknown, containerKey: string, medium: string, file: string, pointer: string, evidence: number[] | null): void => {
+    if (node == null || typeof node !== 'object' || !mediumOn(medium)) return;
+    if (Array.isArray(node)) {
+      node.forEach((x, i) => renameDynamicKeysDeep(x, containerKey, medium, file, pointer + '/' + String(i).replace(/~/g, '~0'), evidence));
+      return;
+    }
+    const obj = node as Record<string, unknown>;
+    const plans = renameDynamicKeysOf(obj, containerKey, medium, file, pointer, evidence);
+    const origOf = new Map(plans.map((p) => [p.to, p.from]));
+    for (const [k, v] of Object.entries(obj)) {
+      // 已改名的键：以原名继续下行（容器语义不因改名的表示而改变）
+      const orig = origOf.get(k) ?? k;
+      renameDynamicKeysDeep(v, orig, medium, file, pointer + '/' + k.replace(/~/g, '~0').replace(/\//g, '~1'), evidence);
+    }
+  };
+
+  /**
    * 键值对**文本内联扫描**（截断/内嵌/多层转义序列化 JSON 的兜底，票 16 复审 BLOCK 后多轮收口）。
    *
    * 必要性：JSON 感知递归只在「整串可 `JSON.parse`」时生效；但内容副本在生产形态下常被截断
@@ -356,31 +512,7 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
    * （语义等价、确定性，已在 schema 追记登记）。不改对象结构键，故七清单 schema 键不受影响。
    */
   const DEEP_SCAN_MAX = 6;
-  /**
-   * 解码一层 JSON 字符串，返回 `{value, mode}`；不可解返回 null。
-   *  - `literal`：文本本身是带外层引号的 JSON 字符串字面量（如 `"{\"token\":\"…\"}"`）→ 直接解析；
-   *  - `bare`：文本是**不含外层引号**的转义体（如取自键值对的值 `{\"token\":\"…\"}`）→ 包裹后解析。
-   * 两者解码方向一致，但**重编码方式不同**（literal 需补回外层引号），故必须区分，否则丢结构。
-   */
-  const decodeJsonString = (s: string): { value: string; mode: 'literal' | 'bare' } | null => {
-    if (s.length >= 2 && s.startsWith('"') && s.endsWith('"')) {
-      try {
-        const v = JSON.parse(s) as unknown;
-        if (typeof v === 'string') return { value: v, mode: 'literal' };
-      } catch {
-        /* 非法字面量 → 试裸转义体 */
-      }
-    }
-    try {
-      const v = JSON.parse('"' + s + '"') as unknown;
-      if (typeof v === 'string') return { value: v, mode: 'bare' };
-    } catch {
-      /* 不可解 */
-    }
-    return null;
-  };
-  const encodeJsonString = (s: string, mode: 'literal' | 'bare'): string =>
-    mode === 'literal' ? JSON.stringify(s) : JSON.stringify(s).slice(1, -1);
+
   /** 命中则返回改写后的值，未命中/幂等返回 null。 */
   const redactPairValue = (keyRaw: string, valRaw: string, medium: string, where: string, evidence: number[] | null): string | null => {
     const kr = matchKeyRule(keyRaw, medium, ['jsonKey']);
@@ -422,6 +554,23 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
       const rep = handle(String(k), String(v));
       return rep === null ? m : '"' + String(k) + '": "' + rep + (tail ?? '');
     });
+    // 单引号伪 JSON（`{'token':'…'}`，dynamic-key 安全轮收口）：键须命中键名规则才改写值，保持单引号形态
+    if (text.includes("'")) {
+      out = out.replace(/'([^'\\]{1,120})'\s*:\s*'((?:[^'\\]|\\.){0,4000})'/g, (m, k: string, v: string) => {
+        const rep = redactPairValue(String(k), String(v), medium, where, evidence);
+        return rep === null ? m : "'" + String(k) + "': '" + rep + "'";
+      });
+    }
+    // 无引号键（`{token:"…"}` / `{token:'…'}` / `{token:裸值}`，dynamic-key 安全轮收口）：仅当键命中
+    // 规则时替换值 token；键本身不在产物中出现敏感形态判定（与 pair 扫描同一键名靶层）。
+    out = out.replace(/(^|[^A-Za-z0-9_"'])([A-Za-z_][A-Za-z0-9_]{0,120})\s*:\s*("((?:[^"\\]|\\.){0,4000})"|'((?:[^'\\]|\\.){0,4000})'|([A-Za-z0-9._~-]{8,}))/g,
+      (m, pre: string, k: string, _w: string, dq: string | undefined, sq: string | undefined, bare: string | undefined) => {
+        const raw = dq !== undefined ? dq : sq !== undefined ? sq : bare;
+        if (raw === undefined) return m;
+        const rep = redactPairValue(k, raw, medium, where, evidence);
+        if (rep === null) return m;
+        return pre + k + ': ' + (dq !== undefined ? '"' + rep + '"' : sq !== undefined ? "'" + rep + "'" : rep);
+      });
     return out;
   };
   /**
@@ -434,6 +583,13 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
     if (dec !== null && dec.value !== text) {
       const r = scanTextDeep(dec.value, medium, where, evidence, depth + 1);
       return r !== dec.value ? encodeJsonString(r, dec.mode) : text;
+    }
+    // canonical 百分号编码（`%7B%22token%22…` 形态，dynamic-key 安全轮收口）：整串恰为自身
+    // canonical 编码时解码→常规管线→命中才重编码；非 canonical（混合散文、双重编码）不触发。
+    const pct = decodeCanonicalPercent(text);
+    if (pct !== null) {
+      const r = scanTextDeep(pct, medium, where, evidence, depth + 1);
+      return r !== pct ? encodeURIComponent(r) : text;
     }
     return scanPairsLayer(text, medium, where, evidence, depth);
   };
@@ -530,8 +686,10 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
    * 深遍历：字符串叶子过通道规则；userDataKeys 开启时对象键名命中键名规则的标量值按规则动作处理。
    * `headerScope`：当前对象是 HTTP `headers`（头名 = 键名，靶层 headerKey）。
    * `fallback`：无 URL/action 形态的键的兜底介质（默认 struct；body 内容副本传 netBody）。
+   * `renameScope`：**user-data 键作用域**（dynamic-key 安全轮）——非 null 时（值为该作用域的介质），
+   *   本层对象中命中判据的**动态/映射键**被改写为确定性指纹代理；null = 结构作用域（schema 键绝不参与）。
    */
-  const walk = (node: unknown, key: string, pointer: string, file: string, evidence: number[] | null, depth: number, userDataKeys: boolean, headerKeys: boolean, headerScope: boolean, fallback: string): unknown => {
+  const walk = (node: unknown, key: string, pointer: string, file: string, evidence: number[] | null, depth: number, userDataKeys: boolean, headerKeys: boolean, headerScope: boolean, fallback: string, renameScope: string | null = null): unknown => {
     if (depth > WALK_DEPTH_CAP) return node;
     if (typeof node === 'string') {
       const medium = headerScope ? 'netHeader' : channelOf(key, node, fallback);
@@ -555,25 +713,53 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
       // ③ JSON 字符串感知递归（工单 10 介质矩阵「网络 body：JSON 感知递归（键名+值）」+ 设计缺口 ③
       //    「LS/JSON 字符串值需 JSON 感知递归」——工单明列「V1 实现必带」；原型 redact-demo.js
       //    redactJson 逐式移植）。**对全部文本生效**（不限 userDataKeys 门）：字符串里解析出的对象，
-      //    其键是**内嵌用户文档的键**（非七清单 schema 结构键），故递归下钻时按用户键名规则判定；
-      //    格式安全由「确有命中才回写」保证——零命中的字符串原样返回，不 re-stringify、不改字节。
-      //    对多层序列化的 JSON（内层引号逐层转义为 `\"`、`\\\"`…），本递归在每层解析后自然再进入
-      //    字符串分支，故任意嵌套深度都能穿透（实测双层/三层均覆盖）。
+      //    其键是**内嵌用户文档的键**（非七清单 schema 结构键），故递归下钻按用户键名规则判定
+      //    （`renameScope` = 该介质：dynamic 键判定同步生效）；格式安全由「确有命中才回写」保证——
+      //    零命中的字符串原样返回，不 re-stringify、不改字节。
+      //    多层序列化（内层引号逐层转义 `\"`、`\\\"`…，含多层字符串字面量包裹）：逐层解码到对象，
+      //    递归后可原样重编码回同样层数（dynamic-key 安全轮扩面：多层内的 dynamic 键同样收敛）。
       {
+        let parsed: unknown;
         const head = node.trimStart();
         if (head.startsWith('{') || head.startsWith('[')) {
-          let parsed: unknown;
           try {
             parsed = JSON.parse(node);
           } catch {
-            parsed = undefined; // 非 JSON（或截断）→ 交下方内联扫描兜底
+            parsed = undefined; // 非 JSON（或截断）→ 试逐层解码 / 交下方内联扫描兜底
           }
-          if (parsed !== undefined && parsed !== null && typeof parsed === 'object') {
-            // 传入 true：解析自字符串的内层对象键 = 用户数据键，适用 jsonKey 键名规则
-            const red = walk(parsed, key, pointer, file, evidence, depth + 1, true, headerKeys, false, fallback);
-            if (red !== parsed) return JSON.stringify(red);
-            return node; // 零命中：保留原串（不因 re-stringify 改变字节/格式）
+        }
+        const layerModes: Array<'literal' | 'bare'> = [];
+        if (parsed === undefined) {
+          let cur = node;
+          for (let d = 0; d < DEEP_SCAN_MAX; d++) {
+            const dec = decodeJsonString(cur);
+            if (dec === null || dec.value === cur) break;
+            layerModes.push(dec.mode);
+            cur = dec.value;
+            const t = cur.trimStart();
+            if (t.startsWith('{') || t.startsWith('[')) {
+              try {
+                const p = JSON.parse(cur) as unknown;
+                if (p !== null && typeof p === 'object') {
+                  parsed = p;
+                  break;
+                }
+              } catch {
+                /* 继续尝试下一层 */
+              }
+            }
           }
+        }
+        if (parsed !== undefined && parsed !== null && typeof parsed === 'object') {
+          // 传入 true：解析自字符串的内层对象键 = 用户数据键，适用 jsonKey 键名规则；
+          // renameScope = 本介质（dynamic 键在 user-data 作用域内改写）
+          const red = walk(parsed, key, pointer, file, evidence, depth + 1, true, headerKeys, false, fallback, medium);
+          if (red !== parsed) {
+            let s = JSON.stringify(red);
+            for (let i = layerModes.length - 1; i >= 0; i--) s = encodeJsonString(s, layerModes[i]);
+            return s;
+          }
+          return node; // 零命中：保留原串（不因 re-stringify 改变字节/格式）
         }
       }
       // ④ 内联键值对扫描（**全部文本**，票 16 第三轮复审 BLOCK 后收口）：覆盖 (a) 被截断的 JSON
@@ -588,7 +774,7 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
     if (Array.isArray(node)) {
       let changed = false;
       const out = node.map((x, i) => {
-        const nx = walk(x, key, pointer + '/' + String(i).replace(/~/g, '~0'), file, evidence, depth + 1, userDataKeys, headerKeys, headerScope, fallback);
+        const nx = walk(x, key, pointer + '/' + String(i).replace(/~/g, '~0'), file, evidence, depth + 1, userDataKeys, headerKeys, headerScope, fallback, renameScope);
         if (nx !== x) changed = true;
         return nx;
       });
@@ -599,10 +785,12 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
       // evidence 锚跟踪：最近祖先条目的 evidence 数组（三方对应的 A 类原文 seq 来源）
       const ev = obj.evidence;
       const ctxEv = Array.isArray(ev) && ev.length > 0 && ev.every((x) => typeof x === 'number') ? (ev as number[]) : evidence;
+      // 【dynamic-key 安全轮】user-data 作用域内：本层对象的动态/映射键改名为确定性指纹代理
+      // （非递归——嵌套对象由本 walk 的下一层继续处理；碰撞 fail closed）。
+      let changed = renameScope != null && renameDynamicKeysOf(obj, key, renameScope, file, pointer, ctxEv).length > 0;
       // 【票 16 接缝·pair-aware】形如 {name, value} 的对：value 的规则由兄弟 name 决定（PROGRESS §3.1.5 NOTE 1）。
       // 只在 userDataKeys 门下启用（六清单 schema 键空间无此形态，避免误伤）。
       const pairName = userDataKeys && typeof obj.name === 'string' && obj.name && 'value' in obj ? obj.name : null;
-      let changed = false;
       const out: Record<string, unknown> = {};
       for (const [k, v] of Object.entries(obj)) {
         const childPointer = pointer + '/' + k.replace(/~/g, '~0').replace(/\//g, '~1');
@@ -623,7 +811,7 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
           // name 未命中键名规则（或值已幂等形态）→ 回落常规叶节点处理（值形态兜底）
         }
         const childHeaderScope = headerKeys && k === 'headers' && v != null && typeof v === 'object' && !Array.isArray(v);
-        const nv = walk(v, k, childPointer, file, ctxEv, depth + 1, userDataKeys, headerKeys, headerScope || childHeaderScope, fallback);
+        const nv = walk(v, k, childPointer, file, ctxEv, depth + 1, userDataKeys, headerKeys, headerScope || childHeaderScope, fallback, renameScope);
         if (nv !== v) changed = true;
         out[k] = nv;
       }
@@ -661,6 +849,13 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
       // 文件名无 JSON 指针上下文：走 struct 通道值形态规则；不发台账（本票该权威值尚无 B 类落点，
       // 无「三方对应」可言——如实登记于 index.redaction.downloads，票 16 证据包接入时由消费方定台账落点）
       return applyValueRules(String(name ?? ''), 'struct', '<download.record>.suggestedFilename', null, false);
+    },
+
+    redactUserDataKeys(obj: unknown, opts: { file: string; pointer: string; medium: string; evidence?: number[] | null }): unknown {
+      // 声明式入口：调用方**明确声明**该子树是 user-data（如证据包 digest.sample 的内容副本），
+      // 故顶层容器名给中性空串（其根键是否命中由其自身值形态决定，不受外层 schema 键影响）。
+      renameDynamicKeysDeep(obj, '', opts.medium, opts.file, opts.pointer, opts.evidence ?? null);
+      return obj;
     },
   };
   return engine;
@@ -745,6 +940,8 @@ export function resolveRedactionWhere(analysisDir: string, where: string): unkno
     // 【票 16 复审 BLOCK 后收口】JSON 感知递归/内联扫描的命中落在**字符串内**（如
     // `/payload/text/jsessionid`）：当前值若为 JSON 字符串则先解析再继续下钻，否则该类 where
     // 指针无法回查，破坏「日志 ↔ B 类叶子」三方对应。解析失败即如实返回 undefined（不假装可达）。
+    // 【dynamic-key 安全轮】覆盖三种串内形态：带外层引号的字面量（literal，多层序列化）、
+    // 裸转义体（bare）、canonical 百分号编码（解码后须是可继续下钻的对象）。
     if (typeof cur === 'string') {
       const t = cur.trimStart();
       if (t.startsWith('{') || t.startsWith('[')) {
@@ -754,7 +951,17 @@ export function resolveRedactionWhere(analysisDir: string, where: string): unkno
           return undefined;
         }
       } else {
-        return undefined;
+        const dec = decodeJsonString(cur);
+        const pct = dec === null ? decodeCanonicalPercent(cur) : null;
+        const cand = dec !== null ? dec.value : pct;
+        if (cand === null) return undefined;
+        try {
+          const p = JSON.parse(cand) as unknown;
+          if (p === null || typeof p !== 'object') return undefined;
+          cur = p;
+        } catch {
+          return undefined;
+        }
       }
     }
     if (Array.isArray(cur)) cur = cur[Number(seg)];
