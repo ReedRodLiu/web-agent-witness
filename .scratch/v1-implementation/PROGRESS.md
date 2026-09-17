@@ -128,11 +128,11 @@
 
 **修复前实测（两轮 BLOCK 均由主会话亲手复现）**：① 对象键位——`sessionMap[<秘密>]` 扁平态、嵌套容器链（`sessionMap.user-1001.<秘密>`、`sessionMap.data.<秘密>`）、根级 `{<秘密>:{}}`、截断副本、socket.io 前缀帧、三类编码变体键位；② **名字位（第二轮）**——URL query 参数名（`?<秘密>=1`、`?手机号`、`data[sessionMap][<秘密>]=1` 编码/未编码两态）、`endpoints[].paramKeys[].key`、HTTP 头名（不透明串/手机号）、`submit.fields[].name`、form-urlencoded 参数名、multipart `name="…"`、HTML 裸属性名。全部零日志条目。
 
-**实现（不建第二套引擎，全部并入既有 export-time 引擎）**：判据中枢 `keyNameRule` 三支 = 值形态 / 不透明高熵串（`isOpaqueKey`：≥12 且字母+数字且无空白/CJK）/ 内嵌敏感片段（`[seg]`/`.seg`/`_seg` 分段）；表示 = 确定性指纹代理 `sha256:<fp8>`（同键同代理、碰撞 fail closed、绝不静默合并）；作用域 = 解析自字符串的 JSON（任意深度/多层序列化/literal+bare）+ 显式声明入口，凭证容器作用域跨层继承，**schema 结构键结构性排除**（`renameMedium=null`）；对象与文本两路径共用同一判据；`resolveRedactionWhere` 同步支持 literal/bare/percent 三形态下钻。相邻收口：三类编码变体（仅 canonical 整串解码，不建通用 decode 引擎）+ 裸 `key` 头名（KR03 补 `^(key)$`）。
+**实现（不建第二套引擎，全部并入既有 export-time 引擎）**：判据中枢 `keyNameRule` 三支 = 值形态 / 不透明高熵串（`isOpaqueKey`：≥12 且字母+数字且无空白/CJK）/ 内嵌敏感片段（按 `[ ] . _ - $ :` 与空白分段）；表示 = 确定性指纹代理 `sha256:<fp8>`（同键同代理、碰撞 fail closed、绝不静默合并）；作用域 = 解析自字符串的 JSON（任意深度/多层序列化/literal+bare）+ 显式声明入口，凭证容器作用域跨层继承，**schema 结构键结构性排除**（`renameMedium=null`）；对象与文本两路径共用同一判据；`resolveRedactionWhere` 同步支持 literal/bare/percent 三形态下钻。相邻收口：三类编码变体（仅 canonical 整串解码，不建通用 decode 引擎）+ 裸 `key` 头名（KR03 补 `^(key)$`）。**第三轮复审 BLOCK-A–E 补收口**：头名台账 provenance（where 改用脱敏后头名，修复原键泄进 `log.json`/`review-checklist.md`）、URL query 分隔符扩面（`;`/`|`/`~`/编码空白）、对象路径分段扩面（CJK/空格/连字符前缀）、内联名字位语法面（dataset/计算属性/GraphQL/Content-ID/数字起始键）、头名改名统一走碰撞检测入口（修复静默合并丢值）。
 
 **过度改写边界（如实）**：凭证作用域内「纯字母词 + 标量值」豁免（`type`/`alg` 等记录字段名）；不透明判据对 UUID/订单号型**非秘密**键亦会改名（复核实测典型业务响应 67 键改名 9 = 13.4%，代价为可读性、不丢关联）→ 记为 HITL 读档口径备忘。
 
-**回归与负向证明**：`tests/redaction-dynamic-key.test.ts` **12 用例**（主回归 / structural 保护 / determinism+只读+幂等 / 引擎判据 / ㉑ 作用域继承独立证据 / ⑲ 首轮 4 类 / ⑳ 过度改写守卫 / ㉒ 幂等护栏 / ㉓ 名字位 4 类 / ㉔ 分段判据独立证据 / 碰撞 fail-closed / 编码变体+裸 key 头）；变异 **17/17 全杀**（`.scratch/dynkey/mutate2.js`，含两轮 BLOCK 定向变异），逐次字节级复原。**独立复审两轮均出 BLOCK 且主会话均亲手复现后才修**（`.scratch/dynkey-review/REPORT.md`、`.scratch/dynkey-review2/REPORT.md`）。
+**回归与负向证明**：`tests/redaction-dynamic-key.test.ts` **13 用例**（主回归 / structural 保护 / determinism+只读+幂等 / 引擎判据 / ㉑ 作用域继承独立证据 / ⑲ 首轮 4 类 / ⑳ 过度改写守卫 / ㉒ 幂等护栏 / ㉓ 名字位 4 类 / ㉔ 分段判据独立证据 / ㉕ 三轮 BLOCK-A–E / 碰撞 fail-closed / 编码变体+裸 key 头）；变异 **21/21 全杀**（`.scratch/dynkey/mutate2.js`，含三轮 BLOCK 定向变异），逐次字节级复原。**独立复审三轮均出 BLOCK 且主会话均亲手复现后才修**（`.scratch/dynkey-review/REPORT.md`、`.scratch/dynkey-review2/REPORT.md`、`.scratch/dynkey-review3/REPORT.md`）；第三轮收口后已交第四轮复审。
 
 **S0/S1/S2 分类表（用户 §8 要求，Ticket 17 放行前置）**：
 

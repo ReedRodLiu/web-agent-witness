@@ -461,6 +461,10 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
     const vf = valueFormRuleId(k, medium);
     if (vf) return vf;
     if (isOpaqueKey(k)) return 'KEY-OPAQUE';
+    // 分段支（第三轮复审 BLOCK-C 收口）：CJK/空格/`-`/`$`/`:` 前缀的复合键名（`配置[<秘密>]`、
+    // `user map[<秘密>]`、`x-<秘密>`）内嵌秘密时整键两主支皆不命中，须按段判定。
+    const seg = keySegmentRule(k, medium);
+    if (seg) return seg;
     if (scopeRule) {
       const objectValue = value !== null && typeof value === 'object';
       if (objectValue || !isPureLetterWord(k)) return scopeRule;
@@ -487,13 +491,15 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
   };
 
   /**
-   * **键名的容器感知判据**（dynamic-key 安全轮，第二轮复审 BLOCK 后收口）：用于非 JSON 对象
-   * 语境的键位（URL query 参数名、HTTP 头名、字段名、form/multipart/HTML 属性名）。
+   * **键名的容器感知判据**（dynamic-key 安全轮；对象与文本两路径**共用**）。
    *
-   * 与对象路径的差别：这些语境**无可靠的对象层级**可依，故只取不依赖层级的两支——值形态
-   * （手机号/证件号/JWT 形态的键名）与不透明串（`isOpaqueKey`）；**另加「键名自身含敏感片段」**：
-   * 键名内嵌 map 序列化形态（`data[sessionMap][<secret>]`、`a.b.<secret>`）时秘密只是**片段**，
-   * 整键既不满足值形态也不满足长度/字符集判据，故须按**分段**判定，命中片段即整体改名。
+   * 三支（任一命中即整键改名）：
+   *  ① **值形态**：键名自身含手机号/证件号/JWT 等形态；
+   *  ② **不透明高熵串**（`isOpaqueKey`）：秘密作属性名时其自身即敏感值，不依赖容器信号；
+   *  ③ **内嵌敏感片段（分段）**：键名是 map 序列化/复合形态（`data[sessionMap][<秘密>]`、
+   *     `配置[<秘密>]`、`cfg.sess.<秘密>`、`x-<秘密>`）时秘密只是**片段**，整键既非值形态也非
+   *     不透明串。切分集 = `[ ] . _ - $ :` 与空白（第三轮复审 BLOCK-C/B 收口：CJK/空格前缀、
+   *     `x-`/`$`/`:` 前缀形态此前漏网）；任一段命中即整键改名。
    * 返回命中的规则 id 或 null。
    */
   const keyNameRule = (k: string, medium: string): string | null => {
@@ -501,38 +507,50 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
     const vf = valueFormRuleId(k, medium);
     if (vf) return vf;
     if (isOpaqueKey(k)) return 'KEY-OPAQUE';
-    // 分段判定：`[seg]` / `.seg` / `_seg` 形态的嵌套键名，任一段命中即整键改名
-    const segs = k.split(/[\[\]\._]+/).filter((s) => s.length >= 2);
-    if (segs.length >= 2) {
-      for (const seg of segs) {
-        const svf = valueFormRuleId(seg, medium);
-        if (svf) return svf;
-        if (isOpaqueKey(seg)) return 'KEY-OPAQUE';
-      }
+    return keySegmentRule(k, medium);
+  };
+
+  /** 分段判定（`keyNameRule` 支③的独立实现，供对象路径复用——第三轮复审 BLOCK-C）。 */
+  const keySegmentRule = (k: string, medium: string): string | null => {
+    const segs = k.split(/[\[\]\._\-$:\s]+/).filter((s) => s.length >= 2);
+    if (segs.length < 2) return null;
+    for (const seg of segs) {
+      const svf = valueFormRuleId(seg, medium);
+      if (svf) return svf;
+      if (isOpaqueKey(seg)) return 'KEY-OPAQUE';
     }
     return null;
   };
 
-  /** 键名改写（统一表示：指纹代理；台账 where 用脱敏后键段）。 */
-  const renameKey = (k: string, medium: string, file: string, pointer: string, rule: string, evidence: number[] | null): string => {
-    recordKeyRename(medium, file + '#' + pointer, rule, k, evidence);
+  /** 键名改写（统一表示：指纹代理）。`where` 为**已成形**的指针（`<file>#<pointer>`）。 */
+  const renameKeyAt = (k: string, medium: string, where: string, rule: string, evidence: number[] | null): string => {
+    recordKeyRename(medium, where, rule, k, evidence);
     return FP_PREFIX + fingerprint8(k);
   };
 
+  /** 键名改写（调用方持 file + pointer 两段时用；内部拼成形后委托 `renameKeyAt`）。 */
+  const renameKey = (k: string, medium: string, file: string, pointer: string, rule: string, evidence: number[] | null): string =>
+    renameKeyAt(k, medium, file + '#' + pointer, rule, evidence);
+
   /**
-   * 动态/映射键重写（**单层对象**，dynamic-key 安全轮）：把对象 `obj` 自身命中判据的**键名**改写为
-   * 确定性指纹代理 `sha256:<fp8>`（复用现有指纹体系；hash 是唯一无合并风险的表示——mask/placeholder
-   * 会把不同原键映射到同一字符串）。幂等（已是指纹形态的键不动）；**代理名与既有兄弟键冲突 →
-   * fail closed 抛错，绝不静默覆盖**（错误信息不含原键）。只改键、不动值（值由主 walk 处理，
-   * 不双重记账）。返回改名计划（调用方据此把**原键**继续向下传递，保证容器语义不断裂）。
+   * 对象**键位批量改名**（单层，带碰撞检测）：对 `obj` 中 `ruleOf(k)` 命中者改名。
+   * **代理名与既有键冲突（含另一命中键）→ fail closed 抛错**，绝不静默覆盖/合并
+   * （第三轮复审 BLOCK-E：头名路径曾绕过本检测使两个不同头名合并丢值）。
+   * 返回改名计划（调用方据此把**原键**继续向下传递）。
    */
-  const renameDynamicKeysOf = (obj: Record<string, unknown>, medium: string, scopeRule: string | null, file: string, pointer: string, evidence: number[] | null): Array<{ from: string; to: string; rule: string }> => {
-    if (!mediumOn(medium)) return [];
+  const renameKeysInObject = (
+    obj: Record<string, unknown>,
+    ruleOf: (k: string, v: unknown) => string | null,
+    medium: string,
+    file: string,
+    pointer: string,
+    evidence: number[] | null,
+  ): Array<{ from: string; to: string; rule: string }> => {
     const entries = Object.entries(obj);
     const plans: Array<{ from: string; to: string; rule: string }> = [];
     const reserved = new Set(entries.map(([k]) => k));
     for (const [k, v] of entries) {
-      const ruleId = dynamicKeyRule(k, v, medium, scopeRule);
+      const ruleId = ruleOf(k, v);
       if (!ruleId) continue;
       const proxy = FP_PREFIX + fingerprint8(k);
       if (proxy !== k && reserved.has(proxy)) {
@@ -545,10 +563,19 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
       const v = obj[p.from];
       delete obj[p.from];
       obj[p.to] = v;
-      // 台账：where 用**脱敏后**键段（可回查 B 类叶子）；rule = 命中的规则 id；valueFp = 原键指纹；不含原键
       recordKeyRename(medium, file + '#' + pointer + '/' + p.to.replace(/~/g, '~0').replace(/\//g, '~1'), p.rule, p.from, evidence);
     }
     return plans;
+  };
+
+  /**
+   * 动态/映射键重写（**单层对象**，dynamic-key 安全轮）：判据 = `dynamicKeyRule`
+   * （值形态 / 不透明串 / 分段 / 凭证作用域）；碰撞 fail closed 由 `renameKeysInObject` 统一保证。
+   * 返回改名计划（调用方据此把**原键**继续向下传递，保证容器语义不断裂）。
+   */
+  const renameDynamicKeysOf = (obj: Record<string, unknown>, medium: string, scopeRule: string | null, file: string, pointer: string, evidence: number[] | null): Array<{ from: string; to: string; rule: string }> => {
+    if (!mediumOn(medium)) return [];
+    return renameKeysInObject(obj, (k, v) => dynamicKeyRule(k, v, medium, scopeRule), medium, file, pointer, evidence);
   };
 
   /**
@@ -670,6 +697,17 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
       recordKeyRename(medium, where, rule, String(k), evidence);
       return pre + '"' + FP_PREFIX + fingerprint8(String(k)) + '":';
     });
+    // 无引号键的**数字/其他起始形态**（`{9<secret>:{}}`、`{<secret>[a]:{}}` 的键首段）——
+    // 第三轮复审 BLOCK-D：既有规则要求键以 `[A-Za-z_]` 起始，这些形态漏网。仅当键**是命中键**
+    // （`keyNameRule` 的整键判定）时改写，故不会误伤普通键值对。前缀限定 `{` / `,`（**不含行首**：
+    // 行首通配会吞掉 `query($var:` 这类非键结构——实测教训）。
+    out = out.replace(/([{,]\s*)([^"'\s,{}:]{6,200})\s*:/g, (m, pre: string, k: string) => {
+      if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(k)) return m; // 已由上一规则处理（纯词形）
+      const rule = keyNameRule(String(k), medium);
+      if (!rule) return m;
+      recordKeyRename(medium, where, rule, String(k), evidence);
+      return pre + '"' + FP_PREFIX + fingerprint8(String(k)) + '":';
+    });
     // **form-urlencoded / multipart / HTML 属性名的键位判定**（第二轮复审 BLOCK-4b/c/d）：
     //  - `name="…"` / `name=…`（multipart 头、HTML 属性、form 字段）：名位在 `name` 值里；
     //  - `param=value` 文本对（`a=1&data[sessionMap][<secret>]=2`）：参数名在 `=` 左侧；
@@ -678,20 +716,40 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
     // 零命中逐字节保留。
     out = out.replace(/name\s*=\s*"([^"]{1,200})"/gi, (m, k: string) => {
       const rule = textDynamicKeyRule(String(k), medium);
-      return rule ? 'name="' + renameKey(String(k), medium, where, where, rule, evidence) + '"' : m;
+      return rule ? 'name="' + renameKeyAt(String(k), medium, where, rule, evidence) + '"' : m;
     });
     out = out.replace(/(^|[?&\s;])([A-Za-z0-9_\[\]%.-]{1,200})=/g, (m, pre: string, k: string) => {
       const decodedK = decodeSafe(String(k));
       const rule = textDynamicKeyRule(decodedK, medium);
       if (!rule) return m;
       // 保留原编码形态（URL 编码的参数名须按 `encodeURIComponent` 重编码后回填）
-      const renamed = renameKey(decodedK, medium, where, where, rule, evidence);
+      const renamed = renameKeyAt(decodedK, medium, where, rule, evidence);
       const encoded = /%[0-9A-Fa-f]{2}/.test(String(k)) ? encodeURIComponent(renamed).replace(/%5B/gi, '%5B') : renamed;
       return pre + encoded + '=';
     });
     out = out.replace(/<([A-Za-z][A-Za-z0-9-]*)\s+([A-Za-z_:][-A-Za-z0-9_:.]{0,200})\s*=/g, (m, tag: string, attr: string) => {
       const rule = textDynamicKeyRule(String(attr), medium);
-      return rule ? '<' + tag + ' ' + renameKey(String(attr), medium, where, where, rule, evidence) + ' =' : m;
+      return rule ? '<' + tag + ' ' + renameKeyAt(String(attr), medium, where, rule, evidence) + ' =' : m;
+    });
+    // **内联名字位的扩展语法面**（第三轮复审 BLOCK-D 收口）：数据集/计算属性/GraphQL 变量名/
+    // Content-ID 等「名位」形态——语义上是**名**不是值，判据同 `textDynamicKeyRule`；
+    // 替换为指纹代理并保留界定符形态。零命中逐字节保留。
+    out = out.replace(/\[\s*'([^']{1,200})'\s*\]/g, (m, k: string) => {
+      const r = textDynamicKeyRule(k, medium);
+      return r ? "['" + renameKeyAt(k, medium, where, r, evidence) + "']" : m;
+    });
+    out = out.replace(/\[\s*"([^"]{1,200})"\s*\]/g, (m, k: string) => {
+      const r = textDynamicKeyRule(k, medium);
+      return r ? '["' + renameKeyAt(k, medium, where, r, evidence) + '"]' : m;
+    });
+    out = out.replace(/\$([A-Za-z_][A-Za-z0-9_]{4,200})/g, (m, k: string) => {
+      const r = textDynamicKeyRule(k, medium);
+      // 保留 GraphQL 变量名的 `$` 前缀形态（替换的是**变量名本身**，语法结构不变）
+      return r ? '$' + 'v_' + fingerprint8(k) : m;
+    });
+    out = out.replace(/<<([A-Za-z0-9._+@-]{6,200})>>/g, (m, k: string) => {
+      const r = textDynamicKeyRule(k, medium);
+      return r ? '<<' + renameKeyAt(k, medium, where, r, evidence) + '>>' : m;
     });
     return out;
   };
@@ -780,14 +838,18 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
     }
     let query = m[2] ?? '';
     if (query.length > 1) {
-      const parts = query.slice(1).split('&').map((kv) => {
+      // query 分隔符（第三轮复审 BLOCK-B 收口）：`&` 之外，`;`（旧式 W3C 分隔）、`|`/`~`
+      // （常见自定义分隔）与**编码空白**同样分隔名-值对——此前只按 `&` 切分，使这些形态里的
+      // 参数名（可能是秘密）从未进入键位判定。split 带捕获组 → 分隔符原样保留在结果中回填。
+      const tokens = query.slice(1).split(/([&;|~]|%20)/i);
+      const redactOne = (kv: string): string => {
         const eq = kv.indexOf('=');
         if (eq < 0) {
           // 无 `=` 的 query 项：整项可能是**键名 = 秘密**形态（`?<secret>`、`?<secret>&…`）
           const rk = keyNameRule(decodeSafe(kv), 'netUrl');
           if (rk) {
             changed = true;
-            return renameKey(decodeSafe(kv), 'netUrl', where, where, rk, evidence);
+            return renameKeyAt(decodeSafe(kv), 'netUrl', where, rk, evidence);
           }
           return kv;
         }
@@ -800,7 +862,7 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
         // 编码形态 `data%5BsessionMap%5D%5B<secret>%5D`）。命中即把**参数名**换为指纹代理
         // （值照常走键名/值形态管线，两者互不影响）。
         const keyRule = keyNameRule(decodedKey, 'netUrl');
-        const renamedKey = keyRule ? renameKey(decodedKey, 'netUrl', where, where, keyRule, evidence) : null;
+        const renamedKey = keyRule ? renameKeyAt(decodedKey, 'netUrl', where, keyRule, evidence) : null;
         if (renamedKey) changed = true;
         const kr = matchKeyRule(decodedKey, 'netUrl', ['jsonKey', 'paramKey']);
         if (kr) {
@@ -816,8 +878,8 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
         if (vr !== decoded) changed = true;
         if (renamedKey || vr !== decoded) return (renamedKey ?? k) + '=' + (vr !== decoded ? vr : v);
         return kv; // 未命中：原样字节保留
-      });
-      query = '?' + parts.join('&');
+      };
+      query = '?' + tokens.map((tok) => (/^([&;|~]|%20)$/i.test(tok) ? tok : redactOne(tok))).join('');
     }
     if (!changed) return text;
     return head + query + (m[3] ?? '');
@@ -932,17 +994,10 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
       const ev = obj.evidence;
       const ctxEv = Array.isArray(ev) && ev.length > 0 && ev.every((x) => typeof x === 'number') ? (ev as number[]) : evidence;
       // 【dynamic-key 安全轮】**HTTP 头名的键位判定**（第二轮复审 BLOCK-3）：头名本身可能是秘密
-      // （不透明串/手机号形态/内嵌秘密）。命中即换为指纹代理；头值由既有 headerKey 靶层处理。
-      if (headerScope) {
-        for (const k of Object.keys(obj)) {
-          const rk = keyNameRule(k, 'netHeader');
-          if (!rk) continue;
-          const nk = renameKey(k, 'netHeader', file, pointer + '/' + k.replace(/~/g, '~0').replace(/\//g, '~1'), rk, ctxEv);
-          const v = obj[k];
-          delete obj[k];
-          obj[nk] = v;
-        }
-      }
+      // （不透明串/手机号形态/内嵌秘密/分段形态）。走 `renameKeysInObject`（**含碰撞 fail closed**，
+      // 第三轮复审 BLOCK-E：此前绕过检测致两个不同头名静默合并丢值）；台账 where 用**脱敏后**头名
+      // （第三轮复审 BLOCK-A：此前误用原键，两个 B 类交付件因此泄原键）。
+      const headerPlans = headerScope ? renameKeysInObject(obj, (k) => keyNameRule(k, 'netHeader'), 'netHeader', file, pointer, ctxEv) : [];
       // 【dynamic-key 安全轮】user-data 作用域内：本层对象的动态/映射键改名为确定性指纹代理
       // （非递归——嵌套对象由本 walk 的下一层继续处理；碰撞 fail closed）。
       const keyPlans = renameMedium != null ? renameDynamicKeysOf(obj, renameMedium, scopeRule, file, pointer, ctxEv) : [];

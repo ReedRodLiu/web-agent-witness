@@ -8,7 +8,7 @@
  * 且 log 零条目——违反工单 10 介质矩阵「JSON 感知递归（键名 + 值）」与「B 类不得保留明文
  * 高危秘密」安全目标。
  *
- * 本轮同时收口的相邻 S0（同轮分诊，见 PROGRESS §1.6 分类表）：
+ * 本轮同时收口的相邻 S0（同轮分诊，见 PROGRESS §1.6（S0/S1/S2 分类表））：
  *  - 裸 `key` 头名（netHeader KR01–KR05 未覆盖）→ 明文穿透；
  *  - 单引号伪 JSON `{'token':'…'}` / 无引号键 `{token:"…"}` / 百分号编码 JSON（canonical
  *    编码形态）——三者此前登记为边界，本轮实测「键锚定秘密」在其下仍可恢复 → 收口。
@@ -462,6 +462,78 @@ test('复核锁㉔：分段判据的**独立**证据——整键因含 CJK 不�
   const txt: Node = { rows: [{ payload: { text: encodeURIComponent(whole) + '=1' } }] };
   createRedactionEngine(loadRedactionRules({ env: {} })).redactDoc(txt, 'evidence/net-ws.ndjson', { userDataKeys: true, fallbackMedium: 'netBody' });
   assert.ok(!JSON.stringify(txt).includes(SEG), '文本名字位的分段判据同样生效');
+});
+
+test('复核锁㉕：第三轮复审 BLOCK-A–E 全覆盖（头名 provenance / query 分隔符 / 分段扩面 / 内联语法面 / 头名碰撞）', () => {
+  const S3 = 'Rk11Zq7xT2mVp';
+  // ① BLOCK-A：头名命中的**台账 provenance**——where 用脱敏后头名（可回查），日志不含原键
+  {
+    const eng = createRedactionEngine(loadRedactionRules({ env: {} }));
+    const doc: Node = { rows: [{ headers: { [S3]: 'v' } }] };
+    eng.redactDoc(doc, 'evidence/network.ndjson', { userDataKeys: true, headerKeys: true });
+    const log = eng.log();
+    assert.equal(log.length, 1, '头名命中须入台账');
+    assert.ok(!log[0].where.includes(S3), 'where 不得含原头名（修复前泄原键）：' + log[0].where);
+    assert.match(log[0].where, /headers\/sha256:[0-9a-f]{8}$/, 'where 用脱敏后头名段');
+    assert.equal(log[0].valueFp, fp(S3), 'valueFp = 原头名指纹');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ac-dynA-'));
+    fs.mkdirSync(path.join(dir, 'evidence'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'evidence/network.ndjson'), JSON.stringify((doc.rows as Node[])[0]) + '\n', 'utf8');
+    assert.ok(resolveRedactionWhere(dir, log[0].where) !== undefined, 'where 必须可回查');
+  }
+
+  // ② BLOCK-B：URL query 名分隔符扩面（`;` / `|` / `~` / 编码空白），字节形态保留
+  for (const sep of [';', '|', '~', '%20']) {
+    const eng = createRedactionEngine(loadRedactionRules({ env: {} }));
+    const doc: Node = { rows: [{ url: 'https://f.local/api?a=1' + sep + S3 + '=2' }] };
+    eng.redactDoc(doc, 'evidence/network.ndjson', { userDataKeys: true });
+    const out = String((doc.rows as Array<{ url: string }>)[0].url);
+    assert.ok(!out.includes(S3), `分隔符 ${sep}：参数名零明文（${out}）`);
+    assert.ok(out.includes(sep) && out.includes(fp(S3)), `分隔符 ${sep}：分隔符与代理并存（${out}）`);
+  }
+
+  // ③ BLOCK-C：对象路径**分段扩面**（CJK / 空格 / 连字符前缀）
+  for (const key of ['配置[' + S3 + ']', 'user map[' + S3 + ']', '配置.map.' + S3, 'x-' + S3]) {
+    const eng = createRedactionEngine(loadRedactionRules({ env: {} }));
+    const doc: Node = { rows: [{ payload: { text: JSON.stringify({ container: { [key]: { a: 1 } } }) } }] };
+    eng.redactDoc(doc, 'evidence/net-ws.ndjson', { userDataKeys: true, fallbackMedium: 'netBody' });
+    assert.ok(!JSON.stringify(doc).includes(S3), `分段形态零明文：${key}`);
+  }
+
+  // ④ BLOCK-D：内联名字位扩展语法面（数字起始键 / 计算属性 / dataset / GraphQL / Content-ID）
+  const cases: Array<[string, string]> = [
+    ['数字起始键', '{sessionMap:{9' + S3 + ':{}}}'],
+    ['括号键', '{' + S3 + '[a]:{}}'],
+    ['dataset', "el.dataset['" + S3 + "']=1"],
+    ['计算属性', "{['" + S3 + "']:1}"],
+    ['GraphQL', 'query($' + S3 + ':String){x}'],
+    ['Content-ID', 'Content-ID: <<' + S3 + '>>'],
+  ];
+  for (const [label, text] of cases) {
+    const eng = createRedactionEngine(loadRedactionRules({ env: {} }));
+    const doc: Node = { rows: [{ payload: { text } }] };
+    eng.redactDoc(doc, 'evidence/net-ws.ndjson', { userDataKeys: true, fallbackMedium: 'netBody' });
+    assert.ok(!JSON.stringify(doc).includes(S3), `内联名字位零明文（${label}）`);
+  }
+  // 误伤守卫（行首通配吞结构的实测教训）：非键结构不得被改写
+  for (const safeText of ['query($userId:String){x}', 'const x = 1; let y = 2;', 'div { color: red; font-size: 12px; }']) {
+    const eng = createRedactionEngine(loadRedactionRules({ env: {} }));
+    const doc: Node = { rows: [{ payload: { text: safeText } }] };
+    eng.redactDoc(doc, 'evidence/net-ws.ndjson', { userDataKeys: true, fallbackMedium: 'netBody' });
+    assert.equal((doc.rows as Array<{ payload: { text: string } }>)[0].payload.text, safeText, '非键结构逐字节保持：' + safeText);
+  }
+
+  // ⑤ BLOCK-E：头名代理碰撞 **fail closed**（修复前静默合并、丢一个头的值）
+  {
+    const a = 'K00000061514', b = 'K00000064653';   // 真实 sha256-8 碰撞对
+    assert.equal(fp(a), fp(b), '前提：该对确为同代理');
+    const eng = createRedactionEngine(loadRedactionRules({ env: {} }));
+    const doc: Node = { rows: [{ headers: { [a]: 'vA', [b]: 'vB' } }] };
+    assert.throws(() => eng.redactDoc(doc, 'evidence/network.ndjson', { userDataKeys: true, headerKeys: true }),
+      (err: Error) => !String(err.message).includes(a) && !String(err.message).includes(b),
+      '头名碰撞必须 fail closed 且错误信息不含原键');
+    assert.deepEqual(Object.keys((doc.rows as Array<{ headers: Record<string, string> }>)[0].headers).sort(), [a, b].sort(), '抛错后头集合不变（无静默合并/丢值）');
+  }
 });
 
 test('碰撞安全：同对象内不同原键同代理（含与既有兄弟键名碰撞）→ fail closed，不静默覆盖', () => {
