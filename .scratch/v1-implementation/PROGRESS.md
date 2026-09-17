@@ -14,7 +14,7 @@
 | 已闭合票（实现 + 独立审核通过） | **17 / 20**（01–17 全部闭合；票 16 最终验收 PASS WITH NOTES；**票 15 产物在票 16 期间被修改，已补干净复核 PASS WITH NOTES**，见 §1.4） |
 | 未开工票 | 3（18、19、20） |
 | 本地领先 `origin/master` | 收口时点见 git log（票 16 实现 `38ed555` + 七轮修复/收口 `26fd19f`→`d5ae1cd`；推送按用户「按进度推进」口径另行核实） |
-| 当前门禁 | `npm run typecheck` PASS · `npm test` **370/370**（票 16 收口后主会话独立复跑实测）· `node scripts/crash-drill.js` ALL PASS（票 11 后未触及崩溃安全网，沿用票 11 结论） |
+| 当前门禁 | `npm run typecheck` PASS · `npm test` **373/373**（T15→T16 Contract Recovery 轮后主会话实测；票 16 收口时为 370/370）· `node scripts/crash-drill.js` ALL PASS（票 11 后未触及崩溃安全网，沿用票 11 结论） |
 
 ### 1.1 已闭合票
 
@@ -34,7 +34,7 @@
 | 12 整理骨架与 M1/M2（身份分组瘦身 + 页面归类） | `41c83d6` | PASS WITH NOTES（独立审查 5 组变异证伪全部命中守门测试并字节级复原；M1/M2 与工单 09 原型逐式一致） |
 | 13 M3 流程与结果态判据（含 23 反证） | `ac6bd5d` → `62d48b3` | PASS WITH NOTES（并行波①；独立审查 6 组变异命中，N1 测试缺口由 `62d48b3` 补齐封堵并变异自证） |
 | 14 M4 接口整理与关联模型（08 双向归因） | `1580c64` → `56d548a` | PASS WITH NOTES（并行波①；独立审查 5 组变异命中；窗口算子裁定经三源独立复核取原型算子正确） |
-| 15 B 类脱敏（export-time redaction） | `c9c106a` | PASS WITH NOTES（波②；独立审查 5 组变异命中；介质矩阵诚实性经逐字段审计核实）。**⚠ 2026-09-17：该票产物在票 16 期间被修改（六次提交），已补干净复核 → PASS WITH NOTES，原 PASS 实质成立，见 §1.4** |
+| 15 B 类脱敏（export-time redaction） | `c9c106a` | PASS WITH NOTES（波②；独立审查 5 组变异命中；介质矩阵诚实性经逐字段审计核实）。**⚠ 2026-09-17：该票产物在票 16 期间被修改（六次提交），已补干净复核 → PASS WITH NOTES，原 PASS 实质成立，见 §1.4；同日 Contract Recovery 轮独立复审 = `T15 RECOVERY PASS`，见 §1.5** |
 | 16 证据包与 evidence 双写 | `38ed555` + 六轮 `26fd19f`→`a28d982` | PASS WITH NOTES（**五轮 BLOCK → 修复 → 最终验收 PASS WITH NOTES**：11/11 bullet、三条强制接缝实测通过、自建独立解析器零悬空、ADR-0003 三判据满足、`src/capture/**` 零触碰；见 §1.4） |
 | 17 覆盖报告与补漏合并 | `cb95e58` → `6fbcffd` | PASS WITH NOTES（独立审查 12/12 bullet 全映射、5 项「定案 vs 原型」裁定逐句核实为真、9 组变异＝6 杀 + 3 真空；3 处测试真空由 `6fbcffd` 就地补锁并三组变异自证；**B 序先于 16**，见 §1.3） |
 
@@ -95,6 +95,30 @@
 **需 HITL 追认项（复审 N8）**：KR11/KR12/KR13 补 `struct` 介质与工单 10 矩阵 struct 行字面「节点 name/value/text **过值规则**」存在张力——补齐依据为 Q1 字段类策略 + 票 15 先例（VR02/KR14 补 netUrl）+ KR10/14/15 基线本含 struct；建议 HITL 追认把矩阵 struct 行改为「值规则 + 凭证类键名规则（KR11/12/13）」。
 
 **收口 delta 复审（`a28d982`）= PASS WITH NOTES，无 BLOCK**：note1 三分类经各支 fixture 实测确认可达且对称、note4 经双向实测确认**实现方正确（复核方原 NOTE 是误判）**；同时新发现两处真缺口已收口——`longShot` 省略原因原沿用视口图 map 致「长图 blob 缺失」误标裁剪档、`pair-aware` 路由无空值守卫致 `{name:'sessionid',value:''}` 产出 `sha256:e3b0c442` 噪声——各配独立回归锁（⑮/⑯）与变异自证。全程无泄漏、无冻结语义/脱敏行为回归、无 additive 越界。
+
+### 1.5 票 15 → 票 16 Contract Recovery（2026-09-17，用户裁定的局部恢复轮）
+
+**裁定 = A：`T15 IMPLEMENTATION DEFECT`。** 违反条款 = 票 15 checklist 第 2 条（介质矩阵生效）所引**工单 10 矩阵 netBody 行「JSON 感知递归（键名+值）」+ 设计缺口 ③「LS/JSON 字符串值需 JSON 感知递归」的「V1 实现必带」**，以及第 8 条（`action.input.value / submit.fields` **具名控件按键名**）。不是 B（票 16 新需要——两项均在工单 10 授权面内）、不是 C（接缝无空白——矩阵字面已覆盖）。引擎侧修复已由 §1.4 的六次提交落地；**本轮（`051789a` + 收口提交）为零 src/config 改动的测试侧固化 + 独立复审**。
+
+**最小反例链（修复前 `c9c106a` 隔离工作树实测，`.scratch/recov15/`、`.scratch/recov15-orig/` 探针）**：
+`raw 行内容副本（action.submit.fields / WS 帧 payload / net.request headers）` → `票 15 原实现 redactDoc` → `B 类输出保留明文` → **票 16 合法消费**（`evidence.ts` 把内容副本放进 B 类证据包，按票 15 头注释自述接缝调同一 pass、传 `userDataKeys/headerKeys`）→ `observed failure：证据包内会话/凭证明文穿透（ADR-0003 / 工单 10 红线）`。探针实测 **5 例 4 泄漏**（pair `jsessionid`、串内完整 JSON、截断 JSON、多层序列化 JSON；`authorization` 头由 KR00 兜底命中为唯一例外）。
+
+**为什么票 15 原测试 / mutation / independent review 全 PASS（三类根因，如实）**：
+1. **fixture coverage gap**——原 fixture 全部敏感值同时可被 VR01–VR08 值形态规则命中（手机/证件/邮箱/内网IP/JWT/key=value/私钥/含手机号文件名），**键名通道从未成为唯一防线**，其失效不可观测；fixture 也无 pair 形态、无串内 JSON、无不透明随机串；
+2. **consumer contract 未测试**——票 16 是**第一个把 B 类全量文本喂进引擎的消费者**；pair 形态当时已由票 15 独立审查登记为 NOTE 1 过度承诺并路由到票 16 兑现（已知并挂账），**JSON 递归项则完全漏检**（该票审查未把「设计缺口③ V1 实现必带」列入核对清单）；
+3. **断言强度**——原「B 类零明文扫描」仅按 `valueRules` 扫描、且只针对本票自己的产物面。
+
+**本轮新增回归（测试侧）**：① `tests/organize-redaction.test.ts`「缺陷最小 fixture（票 16 暴露形态）」永久用例——pair 四态（敏感名/普通名+敏感值/双敏感/安全 pair）+ 串内完整 JSON + 截断 + 多层序列化 + 头名靶层（`x-app-key`）+ netBody 副本通道（`fallbackMedium`）；零明文 + 日志 `where` 全可回查 + 幂等 + **脱敏前/后同扫描器差分**阳性对照（复审 N4 收口，消除恒真式）。② 新文件 `tests/redaction-consumer-contract.test.ts`——**独立最小证据包消费者契约测试**（零引用票 16 实现文件 `evidence.ts`/`evidence-reachability.ts`）：P1 零明文 / P2 命中真实发生+非敏感逐字节保持 / P3 三方对应 / P4 规则同源（指纹相等非副本）/ P5 确定性+raw 只读 / P6 阳性对照。③ 修复前实现负向证明：新断言 **5/6 FAIL**（`resolveRedactionWhere` 导出缺失、`headerKeys` 被静默忽略）；④ 变异 6 组（pair-aware / 内联扫描 / JSON 递归 / KR12 介质面 / KR03 x-app-key / where 下钻）**全部被新回归杀死**、逐次字节级复原。
+
+**独立复审 = `T15 RECOVERY PASS`**（干净 reviewer，`.scratch/recov15-review/REPORT.md`）：R1 票 15 checklist **11/11 成立**；R2 双构建对照复现（旧 LEAK / 新 CLEAN）；R3 自设计 2 组变异均被杀 + 复跑 6 组变异失败点逐条对应；R4 修复均可挂工单 10 原文、HITL 追认登记仍在；R5 `src/capture/**` 逐提交零改动、rules 只加不改；R6  A/B 边界全成立；R7 consumer test 独立性/非恒真/可 FAIL 均实测。**其新增登记（本轮入档）**：㈠ **裸 `key` 头名**（header 名字面 `key`）不命中 KR01–KR05 → 明文穿透 = 授权矩阵外既有边界（与 capture 侧刻意排除裸 `key` 口径一致）；㈡ **VR04 的 `10/8` 分支掩码**实测 `10.20.30.40`→`*.40`（末段保留）与「保留前两段网段」登记口径偏差 = 原型逐字继承、非本轮引入；㈢ 票 16 侧 `net-ws`/`body-digests` 的 `fallbackMedium` 接线**无独立回归锁**（主会话亲手复现：单独移除任一接线 → 3 测试文件 51/51 全绿；`downloads` 由 `textAuto` 断言抓到；实现正确、无活体泄漏——KR11/12/13 现含 `struct` 使兜底通道失去可观测差异）→ 随票 16 恢复上下文补锁（建议断言命中日志 `medium=netBody` 归属）后再交干净复审。两条规则面边界已入 schema 2026-09-17 末条追记（如实登记、不修）。
+
+**票 16 已有工作对修复后契约的分类（逐项核过，不重写任何已验收代码）**：
+- **KEEP**：证据包构建（七介质清单 / seqIndex / 双写 / 50MB 软上限 / page-states 三分类 / 确定性）、`assertEvidenceReachable` A–H 与反向用例、`organize-cli` 接线、全部 T16 测试——逐查无「建立在旧错误行为上」的逻辑（`evidence.ts` 无手写脱敏、无复制第二份规则源、无绕过递归的窄实现；`src/organize/evidence.ts` 全量 grep 仅经由 `RedactionEngine` 接口脱敏）。
+- **ADAPT（已在前序轮次完成并含最终验收，非本次新改）**：① 三个内容副本 ndjson 的 `fallbackMedium:'netBody'` 接线（`26fd19f`/`fea4293`）；② `seam1` 断言对接 pair-aware（`38ed555`）；③ T15 套件 `textAuto` 期望更新为含 `netBody`（`fea4293`）；④ `where` ndjson 约定 + `resolveRedactionWhere` 导出被证据包日志复核消费（`38ed555`）；⑤ KR11/12/13 介质面补齐后证据包内容副本获得键名覆盖（`fea4293`）。
+- **DISCARD**：**无**——现行 diff 中未发现任何明确建立在旧 T15 错误行为上的逻辑。
+- **残留（登记路由）**：㈢ `net-ws`/`downloads` 的 `fallbackMedium` 接线独立回归锁缺失（实现正确、无活体泄漏）→ 随票 16 恢复上下文补锁后再交干净复审；其余不动。
+
+**验证入口**：`node --test dist/tests/organize-redaction.test.js dist/tests/redaction-consumer-contract.test.js`（16/16 PASS）；变异脚本 `.scratch/recov15/mutate.js`（6 组 + `verify` 模式，逐次字节级复原）。
 
 ---
 

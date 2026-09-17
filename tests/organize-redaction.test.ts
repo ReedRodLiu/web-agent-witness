@@ -658,6 +658,8 @@ test('票15 缺陷最小 fixture（票16 暴露形态）：具名 pair 四态 / 
   };
 
   const eng = createRedactionEngine(loadRedactionRules({ env: {} }));
+  /** 脱敏前快照（阳性对照用：同一扫描器必须能在这批文本中发现原值）。 */
+  const preTexts: string[] = [];
 
   // ① 具名 pair 四态（工单 10 介质矩阵 action 行「input.value / submit.fields：具名键名规则」
   //    + 票 15 checklist「action.input.value / submit.fields 在 B 类全量过规则（具名控件按键名…）」）
@@ -667,6 +669,7 @@ test('票15 缺陷最小 fixture（票16 暴露形态）：具名 pair 四态 / 
     { name: 'contact', value: '13800000000' },
     { name: 'idcard', value: DEMO.idcard },
   ] }] };
+  preTexts.push(JSON.stringify(pair));
   eng.redactDoc(pair, 'evidence/actions.ndjson', { userDataKeys: true });
   writeNd('evidence/actions.ndjson', pair.rows);
   const f = (pair.rows[0].fields as Array<{ name: string; value: string }>);
@@ -685,6 +688,7 @@ test('票15 缺陷最小 fixture（票16 暴露形态）：具名 pair 四态 / 
     // 零命中字符串须逐字节保持（格式安全契约；不 re-stringify）
     { seq: 5, payload: { text: '{"memo":"hello"}' } },
   ] };
+  preTexts.push(JSON.stringify(ws));
   eng.redactDoc(ws, 'evidence/net-ws.ndjson', { userDataKeys: true, fallbackMedium: 'netBody' });
   writeNd('evidence/net-ws.ndjson', ws.rows);
   const wsText = JSON.stringify(ws.rows);
@@ -696,12 +700,14 @@ test('票15 缺陷最小 fixture（票16 暴露形态）：具名 pair 四态 / 
 
   // ⑤ 头名靶层（net.request headers；工单 10 netHeader 行 KR01–KR05）
   const hdr = { rows: [{ seq: 6, headers: { 'x-app-key': KEY } }] };
+  preTexts.push(JSON.stringify(hdr));
   eng.redactDoc(hdr, 'evidence/network.ndjson', { userDataKeys: true, headerKeys: true });
   writeNd('evidence/network.ndjson', hdr.rows);
   assert.equal((hdr.rows[0].headers as Record<string, string>)['x-app-key'], fpOf(KEY), '头名 KR03 hash（x-app-key 为补复核 N2 登记的缺口）');
 
   // ⑥ 网络 body 副本通道（fallbackMedium=netBody；修复前这些键落 struct 兜底通道，KR11/12 介质面外）
   const body = { rows: [{ seq: 7, digest: { sampleText: '{"token":"' + KEY + '"}' } }] };
+  preTexts.push(JSON.stringify(body));
   eng.redactDoc(body, 'evidence/body-digests.ndjson', { userDataKeys: true, fallbackMedium: 'netBody' });
   writeNd('evidence/body-digests.ndjson', body.rows);
   assert.ok(!JSON.stringify(body.rows).includes(KEY), 'body 副本内凭证明文不得残留');
@@ -727,6 +733,9 @@ test('票15 缺陷最小 fixture（票16 暴露形态）：具名 pair 四态 / 
   assert.equal(JSON.stringify([pair, ws, hdr, body]), before, '二次 pass 字节不变');
   assert.equal(eng.log().length, log.length, '二次 pass 不重复记账');
 
-  // 阳性对照：同一 includes 扫描器对含原值文本必须命中（证明零明文断言非恒真）
-  assert.ok(('x' + SESS + 'y').includes(SESS) && ('x' + KEY + 'y').includes(KEY), '阳性对照：扫描器可发现原值');
+  // 阳性对照（消除恒真断言）：同一 includes 扫描器对**脱敏前**的同批文档必须命中
+  // （preTexts 在 redactDoc 之前采集）——同一脚本「前命中、后零命中」的差分方证明零明文断言有区分度。
+  const pre = preTexts.join('\n');
+  assert.ok(pre.includes(SESS) && pre.includes(KEY), '阳性对照：脱敏前文档确实含原值（同一扫描器可发现）');
+  assert.ok(!JSON.stringify([pair, ws, hdr, body]).includes(SESS) && !JSON.stringify([pair, ws, hdr, body]).includes(KEY), '阳性对照的另一半：同一扫描器对脱敏后文档零命中');
 });
