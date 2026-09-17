@@ -25,6 +25,7 @@ import { runOrganize } from '../src/organize/organize-cli';
 import { createManifest } from '../src/manifest';
 import { generateRunId } from '../src/run-id';
 import { loadRedactionRules, createRedactionEngine, resolveRedactionWhere } from '../src/organize/redaction';
+import { assertEvidenceReachable } from '../src/verify/evidence-reachability';
 import { SECRET_KEY_RE_SOURCE } from '../src/capture/suppress';
 
 // ============================================================ 合成 raw 构造（仅走档案形态；敏感值全部 DEMO 假值）
@@ -559,4 +560,36 @@ test('票15 术语纪律与规则装载：profile/注释严格 export-time；装
   assert.equal(doc.password, '<password>', 'KR10 密码键 → <password>（capture 期已掩码的幂等兜底）');
   assert.equal(doc.token, 'sha256:' + crypto.createHash('sha256').update('DEMO_token_value_123').digest('hex').slice(0, 8), 'KR00 同源词表 hash');
   assert.equal((doc.nested as Record<string, unknown>).realname, '欧**锋', '嵌套对象键名规则递归生效');
+});
+
+// ============================================================ 票 16 端口核验发现的缺陷锁（2026-09-17）
+// 含视频的旧 run（video.seg.path 带 raw/ 前缀，冻结前格式）会在 B 类 review-checklist.md 里
+// 落出 raw/blobs/... 字面量 → 违反「ref 相对 raw/」列契约且被 E 项判为指向 raw。
+
+test('端口锁：review-checklist.md 的 ref 须相对 raw/（无 raw/ 前缀字面量）', () => {
+  const runDir = makeRedactionRun();
+  // 注入一条带 raw/ 前缀的 video.seg 行（模拟冻结前格式的旧 run）
+  const tlPath = path.join(runDir, 'raw', 'timeline.ndjson');
+  const rows = fs.readFileSync(tlPath, 'utf8').trim().split('\n').map((l) => JSON.parse(l) as Record<string, unknown>);
+  const seal = rows.pop()!;
+  const maxSeq = Math.max(...rows.map((r) => Number(r.seq)), 0);
+  rows.push({
+    v: 1, seq: maxSeq + 1, kind: 'video.seg', ts: BASE_TS + 100, recv: BASE_TS + 101,
+    page: { url: 'https://fixture.local/', title: '' },
+    seg: 1, path: 'raw/blobs/video/seg-00001.webm', startMs: BASE_TS, endMs: BASE_TS + 9000, size: 1000,
+  });
+  seal.seq = maxSeq + 2;
+  seal.count = rows.length + 1;
+  rows.push(seal);
+  rows.sort((a, b) => Number(a.seq) - Number(b.seq));
+  fs.writeFileSync(tlPath, rows.map((r) => JSON.stringify(r)).join('\n') + '\n', 'utf8');
+
+  runOrganize(runDir);
+  const cl = fs.readFileSync(path.join(runDir, 'analysis', 'redaction', 'review-checklist.md'), 'utf8');
+  // 说明性文字里的 `raw/` 允许（那是契约说明）；**具体文件路径不得带 raw/ 前缀**
+  assert.ok(!/raw\/blobs\//.test(cl), '清单不得出现 raw/blobs/ 具体路径字面量（E 项会判为指向 raw）');
+  assert.match(cl, /blobs\/video\/seg-00001\.webm/, '视频 ref 须按契约以相对 raw/ 的形态列出');
+  // A–H 断言（含 E 项）须 PASS
+  const r = assertEvidenceReachable(path.join(runDir, 'analysis'), { rawTimeline: tlPath });
+  assert.equal(r.pass, true, 'A–H 全 PASS（E 项零 raw 实指）：' + JSON.stringify(r.checks.filter((c) => c.pass === false)));
 });

@@ -493,6 +493,7 @@ export function writeEvidencePack(args: WriteEvidenceArgs): EvidencePackResult {
   // = envelope-unrecognized。三者对外含义不同，不得一律标成裁剪档（「缺失须明确表达」）。
   const omitStructReason = new Map<string, 'crop-policy' | 'blob-missing' | 'envelope-unrecognized'>();
   const omitShotReason = new Map<string, 'crop-policy' | 'blob-missing' | 'envelope-unrecognized'>();
+  const omitLongShotReason = new Map<string, 'crop-policy' | 'blob-missing' | 'envelope-unrecognized'>();
 
   // 先复制结构树与截图（page-states 引用只指向实际入包文件）
   for (const r of snaps) {
@@ -542,11 +543,19 @@ export function writeEvidencePack(args: WriteEvidenceArgs): EvidencePackResult {
         omitShotReason.set(sid, 'blob-missing'); // 缺失/不可读：如实标原因
       }
     }
-    // 长图（07 定案 longShot.chunks[]）：与视口图同一裁剪档
+    // 长图（07 定案 longShot.chunks[]）：与视口图同一裁剪档；原因独立追踪（不得沿用视口图 map——
+    // 「长图 chunk blob 缺失」与「视口图裁剪」是两回事，误标会重演 note1 那类错误原因）。
     const longShot = jsonDoc<{ chunks?: Array<{ index?: unknown; ref?: { file?: unknown } }> }>(r, 'longShot');
     for (const c of longShot?.chunks ?? []) {
       const rel = strOf(c.ref?.file);
-      if (!rel || !wantShot(seq, important)) continue;
+      if (!rel) {
+        if (!omitLongShotReason.has(sid)) omitLongShotReason.set(sid, 'envelope-unrecognized');
+        continue;
+      }
+      if (!wantShot(seq, important)) {
+        if (!omitLongShotReason.has(sid)) omitLongShotReason.set(sid, 'crop-policy');
+        continue;
+      }
       const base = path.basename(rel);
       try {
         const src = path.join(runDir, 'raw', rel);
@@ -554,9 +563,11 @@ export function writeEvidencePack(args: WriteEvidenceArgs): EvidencePackResult {
           pending.push({ rel: 'evidence/screenshots/' + base, kind: 'binary', srcPath: src });
           visualFiles.push('evidence/screenshots/' + base);
           shotCopied.add(base);
+        } else {
+          omitLongShotReason.set(sid, 'blob-missing');
         }
       } catch {
-        /* 如实不产出 */
+        omitLongShotReason.set(sid, 'blob-missing'); // 缺失/不可读：如实标原因
       }
     }
   }
@@ -595,7 +606,7 @@ export function writeEvidencePack(args: WriteEvidenceArgs): EvidencePackResult {
         .filter((c) => c.ref && shotCopied.has(path.basename(c.ref)));
       row.longShot = chunks.length
         ? { chunkCount: isFiniteNum(longShot.chunkCount) ? longShot.chunkCount : chunks.length, chunks }
-        : { omittedInBundle: true, policy: o.shots, reason: omitShotReason.get(sid) ?? 'crop-policy', chunkCount: isFiniteNum(longShot.chunkCount) ? longShot.chunkCount : null };
+        : { omittedInBundle: true, policy: o.shots, reason: omitLongShotReason.get(sid) ?? 'crop-policy', chunkCount: isFiniteNum(longShot.chunkCount) ? longShot.chunkCount : null };
     }
     if (jsonDoc<EvidenceRow>(r, 'struct')) {
       row.struct = structCopied.has(sid)

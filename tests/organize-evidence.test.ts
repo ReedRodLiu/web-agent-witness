@@ -1404,3 +1404,59 @@ test('复核锁⑭：page-states 省略原因须如实区分（不得把 blob �
     assert.equal(st.reason, 'envelope-unrecognized', '旧版扁平信封须标 envelope-unrecognized 而非 crop-policy，实测=' + st.reason);
   }
 });
+
+
+test('复核锁⑮：longShot 省略原因须独立判定（不得沿用视口图 map 误标裁剪档）', () => {
+  // 构造：视口图正常、struct 正常、**长图 chunk blob 缺失**（shots=rep-important，裁剪档不解释该缺失）
+  const runDir = makeEvidenceRun();
+  const rawDir = path.join(runDir, 'raw');
+  const tlPath = path.join(rawDir, 'timeline.ndjson');
+  const rows = fs.readFileSync(tlPath, 'utf8').trim().split('\n').map((l) => JSON.parse(l) as Record<string, unknown>);
+  // 给一张快照挂 longShot，chunk 指向不存在的 jpg
+  const snap = rows.find((r) => r.kind === 'snap.mark') as Record<string, unknown> | undefined;
+  assert.ok(snap, '前提：fixture 含快照');
+  snap.longShot = {
+    chunkCount: 1,
+    chunks: [{ index: 0, y: 0, heightPx: 2000, ref: { file: 'blobs/shot/missing-full.jpg', sha256: 'b'.repeat(8), size: 10 } }],
+    pageHeightPx: 2000, pageWidthPx: 1280, chunkPx: 16384, reminderBytes: 1, oversize: false,
+  };
+  fs.writeFileSync(tlPath, rows.map((r) => JSON.stringify(r)).join('\n') + '\n', 'utf8');
+
+  runOrganize(runDir);
+  const ps = readNdjson(runDir, 'evidence/page-states.ndjson');
+  const withLong = ps.filter((r) => r.longShot != null);
+  assert.ok(withLong.length > 0, '前提：存在 longShot 行');
+  const ls = withLong[0].longShot as { omittedInBundle?: boolean; reason?: string };
+  assert.equal(ls.omittedInBundle, true, '前提：长图确实被省略');
+  assert.equal(ls.reason, 'blob-missing', '长图 chunk blob 缺失须报 blob-missing 而非 crop-policy，实测=' + ls.reason);
+  // 视口图仍正常引用（不受长图缺失影响）
+  const sh = ps.find((r) => r.longShot != null)?.shot as { ref?: string } | undefined;
+  assert.ok(sh?.ref, '视口图引用不受长图缺失影响');
+});
+
+test('复核锁⑯：pair-aware 路由的空值同样不得产出无意义指纹', () => {
+  // action.submit.fields 与 struct 具名控件的 {name,value} 对：空值不得被 hash 成 sha256("")
+  const S = 'PAIRSECRET_' + 'h'.repeat(16);
+  const eng = createRedactionEngine(loadRedactionRules());
+  const doc = {
+    rows: [{
+      fields: [
+        { name: 'sessionid', value: '' },
+        { name: 'token', value: '' },
+        { name: 'password', value: '   ' },
+        { name: 'token', value: S },
+      ],
+    }],
+  };
+  eng.redactDoc(doc, 'evidence/actions.ndjson', { userDataKeys: true, fallbackMedium: 'netBody' });
+  const out = JSON.stringify(doc);
+  assert.ok(!out.includes('sha256:e3b0c442'), 'pair-aware 空值不得产出 sha256("") 指纹');
+  const fields = (doc.rows[0] as { fields: Array<{ name: string; value: string }> }).fields;
+  assert.equal(fields[0].value, '', '空值逐字节不变');
+  assert.equal(fields[1].value, '', '空值逐字节不变');
+  assert.equal(fields[2].value, '   ', '纯空白值逐字节不变');
+  assert.match(fields[3].value, /^sha256:[0-9a-f]{8}$/, '敏感非空值仍须脱敏');
+  assert.ok(!out.includes(S), '敏感值零明文');
+  // 日志不记空值命中（只记 1 条真实命中）
+  assert.equal(eng.log().length, 1, '空值不得产生命中台账，实测=' + eng.log().length);
+});
