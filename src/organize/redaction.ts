@@ -342,61 +342,103 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
   };
 
   /**
-   * 键值对**文本内联扫描**（截断/内嵌/转义嵌套 JSON 的兜底，票 16 复审 BLOCK 后多轮收口）。
+   * 键值对**文本内联扫描**（截断/内嵌/多层转义序列化 JSON 的兜底，票 16 复审 BLOCK 后多轮收口）。
    *
    * 必要性：JSON 感知递归只在「整串可 `JSON.parse`」时生效；但内容副本在生产形态下常被截断
    * （证据包对 WS 帧 `slice(0, 200)`；下载 head 由 capture 侧 `TEXT_HEAD_SAMPLE_BYTES=256` 截取），
-   * 截断后 `JSON.parse` 必失败 → 键名规则永不生效 → 会话/凭证键值明文穿透。散文内嵌的 JSON 片段
-   * 也不以 `{` 开头；**七清单**承载的用户文本（correlation.actionName / coverage.name /
-   * pages.title 等）更是完全不走内容副本门。此外 JSON 常被**多层序列化成字符串**（内层引号转义为
-   * `\"`），单遍扫描只能看到最外层。
+   * 截断后 `JSON.parse` 必失败 → 键名规则永不生效。散文内嵌的 JSON 片段也不以 `{` 开头；
+   * **七清单**承载的用户文本更是完全不走内容副本门。此外 JSON 常被**多层序列化成字符串**
+   * （内层引号逐层转义为 `\"`、`\\\"`…），或外层带非 JSON 前缀（如 socket.io 帧 `42[...]`）。
    *
-   * 本函数对文本做 `"key": "value"` 形状的**键名靶向扫描**（工单 10 介质矩阵「网络 body：JSON
-   * 感知递归（键名+值）」与「文本内嵌 `key=value` 形态（VR08）」的同类扩展），并**迭代到不动点**
-   * （同时处理未转义与一转义两形态），使任意嵌套深度的内层键值对都被覆盖；命中则按介质规则改写
-   * 该值；零命中逐字节返回原串。不改对象结构键，故七清单 schema 键不受影响。
+   * 实现 = **逐层解码 → 递归 → 重编码**（`scanTextDeep`）+ **值内部递归的键值对扫描**
+   * （`scanPairsLayer`）：任意嵌套深度的内层键值对都能收敛到不动点；零命中逐字节返回原串
+   * （不 re-stringify、不改字节）；命中时才重编码，故非命中部分的空白/转义可能被规范化
+   * （语义等价、确定性，已在 schema 追记登记）。不改对象结构键，故七清单 schema 键不受影响。
    */
-  const scanInlineJsonPairs = (text: string, medium: string, where: string, evidence: number[] | null): string => {
-    if (!mediumOn(medium)) return text;
-    /** 命中则返回改写后的值，未命中/幂等返回 null。 */
-    const redactValue = (keyRaw: string, valRaw: string): string | null => {
-      const kr = matchKeyRule(keyRaw, medium, ['jsonKey']);
-      if (!kr) return null;
-      // 幂等护栏：capture 期已指纹/占位化的值不二次改写
-      if (REDACTED_FORM_RE.test(valRaw) || PLACEHOLDER_FORMS.has(valRaw)) return null;
-      // 含转义的原文按 JSON 语义取原值（指纹须与递归路径同源）；改写值本身无特殊字符，可安全回填
-      let orig = valRaw;
+  const DEEP_SCAN_MAX = 6;
+  /**
+   * 解码一层 JSON 字符串，返回 `{value, mode}`；不可解返回 null。
+   *  - `literal`：文本本身是带外层引号的 JSON 字符串字面量（如 `"{\"token\":\"…\"}"`）→ 直接解析；
+   *  - `bare`：文本是**不含外层引号**的转义体（如取自键值对的值 `{\"token\":\"…\"}`）→ 包裹后解析。
+   * 两者解码方向一致，但**重编码方式不同**（literal 需补回外层引号），故必须区分，否则丢结构。
+   */
+  const decodeJsonString = (s: string): { value: string; mode: 'literal' | 'bare' } | null => {
+    if (s.length >= 2 && s.startsWith('"') && s.endsWith('"')) {
       try {
-        orig = JSON.parse('"' + valRaw + '"') as string;
+        const v = JSON.parse(s) as unknown;
+        if (typeof v === 'string') return { value: v, mode: 'literal' };
       } catch {
-        /* 转义不完整（截断切断转义序列）：以字面值参与指纹，仍完成脱敏 */
+        /* 非法字面量 → 试裸转义体 */
       }
-      recordHit(medium, where, kr.rule, orig, evidence);
-      return applyAction(kr.rule, orig);
-    };
-    let out = text;
-    // 迭代到不动点（上限防病态输入）：每轮处理「未转义」与「一转义」两形态，故可穿透多层序列化
-    for (let pass = 0; pass < 4; pass++) {
-      const before = out;
-      // (a) 未转义完整形态：`"key": "value"`
-      out = out.replace(/"([^"\\]{1,120})"\s*:\s*"((?:[^"\\]|\\.){0,4000})"/g, (m, k: string, v: string) => {
-        const rep = redactValue(String(k), String(v));
-        return rep === null ? m : '"' + String(k) + '": "' + rep + '"';
-      });
-      // (a2) 未转义收尾形态（值被截断/以孤立反斜杠收尾，无闭合引号）：尾反斜杠按原样保留
-      out = out.replace(/"([^"\\]{1,120})"\s*:\s*"((?:[^"\\]|\\.){0,4000})(\\)?$/, (m, k: string, v: string, tail: string | undefined) => {
-        const rep = redactValue(String(k), String(v));
-        return rep === null ? m : '"' + String(k) + '": "' + rep + (tail ?? '');
-      });
-      // (b) 一转义形态：`\"key\": \"value\"`（JSON 被序列化为字符串后的内层）
-      out = out.replace(/\\"([^"\\]{1,120})\\"\s*:\s*\\"((?:[^"\\]|\\.){0,4000})\\"/g, (m, k: string, v: string) => {
-        const rep = redactValue(String(k), String(v));
-        return rep === null ? m : '\\"' + String(k) + '\\": \\"' + rep + '\\"';
-      });
-      if (out === before) break;
     }
+    try {
+      const v = JSON.parse('"' + s + '"') as unknown;
+      if (typeof v === 'string') return { value: v, mode: 'bare' };
+    } catch {
+      /* 不可解 */
+    }
+    return null;
+  };
+  const encodeJsonString = (s: string, mode: 'literal' | 'bare'): string =>
+    mode === 'literal' ? JSON.stringify(s) : JSON.stringify(s).slice(1, -1);
+  /** 命中则返回改写后的值，未命中/幂等返回 null。 */
+  const redactPairValue = (keyRaw: string, valRaw: string, medium: string, where: string, evidence: number[] | null): string | null => {
+    const kr = matchKeyRule(keyRaw, medium, ['jsonKey']);
+    if (!kr) return null;
+    // 空/纯空白值无可脱敏内容：跳过（否则产生无意义的 sha256("") 噪声）
+    if (valRaw.trim() === '') return null;
+    // 幂等护栏：capture 期已指纹/占位化的值不二次改写
+    if (REDACTED_FORM_RE.test(valRaw) || PLACEHOLDER_FORMS.has(valRaw)) return null;
+    // 含转义的原文按 JSON 语义取原值（指纹须与递归路径同源，跨路径同值同指纹）；
+    // 转义不完整（截断切断转义序列）时以字面值参与指纹，仍完成脱敏。
+    let orig = valRaw;
+    const dec = decodeJsonString(valRaw);
+    if (dec !== null && dec.mode === 'bare') orig = dec.value;
+    recordHit(medium, where, kr.rule, orig, evidence);
+    return applyAction(kr.rule, orig);
+  };
+  /** 单层键值对扫描（未转义完整形态 + 截断/尾反斜杠收尾形态）；值内部先递归（覆盖嵌套转义）。 */
+  const scanPairsLayer = (text: string, medium: string, where: string, evidence: number[] | null, depth: number): string => {
+    /** 值内部递归：值是「一层转义后的内容」，解开一层再递归、命中后重新转义。 */
+    const descendValue = (v: string): string => {
+      if (depth >= DEEP_SCAN_MAX) return v;
+      const dec = decodeJsonString(v);
+      if (dec === null || dec.value === v) return v;
+      const r = scanTextDeep(dec.value, medium, where, evidence, depth + 1);
+      return r !== dec.value ? encodeJsonString(r, dec.mode) : v;
+    };
+    const handle = (k: string, v: string): string | null => {
+      const dv = descendValue(v);
+      const rep = redactPairValue(k, dv, medium, where, evidence);
+      if (rep !== null) return rep;
+      return dv === v ? null : dv; // 键不敏感但值内部有命中 → 回填值
+    };
+    let out = text.replace(/"([^"\\]{1,120})"\s*:\s*"((?:[^"\\]|\\.){0,4000})"/g, (m, k: string, v: string) => {
+      const rep = handle(String(k), String(v));
+      return rep === null ? m : '"' + String(k) + '": "' + rep + '"';
+    });
+    // 收尾形态（值被截断/以孤立反斜杠收尾，无闭合引号）：尾反斜杠按原样保留
+    out = out.replace(/"([^"\\]{1,120})"\s*:\s*"((?:[^"\\]|\\.){0,4000})(\\)?$/, (m, k: string, v: string, tail: string | undefined) => {
+      const rep = handle(String(k), String(v));
+      return rep === null ? m : '"' + String(k) + '": "' + rep + (tail ?? '');
+    });
     return out;
   };
+  /**
+   * 深度扫描文本：①整串可解一层为字符串 → 解开、递归、命中后重新转义（覆盖 bare re-encode 与
+   * 多层序列化）；②否则做键值对扫描（含值内部递归与截断形态）。上限 `DEEP_SCAN_MAX` 防病态输入。
+   */
+  const scanTextDeep = (text: string, medium: string, where: string, evidence: number[] | null, depth: number): string => {
+    if (depth > DEEP_SCAN_MAX || !mediumOn(medium)) return text;
+    const dec = decodeJsonString(text);
+    if (dec !== null && dec.value !== text) {
+      const r = scanTextDeep(dec.value, medium, where, evidence, depth + 1);
+      return r !== dec.value ? encodeJsonString(r, dec.mode) : text;
+    }
+    return scanPairsLayer(text, medium, where, evidence, depth);
+  };
+  const scanInlineJsonPairs = (text: string, medium: string, where: string, evidence: number[] | null): string =>
+    mediumOn(medium) ? scanTextDeep(text, medium, where, evidence, 0) : text;
 
   /** 值形态规则兜底（介质开关 + 规则介质面双重门控；多规则可依次命中同一文本）。 */
   const applyValueRules = (text: string, medium: string, where: string, evidence: number[] | null, record = true): string => {
@@ -501,6 +543,8 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
       //    headerScope 下靶层 = headerKey（HTTP 头名即用户数据键，不受 userDataKeys 门约束）。
       const kr = headerScope ? matchKeyRule(key, medium, ['headerKey']) : userDataKeys ? matchKeyRule(key, medium, ['jsonKey']) : null;
       if (kr) {
+        // 空/纯空白值无可脱敏内容：跳过（否则产生无意义的 sha256("") 噪声）
+        if (node.trim() === '') return node;
         // capture-time 阻断指纹幂等跳过（不二次改写、不产生重复台账）
         if (REDACTED_FORM_RE.test(node) || PLACEHOLDER_FORMS.has(node)) return node;
         recordHit(medium, where, kr.rule, node, evidence);

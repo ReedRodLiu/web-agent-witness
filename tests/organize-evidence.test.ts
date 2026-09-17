@@ -1276,28 +1276,36 @@ test('复审锁⑧：键名规则介质面黄金快照（同时锁「加」「�
   assert.deepEqual(Object.keys(actual).sort(), Object.keys(expected).sort(), '键名规则集合不得增删');
 });
 
-test('复审锁⑨：多层序列化 JSON 的任意嵌套深度均不得明文（含七清单文本）', () => {
-  const eng = createRedactionEngine(loadRedactionRules());
+test('复审锁⑨：多层序列化 JSON 任意嵌套深度零明文（obj-wrapper / bare re-encode / 非-{ 前缀 / 截断 四支）', () => {
   const S = 'DEEPSECRET_' + 'e'.repeat(16);
-  // 逐层序列化：L1 内层键值 → 每层再包一层 JSON 字符串
-  const l1 = JSON.stringify({ token: S });
-  const l2 = JSON.stringify({ payload: l1 });
-  const l3 = JSON.stringify({ payload: l2 });
-  const l4 = JSON.stringify({ payload: l3 });
-  for (const [label, text] of [['1层', l1], ['2层', l2], ['3层', l3], ['4层', l4]] as const) {
-    const doc = { pages: [{ title: text }] };
-    // 每层用新引擎，避免日志串扰
-    createRedactionEngine(loadRedactionRules()).redactDoc(doc, 'pages.json');
+  const check = (label: string, file: string, doc: Record<string, unknown>, opts?: { userDataKeys?: boolean; fallbackMedium?: string }): void => {
+    createRedactionEngine(loadRedactionRules()).redactDoc(doc, file, opts);
     const out = JSON.stringify(doc);
-    assert.ok(!out.includes(S), `${label}序列化 JSON 的内层凭证值不得明文（pages.title 形态）`);
-    assert.match(out, /sha256:[0-9a-f]{8}/, `${label}确实按规则脱敏`);
+    assert.ok(!out.includes(S), `${label} 不得明文`);
+    assert.match(out, /sha256:[0-9a-f]{8}/, `${label} 确实按规则脱敏`);
+  };
+  // ① obj-wrapper：每层包一层 {payload: <inner>}
+  let wrap = JSON.stringify({ token: S });
+  for (let i = 1; i <= 5; i++) {
+    check(`①obj-wrapper L${i}`, 'pages.json', { pages: [{ title: wrap }] });
+    check(`①obj-wrapper L${i}(net-ws)`, 'evidence/net-ws.ndjson', { rows: [{ payload: { text: wrap } }] }, { userDataKeys: true, fallbackMedium: 'netBody' });
+    wrap = JSON.stringify({ payload: wrap });
   }
-  // 内容副本介质同样须穿透（回归：递归不再限门后仍覆盖）
-  const eng2 = createRedactionEngine(loadRedactionRules());
-  const ws = { rows: [{ payload: { text: l3 } }] };
-  eng2.redactDoc(ws, 'evidence/net-ws.ndjson', { userDataKeys: true, fallbackMedium: 'netBody' });
-  assert.ok(!JSON.stringify(ws).includes(S), '内容副本内多层序列化同样零明文');
-  void eng;
+  // ② bare re-encode：JSON.stringify(字符串) 而不包对象（复审证伪的形态）
+  let bare = '{"token":"' + S + '"}';
+  for (let i = 1; i <= 5; i++) {
+    bare = JSON.stringify(bare);
+    check(`②bare re-encode L${i}`, 'pages.json', { pages: [{ title: bare }] });
+  }
+  // ③ 外层非 {/[ 起始（socket.io 帧 42[...]）
+  const inner = JSON.stringify({ payload: JSON.stringify({ token: S }) });
+  check('③socket.io 42[...]', 'evidence/net-ws.ndjson', { rows: [{ payload: { text: '42["msg",{"d":' + JSON.stringify(inner) + '}]' } }] }, { userDataKeys: true, fallbackMedium: 'netBody' });
+  // ④ 截断 + 转义深度 ≥2（密钥须在截断窗口内——前提断言先行）
+  const longL3 = JSON.stringify({ payload: JSON.stringify({ payload: JSON.stringify({ token: S, pad: 'x'.repeat(400) }) }) });
+  const trunc = longL3.slice(0, 200);
+  assert.ok(trunc.includes(S), '前提：截断后仍含密钥值');
+  assert.throws(() => JSON.parse(trunc), '前提：截断串不可 JSON.parse');
+  check('④截断200+转义深度2', 'evidence/net-ws.ndjson', { rows: [{ payload: { text: trunc } }] }, { userDataKeys: true, fallbackMedium: 'netBody' });
 });
 
 test('复审锁⑩：多重嵌套下的误伤守卫——非敏感键与零命中文本逐字节不变', () => {
