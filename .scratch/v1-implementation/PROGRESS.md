@@ -14,7 +14,7 @@
 | 已闭合票（实现 + 独立审核通过） | **17 / 20**（01–17 全部闭合；票 16 最终验收 PASS WITH NOTES；**票 15 产物在票 16 期间被修改，已补干净复核 PASS WITH NOTES**，见 §1.4） |
 | 未开工票 | 3（18、19、20） |
 | 本地领先 `origin/master` | 收口时点见 git log（票 16 实现 `38ed555` + 七轮修复/收口 `26fd19f`→`d5ae1cd`；推送按用户「按进度推进」口径另行核实） |
-| 当前门禁 | `npm run typecheck` PASS · `npm test` **373/373**（T15→T16 Contract Recovery 轮后主会话实测；票 16 收口时为 370/370）· `node scripts/crash-drill.js` ALL PASS（票 11 后未触及崩溃安全网，沿用票 11 结论） |
+| 当前门禁 | `npm run typecheck` PASS · `npm test` **374/374**（T15→T16 Contract Recovery 轮收口后主会话实测；票 16 收口时为 370/370，本轮 +3 T15 侧 +1 T16 锁⑱）· `node scripts/crash-drill.js` ALL PASS（票 11 后未触及崩溃安全网，沿用票 11 结论） |
 
 ### 1.1 已闭合票
 
@@ -118,7 +118,7 @@
 - **DISCARD**：**无**——现行 diff 中未发现任何明确建立在旧 T15 错误行为上的逻辑。
 - **残留（登记路由）**：㈢ `net-ws`/`downloads` 的 `fallbackMedium` 接线独立回归锁缺失（实现正确、无活体泄漏）→ 随票 16 恢复上下文补锁后再交干净复审；其余不动。
 
-**验证入口**：`node --test dist/tests/organize-redaction.test.js dist/tests/redaction-consumer-contract.test.js`（16/16 PASS）；变异脚本 `.scratch/recov15/mutate.js`（6 组 + `verify` 模式，逐次字节级复原）。
+**验证入口**：`node --test dist/tests/organize-redaction.test.js dist/tests/redaction-consumer-contract.test.js`（16/16 PASS）；变异脚本 `.scratch/recov15/mutate.js`（6 组 + `verify` 模式，逐次字节级复原）。**T16 侧补锁 = 复核锁⑱**（内容副本命中按 `netBody` 归属；变异自证：移除 net-ws 或 body-digests 任一 `fallbackMedium` → 恰 FAIL）。**T15 Recovery 判定 = PASS（含 NOTES）**，T16 可恢复；`Ticket 17` 按用户指令保持暂停。
 
 ---
 
