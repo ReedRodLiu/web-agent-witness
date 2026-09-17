@@ -120,6 +120,8 @@
 
 **验证入口**：`node --test dist/tests/organize-redaction.test.js dist/tests/redaction-consumer-contract.test.js`（16/16 PASS）；变异脚本 `.scratch/recov15/mutate.js`（6 组 + `verify` 模式，逐次字节级复原）。**T16 侧补锁 = 复核锁⑱**（内容副本命中按 `netBody` 归属；变异自证：移除 net-ws 或 body-digests 任一 `fallbackMedium` → 恰 FAIL）。**T15 Recovery 判定 = PASS（含 NOTES）**，T16 可恢复；`Ticket 17` 按用户指令保持暂停。
 
+**T16 恢复验证（干净上下文子代理，`.scratch/t16-resumption/REPORT.md`）= `T16 RESUMPTION PASS`**：① 独立 E2E 探针（自写，生产入口 `runOrganize`）——analysis/ 19 文件零明文（5 对抗值）+ 非真空证明（指纹在位）+ raw 8 文件字节只读 + log/rules 零原值 + `resolveRedactionWhere` **entries=77 unresolved=0** + `assertEvidenceReachable` A–H PASS（rawKinds=16 缺失 0）+ 同 raw 重跑字节零差；② KEEP/ADAPT/DISCARD 分类核验属实（T16 两文件零手写脱敏、零 KR/VR 副本、零 legacy/补偿逻辑；三处指纹同值 `sha256:4f3fc075` 且词表===KR00.pattern）；③ delta 复审（b5f75a2）：阳性对照差分断言非恒真（四处全移 → 杀死）、复核锁⑱ 两组变异各恰 1 kill（复原 sha256 回基线）、文档登记逐条实测属实（含两条边界亲手复现）。**其新增登记（本轮入档，见 schema 同日新追记）**：**秘密作 JSON 属性名穿透**——不透明秘密出现在属性名位置时，`digest.keys[]`（不透明串原样）/ `digest.sample`（任何形态的属性名，引擎不重写结构键）穿透、日志零条目；值形态形秘密在 keys[] 被掩码（值规则对数组字符串生效）；同值在值位置正常脱敏（对照）。属既有设计口径（非本轮引入），不在工单 10 授权矩阵明文内，重写属性名属 HITL 决策面 → **如实登记、不修**。
+
 ---
 
 ## 2. 本轮发现并已修复的缺陷（全部由独立审核挖出，非实现方自报）
