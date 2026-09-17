@@ -1014,11 +1014,20 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
   /** 十六进制摘要形态（sha256/哈希字段）：非用户文本，扫描跳过（防误伤归档自校验值）。 */
   const HEX_DIGEST_RE = /^[0-9a-fA-F]{16,}$/;
 
-  /** 十六进制摘要**字段名**（判定用；这些字段的值是归档自校验值，不参与 token 兜底）。 */
-  const HEX_DIGEST_KEY_RE = /(?:sha256|sha1|sha512|hash|digest|checksum|etag|md5)/i;
+  /**
+   * **归档自身摘要字段**的保留判据（第八轮复审 BLOCK-A 收口，**双条件**）：
+   * ① 字段名恰为归档 schema 的摘要字段（`sha256`/`sha1`/`sha512`/`md5`/`etag`——**精确名**，
+   *    不是子串：此前 `/(hash|digest|...)/` 会命中 `hashtag`/`fileHash`/`CacheDigest` 等用户字段）；
+   * ② 值恰为纯 hex（≥16）。
+   * 只有**同时**满足才保留（机器自校验值，改写会破坏 `verify:archive` 与可达性检查）。
+   * 任一不满足（如 `{"hash":"<不透明秘密>"}`、`{"sha256":"<非 hex 秘密>"}`）→ 照常走兜底。
+   */
+  const DIGEST_FIELD_RE = /^(?:sha256|sha1|sha512|md5|etag)$/i;
+  const isDigestValue = (v: string): boolean => /^[0-9a-fA-F]{16,}$/.test(v.trim());
+  const isArchiveDigestField = (k: string, v: string): boolean => DIGEST_FIELD_RE.test(k) && isDigestValue(v);
 
-  /** 路径 / 指针 / 标识符类字段的**后缀判定**（第七轮复审 BLOCK 作用面收口：改用判据而非枚举）。 */
-  const PATH_LIKE_KEY_RE = /(?:^|_)?(?:path|normpath|selector|pointer|ref|href)$/i;
+  /** 路径 / 指针 / 标识符类字段的**后缀判定**（第八轮扩展：覆盖复数与派生名）。 */
+  const PATH_LIKE_KEY_RE = /(?:^|_)?(?:path|normpath|paths|selector|pointers?|ref|refs|href|route|url)$/i;
 
   /**
    * **不透明 token 兜底**（第六轮结构性收敛 + 第七轮真收敛，2026-09-17）。
@@ -1040,13 +1049,16 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
     if (!mediumOn(medium)) return text;
     if (!/[A-Za-z]/.test(text) || !/\d/.test(text)) return text;   // 无混合字符 → 无候选
     if (!/[A-Za-z0-9_-]{8,}/.test(text)) return text;              // 无候选 token → 快速返回
-    // 分词与让路（第七轮收口，按**真实结构**切分）：
+    // 分词与让路（第七/八轮收口，按**真实结构**切分）：
     //  ① `%XX` 转义序列整体作为一个片段（原样保留，绝不被并入/拆开——实测教训：把 `%` 并入或
     //     拆开 token 会破坏编码形态，产出 `[%sha256:…]`、`%7B%sha256:…` 这类坏串）；
-    //  ② 其余文本按 token 处理（`-` 参与分词，UUID/连字符令牌**整串**判定与**整体**代理）。
-    return text.replace(/%[0-9A-Fa-f]{2}|[A-Za-z0-9_-]{8,}/g, (m) => {
+    //  ② 其余文本按 token 处理——**token 字符类不含 `/` 与 `:`**（它们是路径/协议分隔符：并入
+    //     token 会使整条路径/URL 成为单 token 而被整段代理——实测教训：破坏证据包锚点契约。
+    //     排除后路径各段独立判定，秘密段照常命中）；`- . _ +` 保留在类内。
+    return text.replace(/%[0-9A-Fa-f]{2}|[A-Za-z0-9_.+-]{8,}/g, (m) => {
       if (m.startsWith('%')) return m;                              // ① 转义序列原样保留
-      const segs = m.split('-').filter((x) => x.length > 0);        // ② UUID/连字符令牌：整串判定
+      // （摘要值不在此处按 token 排除——由调用点按「精确字段名 + 纯 hex 值」判定，见 isArchiveDigestField）
+      const segs = m.split(/[-._+]+/).filter((x) => x.length > 0);   // ② 令牌整串判定（含各分隔符）
       const hit = segs.some((sg) => isPathSecretToken(sg)) || isPathSecretToken(m);
       if (!hit) return m;
       recordKeyRename(medium, where, 'KEY-OPAQUE', m, evidence);
@@ -1055,21 +1067,29 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
   };
 
   /**
-   * **路径类 token 的「像秘密」判据**（`scrubOpaqueTokens` 专用；第八轮按实测收紧）。
+   * **路径类 token 的「像秘密」判据**（`scrubOpaqueTokens` 专用；第八轮按实测再收紧）。
    *
-   * 必要性：路径/标识符位大量出现**机器生成的非秘密 token**（`snap-00001-v`、`item_1_title_link`、
-   * `blobs/shot/...`）——仅凭「≥12 位 + 字母 + 数字」会误伤（实测：`snap-00001-v` 被代理后
-   * 破坏证据包视觉锚点契约）。故要求**随机性信号**之一：
-   *  ① **大小写混合**（`Rk11Zq7xT2mVp` 型随机串的强信号；机器 id 多为全小写）；
-   *  ② **UUID 形态**（`8-4-4-4-12` hex——元素 id 常态，属不透明标识）；
-   *  ③ **长度 ≥ 20 且无下划线**（长随机串；含下划线的长串多为描述性命名，如 `item_1_title_link`）。
-   * 如实登记的残余边界：全小写、无下划线、12–19 位的随机串不保证覆盖（可达性低；部分由键名/值形态规则承担）。
+   * 必要性：路径/标识符位大量出现**机器生成的非秘密 token**（`snap-00001-v`、`item_1_title_link`）
+   * ——仅凭「≥12 位 + 字母 + 数字」会误伤（实测：代理 `snap-00001-v.png` 破坏证据包视觉锚点契约）。
+   * 但第八轮复审同时指出**反向代价**：机器 token 形（前缀 + 随机串）的**真实秘密**会因此失保护
+   * （实测 `dop_v1_<64hex>` 形态）。
+   * 故判据改为「**随机性信号**」的**分段**判定：
+   *  ① 任一段是**大小写混合**串（随机串强信号）；
+   *  ② 任一段是 **UUID** 形态；
+   *  ③ 任一段长度 ≥ 20 且不含 `_`/`.`（长随机串；带分隔符的长串多为派生路径/描述性命名）。
+   * **纯 hex 段 ≥24**（长哈希/会话 id）也计入——机器前缀 + 长 hex 的形态由此被覆盖。
+   * 如实登记的残余边界：全小写无下划线 12–19 位随机串不保证覆盖（可达性低）。
    */
   const isPathSecretToken = (tok: string): boolean => {
     if (!isOpaqueKey(tok)) return false;
+    // **含 `.` 的 token 一律不判**：点分串是**派生路径/结构标识**（`data.sessionMap.sha256`、
+    // `blobs.shot.snap-00001`）——实测教训：纳入任一支都会二次代理派生视图、破坏 keys[] 契约。
+    if (tok.includes('.')) return false;
     if (/[A-Z]/.test(tok) && /[a-z]/.test(tok)) return true;                       // ① 大小写混合
     if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(tok)) return true; // ② UUID
-    return tok.length >= 20 && !tok.includes('_');                                 // ③ 长随机串
+    if (/^[0-9a-fA-F]{24,}$/.test(tok)) return true;                               // ③ 长 hex（哈希/会话 id）
+    // ④ 长随机串（排除含 `_` 者：带下划线的长串多为描述性命名，如 `item_1_title_link`）
+    return tok.length >= 20 && !tok.includes('_');
   };
 
   /** URL 型字段：query 参数逐个（键名规则 → 值形态兜底）、主机与路径段值形态兜底；结构字符保留；零命中逐字返回。 */
@@ -1258,8 +1278,9 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
       //      裸载荷、含转义符的载荷、INI/XML 等开放集形态）；
       //    - **结构上下文** → 按键名**后缀判据**（`PATH_LIKE_KEY_RE`）覆盖路径/指针/标识符类字段
       //      ——用判据替代枚举（`pagePath`/`cssPath`/`xpath`/`filePath` 等未知变体一并覆盖）。
-      //    摘要字段按其**字段名**排除（`HEX_DIGEST_KEY_RE`）：裸 hex 在其它位置照常代理。
-      if (renameMedium == null && HEX_DIGEST_KEY_RE.test(key)) return valued;
+      //    归档自身摘要字段（**精确名 + 纯 hex 值**双条件）原样保留；其余一律按 token 处理
+      //    （第八轮收口：按宽字段名/整叶 hex 排除会放过 `{"hash":"<秘密>"}` 与裸 hex 会话 id）。
+      if (isArchiveDigestField(key, valued)) return valued;
       const scrubOn = userDataKeys || renameMedium != null || PATH_LIKE_KEY_RE.test(key);
       return scrubOn ? scrubOpaqueTokens(valued, medium, where, evidence) : valued;
     }
