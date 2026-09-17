@@ -7,7 +7,8 @@
   "deviations": [
    "KR00（新增）：凭证类键名 = capture-time 引擎统一秘密键词表的同源兜底规则（PROGRESS §3.1.2 NOTE 5 接缝），置于键名规则末位——具体类目规则（KR10–KR21）优先，词表内未被具体规则覆盖的键（authorization/jwt/auth/sig/sid/private_key 等）由本规则 hash 兜底",
    "VR02/KR14 介质补 netUrl：原型草案值形态规则未把证件号形态列入 URL query 通道，与票 15 checklist「B 类全量文本零原值」冲突——按工单本体（权威顺序高于原型）补齐并在此登记",
-   "KR11/KR12/KR13 介质补 struct/action/html（票 16 独立审查后修复，2026-09-17）：凭证/会话/接口密钥类键名规则原型仅登记 netBody/netUrl/storage；工单 10 介质矩阵明写 action 事件流「input.value / submit.fields：具名键名规则」、且 Q1 拍板「凭证类→hash」为不限介质的字段类策略。缺 struct/action 会使证据包内容副本（submit.fields 具名凭证键、struct 具名控件值）明文穿透。按工单本体（权威顺序高于原型草案）补齐；console 不补（工单 10 明写 console 仅值形态兜底、自由文本无键名）"
+   "KR11/KR12/KR13 介质补 struct/action/html（票 16 独立审查后修复，2026-09-17）：凭证/会话/接口密钥类键名规则原型仅登记 netBody/netUrl/storage；工单 10 介质矩阵明写 action 事件流「input.value / submit.fields：具名键名规则」、且 Q1 拍板「凭证类→hash」为不限介质的字段类策略。缺 struct/action 会使证据包内容副本（submit.fields 具名凭证键、struct 具名控件值）明文穿透。按工单本体（权威顺序高于原型草案）补齐；console 不补（工单 10 明写 console 仅值形态兜底、自由文本无键名）",
+   "KR03 补 x-app-key（票 15 补复核 NOTE N2，2026-09-17）：头名 `x-app-key` 既不被原 KR03 固定清单也不被 KR04 词根（token|secret|credential|signature|session）命中，属真实缺口（实测明文穿透）→ 纳入 KR03 模式；方向与工单 10 矩阵 netHeader 行「键名规则（KR01–KR05）」一致，登记于此以补全 deviations"
   ],
     "captureEngineEquivalence": {
       "relation": "same-source-registered",
