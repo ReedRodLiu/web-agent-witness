@@ -342,24 +342,28 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
   };
 
   /**
-   * 键值对**文本内联扫描**（截断/内嵌 JSON 的兜底，票 16 复审 BLOCK 后收口）。
+   * 键值对**文本内联扫描**（截断/内嵌/转义嵌套 JSON 的兜底，票 16 复审 BLOCK 后多轮收口）。
    *
    * 必要性：JSON 感知递归只在「整串可 `JSON.parse`」时生效；但内容副本在生产形态下常被截断
    * （证据包对 WS 帧 `slice(0, 200)`；下载 head 由 capture 侧 `TEXT_HEAD_SAMPLE_BYTES=256` 截取），
-   * 截断后 `JSON.parse` 必失败 → 键名规则永不生效 → 会话/凭证键值明文穿透。此外用户备注等
-   * 散文内嵌的 JSON 片段也不以 `{` 开头。本函数对文本做 `"key": "value"` 形状的**键名靶向扫描**
-   * （工单 10 介质矩阵「网络 body：JSON 感知递归（键名+值）」与「文本内嵌 `key=value` 形态
-   * （VR08）」的同类扩展），命中则按介质规则改写该值；零命中逐字节返回原串。
+   * 截断后 `JSON.parse` 必失败 → 键名规则永不生效 → 会话/凭证键值明文穿透。散文内嵌的 JSON 片段
+   * 也不以 `{` 开头；**七清单**承载的用户文本（correlation.actionName / coverage.name /
+   * pages.title 等）更是完全不走内容副本门。此外 JSON 常被**多层序列化成字符串**（内层引号转义为
+   * `\"`），单遍扫描只能看到最外层。
    *
-   * 只作用于**内容副本**上下文（调用方在 userDataKeys 门内调用），不做整串重排，故不改格式。
+   * 本函数对文本做 `"key": "value"` 形状的**键名靶向扫描**（工单 10 介质矩阵「网络 body：JSON
+   * 感知递归（键名+值）」与「文本内嵌 `key=value` 形态（VR08）」的同类扩展），并**迭代到不动点**
+   * （同时处理未转义与一转义两形态），使任意嵌套深度的内层键值对都被覆盖；命中则按介质规则改写
+   * 该值；零命中逐字节返回原串。不改对象结构键，故七清单 schema 键不受影响。
    */
   const scanInlineJsonPairs = (text: string, medium: string, where: string, evidence: number[] | null): string => {
     if (!mediumOn(medium)) return text;
-    const rewrite = (m: string, keyRaw: string, valRaw: string): string => {
-      const kr = matchKeyRule(String(keyRaw), medium, ['jsonKey']);
-      if (!kr) return m;
+    /** 命中则返回改写后的值，未命中/幂等返回 null。 */
+    const redactValue = (keyRaw: string, valRaw: string): string | null => {
+      const kr = matchKeyRule(keyRaw, medium, ['jsonKey']);
+      if (!kr) return null;
       // 幂等护栏：capture 期已指纹/占位化的值不二次改写
-      if (REDACTED_FORM_RE.test(valRaw) || PLACEHOLDER_FORMS.has(valRaw)) return m;
+      if (REDACTED_FORM_RE.test(valRaw) || PLACEHOLDER_FORMS.has(valRaw)) return null;
       // 含转义的原文按 JSON 语义取原值（指纹须与递归路径同源）；改写值本身无特殊字符，可安全回填
       let orig = valRaw;
       try {
@@ -368,18 +372,29 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
         /* 转义不完整（截断切断转义序列）：以字面值参与指纹，仍完成脱敏 */
       }
       recordHit(medium, where, kr.rule, orig, evidence);
-      return '"' + String(keyRaw) + '": "' + applyAction(kr.rule, orig) + '"';
+      return applyAction(kr.rule, orig);
     };
-    let out = text.replace(/"([^"\\]{1,120})"\s*:\s*"((?:[^"\\]|\\.){0,4000})"/g, rewrite);
-    // 收尾形态：值被截断在中间（无闭合引号，直达串尾）——键名仍可依，故一并处理。
-    // 兼容「值以孤立反斜杠收尾」（截断切断了一个转义序列的第二个字符）：尾反斜杠按原样保留。
-    out = out.replace(/"([^"\\]{1,120})"\s*:\s*"((?:[^"\\]|\\.){0,4000})(\\)?$/, (m, k: string, v: string, tail: string | undefined) => {
-      const kr = matchKeyRule(String(k), medium, ['jsonKey']);
-      if (!kr) return m;
-      if (REDACTED_FORM_RE.test(v) || PLACEHOLDER_FORMS.has(v)) return m;
-      recordHit(medium, where, kr.rule, v, evidence);
-      return '"' + String(k) + '": "' + applyAction(kr.rule, v) + (tail ?? ''); // 保留无闭合引号与尾反斜杠的截断形态
-    });
+    let out = text;
+    // 迭代到不动点（上限防病态输入）：每轮处理「未转义」与「一转义」两形态，故可穿透多层序列化
+    for (let pass = 0; pass < 4; pass++) {
+      const before = out;
+      // (a) 未转义完整形态：`"key": "value"`
+      out = out.replace(/"([^"\\]{1,120})"\s*:\s*"((?:[^"\\]|\\.){0,4000})"/g, (m, k: string, v: string) => {
+        const rep = redactValue(String(k), String(v));
+        return rep === null ? m : '"' + String(k) + '": "' + rep + '"';
+      });
+      // (a2) 未转义收尾形态（值被截断/以孤立反斜杠收尾，无闭合引号）：尾反斜杠按原样保留
+      out = out.replace(/"([^"\\]{1,120})"\s*:\s*"((?:[^"\\]|\\.){0,4000})(\\)?$/, (m, k: string, v: string, tail: string | undefined) => {
+        const rep = redactValue(String(k), String(v));
+        return rep === null ? m : '"' + String(k) + '": "' + rep + (tail ?? '');
+      });
+      // (b) 一转义形态：`\"key\": \"value\"`（JSON 被序列化为字符串后的内层）
+      out = out.replace(/\\"([^"\\]{1,120})\\"\s*:\s*\\"((?:[^"\\]|\\.){0,4000})\\"/g, (m, k: string, v: string) => {
+        const rep = redactValue(String(k), String(v));
+        return rep === null ? m : '\\"' + String(k) + '\\": \\"' + rep + '\\"';
+      });
+      if (out === before) break;
+    }
     return out;
   };
 
@@ -495,10 +510,12 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
       if (medium === 'netUrl') return redactUrlString(node, where, evidence);
       // ③ JSON 字符串感知递归（工单 10 介质矩阵「网络 body：JSON 感知递归（键名+值）」+ 设计缺口 ③
       //    「LS/JSON 字符串值需 JSON 感知递归」——工单明列「V1 实现必带」；原型 redact-demo.js
-      //    redactJson 逐式移植）。整串递归仅在**内容副本**上下文（userDataKeys 门）启用：它会对
-      //    整串做 re-stringify，故限定在 raw 内容副本，避免改动七清单 schema 文本的字节形态。
-      //    解析成功且确有命中才回写；否则返回原串。
-      if (userDataKeys) {
+      //    redactJson 逐式移植）。**对全部文本生效**（不限 userDataKeys 门）：字符串里解析出的对象，
+      //    其键是**内嵌用户文档的键**（非七清单 schema 结构键），故递归下钻时按用户键名规则判定；
+      //    格式安全由「确有命中才回写」保证——零命中的字符串原样返回，不 re-stringify、不改字节。
+      //    对多层序列化的 JSON（内层引号逐层转义为 `\"`、`\\\"`…），本递归在每层解析后自然再进入
+      //    字符串分支，故任意嵌套深度都能穿透（实测双层/三层均覆盖）。
+      {
         const head = node.trimStart();
         if (head.startsWith('{') || head.startsWith('[')) {
           let parsed: unknown;
@@ -508,7 +525,8 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
             parsed = undefined; // 非 JSON（或截断）→ 交下方内联扫描兜底
           }
           if (parsed !== undefined && parsed !== null && typeof parsed === 'object') {
-            const red = walk(parsed, key, pointer, file, evidence, depth + 1, userDataKeys, headerKeys, false, fallback);
+            // 传入 true：解析自字符串的内层对象键 = 用户数据键，适用 jsonKey 键名规则
+            const red = walk(parsed, key, pointer, file, evidence, depth + 1, true, headerKeys, false, fallback);
             if (red !== parsed) return JSON.stringify(red);
             return node; // 零命中：保留原串（不因 re-stringify 改变字节/格式）
           }
