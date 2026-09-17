@@ -634,3 +634,99 @@ test('端口锁边界：relToRaw 只剥 raw/ 前缀，非前缀子串不得误�
   assert.ok(!/\|\s*blobs\/video\/a\.webm\s*\|/.test(cl), 'myraw/ 前缀不得被误剥');
   assert.ok(!/\|\s*blobs\/video\/b\.webm\s*\|/.test(cl), 'crawl/ 前缀不得被误剥');
 });
+
+// ============================================================ 缺陷最小 fixture（2026-09-17，T15→T16 Contract Recovery）
+//
+// 背景：票 16 证据包按票 15 头注释声明的接缝（内容副本走**同一 redactDoc pass**、按通道传
+// userDataKeys / headerKeys / fallbackMedium）把 raw 行内容副本喂给本引擎。修复前（在票 15 原实现
+// c9c106a 上实测）以下最小输入**明文穿透**——根因 = 工单 10「V1 实现必带」的设计缺口未在票 15 兑现：
+// ① JSON 感知递归完全缺失（字符串内的 JSON 从不解析）；② 具名 pair 的兄弟 name 键名规则缺失
+// （只按叶子自身键匹配）；③ KR11/KR12/KR13 介质面窄（缺 struct/action）。本锁 = 该失败形态的最小
+// 复现（永久驻留本套件，不依赖票 16 实现文件）。
+
+test('票15 缺陷最小 fixture（票16 暴露形态）：具名 pair 四态 / 串内 JSON / 截断 / 多层 / 头名靶层 / 副本通道——零明文 + 日志可回查 + 幂等', () => {
+  // 语义：SESS = 会话标识、KEY = 接口密钥；两者都是**只有键名通道能兜底**的不透明随机串
+  // （无任何值形态规则命中）——这正是票 15 原 fixture 缺失的对抗形态（原 fixture 的敏感值
+  // 全部同时可被值形态规则命中，掩盖了键名通道的失效）。
+  const SESS = 'Zq7xK2mVpR4t';
+  const KEY = 'Qw3nB8sLdY6u';
+  const fpOf = (v: string): string => 'sha256:' + crypto.createHash('sha256').update(v).digest('hex').slice(0, 8);
+  const whereDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ac-m15-min-'));
+  const writeNd = (rel: string, rows: Array<Record<string, unknown>>): void => {
+    fs.mkdirSync(path.join(whereDir, path.dirname(rel)), { recursive: true });
+    fs.writeFileSync(path.join(whereDir, rel), rows.map((r) => JSON.stringify(r)).join('\n') + '\n');
+  };
+
+  const eng = createRedactionEngine(loadRedactionRules({ env: {} }));
+
+  // ① 具名 pair 四态（工单 10 介质矩阵 action 行「input.value / submit.fields：具名键名规则」
+  //    + 票 15 checklist「action.input.value / submit.fields 在 B 类全量过规则（具名控件按键名…）」）
+  const pair = { rows: [{ seq: 1, kind: 'action.submit', fields: [
+    { name: 'jsessionid', value: SESS },
+    { name: 'qty', value: '2' },
+    { name: 'contact', value: '13800000000' },
+    { name: 'idcard', value: DEMO.idcard },
+  ] }] };
+  eng.redactDoc(pair, 'evidence/actions.ndjson', { userDataKeys: true });
+  writeNd('evidence/actions.ndjson', pair.rows);
+  const f = (pair.rows[0].fields as Array<{ name: string; value: string }>);
+  assert.equal(f[0].value, fpOf(SESS), '敏感 name + 普通形态 value：KR12 由**兄弟 name** 决定（值形态规则对随机串无命中）');
+  assert.equal(f[1].value, '2', '安全 pair 不被误伤（非敏感 name + 普通值逐字节保持）');
+  assert.equal(f[2].value, '138****0000', '普通 name + 敏感形态 value：值形态兜底（VR01）仍生效');
+  assert.equal(f[3].value, '<idcard>', '敏感 name + 敏感 value：name 规则（KR14）优先');
+
+  // ② 串内完整 JSON（net.ws.frame / body 副本的生产形态；工单 10 netBody 行「JSON 感知递归」）
+  const ws = { rows: [
+    { seq: 2, payload: { text: '{"jsessionid":"' + SESS + '","memo":"hello"}' } },
+    // ③ 截断（值中途切断、无闭合引号）：截断后 JSON.parse 必失败——修复前键名规则永不生效
+    { seq: 3, payload: { text: '{"jsessionid":"' + SESS.slice(0, 6) } },
+    // ④ 多层序列化（内层引号逐层转义）：修复前单遍解析只见最外层
+    { seq: 4, payload: { text: JSON.stringify(JSON.stringify({ token: KEY })) } },
+    // 零命中字符串须逐字节保持（格式安全契约；不 re-stringify）
+    { seq: 5, payload: { text: '{"memo":"hello"}' } },
+  ] };
+  eng.redactDoc(ws, 'evidence/net-ws.ndjson', { userDataKeys: true, fallbackMedium: 'netBody' });
+  writeNd('evidence/net-ws.ndjson', ws.rows);
+  const wsText = JSON.stringify(ws.rows);
+  assert.ok(!wsText.includes(SESS), '串内完整 JSON：会话值不得明文');
+  assert.ok(!wsText.includes(SESS.slice(0, 6)), '截断形态：明文前缀不得残留（修复前原样穿透）');
+  assert.ok(!wsText.includes(KEY), '多层序列化：内层凭证明文不得残留（修复前单遍只见最外层）');
+  assert.equal((ws.rows[3].payload as { text: string }).text, '{"memo":"hello"}', '零命中字符串逐字节保持');
+  assert.equal((ws.rows[0].payload as { text: string }).text, '{"jsessionid":"' + fpOf(SESS) + '","memo":"hello"}', '完整 JSON 命中后重编码（语义等价、确定性）');
+
+  // ⑤ 头名靶层（net.request headers；工单 10 netHeader 行 KR01–KR05）
+  const hdr = { rows: [{ seq: 6, headers: { 'x-app-key': KEY } }] };
+  eng.redactDoc(hdr, 'evidence/network.ndjson', { userDataKeys: true, headerKeys: true });
+  writeNd('evidence/network.ndjson', hdr.rows);
+  assert.equal((hdr.rows[0].headers as Record<string, string>)['x-app-key'], fpOf(KEY), '头名 KR03 hash（x-app-key 为补复核 N2 登记的缺口）');
+
+  // ⑥ 网络 body 副本通道（fallbackMedium=netBody；修复前这些键落 struct 兜底通道，KR11/12 介质面外）
+  const body = { rows: [{ seq: 7, digest: { sampleText: '{"token":"' + KEY + '"}' } }] };
+  eng.redactDoc(body, 'evidence/body-digests.ndjson', { userDataKeys: true, fallbackMedium: 'netBody' });
+  writeNd('evidence/body-digests.ndjson', body.rows);
+  assert.ok(!JSON.stringify(body.rows).includes(KEY), 'body 副本内凭证明文不得残留');
+
+  // 三方对应：本 fixture 全部命中条目的 where 必须可回查且回查值无明文（修复前内联命中 where 不可解析）
+  const log = eng.log();
+  assert.ok(log.length >= 7, '本 fixture 命中应 ≥7 条（实测 ' + log.length + '）');
+  for (const e of log) {
+    const v = resolveRedactionWhere(whereDir, e.where);
+    assert.ok(v !== undefined, 'where 必须可回查：' + e.where);
+    assert.ok(!String(v).includes(SESS) && !String(v).includes(KEY), '回查值不得含明文：' + e.where);
+  }
+  assert.ok(log.some((e) => /fields\/0\/value$/.test(e.where) && e.rule === 'KR12'), 'pair 命中入日志（where 指向 pair value）');
+  assert.ok(log.some((e) => /headers\/x-app-key$/.test(e.where) && e.rule === 'KR03'), '头名命中入日志');
+  assert.ok(!JSON.stringify(log).includes(SESS) && !JSON.stringify(log).includes(KEY), '日志不含原值');
+
+  // 幂等：同 doc 再跑一遍字节不变、不重复记账（capture 期指纹幂等护栏在 pair/内联路径同样生效）
+  const before = JSON.stringify([pair, ws, hdr, body]);
+  eng.redactDoc(pair, 'evidence/actions.ndjson', { userDataKeys: true });
+  eng.redactDoc(ws, 'evidence/net-ws.ndjson', { userDataKeys: true, fallbackMedium: 'netBody' });
+  eng.redactDoc(hdr, 'evidence/network.ndjson', { userDataKeys: true, headerKeys: true });
+  eng.redactDoc(body, 'evidence/body-digests.ndjson', { userDataKeys: true, fallbackMedium: 'netBody' });
+  assert.equal(JSON.stringify([pair, ws, hdr, body]), before, '二次 pass 字节不变');
+  assert.equal(eng.log().length, log.length, '二次 pass 不重复记账');
+
+  // 阳性对照：同一 includes 扫描器对含原值文本必须命中（证明零明文断言非恒真）
+  assert.ok(('x' + SESS + 'y').includes(SESS) && ('x' + KEY + 'y').includes(KEY), '阳性对照：扫描器可发现原值');
+});
