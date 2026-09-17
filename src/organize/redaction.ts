@@ -510,11 +510,11 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
     return keySegmentRule(k, medium);
   };
 
-  /** 分段判定（`keyNameRule` 支③的独立实现，供对象路径复用——第三轮复审 BLOCK-C）。 */
+  /** 分段判定（`keyNameRule` 支③；对象路径复用）。任一段命中即整键改写。 */
   const keySegmentRule = (k: string, medium: string): string | null => {
-    const segs = k.split(/[\[\]\._\-$:\s]+/).filter((s) => s.length >= 2);
-    if (segs.length < 2) return null;
+    const segs = k.split(/[\[\]\._\-$:\s]+/).filter((s) => s.length > 0);
     for (const seg of segs) {
+      if (seg === k) continue; // 整串即单段时由 isOpaqueKey 主支判定，避免重复语义
       const svf = valueFormRuleId(seg, medium);
       if (svf) return svf;
       if (isOpaqueKey(seg)) return 'KEY-OPAQUE';
@@ -535,8 +535,9 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
     const vf = valueFormRuleId(k, medium);
     if (vf) return vf;
     if (/^[A-Za-z0-9]+$/.test(k) && isOpaqueKey(k)) return 'KEY-OPAQUE';
-    const segs = k.split(/[\[\]\._\-$:\s]+/).filter((s) => s.length >= 2);
+    const segs = k.split(/[\[\]\._\-$:\s]+/).filter((s) => s.length > 0);
     for (const seg of segs) {
+      if (seg === k) continue;
       const svf = valueFormRuleId(seg, medium);
       if (svf) return svf;
       // 段本身须是「单一不透明词」（不含进一步分隔符），避免再次吞并路径串
@@ -544,6 +545,17 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
     }
     return null;
   };
+
+  /**
+   * **承载用户/控件名的 schema 键位**（第五轮复审 BLOCK-A 收口）：七清单的 `name` /
+   * `actionName` / `action` / `names[]` 存的是**控件可见名或操作名**（与 `target.name` 同源，
+   * 属名字位）——它们出现在 schema 顶点键上，故不能靠 `userDataKeys` 门，须按**键名白名单**
+   * 显式启用名字值位判定（否则同一属性在证据包被改名、在七清单却明文，自相矛盾）。
+   * 白名单仅含已登记的「名位」字段；`action` 亦用于 URL 值（`target.action`）——URL 形态由
+   * `redactNameValue` 的保守判据自然放过（含 `:`/`/` 不满足不透明串形态）。
+   */
+  const NAME_BEARING_KEYS = new Set(['name', 'actionName']);
+  const NAME_BEARING_ARRAY_KEYS = new Set(['names']);
 
   /**
    * 名字**值位**（如 `target.name`：控件可见名）的脱敏：该位置语义是**值**不是键——
@@ -557,8 +569,13 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
     const before = v;
     const after = applyValueRules(v, medium, where, evidence);
     if (after !== before) return after;
-    if (isOpaqueKey(v)) {
-      recordKeyRename(medium, where, 'KEY-OPAQUE', v, evidence);
+    // URL 形态（如 `target.action` 存 form action URL）：不是名字，交 URL 通道处理
+    if (/^[a-z][a-z0-9+.-]*:/i.test(v) || v.includes('://')) return null;
+    // 名字的**整体/分段**敏感判定（第五轮复审 BLOCK-D：单字符前缀段 `配.<秘密>` 此前因
+    // `segs.length<2` 守卫漏网；现用与键位同源的 `keyNameRule`，含分段支）
+    const rk = keyNameRule(v, medium);
+    if (rk) {
+      recordKeyRename(medium, where, rk, v, evidence);
       return FP_PREFIX + fingerprint8(v);
     }
     return null;
@@ -856,6 +873,35 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
       const r = genericNameTokenRule(k, medium);
       return r ? '--' + renameKeyAt(k, medium, where, r, evidence) : m;
     });
+    //  **语法族相邻形态**（第五轮复审 BLOCK-E 收口）：族边界处的形态此前漏网，逐类补齐——
+    // 判据同 `genericNameTokenRule`（保守），保留界定符形态。
+    //  - XML 开标签**带属性**（`<name attr="…">`）与处理指令（`<?name …?>`）
+    out = out.replace(/<([A-Za-z_][A-Za-z0-9_.:-]{5,200})(\s+[A-Za-z_:][-A-Za-z0-9_:.]*\s*=)/g, (m, k: string, rest: string) => {
+      const r = genericNameTokenRule(k, medium);
+      return r ? '<' + renameKeyAt(k, medium, where, r, evidence) + rest : m;
+    });
+    out = out.replace(/<\?([A-Za-z_][A-Za-z0-9_.:-]{5,200})/g, (m, k: string) => {
+      const r = genericNameTokenRule(k, medium);
+      return r ? '<?' + renameKeyAt(k, medium, where, r, evidence) : m;
+    });
+    //  - CSS 条件规则（`@media (<name>)`、`@supports (<name>: …)`）与 `var(--…)` 之外的裸名
+    out = out.replace(/@(media|supports)\s*\(\s*([A-Za-z0-9_-]{6,200})/g, (m, at: string, k: string) => {
+      const r = genericNameTokenRule(k, medium);
+      return r ? '@' + at + '(' + renameKeyAt(k, medium, where, r, evidence) : m;
+    });
+    //  - JS 名位实参（`Reflect.set(o,'<name>',…)` / `Object.defineProperty(o,'<name>',…)` /
+    //    `Map.set('<name>',…)` / `obj.get('<name>')`）——名位是**第一个字符串实参**
+    out = out.replace(/\b((?:Reflect\.set|Object\.defineProperty|(?:new\s+)?Map\.set|\.get|\.set|\.delete|\.has)\s*\(\s*[A-Za-z0-9_$.]+\s*,\s*)(['"])([^'"]{6,200})\2/g,
+      (m, pre: string, q: string, k: string) => {
+        const r = genericNameTokenRule(k, medium);
+        return r ? pre + q + renameKeyAt(k, medium, where, r, evidence) + q : m;
+      });
+    //  - 无 `=` 的裸 form 项（`a=1&<name>`，文本路径；URL 路径同形态已由 redactQueryLike 处理）
+    out = out.replace(/([?&;|]\s*)([A-Za-z0-9._~%\[\]-]{6,200})(?=\s*(?:&|;|\||$))/g, (m, pre: string, k: string) => {
+      const dec = decodeSafe(k);
+      const r = genericNameTokenRule(dec, medium);
+      return r ? pre + renameKeyAt(dec, medium, where, r, evidence) : m;
+    });
     return out;
   };
   /**
@@ -965,6 +1011,15 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
 
   /** URL 型字段：query 参数逐个（键名规则 → 值形态兜底）、主机与路径段值形态兜底；结构字符保留；零命中逐字返回。 */
   const redactUrlString = (text: string, where: string, evidence: number[] | null): string => {
+    // 【第五轮复审 BLOCK-C 收口】**嵌套 URL**：query/fragment 的**值**本身可能是一个 URL
+    // （`/redir?u=<inner url>` 的常见形态，值经 URL 编码）。此前内层 URL 只在 netUrl 通道
+    // 被值形态扫描，其**内层参数名**（可能是秘密）从不进入键位判定 → 明文。
+    // 处理：先按当前 URL 走常规管线；随后对 query/fragment 的值做「解码→若为 http(s)/ws(s) URL
+    // 则递归处理→命中才重编码」的有限递归（深度上限 DEEP_SCAN_MAX，防病态输入）。
+    const nested = (u: string): string => {
+      const r = scanTextDeep(u, 'netUrl', where, evidence, 0);
+      return r;
+    };
     const m = /^([^?#]*)(\?[^#]*)?(#.*)?$/.exec(text);
     if (!m) return applyValueRules(text, 'netUrl', where, evidence);
     let changed = false;
@@ -990,19 +1045,40 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
       if (head2 !== head) changed = true;
       head = head2;
     }
+    /** 值内嵌套 URL 处理（编码与非编码两态）。 */
+    const nestedValue = (rawVal: string): string => {
+      const dec = decodeSafe(rawVal);
+      if (!/^(?:https?|wss?):\/\//i.test(dec)) return rawVal;
+      const inner = redactUrlString(dec, where, evidence);
+      return inner !== dec ? encodeURIComponent(inner) : rawVal;
+    };
     let query = m[2] ?? '';
     if (query.length > 1) {
       const r = redactQueryLike(query, where, evidence);
       query = r.out;
       if (r.changed) changed = true;
     }
-    // 【dynamic-key 安全轮】fragment 与 query 同构（第四轮复审 BLOCK-C 收口：此前 `(#.*)?` 显式
-    // 丢弃 fragment 段，使 `#a=1&<secret>=2`、`#<secret>` 全链明文）。处理后按原形态回填 `#`。
+    // 值内嵌套 URL：对 query/fragment 的每个名-值对的值段做处理（不改动键段）
+    const nestedPass = (q: string): string => {
+      if (q.length <= 1) return q;
+      const tokens = q.slice(1).split(/([&;|~]|%20)/i);
+      const out = tokens.map((tok) => {
+        if (/^([&;|~]|%20)$/i.test(tok)) return tok;
+        const eq = tok.indexOf('=');
+        if (eq < 0) return tok;
+        const nv = nestedValue(tok.slice(eq + 1));
+        if (nv !== tok.slice(eq + 1)) changed = true;
+        return tok.slice(0, eq + 1) + nv;
+      }).join('');
+      return q[0] + out;
+    };
+    query = nestedPass(query);
     let frag = m[3] ?? '';
     if (frag.length > 1) {
       const r = redactQueryLike(frag, where, evidence);
       frag = r.out;
       if (r.changed) changed = true;
+      frag = nestedPass(frag);
     }
     if (!changed) return text;
     return head + query + frag;
@@ -1024,6 +1100,18 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
       scanned[medium] = (scanned[medium] ?? 0) + 1;
       if (!mediumOn(medium)) return node;
       const where = file + '#' + pointer;
+      // 【第五轮复审 BLOCK-A 收口】`action` 通道的名字值位：`endpoints.triggeredBy[].action`
+      // 与 `correlation.actionName` 承载**操作名**（可能本身就是秘密）。它们必须仍走 action 通道
+      // 记账（既有契约 `stats.byMedium.action > 0`），故在此**补充**名字值位判定——命中才改写。
+      if (medium === 'action' && typeof node === 'string' && node !== '') {
+        const beforeName = applyValueRules(node, medium, where, evidence);
+        if (beforeName !== node) return beforeName;
+        const nk = keyNameRule(node, medium);
+        if (nk) {
+          recordKeyRename(medium, where, nk, node, evidence);
+          return FP_PREFIX + fingerprint8(node);
+        }
+      }
       // 本字符串的解析内容所属凭证作用域（键名命中 jsonKey 规则即建立，跨层继承）
       const innerScope = scopeRule ?? matchKeyRule(key, medium, ['jsonKey'])?.rule.id ?? null;
       // ① 具名键名规则（工单 10 Q6：具名控件按键名——如 {phone: …} / {idcard: …} / {password: …}）。
@@ -1142,10 +1230,14 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
         // 复审 BLOCK-1 的根因即此处曾传改名后的键）；同时建立/继承凭证作用域。
         const origKey = origOf.get(k) ?? k;
         const childScope = scopeRule ?? matchKeyRule(origKey, renameMedium ?? fallback, ['jsonKey'])?.rule.id ?? null;
-        // 【dynamic-key 安全轮】**字段名/控件名的键位判定**：名位本身可能是秘密——命中即改其值
-        // （键 `name` 保留）。名字是**值位**语义（控件可见名），故值形态规则按**其自身动作**处理
-        // （手机号 → mask `138****0000`，保持既有契约）；不透明串才用指纹代理。
-        if (userDataKeys && k === 'name' && typeof v === 'string') {
+        // 【dynamic-key 安全轮】**名字值位判定**（第二/四/五轮复审收口）：名位本身可能是秘密——
+        // 命中即改其值（键保留）。名字是**值位**语义（控件可见名/操作名），故值形态规则按**其自身
+        // 动作**处理（手机号 → mask `138****0000`，保持既有契约）；不透明串才用指纹代理。
+        // 生效范围：① `userDataKeys` 门内（raw 内容副本：`target.name`、struct 控件名等）；
+        // ② **schema 名位白名单**（七清单承载的控件/操作名：`discovery[].name`、`reportView.*.names[]`、
+        //    `correlation.actionName`、`endpoints.triggeredBy[].action`——第五轮复审 BLOCK-A：
+        //    同一属性在证据包被改名、在七清单却明文，属自相矛盾；白名单使其共用同一名字值位语义）。
+        if (typeof v === 'string' && v !== '' && (userDataKeys ? k === 'name' : NAME_BEARING_KEYS.has(k))) {
           const nv = redactNameValue(v, renameMedium ?? fallback, file, childPointer, ctxEv);
           if (nv !== null && nv !== v) {
             out[k] = nv;
@@ -1153,16 +1245,38 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
             continue;
           }
         }
-        // 【dynamic-key 安全轮】**键名以值形态存放**的位置：`paramKeys[].key`（第二轮复审 BLOCK-1）
-        // 与 `urlPattern.queryKeys[].key`（第四轮复审 BLOCK-B：同语义同派生源，此前只修了一处）
-        // 都存的是 URL query 参数名（属 user-data 键名空间），命中即改名。
-        if ((key === 'paramKeys' || key === 'queryKeys') && k === 'key' && typeof v === 'string') {
+        // schema 名位白名单中的**数组形态**（`reportView.*.names[]`）
+        if (!userDataKeys && NAME_BEARING_ARRAY_KEYS.has(k) && Array.isArray(v)) {
+          let arrChanged = false;
+          const arr = v.map((x, i) => {
+            if (typeof x !== 'string' || x === '') return x;
+            const nv = redactNameValue(x, renameMedium ?? fallback, file, childPointer + '/' + i, ctxEv);
+            if (nv !== null && nv !== x) { arrChanged = true; return nv; }
+            return x;
+          });
+          if (arrChanged) { out[k] = arr; changed = true; continue; }
+        }
+        // 【dynamic-key 安全轮】**键名以值形态存放**的位置：`paramKeys[].key`（第二轮复审 BLOCK-1）与
+        // `urlPattern.queryKeys[]`（第四/五轮复审：**真实形态是 `string[]`**，此前只匹配 `[{key}]`
+        // 自造形态 → 空修）。两处都存 URL query 参数名（属 user-data 键名空间），命中即改名。
+        if (key === 'paramKeys' && k === 'key' && typeof v === 'string') {
           const rk = keyNameRule(v, 'netUrl');
           if (rk) {
             out[k] = renameKey(v, 'netUrl', file, childPointer, rk, ctxEv);
             changed = true;
             continue;
           }
+        }
+        if (k === 'queryKeys' && Array.isArray(v)) {
+          let arrChanged = false;
+          const arr = v.map((x, i) => {
+            if (typeof x !== 'string' || x === '') return x;
+            const rk = keyNameRule(x, 'netUrl');
+            if (!rk) return x;
+            arrChanged = true;
+            return renameKey(x, 'netUrl', file, childPointer + '/' + i, rk, ctxEv);
+          });
+          if (arrChanged) { out[k] = arr; changed = true; continue; }
         }
         // 空/纯空白值无可脱敏内容：与叶节点/内联两路径同规则地跳过（否则产出无意义的
         // sha256("") 噪声；capture 侧非密码控件空值即写 ''，生产可达）。

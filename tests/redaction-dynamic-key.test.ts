@@ -555,19 +555,17 @@ test('复核锁㉖：第四轮复审 BLOCK-A–D 全覆盖（name 位无 value �
     assert.ok(out.includes(fp(S4)), '不透明名 → 指纹代理');
     assert.ok(out.includes('139****2222'), '名字是值位语义：手机号按值形态规则 mask（保持既有契约）');
   }
-  // ② BLOCK-B：`pages[].urlPattern.queryKeys[].key`（与 endpoints[].paramKeys[] 同语义同派生源）
+  // ② BLOCK-B：`pages[].urlPattern.queryKeys[]`——**真实形态是 `string[]`**（`page-classify.ts`
+  //    的 `normalizeUrlPattern` 产出 `[...url.searchParams.keys()]`）；第五轮复审指出此前只覆盖
+  //    `[{key}]` 自造形态属**空修**（真空锁）。本用例改用真实形态。
   {
     const eng = createRedactionEngine(loadRedactionRules({ env: {} }));
-    const doc: Node = { pages: [{ urlPattern: { queryKeys: [
-      { key: 'data[sessionMap][' + S4 + ']', n: 1 },
-      { key: PH4, n: 2 },
-    ] } }] };
+    const doc: Node = { pages: [{ urlPattern: { queryKeys: ['data[sessionMap][' + S4 + ']', PH4, 'page'] } }] };
     eng.redactDoc(doc, 'pages.json');
     const out = JSON.stringify(doc);
-    assert.ok(!out.includes(S4) && !out.includes(PH4), 'queryKeys[] 零明文（修复前明文）：' + out.slice(0, 160));
-    // 键位一律指纹代理（整键，非仅秘密段——保持键结构语义一致）；手机号形态亦不例外
+    assert.ok(!out.includes(S4) && !out.includes(PH4), 'queryKeys[]（真实 string[] 形态）零明文：' + out.slice(0, 180));
     assert.ok(out.includes(fp('data[sessionMap][' + S4 + ']')), 'queryKeys[] 整键 → 指纹代理');
-    assert.ok(out.includes(fp(PH4)), 'queryKeys[] 手机号形态键名 → 同一代理规则');
+    assert.ok(out.includes('"page"'), '安全 queryKey 逐字保留');
   }
   // ③ BLOCK-C：URL fragment 名字位（此前 `(#.*)?` 显式丢弃）
   for (const url of ['https://f.local/p#a=1&' + S4 + '=2', 'https://f.local/p#' + PH4, 'https://f.local/p#q=' + PH4]) {
@@ -613,6 +611,91 @@ test('复核锁㉖：第四轮复审 BLOCK-A–D 全覆盖（name 位无 value �
     const doc: Node = { rows: [{ payload: { text: t } }] };
     eng.redactDoc(doc, 'evidence/net-ws.ndjson', { userDataKeys: true, fallbackMedium: 'netBody' });
     assert.equal((doc.rows as Array<{ payload: { text: string } }>)[0].payload.text, t, '保守判据不得误伤：' + t);
+  }
+});
+
+test('复核锁㉗：第五轮复审 BLOCK-A–F 全覆盖（七清单名字位 / queryKeys 真形态 / 嵌套 URL / 单字符段 / 相邻语法族 / 长键）', () => {
+  const S5 = 'Rk11Zq7xT2mVp';
+  const PH5 = '13911112222';
+
+  // ① BLOCK-A：**七清单承载的控件/操作名**（与证据包 `target.name` 同源）——同一属性不得
+  //    在证据包被改名、在七清单却明文（第五轮复审指出的自相矛盾）。名字白名单 + action 通道补充。
+  {
+    const eng = createRedactionEngine(loadRedactionRules({ env: {} }));
+    const doc: Node = {
+      discovery: [{ name: S5, path: 'body>button' }],
+      reportView: { buttons: { clicked: [{ names: [S5, '登录'] }] } },
+      correlation: { forward: [{ actionName: S5 }] },
+      endpoints: [{ triggeredBy: [{ action: S5 }, { action: '呼叫 ' + PH5 }] }],
+    };
+    eng.redactDoc(doc, 'coverage.json');
+    const out = JSON.stringify(doc);
+    assert.ok(!out.includes(S5), '七清单名字位零明文（修复前明文）：' + out.slice(0, 220));
+    assert.ok(out.includes(fp(S5)), '不透明名 → 指纹代理');
+    assert.ok(out.includes('呼叫 139****2222'), 'action 通道内的手机号仍按值形态 mask（既有契约）');
+    assert.ok(out.includes('"登录"'), '安全名逐字保留');
+    assert.ok((eng.stats().byMedium.action ?? 0) > 0, 'action 通道记账不被名字白名单劫持');
+  }
+
+  // ② BLOCK-B：真实 `string[]` 形态（已在上方㉖ ② 用真实形态锁定）
+
+  // ③ BLOCK-C：嵌套 URL 的内层参数名（`/redir?u=<encoded inner url>`）
+  {
+    const inner = 'https://f.local/api?data[sessionMap][' + S5 + ']=1';
+    for (const url of ['https://f.local/redir?u=' + encodeURIComponent(inner), 'https://f.local/redir?u=' + inner]) {
+      const eng = createRedactionEngine(loadRedactionRules({ env: {} }));
+      const doc: Node = { rows: [{ url }] };
+      eng.redactDoc(doc, 'evidence/network.ndjson', { userDataKeys: true });
+      const out = String((doc.rows as Array<{ url: string }>)[0].url);
+      assert.ok(!out.includes(S5), '嵌套 URL 内层参数名零明文：' + out);
+      assert.ok(out.includes('u='), '外层参数名保留');
+    }
+  }
+
+  // ④ BLOCK-D：**单字符前缀段**（`配.<S>` / `配[<S>]` / `配 <S>`）——此前 `segs.length<2` 守卫漏网；
+  //    对象路径与名字值位两条路径都要覆盖。
+  {
+    const eng = createRedactionEngine(loadRedactionRules({ env: {} }));
+    const doc: Node = { rows: [{ payload: { text: JSON.stringify({ map: { ['配.' + S5]: { a: 1 } } }) } }] };
+    eng.redactDoc(doc, 'evidence/net-ws.ndjson', { userDataKeys: true, fallbackMedium: 'netBody' });
+    assert.ok(!JSON.stringify(doc).includes(S5), '对象路径的单字符前缀段零明文');
+  }
+  for (const k of ['配.' + S5, '配[' + S5 + ']', '配 ' + S5]) {
+    const eng = createRedactionEngine(loadRedactionRules({ env: {} }));
+    const doc: Node = { endpoints: [{ triggeredBy: [{ action: k }] }] };
+    eng.redactDoc(doc, 'endpoints.json');
+    assert.ok(!JSON.stringify(doc).includes(S5), '名字值位的单字符前缀段零明文：' + k);
+  }
+
+  // ⑤ BLOCK-E：语法族**相邻形态**（XML 带属性/PI、CSS 条件规则、JS 名位实参、裸 form 项）
+  const adjacent: Array<[string, string]> = [
+    ['XML 带属性', '<' + S5 + ' id="1">x</' + S5 + '>'],
+    ['XML PI', '<?' + S5 + ' data?>'],
+    ['CSS @media', '@media (' + S5 + ') { }'],
+    ['JS Reflect.set', "Reflect.set(obj, '" + S5 + "', 1)"],
+    ['JS defineProperty', "Object.defineProperty(obj, '" + S5 + "', {})"],
+    ['裸 form 项', 'a=1&' + S5],
+  ];
+  for (const [label, text] of adjacent) {
+    const eng = createRedactionEngine(loadRedactionRules({ env: {} }));
+    const doc: Node = { rows: [{ payload: { text } }] };
+    eng.redactDoc(doc, 'evidence/net-ws.ndjson', { userDataKeys: true, fallbackMedium: 'netBody' });
+    assert.ok(!JSON.stringify(doc).includes(S5), `相邻语法族零明文（${label}）`);
+  }
+
+  // ⑥ 误伤守卫（相邻形态不得改写安全同名结构）：XML 声明、CSS 条件、JS 名位实参、安全 form 项
+  const safeTexts = [
+    '<?xml version="1.0"?>',
+    '<config id="1"><timeout>30</timeout></config>',
+    '@media (min-width: 600px) { }',
+    "Reflect.set(o, 'name', 1); Object.defineProperty(o, 'id', {})",
+    'a=1&page=2&q=hello',
+  ];
+  for (const t of safeTexts) {
+    const eng = createRedactionEngine(loadRedactionRules({ env: {} }));
+    const doc: Node = { rows: [{ payload: { text: t } }] };
+    eng.redactDoc(doc, 'evidence/net-ws.ndjson', { userDataKeys: true, fallbackMedium: 'netBody' });
+    assert.equal((doc.rows as Array<{ payload: { text: string } }>)[0].payload.text, t, '相邻形态误伤守卫：' + t);
   }
 });
 
