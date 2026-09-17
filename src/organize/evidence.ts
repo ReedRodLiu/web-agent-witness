@@ -488,38 +488,58 @@ export function writeEvidencePack(args: WriteEvidenceArgs): EvidencePackResult {
   const shotCopied = new Set<string>();
   const snapshotIdOf = (r: EvidenceRow, fallbackSeq: number): string => strOf(r.snapshotId) ?? 'snap-' + String(fallbackSeq).padStart(5, '0');
 
+  // 视觉/结构副本落空原因（如实区分，票 16 验收 NOTE 收口）：裁剪档决定不留 = crop-policy；
+  // blob 缺失/不可读 = blob-missing；信封形态无法识别（如旧版扁平 `{file}` 而非冻结的 `{ref:{file}}`）
+  // = envelope-unrecognized。三者对外含义不同，不得一律标成裁剪档（「缺失须明确表达」）。
+  const omitStructReason = new Map<string, 'crop-policy' | 'blob-missing' | 'envelope-unrecognized'>();
+  const omitShotReason = new Map<string, 'crop-policy' | 'blob-missing' | 'envelope-unrecognized'>();
+
   // 先复制结构树与截图（page-states 引用只指向实际入包文件）
   for (const r of snaps) {
     const seq = seqOf(r) ?? 0;
     const sid = snapshotIdOf(r, seq);
     const important = r.important === 1 || r.important === true;
-    const stRef = jsonDoc<{ file?: unknown }>(jsonDoc<EvidenceRow>(r, 'struct') ?? {}, 'ref');
-    if (stRef && wantStruct(seq) && !structCopied.has(sid)) {
-      const abs = strOf(stRef.file) ? path.join(runDir, 'raw', strOf(stRef.file) as string) : null;
+    const stNode = jsonDoc<EvidenceRow>(r, 'struct');
+    const stRef = jsonDoc<{ file?: unknown }>(stNode ?? {}, 'ref');
+    if (stNode == null) {
+      /* 该快照无 struct 字段：page-states 行也不写 struct，无需记原因 */
+    } else if (!wantStruct(seq)) {
+      omitStructReason.set(sid, 'crop-policy');
+    } else if (!stRef || !strOf(stRef.file)) {
+      omitStructReason.set(sid, 'envelope-unrecognized'); // 信封无 ref.file（旧版扁平 {file} 或异常）
+    } else if (!structCopied.has(sid)) {
+      const abs = path.join(runDir, 'raw', strOf(stRef.file) as string);
       try {
-        const doc = JSON.parse(fs.readFileSync(abs as string, 'utf8')) as unknown;
+        const doc = JSON.parse(fs.readFileSync(abs, 'utf8')) as unknown;
         pending.push({ rel: 'evidence/structs/' + sid + '.json', kind: 'json', doc });
         textFiles.push('evidence/structs/' + sid + '.json');
         structCopied.add(sid);
       } catch {
-        // 结构文件缺失/不可读：如实不产出该副本（page-states 行标 omittedInBundle）
+        omitStructReason.set(sid, 'blob-missing'); // 结构文件缺失/不可读：如实标原因
       }
     }
-    const shotRef = jsonDoc<{ file?: unknown }>(jsonDoc<EvidenceRow>(r, 'shot') ?? {}, 'ref');
-    if (shotRef && wantShot(seq, important)) {
-      const rel = strOf(shotRef.file);
-      if (rel) {
-        const base = path.basename(rel);
-        try {
-          const src = path.join(runDir, 'raw', rel);
-          if (fs.statSync(src).isFile()) {
-            pending.push({ rel: 'evidence/screenshots/' + base, kind: 'binary', srcPath: src });
-            visualFiles.push('evidence/screenshots/' + base);
-            shotCopied.add(base);
-          }
-        } catch {
-          /* 缺失则如实不产出 */
+    const shotNode = jsonDoc<EvidenceRow>(r, 'shot');
+    const shotRef = jsonDoc<{ file?: unknown }>(shotNode ?? {}, 'ref');
+    if (shotNode == null) {
+      /* 无 shot 字段 */
+    } else if (!wantShot(seq, important)) {
+      omitShotReason.set(sid, 'crop-policy');
+    } else if (!shotRef || !strOf(shotRef.file)) {
+      omitShotReason.set(sid, 'envelope-unrecognized');
+    } else if (!shotCopied.has(path.basename(strOf(shotRef.file) as string))) {
+      const rel = strOf(shotRef.file) as string;
+      const base = path.basename(rel);
+      try {
+        const src = path.join(runDir, 'raw', rel);
+        if (fs.statSync(src).isFile()) {
+          pending.push({ rel: 'evidence/screenshots/' + base, kind: 'binary', srcPath: src });
+          visualFiles.push('evidence/screenshots/' + base);
+          shotCopied.add(base);
+        } else {
+          omitShotReason.set(sid, 'blob-missing');
         }
+      } catch {
+        omitShotReason.set(sid, 'blob-missing'); // 缺失/不可读：如实标原因
       }
     }
     // 长图（07 定案 longShot.chunks[]）：与视口图同一裁剪档
@@ -564,7 +584,9 @@ export function writeEvidencePack(args: WriteEvidenceArgs): EvidencePackResult {
     }
     pickRows(row, r, ['byActionSeq', 'valueFp']);
     if (jsonDoc<EvidenceRow>(r, 'shot')) {
-      row.shot = shotCopied.has(sid + '-v.png') ? { ref: 'evidence/screenshots/' + sid + '-v.png' } : { omittedInBundle: true, policy: o.shots };
+      row.shot = shotCopied.has(sid + '-v.png')
+        ? { ref: 'evidence/screenshots/' + sid + '-v.png' }
+        : { omittedInBundle: true, policy: o.shots, reason: omitShotReason.get(sid) ?? 'crop-policy' };
     }
     const longShot = jsonDoc<{ chunkCount?: unknown; chunks?: Array<{ index?: unknown; ref?: { file?: unknown } }> }>(r, 'longShot');
     if (longShot) {
@@ -573,10 +595,12 @@ export function writeEvidencePack(args: WriteEvidenceArgs): EvidencePackResult {
         .filter((c) => c.ref && shotCopied.has(path.basename(c.ref)));
       row.longShot = chunks.length
         ? { chunkCount: isFiniteNum(longShot.chunkCount) ? longShot.chunkCount : chunks.length, chunks }
-        : { omittedInBundle: true, policy: o.shots, chunkCount: isFiniteNum(longShot.chunkCount) ? longShot.chunkCount : null };
+        : { omittedInBundle: true, policy: o.shots, reason: omitShotReason.get(sid) ?? 'crop-policy', chunkCount: isFiniteNum(longShot.chunkCount) ? longShot.chunkCount : null };
     }
     if (jsonDoc<EvidenceRow>(r, 'struct')) {
-      row.struct = structCopied.has(sid) ? { ref: 'evidence/structs/' + sid + '.json' } : { omittedInBundle: true, policy: o.structs };
+      row.struct = structCopied.has(sid)
+        ? { ref: 'evidence/structs/' + sid + '.json' }
+        : { omittedInBundle: true, policy: o.structs, reason: omitStructReason.get(sid) ?? 'crop-policy' };
     }
     pageStates.push(row);
   }

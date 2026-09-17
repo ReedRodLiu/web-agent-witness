@@ -1326,3 +1326,81 @@ test('复审锁⑩：多重嵌套下的误伤守卫——非敏感键与零命�
   }
   void eng;
 });
+
+
+// ============================================================ 复核 NOTES 补锁（2026-09-17）
+// 票 15 补复核 N1/N3/N4 + 票 16 验收 NOTE（省略原因诚实性）逐条锁定。
+
+test('复核锁⑪：KR03 须覆盖 x-app-key（补复核 N1——该头名原无任何回归锁）', () => {
+  const SEC = 'XAPPKEY_' + 'f'.repeat(16);
+  const rules = loadRedactionRules();
+  const kr03 = (rules.ruleset.keyRules ?? []).find((r) => r.id === 'KR03') as { pattern: string } | undefined;
+  assert.ok(kr03, '前提：规则库含 KR03');
+  assert.match('x-app-key', new RegExp(kr03.pattern), 'x-app-key 须被 KR03 模式命中');
+  // 生产路径：header 值须被 hash
+  const eng = createRedactionEngine(loadRedactionRules());
+  const doc = { rows: [{ headers: { 'x-app-key': SEC, 'x-custom': 'ok' } }] };
+  eng.redactDoc(doc, 'evidence/network.ndjson', { userDataKeys: true, headerKeys: true });
+  const h = (doc.rows[0] as { headers: Record<string, string> }).headers;
+  assert.match(h['x-app-key'], /^sha256:[0-9a-f]{8}$/, 'x-app-key 头值须 hash');
+  assert.ok(!JSON.stringify(doc).includes(SEC), 'x-app-key 原值零残留');
+  assert.equal(h['x-custom'], 'ok', '非敏感头名不得误伤');
+});
+
+test('复核锁⑫：转义键名与数组内字符串 JSON 均不得明文（补复核 N3）', () => {
+  const S = 'ESCKEY_' + 'g'.repeat(16);
+  // ① 转义键名（\u0074oken 即 token）——内联/递归路径都须识别
+  const esc = '{"to\\u006ben":"' + S + '"}';
+  const d1 = { pages: [{ title: esc }] };
+  createRedactionEngine(loadRedactionRules()).redactDoc(d1, 'pages.json');
+  assert.ok(!JSON.stringify(d1).includes(S), '转义键名形态零明文');
+
+  // ② 数组内字符串 JSON（["{...}"]）
+  const arr = '["' + JSON.stringify({ token: S }).replace(/"/g, '\\"') + '"]';
+  const d2 = { pages: [{ title: arr }] };
+  createRedactionEngine(loadRedactionRules()).redactDoc(d2, 'pages.json');
+  assert.ok(!JSON.stringify(d2).includes(S), '数组内字符串 JSON 零明文');
+
+  // ③ 对照：对象内字符串 JSON
+  const obj = JSON.stringify({ a: JSON.stringify({ token: S }) });
+  const d3 = { pages: [{ title: obj }] };
+  createRedactionEngine(loadRedactionRules()).redactDoc(d3, 'pages.json');
+  assert.ok(!JSON.stringify(d3).includes(S), '对象内字符串 JSON 零明文');
+});
+
+test('复核锁⑬：空/纯空白敏感值不得产出无意义指纹（补复核 N4）', () => {
+  const d = { pages: [{ title: '{"token":""}' }, { title: '{"token":"   "}' }] };
+  createRedactionEngine(loadRedactionRules()).redactDoc(d, 'pages.json');
+  const out = JSON.stringify(d);
+  assert.ok(!out.includes('sha256:e3b0c442'), '空值不得被 hash 成 sha256("") 的指纹');
+  assert.equal((d.pages[0] as { title: string }).title, '{"token":""}', '空值串逐字节不变');
+  assert.equal((d.pages[1] as { title: string }).title, '{"token":"   "}', '纯空白串逐字节不变');
+});
+
+test('复核锁⑭：page-states 省略原因须如实区分（不得把 blob 缺失/信封不识标成裁剪档）', () => {
+  // 构造：一张快照的 struct/shot 用**旧版扁平信封** {file}（无 ref.file）→ envelope-unrecognized；
+  // 另一张在裁剪档下决定不留 → crop-policy。两者 reason 必须不同。
+  const runDir = makeEvidenceRun();
+  const tlPath = path.join(runDir, 'raw', 'timeline.ndjson');
+  const rows = fs.readFileSync(tlPath, 'utf8').trim().split('\n').map((l) => JSON.parse(l) as Record<string, unknown>);
+  // 把第一张快照的 struct 信封改成旧版扁平形态（无 ref.file）
+  const snap = rows.find((r) => r.kind === 'snap.mark' && r.struct) as { struct: unknown } | undefined;
+  assert.ok(snap, '前提：fixture 含带 struct 的快照');
+  const origStruct = JSON.stringify(snap.struct);
+  const legacy = JSON.parse(origStruct) as { ref?: { file?: string } };
+  const fileRel = legacy.ref?.file ?? '';
+  snap.struct = { file: fileRel, size: 1, format: 'struct-v0.1' }; // 扁平信封
+  fs.writeFileSync(tlPath, rows.map((r) => JSON.stringify(r)).join('\n') + '\n', 'utf8');
+
+  runOrganize(runDir);
+  const ps = readNdjson(runDir, 'evidence/page-states.ndjson');
+  const withOmit = ps.filter((r) => {
+    const st = r.struct as { omittedInBundle?: boolean; reason?: string } | undefined;
+    return st?.omittedInBundle === true;
+  });
+  assert.ok(withOmit.length > 0, '前提：存在被省略的 struct');
+  for (const r of withOmit) {
+    const st = r.struct as { reason?: string };
+    assert.equal(st.reason, 'envelope-unrecognized', '旧版扁平信封须标 envelope-unrecognized 而非 crop-policy，实测=' + st.reason);
+  }
+});
