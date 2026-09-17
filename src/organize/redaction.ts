@@ -371,13 +371,14 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
       return '"' + String(keyRaw) + '": "' + applyAction(kr.rule, orig) + '"';
     };
     let out = text.replace(/"([^"\\]{1,120})"\s*:\s*"((?:[^"\\]|\\.){0,4000})"/g, rewrite);
-    // 收尾形态：值被截断在中间（无闭合引号，直达串尾）——键名仍可依，故一并处理
-    out = out.replace(/"([^"\\]{1,120})"\s*:\s*"((?:[^"\\]|\\.){0,4000})$/, (m, k: string, v: string) => {
+    // 收尾形态：值被截断在中间（无闭合引号，直达串尾）——键名仍可依，故一并处理。
+    // 兼容「值以孤立反斜杠收尾」（截断切断了一个转义序列的第二个字符）：尾反斜杠按原样保留。
+    out = out.replace(/"([^"\\]{1,120})"\s*:\s*"((?:[^"\\]|\\.){0,4000})(\\)?$/, (m, k: string, v: string, tail: string | undefined) => {
       const kr = matchKeyRule(String(k), medium, ['jsonKey']);
       if (!kr) return m;
       if (REDACTED_FORM_RE.test(v) || PLACEHOLDER_FORMS.has(v)) return m;
       recordHit(medium, where, kr.rule, v, evidence);
-      return '"' + String(k) + '": "' + applyAction(kr.rule, v); // 保留无闭合引号的截断形态
+      return '"' + String(k) + '": "' + applyAction(kr.rule, v) + (tail ?? ''); // 保留无闭合引号与尾反斜杠的截断形态
     });
     return out;
   };
@@ -494,13 +495,9 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
       if (medium === 'netUrl') return redactUrlString(node, where, evidence);
       // ③ JSON 字符串感知递归（工单 10 介质矩阵「网络 body：JSON 感知递归（键名+值）」+ 设计缺口 ③
       //    「LS/JSON 字符串值需 JSON 感知递归」——工单明列「V1 实现必带」；原型 redact-demo.js
-      //    redactJson 逐式移植）。仅在**内容副本**上下文（userDataKeys 门）启用，七清单 schema 文本
-      //    保持逐字节不变。解析成功且确有命中才回写；否则返回原串，保全字节与格式。
-      //    必要性实证（票 16 独立审查后）：WS 帧 payload / 下载 textHeadSample 的 JSON 键名
-      //    若无此递归则永不被键名规则看见 → 会话/凭证键值明文穿透。
-      // ④ 内联键值对扫描（票 16 复审 BLOCK 后收口）：整串 JSON 递归只在**完整可解析**时生效；
-      //    截断形态（WS 帧 slice(0,200) / 下载 head 256B 截断）与散文内嵌 JSON 会漏。故递归不适用时
-      //    补做 `"key": "value"` 键名靶向扫描（含值被截断在中间的收尾形态），再叠值形态兜底。
+      //    redactJson 逐式移植）。整串递归仅在**内容副本**上下文（userDataKeys 门）启用：它会对
+      //    整串做 re-stringify，故限定在 raw 内容副本，避免改动七清单 schema 文本的字节形态。
+      //    解析成功且确有命中才回写；否则返回原串。
       if (userDataKeys) {
         const head = node.trimStart();
         if (head.startsWith('{') || head.startsWith('[')) {
@@ -508,7 +505,7 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
           try {
             parsed = JSON.parse(node);
           } catch {
-            parsed = undefined; // 非 JSON（或截断）→ 交内联扫描兜底
+            parsed = undefined; // 非 JSON（或截断）→ 交下方内联扫描兜底
           }
           if (parsed !== undefined && parsed !== null && typeof parsed === 'object') {
             const red = walk(parsed, key, pointer, file, evidence, depth + 1, userDataKeys, headerKeys, false, fallback);
@@ -516,10 +513,15 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
             return node; // 零命中：保留原串（不因 re-stringify 改变字节/格式）
           }
         }
-        // 截断 JSON / 散文内嵌 `"key": "value"` 片段：键名靶向扫描 → 再叠值形态兜底
-        return applyValueRules(scanInlineJsonPairs(node, medium, where, evidence), medium, where, evidence);
       }
-      return applyValueRules(node, medium, where, evidence);
+      // ④ 内联键值对扫描（**全部文本**，票 16 第三轮复审 BLOCK 后收口）：覆盖 (a) 被截断的 JSON
+      //    （WS 帧 slice(0,200) / 下载 head 256B —— 整串 parse 必失败）、(b) 散文内嵌 JSON
+      //    （`备注 {"jsessionid":"…"}`）、(c) **七清单**承载的用户文本（correlation.actionName /
+      //    coverage.name / endpoints.action / pages.title —— 这些调用不带 userDataKeys 门）。
+      //    语义与 VR08「自由文本内嵌 `key=value`」同族：对**字符串值内部**的 `"key": "value"`
+      //    形状做键名靶向扫描，不改对象结构键，故七清单 schema 键不受影响。零命中逐字节返回原串。
+      const pairScanned = scanInlineJsonPairs(node, medium, where, evidence);
+      return applyValueRules(pairScanned, medium, where, evidence);
     }
     if (Array.isArray(node)) {
       let changed = false;
