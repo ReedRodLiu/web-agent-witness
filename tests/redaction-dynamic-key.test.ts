@@ -8,7 +8,7 @@
  * 且 log 零条目——违反工单 10 介质矩阵「JSON 感知递归（键名 + 值）」与「B 类不得保留明文
  * 高危秘密」安全目标。
  *
- * 本轮同时收口的相邻 S0（同轮分诊，见 PROGRESS §1.7 分类表）：
+ * 本轮同时收口的相邻 S0（同轮分诊，见 PROGRESS §1.6 分类表）：
  *  - 裸 `key` 头名（netHeader KR01–KR05 未覆盖）→ 明文穿透；
  *  - 单引号伪 JSON `{'token':'…'}` / 无引号键 `{token:"…"}` / 百分号编码 JSON（canonical
  *    编码形态）——三者此前登记为边界，本轮实测「键锚定秘密」在其下仍可恢复 → 收口。
@@ -383,6 +383,85 @@ test('复核锁㉒：键代理的幂等性——同一内存文档二次 pass �
   const once = JSON.stringify(decl);
   eng2.redactUserDataKeys(decl, { file: 'evidence/body-digests.ndjson', pointer: '/rows/0/digest/sample', medium: 'netBody' });
   assert.equal(JSON.stringify(decl), once, '声明式入口二次调用键名稳定');
+});
+
+test('复核锁㉓：第二轮复审 4 类**名字位**穿透全覆盖（URL 参数名 / query 整键 / 头名 / 字段名与文本名位）', () => {
+  // 背景：首轮收口覆盖了「对象键位」与「文本值位」，但**名字位**（名-值对的名、URL 参数名、
+  // HTTP 头名、form/multipart/HTML 属性名）从未纳入 —— 第二轮复审据此挖出四类真实穿透（均已复现）。
+  // 判据 = B 类零明文 + 代理在位；`paramKeys[].key`（键名以值形态存放）亦覆盖。
+  const S = 'Rk11Zq7xT2mVp';
+  const PHONE = '13911112222';
+  const eng = createRedactionEngine(loadRedactionRules({ env: {} }));
+
+  // ① URL query 参数名：整键 = 秘密 / 内嵌 map 序列化形态（编码与未编码两态）/ 无值整键
+  const urls: Node = { pages: [
+    { repUrl: 'https://f.local/list?' + S + '=1' },
+    { repUrl: 'https://f.local/list?' + PHONE },
+    { repUrl: 'https://f.local/api?data[sessionMap][' + S + ']=1' },
+  ], rows: [
+    { url: 'https://f.local/api?data%5BsessionMap%5D%5B' + S + '%5D=1' },
+    { url: 'https://f.local/api?' + PHONE + '=1' },
+  ], endpoints: [{ endpoint: '/x', paramKeys: [{ key: 'data[sessionMap][' + S + ']', n: 1 }] }] };
+  eng.redactDoc(urls, 'pages.json');
+  const urlsOut = JSON.stringify(urls);
+  assert.ok(!urlsOut.includes(S) && !urlsOut.includes(PHONE), 'URL 参数名（整键/内嵌/编码三态）与 paramKeys[] 零明文：' + urlsOut.slice(0, 200));
+  assert.ok(urlsOut.includes(fp(S)) && urlsOut.includes(fp(PHONE)), 'URL 参数名代理在位');
+
+  // ② HTTP 头名 = 秘密（不透明串 / 手机号形态）
+  const hdrs: Node = { rows: [{ headers: { [S]: 'v', [PHONE]: 'v2', 'user-agent': 'demo' } }] };
+  eng.redactDoc(hdrs, 'evidence/network.ndjson', { userDataKeys: true, headerKeys: true });
+  const hdrOut = JSON.stringify(hdrs);
+  assert.ok(!hdrOut.includes(S) && !hdrOut.includes(PHONE), '头名键位零明文');
+  assert.ok(hdrOut.includes('"user-agent"'), '安全头名不被误改');
+
+  // ③ 字段名（name 位）+ form-urlencoded / multipart / HTML 属性名（文本名字位）
+  const names: Node = { rows: [
+    { kind: 'action.submit', fields: [{ name: S, value: 'ordinary' }] },
+    { payload: { text: 'a=1&data%5BsessionMap%5D%5B' + S + '%5D=2' } },
+    { payload: { text: 'Content-Disposition: form-data; name="data[sessionMap][' + S + ']"' } },
+    { payload: { text: '<div ' + S + '="v">x</div>' } },
+  ] };
+  eng.redactDoc(names, 'evidence/actions.ndjson', { userDataKeys: true, fallbackMedium: 'netBody' });
+  const namesOut = JSON.stringify(names);
+  assert.ok(!namesOut.includes(S), '名字位（字段名/form/multipart/HTML 属性）零明文：' + namesOut.slice(0, 220));
+  assert.ok(namesOut.includes(fp(S)), '名字位代理在位');
+
+  // ④ 过度改写守卫：名字位判定不得误伤安全名位（对照）
+  const safe: Node = { rows: [
+    { kind: 'action.submit', fields: [{ name: 'username', value: 'u' }, { name: 'qty', value: '2' }] },
+    { payload: { text: 'a=1&regularParam=x&_csrfToken=y' } },
+    { payload: { text: '<div class="a" id="b">x</div>' } },
+  ] };
+  eng.redactDoc(safe, 'evidence/actions.ndjson', { userDataKeys: true, fallbackMedium: 'netBody' });
+  const safeOut = JSON.stringify(safe);
+  for (const k of ['username', 'qty', 'regularParam', 'class', 'id']) {
+    assert.ok(safeOut.includes(k), '安全名位不被误改：' + k);
+  }
+});
+
+test('复核锁㉔：分段判据的**独立**证据——整键因含 CJK 不满足不透明判据、仅内嵌片段为秘密', () => {
+  // 背景：`复核锁㉓` 的 `data[sessionMap][<秘密>]` 整串**恰好也满足**不透明串判据（长度/字符集），
+  // 故「禁分段判据」的变异 p6 存活（实测）。本锁用**整键必然不满足**不透明判据的形态单独考验
+  // 分段支：键名含 CJK（`isOpaqueKey` 排除中日韩文字）→ 整键看似描述性，秘密只在内嵌片段。
+  const SEG = 'Kk7xT2mVpR4t';   // 不透明段（≥12、字母+数字、无空白）
+  const prefix = '配置';          // CJK 前缀：使整键不满足 isOpaqueKey
+  const whole = prefix + '[cache][' + SEG + ']';
+  // 前提断言：整键确实不满足不透明判据（长度/字母/数字/无空白/无 CJK 中，CJK 一项失败）
+  assert.ok(/[\u4e00-\u9fff]/.test(whole), '前提：整键含 CJK（不满足不透明判据）');
+  const eng = createRedactionEngine(loadRedactionRules({ env: {} }));
+  const doc: Node = { rows: [{ url: 'https://f.local/api?' + encodeURIComponent(whole) + '=1' }] };
+  eng.redactDoc(doc, 'pages.json');
+  const out = JSON.stringify(doc);
+  assert.ok(!out.includes(SEG), '内嵌片段秘密不得明文（分段判据）：' + out);
+  assert.ok(out.includes(fp(whole)), '整键按指纹代理替换（整键语义，非仅片段替换）');
+  // 对照：纯安全的分段名字位（含 CJK）不被误改
+  const safe: Node = { rows: [{ url: 'https://f.local/api?' + encodeURIComponent(prefix + '[cache][base]') + '=1' }] };
+  createRedactionEngine(loadRedactionRules({ env: {} })).redactDoc(safe, 'pages.json');
+  assert.ok(JSON.stringify(safe).includes(encodeURIComponent(prefix + '[cache][base]')), '安全分段名位不被误改');
+  // 文本名字位同样受益（form-urlencoded 形态）
+  const txt: Node = { rows: [{ payload: { text: encodeURIComponent(whole) + '=1' } }] };
+  createRedactionEngine(loadRedactionRules({ env: {} })).redactDoc(txt, 'evidence/net-ws.ndjson', { userDataKeys: true, fallbackMedium: 'netBody' });
+  assert.ok(!JSON.stringify(txt).includes(SEG), '文本名字位的分段判据同样生效');
 });
 
 test('碰撞安全：同对象内不同原键同代理（含与既有兄弟键名碰撞）→ fail closed，不静默覆盖', () => {
