@@ -132,7 +132,7 @@
 
 **过度改写边界（如实）**：凭证作用域内「纯字母词 + 标量值」豁免（`type`/`alg` 等记录字段名）；不透明判据对 UUID/订单号型**非秘密**键亦会改名（复核实测典型业务响应 67 键改名 9 = 13.4%，代价为可读性、不丢关联）→ 记为 HITL 读档口径备忘。
 
-**回归与负向证明**：`tests/redaction-dynamic-key.test.ts` **13 用例**（主回归 / structural 保护 / determinism+只读+幂等 / 引擎判据 / ㉑ 作用域继承独立证据 / ⑲ 首轮 4 类 / ⑳ 过度改写守卫 / ㉒ 幂等护栏 / ㉓ 名字位 4 类 / ㉔ 分段判据独立证据 / ㉕ 三轮 BLOCK-A–E / 碰撞 fail-closed / 编码变体+裸 key 头）；变异 **21/21 全杀**（`.scratch/dynkey/mutate2.js`，含三轮 BLOCK 定向变异），逐次字节级复原。**独立复审三轮均出 BLOCK 且主会话均亲手复现后才修**（`.scratch/dynkey-review/REPORT.md`、`.scratch/dynkey-review2/REPORT.md`、`.scratch/dynkey-review3/REPORT.md`）；第三轮收口后已交第四轮复审。
+**回归与负向证明**：`tests/redaction-dynamic-key.test.ts` **14 用例**（主回归 / structural 保护 / determinism+只读+幂等 / 引擎判据 / ㉑ 作用域继承独立证据 / ⑲ 首轮 4 类 / ⑳ 过度改写守卫 / ㉒ 幂等护栏 / ㉓ 名字位 4 类 / ㉔ 分段判据独立证据 / ㉕ 三轮 BLOCK-A–E / ㉖ 四轮 BLOCK-A–D / 碰撞 fail-closed / 编码变体+裸 key 头）；变异 **26/26 全杀**（`.scratch/dynkey/mutate2.js`，含四轮 BLOCK 定向变异），逐次字节级复原。**独立复审四轮均出 BLOCK 且主会话均亲手复现后才修**（`.scratch/dynkey-review/REPORT.md`、`.scratch/dynkey-review2/REPORT.md`、`.scratch/dynkey-review3/REPORT.md`、`.scratch/dynkey-review4/REPORT.md`）。**第四轮（BLOCK-A–D）收口内容**：name 位与 value 兄弟解耦（含值位语义按自身动作 mask）／`queryKeys[]` 派生视图补齐／URL fragment 名字位（`#` 与 `?` 共用处理）／文本名字位语法族（multipart·YAML·XML·JSONPath·JS·protobuf 等，用保守判据防误伤派生路径串）。
 
 **S0/S1/S2 分类表（用户 §8 要求，Ticket 17 放行前置）**：
 
