@@ -593,3 +593,44 @@ test('端口锁：review-checklist.md 的 ref 须相对 raw/（无 raw/ 前缀�
   const r = assertEvidenceReachable(path.join(runDir, 'analysis'), { rawTimeline: tlPath });
   assert.equal(r.pass, true, 'A–H 全 PASS（E 项零 raw 实指）：' + JSON.stringify(r.checks.filter((c) => c.pass === false)));
 });
+
+test('端口锁边界：relToRaw 只剥 raw/ 前缀，非前缀子串不得误剥', () => {
+  // 直接对引擎/清单构造入口施压：构造非前缀形态的 shot/video 路径，确认不被误剥
+  // （复审 MUT4：去 ^ 锚后 myraw/、crawl/ 等会被误剥而无用例识破）
+  const runDir = makeRedactionRun();
+  const tlPath = path.join(runDir, 'raw', 'timeline.ndjson');
+  const rows = fs.readFileSync(tlPath, 'utf8').trim().split('\n').map((l) => JSON.parse(l) as Record<string, unknown>);
+  const seal = rows.pop()!;
+  let seq = Math.max(...rows.map((r) => Number(r.seq)), 0);
+  // 三种非前缀形态（不得误剥）+ 一种反斜杠前缀形态（应被剥）。反斜杠用 fromCharCode(92) 构造，
+  // 避免源码转义把 `\b`/`\v` 变成控制字符。
+  const BS = String.fromCharCode(92);
+  const cases: Array<[string, string]> = [
+    ['myraw/blobs/video/a.webm', 'myraw/blobs/video/a.webm'],
+    ['crawl/blobs/video/b.webm', 'crawl/blobs/video/b.webm'],
+    ['raw_blobs/video/c.webm', 'raw_blobs/video/c.webm'],
+    ['raw' + BS + 'blobs' + BS + 'video' + BS + 'd.webm', 'blobs' + BS + 'video' + BS + 'd.webm'],
+  ];
+  for (const [input] of cases) {
+    seq++;
+    rows.push({
+      v: 1, seq, kind: 'video.seg', ts: BASE_TS + 50, recv: BASE_TS + 51,
+      page: { url: 'https://fixture.local/', title: '' },
+      seg: seq, path: input, startMs: BASE_TS, endMs: BASE_TS + 9000, size: 1000,
+    });
+  }
+  seal.seq = seq + 1;
+  seal.count = rows.length + 1;
+  rows.push(seal);
+  rows.sort((a, b) => Number(a.seq) - Number(b.seq));
+  fs.writeFileSync(tlPath, rows.map((r) => JSON.stringify(r)).join('\n') + '\n', 'utf8');
+
+  runOrganize(runDir);
+  const cl = fs.readFileSync(path.join(runDir, 'analysis', 'redaction', 'review-checklist.md'), 'utf8');
+  for (const [input, expected] of cases) {
+    assert.ok(cl.includes(expected), `路径须按预期呈现（${input} → ${expected}）`);
+  }
+  // 关键：非前缀形态不得被误剥（myraw/ 不得变成 blobs/video/a.webm）
+  assert.ok(!/\|\s*blobs\/video\/a\.webm\s*\|/.test(cl), 'myraw/ 前缀不得被误剥');
+  assert.ok(!/\|\s*blobs\/video\/b\.webm\s*\|/.test(cl), 'crawl/ 前缀不得被误剥');
+});

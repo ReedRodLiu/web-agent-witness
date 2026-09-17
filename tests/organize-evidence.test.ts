@@ -1460,3 +1460,27 @@ test('复核锁⑯：pair-aware 路由的空值同样不得产出无意义指纹
   // 日志不记空值命中（只记 1 条真实命中）
   assert.equal(eng.log().length, 1, '空值不得产生命中台账，实测=' + eng.log().length);
 });
+
+test('复核锁⑰：longShot 支内优先级与空 chunks 的 reason 语义固定', () => {
+  const runDir = makeEvidenceRun();
+  const tlPath = path.join(runDir, 'raw', 'timeline.ndjson');
+  const rows = fs.readFileSync(tlPath, 'utf8').trim().split('\n').map((l) => JSON.parse(l) as Record<string, unknown>);
+  const snaps = rows.filter((r) => r.kind === 'snap.mark') as Array<Record<string, unknown>>;
+  assert.ok(snaps.length >= 2, '前提：fixture 含 ≥2 张快照');
+  // 快照 A：chunk 缺 ref.file（malformed）→ envelope-unrecognized（优先于裁剪档）
+  snaps[0].longShot = { chunkCount: 1, chunks: [{ index: 0, y: 0, heightPx: 2000, ref: {} }], pageHeightPx: 2000, pageWidthPx: 1280, chunkPx: 16384, reminderBytes: 1, oversize: false };
+  // 快照 B：chunks 为空数组 → 回落 crop-policy（无语义可归因）
+  snaps[1].longShot = { chunkCount: 0, chunks: [], pageHeightPx: 2000, pageWidthPx: 1280, chunkPx: 16384, reminderBytes: 1, oversize: false };
+  fs.writeFileSync(tlPath, rows.map((r) => JSON.stringify(r)).join('\n') + '\n', 'utf8');
+
+  runOrganize(runDir);
+  const ps = readNdjson(runDir, 'evidence/page-states.ndjson');
+  const reasons = ps
+    .map((r) => (r.longShot as { omittedInBundle?: boolean; reason?: string } | undefined))
+    .filter((l) => l?.omittedInBundle === true)
+    .map((l) => l!.reason)
+    .sort();
+  assert.ok(reasons.length >= 2, '前提：至少两条 longShot 被省略，实测=' + reasons.length);
+  assert.ok(reasons.includes('envelope-unrecognized'), 'malformed chunk（缺 ref.file）须归 envelope-unrecognized，实测=' + JSON.stringify(reasons));
+  assert.ok(reasons.includes('crop-policy'), '空 chunks 须回落 crop-policy，实测=' + JSON.stringify(reasons));
+});
