@@ -29,63 +29,89 @@
 | 门 | 命令 | 结果 |
 |---|---|---|
 | 类型检查 | `npm run typecheck` | PASS |
-| 全量测试 | `npm test` | **401–404 / 402–405 PASS**（唯一 flaky：`float-ui.test.js`，见 P1） |
-| 崩溃安全网实测 | `node scripts/crash-drill.js` | ALL PASS（含真实 `taskkill`） |
+| 全量测试 | `npm test`（双车道编排） | **PASS ×3 连续，零漂移**（unit **409/409** · headful **5/5**） |
+| 崩溃安全网实测 | `node scripts/crash-drill.js` | ALL PASS ×2 连续（含真实 `taskkill`） |
 | 档案核验 | `npm run verify:archive -- <runDir>` | PASS 6/6 |
 
-> 详细进度、已修缺陷、未消除隐患与逐票去向见 [`.scratch/v1-implementation/PROGRESS.md`](./.scratch/v1-implementation/PROGRESS.md)。
-> **所有工单均未标记 resolved** —— 按既定纪律，HITL 拍板权归用户。
+> `npm test` 自 2026-09-18 起改由 `scripts/run-tests.mjs` 编排：**unit 车道**（36 文件 / `--test-concurrency=8`）+ **headful 串行车道**（`float-ui.test.js` / `--test-concurrency=1`），两者必须同时 PASS 才算总 Gate PASS。此前「401–404 随机漂移」已消除。
+> `crash-drill` 含真实浏览器与真实强杀，**须单独跑**（与全量测试并发时，其宿主负载会打挂 `video-budget` 的低余量断言，见 P1）。
 
-### ⚠️ 当前问题（2026-09-18，如实登记）
+详细进度、已修缺陷、未消除隐患与逐票去向见 [`.scratch/v1-implementation/PROGRESS.md`](./.scratch/v1-implementation/PROGRESS.md)。
+T17 最终收口报告见 [`.scratch/v1-implementation/T17-FINAL-CLOSURE.md`](./.scratch/v1-implementation/T17-FINAL-CLOSURE.md)（**`T17 RELEASE GATE = PASS`**）。
+**所有工单均未标记 resolved** —— 按既定纪律，HITL 拍板权归用户。
 
-#### P1 · `float-ui.test.js` 在全量并行下 flaky（非代码缺陷）
+### ✅ T17 FINAL RELEASE CLOSURE（2026-09-18）——`T17 RELEASE GATE = PASS`
+
+只收口 **P4 / P2 / P1** 与 HITL 最终分类；**未**重开 T15/T16、**未**改 `isOpaqueKey`、**未**重构 suppress/redaction 引擎、**未**启动 Ticket 17。
+
+| 类别 | 结果 |
+|---|---|
+| Architecture（ADR-0005 未回退） | PASS |
+| Policy（`UNCLASSIFIED = 0`、`conflict = 0`） | PASS |
+| Security（S0 回归 / B 类零明文 / raw 只读） | PASS |
+| Dynamic maps（生产探针 / 结构容器 / 动态键代理 / fail-closed） | PASS |
+| Consumer（T15→T16 / evidence-bundle） | PASS |
+| Target URL（旧逃逸已闭环 + 回归） | PASS |
+| Tests（normal + headful 串行，**不依赖重试**） | PASS |
+| HITL（R0 = 0） | PASS |
+
+#### P4 · 三字段 provenance 与最终 role
+
+| 字段 | 产出点 | 最终 role |
+|---|---|---|
+| `pages[].title` | `snapshot.ts:857` 读目标页 `<title>` | **`USER_TEXT`**（FP14）—— 非 `STRUCTURAL`/`USER_SAFE` |
+| `endpoints[].triggeredBy[].action` | `endpoints.ts:148` `actionLabel()` = 固定 8 值枚举 + 目标页控件可见名 | **`USER_TEXT`**（FP15）—— 混合生产者，明确**不**因样本安全而降级 |
+| `index.overview.seal.note` | 仅 2 处写入（`capture-child.ts:657` / `repair.ts:180`），全为源码字面量、无插值 | **`STRUCTURAL`** —— 穷尽核对 **1730/1730** 样本被解释、713 可回放样本**字节级一致**；**无需拆分**，故**无 schema contract change** |
+
+#### Policy 完备性
+
+- 新增永久门禁 **`tests/policy-completeness.test.ts`**（10/10 PASS），从**真实产物重新推导**数据面（`docDict` / `scaffold` / `userData` 三分类），而非维护人工清单。
+- 结果：**`UNCLASSIFIED production surface = 0`** · **`policy conflict = 0`** · `STRUCTURAL`×`USER_*` 冲突 = 0。
+- 新关闭 **5 个真实覆盖缺口**：**FP16** `coverage[].href` · **FP17** `endpoints[].endpoint` · **FP18** `normPath` · **FP19** `paramKeys[].key` · **FP20** `pagePath`；另登记 **29 个程序生成键**为 `STRUCTURAL`（`fieldPolicies` 共 20 条 / `structuralKeys` 共 73 项）。
+
+#### P1 · flaky 已由**确定性编排**消除（并更正根因）
+
+| 运行 | unit 车道 | headful 车道 | 总计 |
+|---|---|---|---|
+| run1 / run2 / run3 | **409/409** PASS ×3 | **5/5** PASS ×3 | PASS ×3 |
+
+- 机制 = Node 原生 `--test-concurrency`（**非**重试、**非** skip、**非**放宽断言、**未**改产品代码）。
+- **根因更正**：先前「纯 runner flaky」假说**不完整**。碰撞实验（`crash-drill` × 全量测试并发）显示 `float-ui` 已稳，但暴露出**另一独立问题**——`video-budget` 标准档的 `video.seg.size` 超 `SEG_UPPER_MARGIN`。因果探针证实：同一绝对调度延迟（~832ms）在测试注入的极小 `segMaxBytes=15000`（预算仅 129ms）下被放大，`tickMs=1000` → 最大 **3.59×**（2 段超界），`tickMs=50` → 最大 **1.23×**（0 段超界）；该段 `measuredBytesPerMs` 恒为 116.25（注入种子），**排除码率跳升**。属 `video-budget.ts` 头部**已登记的环境级 flake**，新增残余 **R1-4，owner = Ticket 19**。
+
+#### P2 · git 对象库损坏
+
+**已修复，保持 `CLOSED`**，不再处理、不新开票；事故记录保留在 `STABILIZATION-AUDIT.md`。
+
+#### P3 · HITL 最终安全分类（R0 = 0，不阻塞）
+
+| 编号 | 事项 | 现行事实 | 分类 |
+|---|---|---|---|
+| H1 | `maxTextPerNode` 4000 vs 200 | 实现取 spec §7 = 4000；两冻结来源口径差异，不涉 policy | **R2** |
+| H2 | `suggestedFilenameRedacted` 落位 | **已解**：`organize-cli.ts:926-930` 登记 authoritative/consumer/capability；`evidence.ts:480` 权威覆盖已生效 | **R2** |
+| H3 | storage password 键漏拦 | **已解**：`KR20`（`target: storageKey`, hash）+ `KR21`（身份键 mask）在册 | **R2** |
+| H4 | console 裸随机串 | `KR00` 已补 console 介质；裸串**无键名可依**，按声明式边界为 `USER_TEXT`（有意设计，值形态规则仍生效） | **R1** |
+| H5 | `--also-dom` 无 capture-time 阻断 | `capture-child.ts:372` 默认**关**；启用须走 10/13 规则并回写 ADR-0002 | **R1** |
+| R1-4 | `video-budget` 宿主负载敏感（见上） | 隔离通过 / 并发超界；机制已定位 | **R1** · owner **19** |
+
+**R0 = 0 项**（无 B 类面无 policy、无明文逃逸、无 role 冲突、fail-closed 成立）→ **HITL 不阻塞 T17**。**未触发 `SPEC ESCALATION REQUIRED`。**
+
+### 历史记录（2026-09-18 前，保留）
+
+#### P1（旧登记）· `float-ui.test.js` 在全量并行下 flaky
 
 | 项 | 实测 |
 |---|---|
 | 现象 | 全量 `npm test` 时该**文件级**子测试 FAIL（`not ok 13 - dist\tests\float-ui.test.js`） |
 | 错误 | `Unable to deserialize cloned data due to invalid or unsupported version.` |
 | 栈位置 | 全部落在 `node:internal/test_runner/runner`（**父进程**反序列化子进程消息），栈内**无任何项目代码** |
-| 单独运行 | **5/5 PASS**（`node --test dist/tests/float-ui.test.js`） |
-| 复现性 | 连续三轮全量：404/405、401/402、403/404 —— **失败计数随机**，证实为资源/时序竞争 |
-| 关联性 | `tests/float-ui.test.ts` 对 `redaction` 的引用数 = **0**，与本轮改动面无关 |
+| 单独运行 | **5/5 PASS** |
+| 复现性 | 连续三轮全量：404/405、401/402、403/404 —— 计数漂移 |
 
-**判定**：这是 Node 测试运行器在**有头浏览器并行**下的 IPC 序列化不稳定，属**环境/工具链**问题，不是采集器逻辑缺陷。**未做任何规避性修改**（不掩盖失败）。建议后续将其移出并行集或以 `--test-concurrency=1` 单独串行，属**独立工单**，本轮不动。
+**处置**：已由双车道编排消除（见上）。**未做任何掩盖性修改**（不 skip、不重试、不放宽断言）。
 
-#### P2 · git 对象库松散引用损坏（已修复，需记录）
 
-本轮开工时发现仓库出现 `bad tree object HEAD` / `Could not read <sha>` 类错误，根因 = **松散引用/Pack 索引静默写入失败**（本项目已知环境陷阱：Git Bash 下 `update-ref` 可能 exit=0 但引用文件未落盘）。
-
-| 步骤 | 动作 | 结果 |
-|---|---|---|
-| 1 | 诊断 | `multi-pack-index` 无法解析**实际存在**的对象；`HEAD` 的 tree 与父提交缺失 |
-| 2 | 确权 | `git ls-remote origin refs/heads/master` = `de18c1911...` —— **与服务端一致，无数据丢失风险** |
-| 3 | 修复 | `git fetch --force --refetch origin master`（强制重传全部对象） |
-| 4 | 补引用 | 用 Node 直写 `.git/refs/remotes/origin/master`（绕开 Git Bash 静默失败路径） |
-| 5 | 重建 | `git multi-pack-index write` |
-| 6 | 验证 | `git rev-list --count HEAD` = **84**；父链完整；`git status` 正常；`git fsck` 仅剩无害 dangling 对象 |
-
-**结论**：仓库已完全修复，历史 84 个提交完整。**未执行任何破坏性操作**（无 `reset --hard` / 无 `clean` / 无强推）。
-
-#### P3 · HITL 未决项（待用户拍板，不阻塞）
-
-| 编号 | 事项 | 状态 |
-|---|---|---|
-| H1 | `maxTextPerNode` 阈值 4000 vs 200 | 待拍板 |
-| H2 | `suggestedFilenameRedacted` 落位 | 待拍板 |
-| H3 | storage KR10 覆盖缺口 | 待拍板 |
-| H4 | console 裸随机串 | 待拍板 |
-| H5 | `--also-dom` 无 capture-time 阻断 | 待拍板 |
-
-#### P4 · 声明面残留缺口（已登记去向）
-
-| 位置 | 现状 | 去向 |
-|---|---|---|
-| `pages[].title` | `UNCLASSIFIED` / fail-closed | 待登记 policy |
-| `endpoints[].action` | `UNCLASSIFIED` / fail-closed | 待登记 policy |
-| `index.overview.note` | 归类 `STRUCTURAL`，但实际承载用户文本（**角色冲突**） | 待 HITL 裁定 |
-| `VR08` 自由文本 `key=value` | 分隔符仅限 `=`；键集缺 8 项（`jsessionid`/`phpsessid`/`password`/`secret`/`client_secret`/`appsecret`/`access_key`/`auth`） | 已量化，未扩面 |
-
-> **未触发 `SPEC ESCALATION REQUIRED`。**
+> 详细进度、已修缺陷、未消除隐患与逐票去向见 [`.scratch/v1-implementation/PROGRESS.md`](./.scratch/v1-implementation/PROGRESS.md)。
+> **所有工单均未标记 resolved** —— 按既定纪律，HITL 拍板权归用户。
 
 ### ✅ 稳定化恢复（2026-09-13）：`STABILIZATION GATE` 由 **FAIL → PASS**
 

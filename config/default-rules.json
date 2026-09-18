@@ -74,13 +74,20 @@
       "UNCLASSIFIED": { "action": "fail-closed", "note": "未声明 policy 的用户数据：不得静默 pass-through" }
     },
     "structuralKeys": {
-      "note": "STRUCTURAL 的最小固定清单（对象键名层）。这些键在任何介质中一律保留，动态键代理不得作用于它们。",
+      "note": "STRUCTURAL 的最小固定清单（对象键名层）。这些键在任何介质中一律保留，动态键代理不得作用于它们。P4 显式裁定：`index.overview.seal.note` 恒为程序静态/模板生成文案 —— 其 seal 行只有两个写入点（capture-child.ts:657 writer.seal(reason, SEAL_BOOT_PREEMPTED)；repair.ts:180 writer.seal(REPAIR_REASON, {note})），两处 note 均为**源码字面量拼接、无插值、无外部输入**；organize 侧（organize-cli.ts:715-721）只做 String(sealRow.note ?? <自身字面量>) 的原样转发。全历史穷举实证：37929 个 run 共 5 种 note 形态 / 1730 处，100% 由「历史源码字面量集合」精确解释，0 处无法解释；且 713 个可回查样本中 analysis.note ≡ timeline.seal.note（0 处不一致）⇒ 该字段**不承载用户派生内容**，故归 STRUCTURAL 且**无需拆分**（不构成 schema contract change）。反之 `reason`/`generatedAtBasis` 等同族键亦为程序值。",
       "keys": [
         "v", "kind", "schema", "runId", "mode", "generatedAt", "rawCompletedAt", "generatedAtBasis",
         "seq", "ts", "for", "forSeq", "dir", "truncated", "range", "note", "status", "updatedAt",
         "startedAt", "endedAt", "reason", "sealed", "repaired", "degraded",
         "evidence", "evidencePack", "selfContained", "selfContainedNote",
-        "produced", "required", "rows", "kinds", "seqRange", "media", "seqIndex", "entry"
+        "produced", "required", "rows", "kinds", "seqRange", "media", "seqIndex", "entry",
+        "zone", "enterVia", "via", "why", "snapWhy", "cls", "fwdBasis", "fwdCausality",
+        "preMsSource", "postMsSource", "timeAdjacencyMsSource", "authoritative", "consumer", "capability",
+        "firstContentPageId", "maxReturnsId", "identity", "pageId", "snapshotId", "requestId",
+        "profile", "profileNote", "rulesFile", "log", "reviewChecklist", "checklist",
+        "sourceNote", "medium",
+        "how", "role", "tag", "notIncluded", "sourceNoteAmendment", "doubleWrite",
+        "actionPack", "reqPack", "degradedNote"
       ]
     },
     "dynamicMapScopes": {
@@ -110,7 +117,14 @@
         { "id": "FP10", "selector": "key:names", "role": "USER_DYNAMIC_MAP", "action": "proxy-key", "note": "reportView.*.names[]：名位数组" },
         { "id": "FP11", "selector": "key:userDataKeys", "role": "USER_DYNAMIC_MAP", "wholeSubtree": true, "action": "proxy-key", "note": "声明式入口 redactUserDataKeys 作用域" },
         { "id": "FP12", "selector": "key:password", "role": "USER_SENSITIVE", "action": "placeholder", "value": "<password>", "note": "密码字段：即使值形如 \"abc\" 也须处理（ADR-0005 §2.4 实证）" },
-        { "id": "FP13", "selector": "key:path", "role": "USER_SENSITIVE", "action": "opaque-scrub", "note": "路径/指针类字段（后缀判据 PATH_LIKE_KEY_RE）：内容副本上下文全文本启用" }
+        { "id": "FP13", "selector": "key:path", "role": "USER_SENSITIVE", "action": "opaque-scrub", "note": "路径/指针类字段（后缀判据 PATH_LIKE_KEY_RE）：内容副本上下文全文本启用" },
+        { "id": "FP14", "selector": "key:title", "role": "USER_TEXT", "action": "keep", "note": "P4（provenance 裁定）：pages[].title 的**唯一生产源** = 目标网页 document.title（src/capture/snapshot.ts:857 `title = await page.title()`，Playwright 读目标页 `<title>`）；经 timeline 行 r.page.title 由 pageTitleOf()（src/organize/evidence.ts:150-152）取用，落位 pages[].title（evidence.ts:344-345/597-598）。属**目标系统产出的自由文本** ⇒ USER_TEXT：保留业务可读性，由 secondary scanner 作附加防护；**不得**判为 STRUCTURAL / USER_SAFE（不存在程序枚举来源）。运行时实证：37929 个 run 采样得 7 种取值 / 88 处出现，如『深圳天气 明天_百度搜索』『DEMO 业务平台 · 采集实验台』『Swag Labs』。" },
+        { "id": "FP15", "selector": "key:action", "medium": "struct", "role": "USER_TEXT", "action": "keep", "note": "P4（provenance 裁定）：endpoints[].triggeredBy[].action 的**唯一生产源** = actionLabel(kind, name)（src/organize/endpoints.ts:148-150）= `kind + '[' + name.slice(0,40) + ']'`，是**混合形态**：kind 取自固定程序枚举 ACTION_KINDS（8 值，src/organize/correlation.ts:38）属 STRUCTURAL 成分，name 为目标页控件可见名（浏览器供给的用户数据）。因整字段承载用户数据 ⇒ 整字段判 USER_TEXT，**不因当前样本看似安全而降为 USER_SAFE**。运行时实证：38082 个 run 采样得 16 种取值 / 156 处出现，其中 15/16 呈 `kind[...]` 形态、8 种方括号内含中文（如『input[用户名]』『focus[密码]』『click[点击一下，了解更多]』『paste[吉达国民辟谣布拉斯涉腐]』）。程序枚举成分与其中可能的秘密（如 opaque actionName）由 secondary scanner 及既有 FP03/FP02 继续保护。注：本项用**介质限定**（独立 medium 字段，同 FP01/FP02 约定）而非 `path:/endpoints`——后者面过宽，会把同清单下的 `paramKeys`（FP09）与 `actionName`（FP03）一并吞掉，造成同一位置双 policy 冲突（已由机制化完备性盘查实测捕获）。" },
+        { "id": "FP16", "selector": "key:href", "role": "USER_SENSITIVE", "action": "url-channel", "note": "P4 完备性盘查新发现（F1 真实缺口）：coverage.json#discovery[].href 的 provenance = 目标页 struct 语义树节点的 href 属性（src/organize/coverage.ts:293 `typeof node.href === 'string' ? node.href : null`，304 行后见快照补值）。**承载真实目标系统 URL**——实测样本 `http://127.0.0.1:10650/`、`http://127.0.0.1:3208/lab` 等。此前无任何 policy，落 UNCLASSIFIED（fail-closed）。与既有 FP05/FP06 同通道处理（url-channel：query 参数名 + 值形态 + 嵌套 URL），故 role=USER_SENSITIVE 而非 USER_TEXT——URL 的 query 可能直接承载秘密。" },
+        { "id": "FP17", "selector": "key:endpoint", "role": "USER_SENSITIVE", "action": "url-channel", "note": "P4 完备性盘查新发现（F1 真实缺口）：endpoints.json#endpoints[].endpoint 的 provenance = `method + ' ' + host + pathPattern` 的收敛组标签（src/organize/endpoints.ts，同类请求归一）。**含真实 host/path**——实测样本 `POST 127.0.0.1:11940/api/login`、`GET 127.0.0.1:10650/lab`。此前无 policy，落 UNCLASSIFIED。host/path 可能含内网地址与业务路径 ⇒ 与 URL 类字段同通道（url-channel），role=USER_SENSITIVE。" },
+        { "id": "FP18", "selector": "key:normPath", "role": "USER_SENSITIVE", "action": "opaque-scrub", "note": "P4 完备性盘查新发现（F1 真实缺口）：coverage.json#discovery[].normPath 的 provenance = normalizePath(rawCssPath)（src/organize/path-normalize.ts:23-38）——**归一只做形状规整**（`' < '`→`'>'`反转、`:nth-of-type(N)`→`:nth(N)`、id 段去 class 后缀），但**保留 `#id` 字面量**；而 id 来自目标页（src/organize/coverage.ts:282 `normalizePath(spath)`、291 `path: spath`）。实测值含真实业务 id：`input#lab-pwd`、`textarea#anonymousCode`、`input#lab-keyword`、`button#lab-submit`。与既有 FP13（key:path）同族同动作（path-like 字段走 opaque-scrub），但键名不同故须显式登记——**这正是「按位置声明」而非「按值形态猜测」的意义**。" },
+        { "id": "FP19", "selector": "key:key", "role": "USER_DYNAMIC_MAP", "action": "proxy-key", "note": "P4 完备性盘查新发现（F1 真实缺口）：endpoints[].paramKeys[].key 与类似「以值为容器装键名」的位置。provenance = URL query 参数名（src/organize/endpoints.ts:252 `[...g.queryKeys.entries()].map(([k,n]) => ({key:k, n}))`）。源码 §7.5 注释已明确其性质：「URL query 键名等**用户数据**以『值』形态出现在 paramKeys 里」。实测值：`format`/`token`/`customer`/`order_no`/`region`——**其中 `token` 本身即秘密键名**。与既有 FP08（queryKeys）/FP09（paramKeys）/FP10（names）同范式，此处补齐 `key` 键名这一具体落位（键名本身是用户数据 ⇒ 键位代理）。" },
+        { "id": "FP20", "selector": "key:pagePath", "role": "USER_SENSITIVE", "action": "opaque-scrub", "note": "P4 完备性盘查新发现（F1 真实缺口）：coverage.json 与 reportView 各集合中的 pagePath 字段。provenance = 页面身份组代表 URL 的 path（src/organize/coverage.ts:347 `e.pagePath = gi >= 0 ? m1.groups[gi].path : null`，344 行注明「身份组代表 URL path；跨 run 合并锚」）。实测值 `\"/lab\"`、`\"/about\"`——**真实业务路径**，且正是跨 run 合并锚，可能含租户/业务标识 ⇒ 与 FP13/FP18 同族（path-like 字段）走 opaque-scrub。" }
       ]
     },
     "archiveGeneratedDigestPaths": {
