@@ -1,0 +1,13 @@
+const fs=require('fs'),os=require('os'),path=require('path');
+const base=os.tmpdir();
+const dirs=fs.readdirSync(base).filter(d=>d.startsWith('ac-m16-')&&!d.startsWith('ac-m16min')).map(d=>path.join(base,d)).sort();
+const runDir=path.join(dirs[dirs.length-1],fs.readdirSync(dirs[dirs.length-1]).filter(x=>x.startsWith('run-'))[0]);
+const ev=path.join(runDir,'analysis','evidence');
+const net=fs.readFileSync(path.join(ev,'network.ndjson'),'utf8').split('\n').filter(Boolean).map(JSON.parse);
+for(const r of net) console.log(r.kind, r.url, JSON.stringify(r.headers));
+const a=fs.readFileSync(path.join(ev,'actions.ndjson'),'utf8').split('\n').filter(Boolean).map(JSON.parse);
+console.log('click',JSON.stringify(a.find(x=>x.kind==='action.click')));
+console.log('input',JSON.stringify(a.find(x=>x.kind==='action.input')));
+console.log('submit',JSON.stringify(a.find(x=>x.kind==='action.submit')));
+const d=fs.readFileSync(path.join(ev,'body-digests.ndjson'),'utf8');
+console.log('body-digests',d.slice(0,300));

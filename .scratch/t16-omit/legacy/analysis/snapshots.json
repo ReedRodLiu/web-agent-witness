@@ -1,0 +1,343 @@
+{
+ "v": 1,
+ "kind": "b-archive.snapshots",
+ "schema": "docs/schema-v0.1.md CHANGELOG 工单09 追记（跨时间身份分组 + slimmed 瘦身映射；字段释义见 index.json vocabulary）",
+ "runId": "legacy",
+ "generatedAt": 1789038723197,
+ "rawCompletedAt": 1789038723197,
+ "params": {
+  "identTh": 0.92,
+  "identThSource": "default"
+ },
+ "groups": [
+  {
+   "id": "pg-001",
+   "repSeq": 17,
+   "repSnapshotId": "snap-00017",
+   "repUrl": "http://127.0.0.1:10597/login",
+   "path": null,
+   "title": null,
+   "dialogOpen": false,
+   "occurrences": 1,
+   "firstTs": 1789038703073,
+   "lastTs": 1789038703073,
+   "structMissing": true,
+   "evidence": [
+    17
+   ],
+   "members": [
+    {
+     "seq": 17,
+     "ts": 1789038703073,
+     "why": "nav",
+     "important": false,
+     "simToRep": null,
+     "slimmed": false,
+     "staleContent": null,
+     "structMissing": 1
+    }
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#17"
+   ],
+   "evidencePackTotal": 1
+  },
+  {
+   "id": "pg-002",
+   "repSeq": 31,
+   "repSnapshotId": "snap-00031",
+   "repUrl": "http://127.0.0.1:10597/",
+   "path": null,
+   "title": null,
+   "dialogOpen": false,
+   "occurrences": 1,
+   "firstTs": 1789038705617,
+   "lastTs": 1789038705617,
+   "structMissing": true,
+   "evidence": [
+    31
+   ],
+   "members": [
+    {
+     "seq": 31,
+     "ts": 1789038705617,
+     "why": "nav",
+     "important": false,
+     "simToRep": null,
+     "slimmed": false,
+     "staleContent": null,
+     "structMissing": 1
+    }
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#31"
+   ],
+   "evidencePackTotal": 1
+  },
+  {
+   "id": "pg-003",
+   "repSeq": 37,
+   "repSnapshotId": "snap-00037",
+   "repUrl": "http://127.0.0.1:10597/query",
+   "path": null,
+   "title": null,
+   "dialogOpen": false,
+   "occurrences": 1,
+   "firstTs": 1789038707290,
+   "lastTs": 1789038707290,
+   "structMissing": true,
+   "evidence": [
+    37
+   ],
+   "members": [
+    {
+     "seq": 37,
+     "ts": 1789038707290,
+     "why": "route",
+     "important": true,
+     "simToRep": null,
+     "slimmed": false,
+     "staleContent": null,
+     "structMissing": 1
+    }
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#37"
+   ],
+   "evidencePackTotal": 1
+  },
+  {
+   "id": "pg-004",
+   "repSeq": 47,
+   "repSnapshotId": "snap-00047",
+   "repUrl": "http://127.0.0.1:10597/query",
+   "path": null,
+   "title": null,
+   "dialogOpen": false,
+   "occurrences": 1,
+   "firstTs": 1789038709128,
+   "lastTs": 1789038709128,
+   "structMissing": true,
+   "evidence": [
+    47
+   ],
+   "members": [
+    {
+     "seq": 47,
+     "ts": 1789038709128,
+     "why": "after-response",
+     "important": false,
+     "simToRep": null,
+     "slimmed": false,
+     "staleContent": null,
+     "structMissing": 1
+    }
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#47"
+   ],
+   "evidencePackTotal": 1
+  },
+  {
+   "id": "pg-005",
+   "repSeq": 50,
+   "repSnapshotId": "snap-00050",
+   "repUrl": "http://127.0.0.1:10597/query",
+   "path": null,
+   "title": null,
+   "dialogOpen": false,
+   "occurrences": 1,
+   "firstTs": 1789038712465,
+   "lastTs": 1789038712465,
+   "structMissing": true,
+   "evidence": [
+    50
+   ],
+   "members": [
+    {
+     "seq": 50,
+     "ts": 1789038712465,
+     "why": "dialog-open",
+     "important": true,
+     "simToRep": null,
+     "slimmed": false,
+     "staleContent": null,
+     "structMissing": 1
+    }
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#50"
+   ],
+   "evidencePackTotal": 1
+  },
+  {
+   "id": "pg-006",
+   "repSeq": 158,
+   "repSnapshotId": "snap-00158",
+   "repUrl": "http://127.0.0.1:10597/query",
+   "path": null,
+   "title": null,
+   "dialogOpen": false,
+   "occurrences": 1,
+   "firstTs": 1789038715660,
+   "lastTs": 1789038715660,
+   "structMissing": true,
+   "evidence": [
+    158
+   ],
+   "members": [
+    {
+     "seq": 158,
+     "ts": 1789038715660,
+     "why": "dialog-close",
+     "important": true,
+     "simToRep": null,
+     "slimmed": false,
+     "staleContent": null,
+     "structMissing": 1
+    }
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#158"
+   ],
+   "evidencePackTotal": 1
+  },
+  {
+   "id": "pg-007",
+   "repSeq": 160,
+   "repSnapshotId": "snap-00160",
+   "repUrl": "edge://downloads-hub/",
+   "path": null,
+   "title": null,
+   "dialogOpen": false,
+   "occurrences": 1,
+   "firstTs": 1789038716702,
+   "lastTs": 1789038716702,
+   "structMissing": true,
+   "evidence": [
+    160
+   ],
+   "members": [
+    {
+     "seq": 160,
+     "ts": 1789038716702,
+     "why": "dom-change",
+     "important": false,
+     "simToRep": null,
+     "slimmed": false,
+     "staleContent": null,
+     "structMissing": 1
+    }
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#160"
+   ],
+   "evidencePackTotal": 1
+  },
+  {
+   "id": "pg-008",
+   "repSeq": 175,
+   "repSnapshotId": "snap-00175",
+   "repUrl": "http://127.0.0.1:10597/",
+   "path": null,
+   "title": null,
+   "dialogOpen": false,
+   "occurrences": 1,
+   "firstTs": 1789038719594,
+   "lastTs": 1789038719594,
+   "structMissing": true,
+   "evidence": [
+    175
+   ],
+   "members": [
+    {
+     "seq": 175,
+     "ts": 1789038719594,
+     "why": "expand-open",
+     "important": true,
+     "simToRep": null,
+     "slimmed": false,
+     "staleContent": null,
+     "structMissing": 1
+    }
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#175"
+   ],
+   "evidencePackTotal": 1
+  },
+  {
+   "id": "pg-009",
+   "repSeq": 181,
+   "repSnapshotId": "snap-00181",
+   "repUrl": "http://127.0.0.1:10597/",
+   "path": null,
+   "title": null,
+   "dialogOpen": false,
+   "occurrences": 1,
+   "firstTs": 1789038720204,
+   "lastTs": 1789038720204,
+   "structMissing": true,
+   "evidence": [
+    181
+   ],
+   "members": [
+    {
+     "seq": 181,
+     "ts": 1789038720204,
+     "why": "manual-save",
+     "important": true,
+     "simToRep": null,
+     "slimmed": false,
+     "staleContent": null,
+     "structMissing": 1
+    }
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#181"
+   ],
+   "evidencePackTotal": 1
+  },
+  {
+   "id": "pg-010",
+   "repSeq": 184,
+   "repSnapshotId": "snap-00184",
+   "repUrl": "http://127.0.0.1:10597/",
+   "path": null,
+   "title": null,
+   "dialogOpen": false,
+   "occurrences": 1,
+   "firstTs": 1789038721752,
+   "lastTs": 1789038721752,
+   "structMissing": true,
+   "evidence": [
+    184
+   ],
+   "members": [
+    {
+     "seq": 184,
+     "ts": 1789038721752,
+     "why": "after-action",
+     "important": false,
+     "simToRep": null,
+     "slimmed": false,
+     "staleContent": null,
+     "structMissing": 1
+    }
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#184"
+   ],
+   "evidencePackTotal": 1
+  }
+ ],
+ "greyZonePairs": [],
+ "summary": {
+  "snapshots": 10,
+  "groups": 10,
+  "slimmed": 0,
+  "identTh": 0.92,
+  "greyZonePairs": 0,
+  "structMissingSnaps": 10
+ }
+}

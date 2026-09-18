@@ -1,0 +1,129 @@
+{
+ "schema": "docs/schema-v0.1.md §2（snap.mark 决策留痕；验收清单 §2.10 检查对象 raw/meta/snapshots.json）",
+ "runId": "run-2026-09-16T234132-34dd",
+ "purpose": "快照 keep / skip 决策逐条留痕——被去重（dup）与被限流（min-interval）不得静默跳过；票 08 起含结果态保护（after-response / no-change 门 / same-value / result-merge / result-cap）与值指纹维度（valueFp / valueChanged / vSim）",
+ "params": {
+  "QUIET_SIG_MS": 800,
+  "QUIET_ANY_MS": 300,
+  "MIN_INTERVAL_MS": 2000,
+  "MAX_WAIT_MS": 8000,
+  "SUBMIT_GRACE_MS": 5000,
+  "RESULT_MIN_GAP_MS": 1000,
+  "RESULT_CAP_PER_MIN": 15
+ },
+ "simThreshold": 0.92,
+ "decisions": [
+  {
+   "ts": 1789602093498,
+   "page": "http://127.0.0.1:12098/login",
+   "why": "nav",
+   "important": 0,
+   "decision": "fail",
+   "error": "稳定判据求值失败（页面 evaluate 抛错），候选未拍照（如实记录，不伪装成已拍）"
+  },
+  {
+   "ts": 1789602093483,
+   "page": "http://127.0.0.1:12098/login",
+   "why": "submit-before",
+   "important": 1,
+   "decision": "keep-important",
+   "sim": null,
+   "threshold": 0.92,
+   "seq": 35,
+   "waited": 0,
+   "valueFp": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "valueChanged": null,
+   "vSim": null
+  },
+  {
+   "ts": 1789602094759,
+   "page": "http://127.0.0.1:12098/lab",
+   "why": "dropdown-change",
+   "important": 1,
+   "decision": "keep-important",
+   "sim": null,
+   "threshold": 0.92,
+   "seq": 63,
+   "waited": 1254,
+   "valueFp": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "valueChanged": false,
+   "vSim": 1
+  },
+  {
+   "ts": 1789602095380,
+   "page": "http://127.0.0.1:12098/lab",
+   "why": "dom-change",
+   "important": 0,
+   "decision": "skip",
+   "skipReason": "dup",
+   "sim": 1,
+   "threshold": 0.92,
+   "prevSeq": 63,
+   "waited": 612,
+   "valueFp": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "valueChanged": false,
+   "vSim": 1
+  },
+  {
+   "ts": 1789602096007,
+   "page": "http://127.0.0.1:12098/lab",
+   "why": "submit-before",
+   "important": 1,
+   "decision": "keep-important",
+   "sim": null,
+   "threshold": 0.92,
+   "seq": 77,
+   "waited": 0,
+   "valueFp": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "valueChanged": false,
+   "vSim": 1
+  },
+  {
+   "ts": 1789602096960,
+   "page": "http://127.0.0.1:12098/about",
+   "why": "nav",
+   "important": 0,
+   "decision": "keep",
+   "sim": null,
+   "threshold": 0.92,
+   "seq": 83,
+   "waited": 928,
+   "valueFp": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "valueChanged": false,
+   "vSim": 1
+  }
+ ],
+ "struct": {
+  "enabled": true,
+  "alsoDom": false,
+  "written": 4,
+  "writtenBytes": 42148,
+  "failed": 0,
+  "budgetHit": 0,
+  "frames": 0,
+  "domWritten": 0,
+  "dir": "raw/blobs/struct/",
+  "limitOverrides": {}
+ },
+ "longShot": {
+  "enabled": true,
+  "shots": 1,
+  "chunks": 1,
+  "bytes": 64694,
+  "oversize": 0,
+  "dir": "raw/blobs/shot/"
+ },
+ "summary": {
+  "kept": 4,
+  "skipped": 1,
+  "failed": 1,
+  "skipReasons": {
+   "dup": 1
+  },
+  "why": {
+   "submit-before": 2,
+   "dropdown-change": 1,
+   "nav": 1
+  }
+ }
+}

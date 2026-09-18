@@ -1,0 +1,96 @@
+############ BASELINE (unmutated)
+ℹ tests 28
+ℹ pass 28
+ℹ fail 0
+
+############ MUTATION: M1 去掉 evidencePack 双写（applyEvidenceDoubleWrite 不再写入）
+✖ bullet2 evidence 双写：evidence 保留 + evidencePack 新增（pages/flows/endpoints/correlation/snapshots/coverage 全覆盖） (39.7347ms)
+✖ assertEvidenceReachable 反向用例：删截图 / 坏 seq / raw 路径注入 / 丢 kind / 篡改 seqIndex / 清单缺行 逐条抓到 (103.3113ms)
+ℹ tests 28
+ℹ pass 26
+ℹ fail 2
+✖ failing tests:
+✖ bullet2 evidence 双写：evidence 保留 + evidencePack 新增（pages/flows/endpoints/correlation/snapshots/coverage 全覆盖） (39.7347ms)
+✖ assertEvidenceReachable 反向用例：删截图 / 坏 seq / raw 路径注入 / 丢 kind / 篡改 seqIndex / 清单缺行 逐条抓到 (103.3113ms)
+
+############ MUTATION: M2 破坏 seqIndex 一致性（声明 seqRange 下界 +1）
+✖ bullet1 必选五类介质齐备 + evidence/index.json（介质表 + 导航 + seqIndex）；按需介质「有则产出、无则如实不产出」 (58.5504ms)
+✖ bullet3/bullet9 断言 A–H 全 PASS（两跳可达、悬空=0）；落位 <runId>/analysis/evidence 并同步进 bundle/analysis/ (61.3598ms)
+✖ assertEvidenceReachable 反向用例：删截图 / 坏 seq / raw 路径注入 / 丢 kind / 篡改 seqIndex / 清单缺行 逐条抓到 (49.3616ms)
+✖ E 项非误报锁门：struct-v0.1 legend 的 `{t:\"…\"}` 文本块示例不得被判为宿主路径 (50.9669ms)
+✖ 审查锁 N1：双写被整体删除时 B/B2 项必须 FAIL（防真空——「悬空=0」不得被零引用满足） (51.3665ms)
+✖ 审查锁 N2：显式传入不可读的 rawTimeline 时 H 项必须 FAIL（不得静默 SKIP 成整包 PASS） (52.1074ms)
+ℹ tests 28
+ℹ pass 22
+ℹ fail 6
+✖ failing tests:
+✖ bullet1 必选五类介质齐备 + evidence/index.json（介质表 + 导航 + seqIndex）；按需介质「有则产出、无则如实不产出」 (58.5504ms)
+✖ bullet3/bullet9 断言 A–H 全 PASS（两跳可达、悬空=0）；落位 <runId>/analysis/evidence 并同步进 bundle/analysis/ (61.3598ms)
+✖ assertEvidenceReachable 反向用例：删截图 / 坏 seq / raw 路径注入 / 丢 kind / 篡改 seqIndex / 清单缺行 逐条抓到 (49.3616ms)
+✖ E 项非误报锁门：struct-v0.1 legend 的 `{t:\"…\"}` 文本块示例不得被判为宿主路径 (50.9669ms)
+✖ 审查锁 N1：双写被整体删除时 B/B2 项必须 FAIL（防真空——「悬空=0」不得被零引用满足） (51.3665ms)
+✖ 审查锁 N2：显式传入不可读的 rawTimeline 时 H 项必须 FAIL（不得静默 SKIP 成整包 PASS） (52.1074ms)
+
+############ MUTATION: M3 跳过证据包文本介质的 redactDoc（ndjson 分支短路）
+✖ bullet3/bullet9 断言 A–H 全 PASS（两跳可达、悬空=0）；落位 <runId>/analysis/evidence 并同步进 bundle/analysis/ (51.2247ms)
+✖ bullet5 证据包全部文本介质过同一 redactDoc pass：原始敏感值零命中 + 六清单 URL 类字段补过 netUrl 通道 (42.1897ms)
+✖ seam1 submit.fields pair-aware：name 决定 value 规则（敏感名/普通名/敏感+敏感/非敏感 pair 四态） (42.5177ms)
+✖ assertEvidenceReachable 反向用例：删截图 / 坏 seq / raw 路径注入 / 丢 kind / 篡改 seqIndex / 清单缺行 逐条抓到 (50.4299ms)
+✖ E 项非误报锁门：struct-v0.1 legend 的 `{t:\"…\"}` 文本块示例不得被判为宿主路径 (51.2568ms)
+✖ 审查锁 N1：双写被整体删除时 B/B2 项必须 FAIL（防真空——「悬空=0」不得被零引用满足） (57.7058ms)
+✖ 审查锁 N2：显式传入不可读的 rawTimeline 时 H 项必须 FAIL（不得静默 SKIP 成整包 PASS） (56.5827ms)
+✖ 同类介质泄漏锁：WS 载荷 / 下载样本 / submit 具名凭证键 / struct 具名控件值 均不得明文入包 (35.2538ms)
+✖ 复审锁⑤：七清单内嵌 JSON 形态的用户文本不得明文（pages / snapshots / coverage 点名；correlation/endpoints 视承载） (31.9713ms)
+✖ 复审锁⑤b：有归因链时 correlation.actionName / endpoints.action 的内嵌形态同样必须脱敏 (33.7083ms)
+ℹ tests 28
+ℹ pass 18
+ℹ fail 10
+✖ failing tests:
+✖ bullet3/bullet9 断言 A–H 全 PASS（两跳可达、悬空=0）；落位 <runId>/analysis/evidence 并同步进 bundle/analysis/ (51.2247ms)
+✖ bullet5 证据包全部文本介质过同一 redactDoc pass：原始敏感值零命中 + 六清单 URL 类字段补过 netUrl 通道 (42.1897ms)
+✖ seam1 submit.fields pair-aware：name 决定 value 规则（敏感名/普通名/敏感+敏感/非敏感 pair 四态） (42.5177ms)
+✖ assertEvidenceReachable 反向用例：删截图 / 坏 seq / raw 路径注入 / 丢 kind / 篡改 seqIndex / 清单缺行 逐条抓到 (50.4299ms)
+✖ E 项非误报锁门：struct-v0.1 legend 的 `{t:\"…\"}` 文本块示例不得被判为宿主路径 (51.2568ms)
+✖ 审查锁 N1：双写被整体删除时 B/B2 项必须 FAIL（防真空——「悬空=0」不得被零引用满足） (57.7058ms)
+✖ 审查锁 N2：显式传入不可读的 rawTimeline 时 H 项必须 FAIL（不得静默 SKIP 成整包 PASS） (56.5827ms)
+✖ 同类介质泄漏锁：WS 载荷 / 下载样本 / submit 具名凭证键 / struct 具名控件值 均不得明文入包 (35.2538ms)
+✖ 复审锁⑤：七清单内嵌 JSON 形态的用户文本不得明文（pages / snapshots / coverage 点名；correlation/endpoints 视承载） (31.9713ms)
+✖ 复审锁⑤b：有归因链时 correlation.actionName / endpoints.action 的内嵌形态同样必须脱敏 (33.7083ms)
+
+############ MUTATION: M4 让 where 指针不可解析（去掉 resolveRedactionWhere 的字符串内 JSON 下钻）
+✖ 复审锁③：递归/内联命中的 where 指针必须可被 resolveRedactionWhere 解析（三方对应不回断） (86.8605ms)
+ℹ tests 28
+ℹ pass 27
+ℹ fail 1
+✖ failing tests:
+✖ 复审锁③：递归/内联命中的 where 指针必须可被 resolveRedactionWhere 解析（三方对应不回断） (86.8605ms)
+
+############ MUTATION: M5 从 ACTION_KINDS/REQUIRED_KIND_FILE 丢掉 action.change
+✖ bullet1 必选五类介质齐备 + evidence/index.json（介质表 + 导航 + seqIndex）；按需介质「有则产出、无则如实不产出」 (59.4724ms)
+✖ bullet2 evidence 双写：evidence 保留 + evidencePack 新增（pages/flows/endpoints/correlation/snapshots/coverage 全覆盖） (40.9817ms)
+✖ bullet3/bullet9 断言 A–H 全 PASS（两跳可达、悬空=0）；落位 <runId>/analysis/evidence 并同步进 bundle/analysis/ (59.9194ms)
+✖ bullet7/bullet11 raw kind → 包内覆盖守卫：契约必发 kind 不缺失、数字 seq 引用全解析、flows/coverage 引用 action.* 种类齐全 (57.589ms)
+✖ bullet8 整包软上限 50MB：默认 50MB；超限给切裁剪档提示且不静默截断 (40.8328ms)
+✖ assertEvidenceReachable 反向用例：删截图 / 坏 seq / raw 路径注入 / 丢 kind / 篡改 seqIndex / 清单缺行 逐条抓到 (52.954ms)
+✖ E 项非误报锁门：struct-v0.1 legend 的 `{t:\"…\"}` 文本块示例不得被判为宿主路径 (51.9438ms)
+✖ 审查锁 N1：双写被整体删除时 B/B2 项必须 FAIL（防真空——「悬空=0」不得被零引用满足） (52.5175ms)
+✖ 审查锁 N2：显式传入不可读的 rawTimeline 时 H 项必须 FAIL（不得静默 SKIP 成整包 PASS） (50.9549ms)
+ℹ tests 28
+ℹ pass 19
+ℹ fail 9
+✖ failing tests:
+✖ bullet1 必选五类介质齐备 + evidence/index.json（介质表 + 导航 + seqIndex）；按需介质「有则产出、无则如实不产出」 (59.4724ms)
+✖ bullet2 evidence 双写：evidence 保留 + evidencePack 新增（pages/flows/endpoints/correlation/snapshots/coverage 全覆盖） (40.9817ms)
+✖ bullet3/bullet9 断言 A–H 全 PASS（两跳可达、悬空=0）；落位 <runId>/analysis/evidence 并同步进 bundle/analysis/ (59.9194ms)
+✖ bullet7/bullet11 raw kind → 包内覆盖守卫：契约必发 kind 不缺失、数字 seq 引用全解析、flows/coverage 引用 action.* 种类齐全 (57.589ms)
+✖ bullet8 整包软上限 50MB：默认 50MB；超限给切裁剪档提示且不静默截断 (40.8328ms)
+✖ assertEvidenceReachable 反向用例：删截图 / 坏 seq / raw 路径注入 / 丢 kind / 篡改 seqIndex / 清单缺行 逐条抓到 (52.954ms)
+✖ E 项非误报锁门：struct-v0.1 legend 的 `{t:\"…\"}` 文本块示例不得被判为宿主路径 (51.9438ms)
+✖ 审查锁 N1：双写被整体删除时 B/B2 项必须 FAIL（防真空——「悬空=0」不得被零引用满足） (52.5175ms)
+✖ 审查锁 N2：显式传入不可读的 rawTimeline 时 H 项必须 FAIL（不得静默 SKIP 成整包 PASS） (50.9549ms)
+
+############ FINAL RESTORE CHECK
+?? tsconfig.review.json
+ℹ tests 28
+ℹ pass 28
+ℹ fail 0

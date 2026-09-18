@@ -1,0 +1,407 @@
+{
+ "v": 1,
+ "kind": "b-archive.snapshots",
+ "schema": "docs/schema-v0.1.md CHANGELOG 工单09 追记（跨时间身份分组 + slimmed 瘦身映射；字段释义见 index.json vocabulary）",
+ "runId": "run-2026-09-10T15-44-34-5b96",
+ "generatedAt": 1789055233352,
+ "rawCompletedAt": 1789055233352,
+ "params": {
+  "identTh": 0.92,
+  "identThSource": "default"
+ },
+ "groups": [
+  {
+   "id": "pg-001",
+   "repSeq": 9,
+   "repSnapshotId": "snap-00009",
+   "repUrl": "http://127.0.0.1:4984/login",
+   "path": null,
+   "title": null,
+   "dialogOpen": false,
+   "occurrences": 1,
+   "firstTs": 1789055075544,
+   "lastTs": 1789055075544,
+   "structMissing": true,
+   "evidence": [
+    9
+   ],
+   "members": [
+    {
+     "seq": 9,
+     "ts": 1789055075544,
+     "why": "nav",
+     "important": false,
+     "simToRep": null,
+     "slimmed": false,
+     "staleContent": null,
+     "structMissing": 1
+    }
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#9"
+   ],
+   "evidencePackTotal": 1
+  },
+  {
+   "id": "pg-002",
+   "repSeq": 32,
+   "repSnapshotId": "snap-00032",
+   "repUrl": "http://127.0.0.1:4984/",
+   "path": null,
+   "title": null,
+   "dialogOpen": false,
+   "occurrences": 1,
+   "firstTs": 1789055100427,
+   "lastTs": 1789055100427,
+   "structMissing": true,
+   "evidence": [
+    32
+   ],
+   "members": [
+    {
+     "seq": 32,
+     "ts": 1789055100427,
+     "why": "nav",
+     "important": false,
+     "simToRep": null,
+     "slimmed": false,
+     "staleContent": null,
+     "structMissing": 1
+    }
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#32"
+   ],
+   "evidencePackTotal": 1
+  },
+  {
+   "id": "pg-003",
+   "repSeq": 36,
+   "repSnapshotId": "snap-00036",
+   "repUrl": "http://127.0.0.1:4984/",
+   "path": null,
+   "title": null,
+   "dialogOpen": false,
+   "occurrences": 1,
+   "firstTs": 1789055108198,
+   "lastTs": 1789055108198,
+   "structMissing": true,
+   "evidence": [
+    36
+   ],
+   "members": [
+    {
+     "seq": 36,
+     "ts": 1789055108198,
+     "why": "after-action",
+     "important": false,
+     "simToRep": null,
+     "slimmed": false,
+     "staleContent": null,
+     "structMissing": 1
+    }
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#36"
+   ],
+   "evidencePackTotal": 1
+  },
+  {
+   "id": "pg-004",
+   "repSeq": 41,
+   "repSnapshotId": "snap-00041",
+   "repUrl": "http://127.0.0.1:4984/query",
+   "path": null,
+   "title": null,
+   "dialogOpen": false,
+   "occurrences": 1,
+   "firstTs": 1789055129304,
+   "lastTs": 1789055129304,
+   "structMissing": true,
+   "evidence": [
+    41
+   ],
+   "members": [
+    {
+     "seq": 41,
+     "ts": 1789055129304,
+     "why": "route",
+     "important": true,
+     "simToRep": null,
+     "slimmed": false,
+     "staleContent": null,
+     "structMissing": 1
+    }
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#41"
+   ],
+   "evidencePackTotal": 1
+  },
+  {
+   "id": "pg-005",
+   "repSeq": 51,
+   "repSnapshotId": "snap-00051",
+   "repUrl": "http://127.0.0.1:4984/query",
+   "path": null,
+   "title": null,
+   "dialogOpen": false,
+   "occurrences": 1,
+   "firstTs": 1789055142738,
+   "lastTs": 1789055142738,
+   "structMissing": true,
+   "evidence": [
+    51
+   ],
+   "members": [
+    {
+     "seq": 51,
+     "ts": 1789055142738,
+     "why": "after-response",
+     "important": false,
+     "simToRep": null,
+     "slimmed": false,
+     "staleContent": null,
+     "structMissing": 1
+    }
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#51"
+   ],
+   "evidencePackTotal": 1
+  },
+  {
+   "id": "pg-006",
+   "repSeq": 54,
+   "repSnapshotId": "snap-00054",
+   "repUrl": "http://127.0.0.1:4984/query",
+   "path": null,
+   "title": null,
+   "dialogOpen": false,
+   "occurrences": 1,
+   "firstTs": 1789055147481,
+   "lastTs": 1789055147481,
+   "structMissing": true,
+   "evidence": [
+    54
+   ],
+   "members": [
+    {
+     "seq": 54,
+     "ts": 1789055147481,
+     "why": "dialog-open",
+     "important": true,
+     "simToRep": null,
+     "slimmed": false,
+     "staleContent": null,
+     "structMissing": 1
+    }
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#54"
+   ],
+   "evidencePackTotal": 1
+  },
+  {
+   "id": "pg-007",
+   "repSeq": 57,
+   "repSnapshotId": "snap-00057",
+   "repUrl": "http://127.0.0.1:4984/query",
+   "path": null,
+   "title": null,
+   "dialogOpen": false,
+   "occurrences": 1,
+   "firstTs": 1789055150204,
+   "lastTs": 1789055150204,
+   "structMissing": true,
+   "evidence": [
+    57
+   ],
+   "members": [
+    {
+     "seq": 57,
+     "ts": 1789055150204,
+     "why": "dialog-close",
+     "important": true,
+     "simToRep": null,
+     "slimmed": false,
+     "staleContent": null,
+     "structMissing": 1
+    }
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#57"
+   ],
+   "evidencePackTotal": 1
+  },
+  {
+   "id": "pg-008",
+   "repSeq": 72,
+   "repSnapshotId": "snap-00071",
+   "repUrl": "http://127.0.0.1:4984/query",
+   "path": null,
+   "title": null,
+   "dialogOpen": false,
+   "occurrences": 1,
+   "firstTs": 1789055181332,
+   "lastTs": 1789055181332,
+   "structMissing": true,
+   "evidence": [
+    72
+   ],
+   "members": [
+    {
+     "seq": 72,
+     "ts": 1789055181332,
+     "why": "dialog-open",
+     "important": true,
+     "simToRep": null,
+     "slimmed": false,
+     "staleContent": null,
+     "structMissing": 1
+    }
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#72"
+   ],
+   "evidencePackTotal": 1
+  },
+  {
+   "id": "pg-009",
+   "repSeq": 74,
+   "repSnapshotId": "snap-00074",
+   "repUrl": "http://127.0.0.1:4984/query",
+   "path": null,
+   "title": null,
+   "dialogOpen": false,
+   "occurrences": 1,
+   "firstTs": 1789055182675,
+   "lastTs": 1789055182675,
+   "structMissing": true,
+   "evidence": [
+    74
+   ],
+   "members": [
+    {
+     "seq": 74,
+     "ts": 1789055182675,
+     "why": "dialog-close",
+     "important": true,
+     "simToRep": null,
+     "slimmed": false,
+     "staleContent": null,
+     "structMissing": 1
+    }
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#74"
+   ],
+   "evidencePackTotal": 1
+  },
+  {
+   "id": "pg-010",
+   "repSeq": 88,
+   "repSnapshotId": "snap-00088",
+   "repUrl": "http://127.0.0.1:4984/",
+   "path": null,
+   "title": null,
+   "dialogOpen": false,
+   "occurrences": 1,
+   "firstTs": 1789055201439,
+   "lastTs": 1789055201439,
+   "structMissing": true,
+   "evidence": [
+    88
+   ],
+   "members": [
+    {
+     "seq": 88,
+     "ts": 1789055201439,
+     "why": "expand-open",
+     "important": true,
+     "simToRep": null,
+     "slimmed": false,
+     "staleContent": null,
+     "structMissing": 1
+    }
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#88"
+   ],
+   "evidencePackTotal": 1
+  },
+  {
+   "id": "pg-011",
+   "repSeq": 92,
+   "repSnapshotId": "snap-00092",
+   "repUrl": "http://127.0.0.1:4984/",
+   "path": null,
+   "title": null,
+   "dialogOpen": false,
+   "occurrences": 1,
+   "firstTs": 1789055213731,
+   "lastTs": 1789055213731,
+   "structMissing": true,
+   "evidence": [
+    92
+   ],
+   "members": [
+    {
+     "seq": 92,
+     "ts": 1789055213731,
+     "why": "manual-save",
+     "important": true,
+     "simToRep": null,
+     "slimmed": false,
+     "staleContent": null,
+     "structMissing": 1
+    }
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#92"
+   ],
+   "evidencePackTotal": 1
+  },
+  {
+   "id": "pg-012",
+   "repSeq": 95,
+   "repSnapshotId": "snap-00095",
+   "repUrl": "http://127.0.0.1:4984/",
+   "path": null,
+   "title": null,
+   "dialogOpen": false,
+   "occurrences": 1,
+   "firstTs": 1789055216100,
+   "lastTs": 1789055216100,
+   "structMissing": true,
+   "evidence": [
+    95
+   ],
+   "members": [
+    {
+     "seq": 95,
+     "ts": 1789055216100,
+     "why": "manual-save",
+     "important": true,
+     "simToRep": null,
+     "slimmed": false,
+     "staleContent": null,
+     "structMissing": 1
+    }
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#95"
+   ],
+   "evidencePackTotal": 1
+  }
+ ],
+ "greyZonePairs": [],
+ "summary": {
+  "snapshots": 12,
+  "groups": 12,
+  "slimmed": 0,
+  "identTh": 0.92,
+  "greyZonePairs": 0,
+  "structMissingSnaps": 12
+ }
+}

@@ -1,0 +1,21 @@
+PASS=6 FAIL=167 NO_CONCLUSION=0
+fails: out/probe-ambiguity-1789294847306
+  out/probe-ambiguity-1789295099601
+  out/probe-boot-race
+  out/run-2026-09-05T01-17-33-1196
+  out/run-2026-09-05T01-22-31-20ff
+  out/run-2026-09-05T01-56-31-c438
+  out/run-2026-09-05T02-31-34-8a88
+  out/run-2026-09-05T02-49-53-a8de
+  out/run-2026-09-05T03-29-57-24c1
+  out/run-2026-09-05T04-47-26-b849
+  out/run-2026-09-05T04-59-38-9d79
+  out/run-2026-09-05T05-01-27-bb25
+  out/run-2026-09-05T05-02-30-8aae
+  out/run-2026-09-05T05-03-31-6c31
+  out/run-2026-09-05T05-08-24-3369
+  out/run-2026-09-05T05-51-53-1f53
+  out/run-2026-09-05T05-56-39-7ed0
+  out/run-2026-09-05T06-52-30-98f0
+  out/run-2026-09-05T07-06-51-1e24
+  out/run-2026-09-05T07-25-42-95fa

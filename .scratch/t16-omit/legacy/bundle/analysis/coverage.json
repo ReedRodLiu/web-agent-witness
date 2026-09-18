@@ -1,0 +1,231 @@
+{
+ "v": 1,
+ "kind": "b-archive.coverage",
+ "runId": "run-2026-09-10T11-11-40-564d",
+ "stats": {
+  "timelineRows": 194,
+  "snapshotsKept": 10,
+  "identities": 6,
+  "slimmed": 1,
+  "flows": {
+   "segments": 2,
+   "steps": 8,
+   "resultUnobserved": 1
+  },
+  "endpoints": 48
+ },
+ "gaps": {
+  "resultUnobserved": [
+   {
+    "segment": 1,
+    "step": 2,
+    "identity": "pg-002",
+    "submitSeq": 22,
+    "reason": "提交后未见独立结果态快照（06 F4+F5 已知缺口：min-interval 吞结果 / 值变化 sim 灰区判重）"
+   }
+  ],
+  "greyZonePairs": [],
+  "unattributedEndpoints": [
+   {
+    "endpoint": "GET downloads-hub/icons.svg",
+    "calls": 6
+   },
+   {
+    "endpoint": "GET 127.0.0.1:10597/login",
+    "calls": 2
+   },
+   {
+    "endpoint": "GET 127.0.0.1:10597/api/stream",
+    "calls": 2
+   },
+   {
+    "endpoint": "GET downloads-hub/downloads-hub-app.css",
+    "calls": 1
+   },
+   {
+    "endpoint": "GET downloads-hub/edge-hub-toolbar.css",
+    "calls": 1
+   },
+   {
+    "endpoint": "GET downloads-hub/downloads-list.css",
+    "calls": 1
+   },
+   {
+    "endpoint": "GET downloads-hub/download-item.css",
+    "calls": 1
+   },
+   {
+    "endpoint": "GET downloads-hub/text.styles.css",
+    "calls": 1
+   },
+   {
+    "endpoint": "GET downloads-hub/button.styles.css",
+    "calls": 1
+   },
+   {
+    "endpoint": "GET downloads-hub/text-input.styles.css",
+    "calls": 1
+   },
+   {
+    "endpoint": "GET downloads-hub/link.styles.css",
+    "calls": 1
+   },
+   {
+    "endpoint": "GET downloads-hub/progress-bar.styles.css",
+    "calls": 1
+   },
+   {
+    "endpoint": "GET downloads-hub/downloads-header.css",
+    "calls": 1
+   },
+   {
+    "endpoint": "GET downloads-hub/edge-hub-header.css",
+    "calls": 1
+   },
+   {
+    "endpoint": "GET downloads-hub/mai-button.css",
+    "calls": 1
+   },
+   {
+    "endpoint": "GET downloads-hub/mai-text-input.css",
+    "calls": 1
+   },
+   {
+    "endpoint": "GET downloads-hub/mai-message-bar.css",
+    "calls": 1
+   },
+   {
+    "endpoint": "GET downloads-hub/mai-text.css",
+    "calls": 1
+   },
+   {
+    "endpoint": "GET downloads-hub/download-group.css",
+    "calls": 1
+   },
+   {
+    "endpoint": "GET downloads-hub/mai-link.css",
+    "calls": 1
+   },
+   {
+    "endpoint": "GET downloads-hub/mai-progress-bar.css",
+    "calls": 1
+   },
+   {
+    "endpoint": "GET downloads-hub/downloads-modal-dialog.css",
+    "calls": 1
+   },
+   {
+    "endpoint": "GET downloads-hub/mai-menu-list.css",
+    "calls": 1
+   },
+   {
+    "endpoint": "GET downloads-hub/mai-menu-item.css",
+    "calls": 1
+   },
+   {
+    "endpoint": "GET fileicon/",
+    "calls": 1
+   },
+   {
+    "endpoint": "GET resources/js/edge-color-change-listener.js",
+    "calls": 1
+   },
+   {
+    "endpoint": "GET downloads-hub/hub.js",
+    "calls": 1
+   },
+   {
+    "endpoint": "GET downloads-hub/chunk-KX6LTVLU.js",
+    "calls": 1
+   },
+   {
+    "endpoint": "GET resources/js/edge-error-reporting.js",
+    "calls": 1
+   },
+   {
+    "endpoint": "GET resources/js/edge_color_change_listener_browser_proxy-2FITRY4R.js",
+    "calls": 1
+   },
+   {
+    "endpoint": "GET resources/js/edge_color_change_listener.mojom-webui.js",
+    "calls": 1
+   },
+   {
+    "endpoint": "GET resources/js/load_time_data.js",
+    "calls": 1
+   },
+   {
+    "endpoint": "GET resources/mojo/mojo/public/js/bindings.js",
+    "calls": 1
+   },
+   {
+    "endpoint": "GET resources/mojo/mojo_browser_proxy.js",
+    "calls": 1
+   },
+   {
+    "endpoint": "GET resources/js/assert.js",
+    "calls": 1
+   },
+   {
+    "endpoint": "GET downloads-hub/edge_downloads.mojom-webui.js",
+    "calls": 1
+   },
+   {
+    "endpoint": "GET resources/mojo/mojo/public/mojom/base/string16.mojom-webui.js",
+    "calls": 1
+   },
+   {
+    "endpoint": "GET resources/mojo/url/mojom/url.mojom-webui.js",
+    "calls": 1
+   },
+   {
+    "endpoint": "GET resources/mojo/mojo/public/mojom/base/big_buffer.mojom-webui.js",
+    "calls": 1
+   },
+   {
+    "endpoint": "GET resources/mojo/mojo/public/mojom/base/string16.mojom-converters.js",
+    "calls": 1
+   },
+   {
+    "endpoint": "GET resources/mojo/mojo/public/mojom/base/string16_converter.js",
+    "calls": 1
+   },
+   {
+    "endpoint": "GET resources/mojo/url/mojom/url.mojom-converters.js",
+    "calls": 1
+   },
+   {
+    "endpoint": "GET resources/mojo/url/mojom/url_converter.js",
+    "calls": 1
+   },
+   {
+    "endpoint": "GET downloads-hub/edge_downloads_btr.mojom-webui.js",
+    "calls": 1
+   }
+  ],
+  "unclassifiedPages": [
+   {
+    "id": "pg-001",
+    "path": "/login"
+   },
+   {
+    "id": "pg-002",
+    "path": "/"
+   },
+   {
+    "id": "pg-003",
+    "path": "/query"
+   },
+   {
+    "id": "pg-004",
+    "path": "/query"
+   }
+  ]
+ },
+ "knownBlindSpots": [
+  "struct 缺失的快照不参与身份比较（各自成组保守保留）",
+  "07 struct 护栏截断（maxTextTotal=4000）使 textLen 特征有上限失真",
+  "重要态快照（important）永不 slim，但同身份重复 important 明细仍展开",
+  "WS 只做帧级时间线并列与计数，无 payload 语义（08 定案）"
+ ]
+}

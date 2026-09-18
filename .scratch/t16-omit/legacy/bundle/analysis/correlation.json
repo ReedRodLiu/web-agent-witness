@@ -1,0 +1,175 @@
+{
+ "v": 1,
+ "kind": "b-archive.correlation",
+ "runId": "run-2026-09-10T11-11-40-564d",
+ "forward": [
+  {
+   "reqSeq": 23,
+   "actionSeq": 22,
+   "basis": "url-evidence",
+   "alts": [
+    14,
+    15,
+    16,
+    19,
+    20,
+    21
+   ],
+   "deltaMs": 2,
+   "causality": "candidate",
+   "reqPack": "evidence/network.ndjson#23"
+  },
+  {
+   "reqSeq": 25,
+   "actionSeq": 22,
+   "basis": "last-of-many",
+   "alts": [
+    14,
+    15,
+    16,
+    19,
+    20,
+    21
+   ],
+   "deltaMs": 18,
+   "causality": "candidate",
+   "reqPack": "evidence/network.ndjson#25"
+  },
+  {
+   "reqSeq": 44,
+   "actionSeq": 43,
+   "basis": "last-of-many",
+   "alts": [
+    39,
+    40,
+    41,
+    42
+   ],
+   "deltaMs": 2,
+   "causality": "candidate",
+   "actionPack": "evidence/actions.ndjson#43",
+   "reqPack": "evidence/network.ndjson#44"
+  },
+  {
+   "reqSeq": 55,
+   "actionSeq": 54,
+   "basis": "last-of-many",
+   "alts": [
+    53
+   ],
+   "deltaMs": 9,
+   "causality": "candidate",
+   "actionPack": "evidence/actions.ndjson#54",
+   "reqPack": "evidence/network.ndjson#55"
+  }
+ ],
+ "reverse": [
+  {
+   "snapSeq": 17,
+   "why": "nav",
+   "cls": "multi:2",
+   "candidates": [
+    7,
+    13
+   ]
+  },
+  {
+   "snapSeq": 31,
+   "why": "nav",
+   "cls": "single",
+   "candidates": [
+    29
+   ]
+  },
+  {
+   "snapSeq": 37,
+   "why": "route",
+   "cls": "other",
+   "candidates": []
+  },
+  {
+   "snapSeq": 47,
+   "why": "after-response",
+   "cls": "single",
+   "candidates": [
+    45
+   ]
+  },
+  {
+   "snapSeq": 50,
+   "why": "dialog-open",
+   "cls": "other",
+   "candidates": []
+  },
+  {
+   "snapSeq": 158,
+   "why": "dialog-close",
+   "cls": "single",
+   "candidates": [
+    111
+   ]
+  },
+  {
+   "snapSeq": 160,
+   "why": "dom-change",
+   "cls": "other",
+   "candidates": []
+  },
+  {
+   "snapSeq": 175,
+   "why": "expand-open",
+   "cls": "other",
+   "candidates": []
+  },
+  {
+   "snapSeq": 181,
+   "why": "manual-save",
+   "cls": "excluded",
+   "candidates": []
+  },
+  {
+   "snapSeq": 184,
+   "why": "after-action",
+   "cls": "other",
+   "candidates": []
+  }
+ ],
+ "chains": [
+  {
+   "actionSeq": 22,
+   "actionKind": "submit",
+   "actionName": "",
+   "reqSeq": 25,
+   "reqUrl": "http://127.0.0.1:10597/",
+   "reqType": "document",
+   "fwdBasis": "last-of-many",
+   "fwdDeltaMs": 18,
+   "respSeq": 29,
+   "respStatus": 200,
+   "respMs": 2,
+   "snapSeq": 31,
+   "snapWhy": "nav",
+   "complete": 1,
+   "reqPack": "evidence/network.ndjson#25"
+  },
+  {
+   "actionSeq": 43,
+   "actionKind": "click",
+   "actionName": "查 询",
+   "reqSeq": 44,
+   "reqUrl": "http://127.0.0.1:10597/api/list?page=1&order_no=DEMO20260910000000000000000001&customer=%E5%BC%A0%E4%B8%89%E4%B8%B0&region=",
+   "reqType": "fetch",
+   "fwdBasis": "last-of-many",
+   "fwdDeltaMs": 2,
+   "respSeq": 45,
+   "respStatus": 200,
+   "respMs": 2,
+   "snapSeq": 47,
+   "snapWhy": "after-response",
+   "complete": 1,
+   "actionPack": "evidence/actions.ndjson#43",
+   "reqPack": "evidence/network.ndjson#44"
+  }
+ ],
+ "vocabulary": "candidate-causality only (url-evidence > window > last-of-many; Δ≤300ms 候选因果, >300ms 时间邻近) — 08 定案，无已确认因果级"
+}

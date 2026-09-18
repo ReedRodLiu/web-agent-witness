@@ -1,0 +1,600 @@
+{
+ "v": 1,
+ "kind": "b-archive.coverage",
+ "schema": "docs/schema-v0.1.md CHANGELOG 工单09 追记（覆盖报告骨架：resultUnobserved / 灰区对 / 无归因接口 / 未归类页 / 已知盲区）+ 工单11 追记（discovery[] 元素级条目 / reportView 七类视图 / runs[] 会话链 / 01-07 路径归一与五级对齐链；name 不进匹配键）；字段释义见 index.json vocabulary",
+ "runId": "run-2026-09-16T232245-4556",
+ "generatedAt": 1789600970591,
+ "rawCompletedAt": 1789600970591,
+ "stats": {
+  "timelineRows": 85,
+  "snapshotsKept": 4,
+  "identities": 4,
+  "slimmed": 0,
+  "flows": {
+   "segments": 2,
+   "steps": 4,
+   "resultUnobserved": 1
+  },
+  "discovered": 11,
+  "interactedElements": 10,
+  "discoveredOnly": 1,
+  "siteElements": 11,
+  "unmatchedInteractions": 10,
+  "collectorUiExcluded": 0,
+  "pageLevelSubmits": 0,
+  "staleSnapshotsSkipped": 2,
+  "byKindDiscovered": {
+   "link": 1,
+   "input": 6,
+   "select": 1,
+   "button": 3
+  },
+  "byPage": {
+   "pg-002": 11
+  }
+ },
+ "discovery": [
+  {
+   "kind": "link",
+   "zone": "content",
+   "name": "返回首页",
+   "path": "a#lab-back",
+   "normPath": "a#lab-back",
+   "href": "http://127.0.0.1:7381/",
+   "pageId": "pg-002",
+   "pagePath": "/lab",
+   "status": "discovered-only",
+   "seenInSnaps": [
+    63
+   ],
+   "interactions": [],
+   "evidencePack": [
+    "evidence/page-states.ndjson#63"
+   ],
+   "evidencePackTotal": 1
+  },
+  {
+   "kind": "input",
+   "zone": "content",
+   "name": "关键字",
+   "path": "input#lab-keyword",
+   "normPath": "input#lab-keyword",
+   "href": null,
+   "pageId": "pg-002",
+   "pagePath": "/lab",
+   "status": "interacted",
+   "seenInSnaps": [
+    63
+   ],
+   "interactions": [
+    {
+     "seq": 68,
+     "kind": "input",
+     "how": "exact-path"
+    }
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#63"
+   ],
+   "evidencePackTotal": 1
+  },
+  {
+   "kind": "input",
+   "zone": "content",
+   "name": "口令",
+   "path": "input#lab-pwd",
+   "normPath": "input#lab-pwd",
+   "href": null,
+   "pageId": "pg-002",
+   "pagePath": "/lab",
+   "status": "interacted",
+   "seenInSnaps": [
+    63
+   ],
+   "interactions": [
+    {
+     "seq": 70,
+     "kind": "input",
+     "how": "exact-path"
+    }
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#63"
+   ],
+   "evidencePackTotal": 1
+  },
+  {
+   "kind": "select",
+   "zone": "content",
+   "name": "状态",
+   "path": "select#lab-status",
+   "normPath": "select#lab-status",
+   "href": null,
+   "pageId": "pg-002",
+   "pagePath": "/lab",
+   "status": "interacted",
+   "seenInSnaps": [
+    63
+   ],
+   "interactions": [
+    {
+     "seq": 51,
+     "kind": "change",
+     "how": "cross-page-path"
+    }
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#63"
+   ],
+   "evidencePackTotal": 1
+  },
+  {
+   "kind": "input",
+   "zone": "content",
+   "name": "仅看紧急",
+   "path": "input#lab-urgent",
+   "normPath": "input#lab-urgent",
+   "href": null,
+   "pageId": "pg-002",
+   "pagePath": "/lab",
+   "status": "interacted",
+   "seenInSnaps": [
+    63
+   ],
+   "interactions": [
+    {
+     "seq": 53,
+     "kind": "click",
+     "how": "cross-page-path"
+    },
+    {
+     "seq": 54,
+     "kind": "change",
+     "how": "cross-page-path"
+    }
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#63"
+   ],
+   "evidencePackTotal": 1
+  },
+  {
+   "kind": "input",
+   "zone": "content",
+   "name": "",
+   "path": "textarea#anonymousCode",
+   "normPath": "textarea#anonymousCode",
+   "href": null,
+   "pageId": "pg-002",
+   "pagePath": "/lab",
+   "status": "interacted",
+   "seenInSnaps": [
+    63
+   ],
+   "interactions": [
+    {
+     "seq": 48,
+     "kind": "input",
+     "how": "cross-page-path"
+    }
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#63"
+   ],
+   "evidencePackTotal": 1
+  },
+  {
+   "kind": "button",
+   "zone": "content",
+   "name": "提交表单",
+   "path": "button#lab-submit",
+   "normPath": "button#lab-submit",
+   "href": null,
+   "pageId": "pg-002",
+   "pagePath": "/lab",
+   "status": "interacted",
+   "seenInSnaps": [
+    63
+   ],
+   "interactions": [
+    {
+     "seq": 71,
+     "kind": "click",
+     "how": "exact-path"
+    }
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#63"
+   ],
+   "evidencePackTotal": 1
+  },
+  {
+   "kind": "button",
+   "zone": "content",
+   "name": "",
+   "path": "div#lab-icon",
+   "normPath": "div#lab-icon",
+   "href": null,
+   "pageId": "pg-002",
+   "pagePath": "/lab",
+   "status": "interacted",
+   "seenInSnaps": [
+    63
+   ],
+   "interactions": [
+    {
+     "seq": 43,
+     "kind": "click",
+     "how": "cross-page-path"
+    },
+    {
+     "seq": 49,
+     "kind": "click",
+     "how": "cross-page-path"
+    }
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#63"
+   ],
+   "evidencePackTotal": 1
+  },
+  {
+   "kind": "input",
+   "zone": "content",
+   "name": "粘贴目标",
+   "path": "input#lab-paste",
+   "normPath": "input#lab-paste",
+   "href": null,
+   "pageId": "pg-002",
+   "pagePath": "/lab",
+   "status": "interacted",
+   "seenInSnaps": [
+    63
+   ],
+   "interactions": [
+    {
+     "seq": 56,
+     "kind": "click",
+     "how": "cross-page-path"
+    },
+    {
+     "seq": 60,
+     "kind": "input",
+     "how": "cross-page-path"
+    }
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#63"
+   ],
+   "evidencePackTotal": 1
+  },
+  {
+   "kind": "input",
+   "zone": "content",
+   "name": "聚焦我",
+   "path": "input#lab-focus-field",
+   "normPath": "input#lab-focus-field",
+   "href": null,
+   "pageId": "pg-002",
+   "pagePath": "/lab",
+   "status": "interacted",
+   "seenInSnaps": [
+    63
+   ],
+   "interactions": [
+    {
+     "seq": 46,
+     "kind": "click",
+     "how": "cross-page-path"
+    }
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#63"
+   ],
+   "evidencePackTotal": 1
+  },
+  {
+   "kind": "button",
+   "zone": "content",
+   "name": "打开弹窗",
+   "path": "button#lab-popup",
+   "normPath": "button#lab-popup",
+   "href": null,
+   "pageId": "pg-002",
+   "pagePath": "/lab",
+   "status": "interacted",
+   "seenInSnaps": [
+    63
+   ],
+   "interactions": [
+    {
+     "seq": 61,
+     "kind": "click",
+     "how": "cross-page-path"
+    }
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#63"
+   ],
+   "evidencePackTotal": 1
+  }
+ ],
+ "reportView": {
+  "menus": {
+   "visited": [],
+   "discoveredNotVisited": []
+  },
+  "buttons": {
+   "clicked": [
+    {
+     "names": [
+      "提交表单"
+     ],
+     "pagePath": "/lab"
+    },
+    {
+     "names": [],
+     "pagePath": "/lab"
+    },
+    {
+     "names": [
+      "打开弹窗"
+     ],
+     "pagePath": "/lab"
+    }
+   ],
+   "appearedNotClicked": []
+  },
+  "links": {
+   "visited": [],
+   "discoveredNotVisited": [
+    {
+     "zone": "content",
+     "names": [
+      "返回首页"
+     ],
+     "pagePath": "/lab"
+    }
+   ]
+  },
+  "formControls": {
+   "used": [
+    {
+     "names": [
+      "关键字"
+     ],
+     "pagePath": "/lab"
+    },
+    {
+     "names": [
+      "口令"
+     ],
+     "pagePath": "/lab"
+    },
+    {
+     "names": [
+      "状态"
+     ],
+     "pagePath": "/lab"
+    },
+    {
+     "names": [
+      "仅看紧急"
+     ],
+     "pagePath": "/lab"
+    },
+    {
+     "names": [],
+     "pagePath": "/lab"
+    },
+    {
+     "names": [
+      "粘贴目标"
+     ],
+     "pagePath": "/lab"
+    },
+    {
+     "names": [
+      "聚焦我"
+     ],
+     "pagePath": "/lab"
+    }
+   ],
+   "appearedNotUsed": []
+  },
+  "pagesVisited": [
+   {
+    "id": "pg-001",
+    "path": "/login",
+    "category": "unclassified",
+    "occurrences": 1
+   },
+   {
+    "id": "pg-002",
+    "path": "/lab",
+    "category": "unclassified",
+    "occurrences": 1
+   },
+   {
+    "id": "pg-003",
+    "path": "/lab",
+    "category": "unclassified",
+    "occurrences": 1
+   },
+   {
+    "id": "pg-004",
+    "path": null,
+    "category": "detail",
+    "occurrences": 1
+   }
+  ],
+  "dialogsOpened": [],
+  "unexploredEntries": {
+   "footer": [],
+   "nav": [],
+   "content": [
+    {
+     "kind": "link",
+     "names": [
+      "返回首页"
+     ],
+     "pagePath": "/lab",
+     "normPath": "a#lab-back"
+    }
+   ]
+  }
+ },
+ "runs": [
+  {
+   "runId": "run-2026-09-16T232245-4556",
+   "role": "base"
+  }
+ ],
+ "gaps": {
+  "resultUnobserved": [
+   {
+    "segment": 1,
+    "step": 1,
+    "identity": "pg-001",
+    "submitSeq": 13,
+    "reason": "提交后未见独立结果态快照（06 F4+F5 已知缺口：min-interval 吞结果 / 值变化 sim 灰区判重）"
+   }
+  ],
+  "greyZonePairs": [],
+  "unattributedEndpoints": [],
+  "unclassifiedPages": [
+   {
+    "id": "pg-001",
+    "path": "/login"
+   },
+   {
+    "id": "pg-002",
+    "path": "/lab"
+   },
+   {
+    "id": "pg-003",
+    "path": "/lab"
+   }
+  ],
+  "unmatchedInteractions": [
+   {
+    "seq": 9,
+    "kind": "input",
+    "pageId": null,
+    "target": {
+     "tag": "input",
+     "name": "用户名",
+     "path": "input#username"
+    },
+    "reason": "element-not-in-any-snap"
+   },
+   {
+    "seq": 11,
+    "kind": "input",
+    "pageId": null,
+    "target": {
+     "tag": "input",
+     "name": "密码",
+     "path": "input#password"
+    },
+    "reason": "element-not-in-any-snap"
+   },
+   {
+    "seq": 12,
+    "kind": "click",
+    "pageId": null,
+    "target": {
+     "tag": "button",
+     "name": "登 录",
+     "path": "button#btn-login"
+    },
+    "reason": "element-not-in-any-snap"
+   },
+   {
+    "seq": 13,
+    "kind": "submit",
+    "pageId": null,
+    "target": {
+     "tag": "form",
+     "name": "",
+     "path": "form#login-form"
+    },
+    "reason": "region-click-no-interactive-ancestor"
+   },
+   {
+    "seq": 22,
+    "kind": "click",
+    "pageId": null,
+    "target": {
+     "tag": "div",
+     "name": "",
+     "path": "div.menu-item:nth-of-type(3) < aside < div.layout < body < html"
+    },
+    "reason": "region-click-no-interactive-ancestor"
+   },
+   {
+    "seq": 26,
+    "kind": "input",
+    "pageId": null,
+    "target": {
+     "tag": "input",
+     "name": "订单号",
+     "path": "input#q-order"
+    },
+    "reason": "element-not-in-any-snap"
+   },
+   {
+    "seq": 28,
+    "kind": "input",
+    "pageId": null,
+    "target": {
+     "tag": "input",
+     "name": "客户名",
+     "path": "input#q-customer"
+    },
+    "reason": "element-not-in-any-snap"
+   },
+   {
+    "seq": 29,
+    "kind": "click",
+    "pageId": null,
+    "target": {
+     "tag": "button",
+     "name": "查 询",
+     "path": "button#btn-query"
+    },
+    "reason": "element-not-in-any-snap"
+   },
+   {
+    "seq": 34,
+    "kind": "click",
+    "pageId": null,
+    "target": {
+     "tag": "a",
+     "name": "采集实验台",
+     "path": "a#nav-lab"
+    },
+    "reason": "element-not-in-any-snap"
+   },
+   {
+    "seq": 72,
+    "kind": "submit",
+    "pageId": "pg-002",
+    "target": {
+     "tag": "form",
+     "name": "",
+     "path": "form#lab-form"
+    },
+    "reason": "region-click-no-interactive-ancestor"
+   }
+  ]
+ },
+ "knownBlindSpots": [
+  "struct 缺失的快照不参与身份比较（各自成组保守保留）",
+  "07 struct 护栏截断（maxTextTotal=4000）使 textLen 特征有上限失真",
+  "重要态快照（important）永不 slim，但同身份重复 important 明细仍展开",
+  "WS 只做帧级时间线并列与计数，无 payload 语义（08 定案）",
+  "DOM 里不存在的功能发现不了：发现集严格以快照结构树为准，权限不可见项（DOM 无节点）永远不在发现名单，本报告只描述快照时点实际可见的控件、不假装已穷尽平台功能（工单 11 Q4）",
+  "展开时未触发快照的控件不留痕（无快照无证据，工单 11 Q4）——hover/点击展开那一刻没有快照，其内容不进发现集"
+ ]
+}

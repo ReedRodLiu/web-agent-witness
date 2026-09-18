@@ -1,0 +1,268 @@
+{
+ "v": 1,
+ "kind": "b-archive.flows",
+ "schema": "docs/schema-v0.1.md CHANGELOG 工单09 追记（业务流程切片与路径步）+ 工单23 追记（resultUnobserved 反证与 step.resultEvidence；老数据不产生该字段）；字段释义见 index.json vocabulary",
+ "runId": "legacy",
+ "generatedAt": 1789038723197,
+ "rawCompletedAt": 1789038723197,
+ "flows": [
+  {
+   "segment": 1,
+   "startTs": 1789038703073,
+   "endTs": 1789038721752,
+   "pageOpenSeq": null,
+   "evidence": [
+    17,
+    31,
+    37,
+    47,
+    50,
+    158,
+    160,
+    175,
+    181,
+    184
+   ],
+   "steps": [
+    {
+     "idx": 1,
+     "identity": "pg-001",
+     "startSnapSeq": 17,
+     "endSnapSeq": 17,
+     "enterVia": "interaction",
+     "snaps": [
+      17
+     ],
+     "actions": {},
+     "submit": null,
+     "resultUnobserved": 0,
+     "returnTo": 0,
+     "stepLabel": null,
+     "evidence": [
+      17
+     ],
+     "evidencePack": [
+      "evidence/page-states.ndjson#17"
+     ],
+     "evidencePackTotal": 1
+    },
+    {
+     "idx": 2,
+     "identity": "pg-002",
+     "startSnapSeq": 31,
+     "endSnapSeq": 31,
+     "enterVia": "interaction",
+     "snaps": [
+      31
+     ],
+     "actions": {},
+     "submit": null,
+     "resultUnobserved": 0,
+     "returnTo": 0,
+     "stepLabel": null,
+     "evidence": [
+      31
+     ],
+     "evidencePack": [
+      "evidence/page-states.ndjson#31"
+     ],
+     "evidencePackTotal": 1
+    },
+    {
+     "idx": 3,
+     "identity": "pg-003",
+     "startSnapSeq": 37,
+     "endSnapSeq": 37,
+     "enterVia": "interaction",
+     "snaps": [
+      37
+     ],
+     "actions": {},
+     "submit": null,
+     "resultUnobserved": 0,
+     "returnTo": 0,
+     "stepLabel": null,
+     "evidence": [
+      37
+     ],
+     "evidencePack": [
+      "evidence/page-states.ndjson#37"
+     ],
+     "evidencePackTotal": 1
+    },
+    {
+     "idx": 4,
+     "identity": "pg-004",
+     "startSnapSeq": 47,
+     "endSnapSeq": 47,
+     "enterVia": "interaction",
+     "snaps": [
+      47
+     ],
+     "actions": {},
+     "submit": null,
+     "resultUnobserved": 0,
+     "returnTo": 0,
+     "stepLabel": null,
+     "evidence": [
+      47
+     ],
+     "evidencePack": [
+      "evidence/page-states.ndjson#47"
+     ],
+     "evidencePackTotal": 1
+    },
+    {
+     "idx": 5,
+     "identity": "pg-005",
+     "startSnapSeq": 50,
+     "endSnapSeq": 50,
+     "enterVia": "interaction",
+     "snaps": [
+      50
+     ],
+     "actions": {},
+     "submit": null,
+     "resultUnobserved": 0,
+     "returnTo": 0,
+     "stepLabel": null,
+     "evidence": [
+      50
+     ],
+     "evidencePack": [
+      "evidence/page-states.ndjson#50"
+     ],
+     "evidencePackTotal": 1
+    },
+    {
+     "idx": 6,
+     "identity": "pg-006",
+     "startSnapSeq": 158,
+     "endSnapSeq": 158,
+     "enterVia": "interaction",
+     "snaps": [
+      158
+     ],
+     "actions": {},
+     "submit": null,
+     "resultUnobserved": 0,
+     "returnTo": 0,
+     "stepLabel": null,
+     "evidence": [
+      158
+     ],
+     "evidencePack": [
+      "evidence/page-states.ndjson#158"
+     ],
+     "evidencePackTotal": 1
+    },
+    {
+     "idx": 7,
+     "identity": "pg-007",
+     "startSnapSeq": 160,
+     "endSnapSeq": 160,
+     "enterVia": "interaction",
+     "snaps": [
+      160
+     ],
+     "actions": {},
+     "submit": null,
+     "resultUnobserved": 0,
+     "returnTo": 0,
+     "stepLabel": null,
+     "evidence": [
+      160
+     ],
+     "evidencePack": [
+      "evidence/page-states.ndjson#160"
+     ],
+     "evidencePackTotal": 1
+    },
+    {
+     "idx": 8,
+     "identity": "pg-008",
+     "startSnapSeq": 175,
+     "endSnapSeq": 175,
+     "enterVia": "interaction",
+     "snaps": [
+      175
+     ],
+     "actions": {},
+     "submit": null,
+     "resultUnobserved": 0,
+     "returnTo": 0,
+     "stepLabel": null,
+     "evidence": [
+      175
+     ],
+     "evidencePack": [
+      "evidence/page-states.ndjson#175"
+     ],
+     "evidencePackTotal": 1
+    },
+    {
+     "idx": 9,
+     "identity": "pg-009",
+     "startSnapSeq": 181,
+     "endSnapSeq": 181,
+     "enterVia": "interaction",
+     "snaps": [
+      181
+     ],
+     "actions": {},
+     "submit": null,
+     "resultUnobserved": 0,
+     "returnTo": 0,
+     "stepLabel": null,
+     "evidence": [
+      181
+     ],
+     "evidencePack": [
+      "evidence/page-states.ndjson#181"
+     ],
+     "evidencePackTotal": 1
+    },
+    {
+     "idx": 10,
+     "identity": "pg-010",
+     "startSnapSeq": 184,
+     "endSnapSeq": 184,
+     "enterVia": "interaction",
+     "snaps": [
+      184
+     ],
+     "actions": {},
+     "submit": null,
+     "resultUnobserved": 0,
+     "returnTo": 0,
+     "stepLabel": null,
+     "evidence": [
+      184
+     ],
+     "evidencePack": [
+      "evidence/page-states.ndjson#184"
+     ],
+     "evidencePackTotal": 1
+    }
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#17",
+    "evidence/page-states.ndjson#31",
+    "evidence/page-states.ndjson#37",
+    "evidence/page-states.ndjson#47",
+    "evidence/page-states.ndjson#50",
+    "evidence/page-states.ndjson#158",
+    "evidence/page-states.ndjson#160",
+    "evidence/page-states.ndjson#175",
+    "evidence/page-states.ndjson#181",
+    "evidence/page-states.ndjson#184"
+   ],
+   "evidencePackTotal": 10
+  }
+ ],
+ "summary": {
+  "segments": 1,
+  "steps": 10,
+  "resultUnobserved": 0
+ }
+}

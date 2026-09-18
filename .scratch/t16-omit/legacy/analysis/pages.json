@@ -1,0 +1,409 @@
+{
+ "v": 1,
+ "kind": "b-archive.pages",
+ "schema": "docs/schema-v0.1.md CHANGELOG 工单09 追记（页面身份与四类归类；字段释义见 index.json vocabulary）",
+ "runId": "legacy",
+ "generatedAt": 1789038723197,
+ "rawCompletedAt": 1789038723197,
+ "pages": [
+  {
+   "id": "pg-001",
+   "category": "unclassified",
+   "homeCandidate": false,
+   "homeBy": [],
+   "repSnapSeq": 17,
+   "repUrl": "http://127.0.0.1:10597/login",
+   "path": null,
+   "title": null,
+   "urlPattern": {
+    "host": "127.0.0.1:10597",
+    "path": "/login",
+    "queryKeys": []
+   },
+   "occurrences": 1,
+   "returns": 0,
+   "overlayOn": [],
+   "inSources": [],
+   "outTargets": [
+    "pg-002"
+   ],
+   "evidence": [
+    17
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#17"
+   ],
+   "evidencePackTotal": 1
+  },
+  {
+   "id": "pg-002",
+   "category": "unclassified",
+   "homeCandidate": false,
+   "homeBy": [],
+   "repSnapSeq": 31,
+   "repUrl": "http://127.0.0.1:10597/",
+   "path": null,
+   "title": null,
+   "urlPattern": {
+    "host": "127.0.0.1:10597",
+    "path": "/",
+    "queryKeys": []
+   },
+   "occurrences": 1,
+   "returns": 0,
+   "overlayOn": [],
+   "inSources": [
+    "pg-001"
+   ],
+   "outTargets": [
+    "pg-003"
+   ],
+   "evidence": [
+    31
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#31"
+   ],
+   "evidencePackTotal": 1
+  },
+  {
+   "id": "pg-003",
+   "category": "unclassified",
+   "homeCandidate": false,
+   "homeBy": [],
+   "repSnapSeq": 37,
+   "repUrl": "http://127.0.0.1:10597/query",
+   "path": null,
+   "title": null,
+   "urlPattern": {
+    "host": "127.0.0.1:10597",
+    "path": "/query",
+    "queryKeys": []
+   },
+   "occurrences": 1,
+   "returns": 0,
+   "overlayOn": [],
+   "inSources": [
+    "pg-002"
+   ],
+   "outTargets": [
+    "pg-004"
+   ],
+   "evidence": [
+    37
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#37"
+   ],
+   "evidencePackTotal": 1
+  },
+  {
+   "id": "pg-004",
+   "category": "unclassified",
+   "homeCandidate": false,
+   "homeBy": [],
+   "repSnapSeq": 47,
+   "repUrl": "http://127.0.0.1:10597/query",
+   "path": null,
+   "title": null,
+   "urlPattern": {
+    "host": "127.0.0.1:10597",
+    "path": "/query",
+    "queryKeys": []
+   },
+   "occurrences": 1,
+   "returns": 0,
+   "overlayOn": [],
+   "inSources": [
+    "pg-003"
+   ],
+   "outTargets": [
+    "pg-005"
+   ],
+   "evidence": [
+    47
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#47"
+   ],
+   "evidencePackTotal": 1
+  },
+  {
+   "id": "pg-005",
+   "category": "unclassified",
+   "homeCandidate": false,
+   "homeBy": [],
+   "repSnapSeq": 50,
+   "repUrl": "http://127.0.0.1:10597/query",
+   "path": null,
+   "title": null,
+   "urlPattern": {
+    "host": "127.0.0.1:10597",
+    "path": "/query",
+    "queryKeys": []
+   },
+   "occurrences": 1,
+   "returns": 0,
+   "overlayOn": [],
+   "inSources": [
+    "pg-004"
+   ],
+   "outTargets": [
+    "pg-006"
+   ],
+   "evidence": [
+    50
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#50"
+   ],
+   "evidencePackTotal": 1
+  },
+  {
+   "id": "pg-006",
+   "category": "unclassified",
+   "homeCandidate": false,
+   "homeBy": [],
+   "repSnapSeq": 158,
+   "repUrl": "http://127.0.0.1:10597/query",
+   "path": null,
+   "title": null,
+   "urlPattern": {
+    "host": "127.0.0.1:10597",
+    "path": "/query",
+    "queryKeys": []
+   },
+   "occurrences": 1,
+   "returns": 0,
+   "overlayOn": [],
+   "inSources": [
+    "pg-005"
+   ],
+   "outTargets": [
+    "pg-007"
+   ],
+   "evidence": [
+    158
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#158"
+   ],
+   "evidencePackTotal": 1
+  },
+  {
+   "id": "pg-007",
+   "category": "unclassified",
+   "homeCandidate": false,
+   "homeBy": [],
+   "repSnapSeq": 160,
+   "repUrl": "edge://downloads-hub/",
+   "path": null,
+   "title": null,
+   "urlPattern": {
+    "host": "downloads-hub",
+    "path": "/",
+    "queryKeys": []
+   },
+   "occurrences": 1,
+   "returns": 0,
+   "overlayOn": [],
+   "inSources": [
+    "pg-006"
+   ],
+   "outTargets": [
+    "pg-008"
+   ],
+   "evidence": [
+    160
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#160"
+   ],
+   "evidencePackTotal": 1
+  },
+  {
+   "id": "pg-008",
+   "category": "unclassified",
+   "homeCandidate": false,
+   "homeBy": [],
+   "repSnapSeq": 175,
+   "repUrl": "http://127.0.0.1:10597/",
+   "path": null,
+   "title": null,
+   "urlPattern": {
+    "host": "127.0.0.1:10597",
+    "path": "/",
+    "queryKeys": []
+   },
+   "occurrences": 1,
+   "returns": 0,
+   "overlayOn": [],
+   "inSources": [
+    "pg-007"
+   ],
+   "outTargets": [
+    "pg-009"
+   ],
+   "evidence": [
+    175
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#175"
+   ],
+   "evidencePackTotal": 1
+  },
+  {
+   "id": "pg-009",
+   "category": "unclassified",
+   "homeCandidate": false,
+   "homeBy": [],
+   "repSnapSeq": 181,
+   "repUrl": "http://127.0.0.1:10597/",
+   "path": null,
+   "title": null,
+   "urlPattern": {
+    "host": "127.0.0.1:10597",
+    "path": "/",
+    "queryKeys": []
+   },
+   "occurrences": 1,
+   "returns": 0,
+   "overlayOn": [],
+   "inSources": [
+    "pg-008"
+   ],
+   "outTargets": [
+    "pg-010"
+   ],
+   "evidence": [
+    181
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#181"
+   ],
+   "evidencePackTotal": 1
+  },
+  {
+   "id": "pg-010",
+   "category": "detail",
+   "homeCandidate": false,
+   "homeBy": [],
+   "repSnapSeq": 184,
+   "repUrl": "http://127.0.0.1:10597/",
+   "path": null,
+   "title": null,
+   "urlPattern": {
+    "host": "127.0.0.1:10597",
+    "path": "/",
+    "queryKeys": []
+   },
+   "occurrences": 1,
+   "returns": 0,
+   "overlayOn": [],
+   "inSources": [
+    "pg-009"
+   ],
+   "outTargets": [],
+   "evidence": [
+    184
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#184"
+   ],
+   "evidencePackTotal": 1
+  }
+ ],
+ "summary": {
+  "identities": 10,
+  "byCategory": {
+   "unclassified": 9,
+   "detail": 1
+  },
+  "home": null,
+  "homeCandidates": [
+   "pg-001"
+  ],
+  "homeCriteria": {
+   "firstContentPageId": null,
+   "maxReturnsId": "pg-001",
+   "maxReturns": 0
+  },
+  "firstContentEvidence": null,
+  "forwardEdges": [
+   {
+    "from": "pg-001",
+    "to": "pg-002",
+    "evidence": [
+     17,
+     31
+    ]
+   },
+   {
+    "from": "pg-002",
+    "to": "pg-003",
+    "evidence": [
+     31,
+     37
+    ]
+   },
+   {
+    "from": "pg-003",
+    "to": "pg-004",
+    "evidence": [
+     37,
+     47
+    ]
+   },
+   {
+    "from": "pg-004",
+    "to": "pg-005",
+    "evidence": [
+     47,
+     50
+    ]
+   },
+   {
+    "from": "pg-005",
+    "to": "pg-006",
+    "evidence": [
+     50,
+     158
+    ]
+   },
+   {
+    "from": "pg-006",
+    "to": "pg-007",
+    "evidence": [
+     158,
+     160
+    ]
+   },
+   {
+    "from": "pg-007",
+    "to": "pg-008",
+    "evidence": [
+     160,
+     175
+    ]
+   },
+   {
+    "from": "pg-008",
+    "to": "pg-009",
+    "evidence": [
+     175,
+     181
+    ]
+   },
+   {
+    "from": "pg-009",
+    "to": "pg-010",
+    "evidence": [
+     181,
+     184
+    ]
+   }
+  ],
+  "returnEdges": [],
+  "dialogOverlays": []
+ }
+}

@@ -1,0 +1,41 @@
+{
+ "v": 1,
+ "kind": "redaction.log",
+ "schema": "docs/schema-v0.1.md CHANGELOG 工单10 追记（脱敏日志每条 {medium, where, rule, action, valueFp}；与 A 类原文 seq / B 类脱敏值三方对应；不含原值）",
+ "runId": "run-2026-09-13T203239-b2f8",
+ "generatedAt": 1789331564795,
+ "rawCompletedAt": 1789331564795,
+ "note": "脱敏日志（export-time redaction log）：where = B 类位置指针（analysis 内相对文件 + JSON Pointer，可程序化回查脱敏后叶子）；valueFp = 原值 sha256 前 8 位指纹（同值同指纹、不含原值、不可逆）；seq = 所属 B 类条目的 evidence 锚（A 类原文时间线行）。三方对应：A 类原文 seq ↔ B 类脱敏值（where 回查）↔ 本日志 where+指纹。",
+ "entries": [
+  {
+   "medium": "struct",
+   "where": "evidence/actions.ndjson#/rows/7/fields/0/value",
+   "rule": "KR15",
+   "action": "mask",
+   "valueFp": "sha256:d74738e2"
+  },
+  {
+   "medium": "netBody",
+   "where": "evidence/body-digests.ndjson#/rows/0/digest/sample/username",
+   "rule": "KR15",
+   "action": "mask",
+   "valueFp": "sha256:d74738e2"
+  }
+ ],
+ "stats": {
+  "total": 2,
+  "byAction": {
+   "drop": 0,
+   "placeholder": 0,
+   "hash": 0,
+   "mask": 2
+  },
+  "byMedium": {
+   "struct": 1,
+   "netBody": 1
+  },
+  "byRule": {
+   "KR15": 2
+  }
+ }
+}

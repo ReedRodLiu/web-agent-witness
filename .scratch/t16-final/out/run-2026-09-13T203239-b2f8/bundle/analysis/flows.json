@@ -1,0 +1,219 @@
+{
+ "v": 1,
+ "kind": "b-archive.flows",
+ "schema": "docs/schema-v0.1.md CHANGELOG 工单09 追记（业务流程切片与路径步）+ 工单23 追记（resultUnobserved 反证与 step.resultEvidence；老数据不产生该字段）；字段释义见 index.json vocabulary",
+ "runId": "run-2026-09-13T203239-b2f8",
+ "generatedAt": 1789331564795,
+ "rawCompletedAt": 1789331564795,
+ "flows": [
+  {
+   "segment": 1,
+   "startTs": 1789331560752,
+   "endTs": 1789331562102,
+   "pageOpenSeq": 2,
+   "evidence": [
+    35,
+    63
+   ],
+   "steps": [
+    {
+     "idx": 1,
+     "identity": "pg-001",
+     "startSnapSeq": 35,
+     "endSnapSeq": 35,
+     "enterVia": "route",
+     "enterViaSeq": 24,
+     "snaps": [
+      35
+     ],
+     "actions": {
+      "input": 5,
+      "click": 9,
+      "submit": 1,
+      "change": 2,
+      "key": 2,
+      "paste": 1
+     },
+     "submit": {
+      "seq": 13
+     },
+     "resultUnobserved": 1,
+     "returnTo": 0,
+     "stepLabel": null,
+     "evidence": [
+      9,
+      11,
+      12,
+      13,
+      22,
+      24,
+      26,
+      28,
+      29,
+      34,
+      35,
+      43,
+      46,
+      48,
+      49,
+      51,
+      53,
+      54,
+      56,
+      57,
+      58,
+      59
+     ],
+     "evidencePack": [
+      "evidence/actions.ndjson#9",
+      "evidence/actions.ndjson#11",
+      "evidence/actions.ndjson#12",
+      "evidence/actions.ndjson#13",
+      "evidence/actions.ndjson#22",
+      "evidence/actions.ndjson#24",
+      "evidence/actions.ndjson#26",
+      "evidence/actions.ndjson#28",
+      "evidence/actions.ndjson#29",
+      "evidence/actions.ndjson#34",
+      "evidence/page-states.ndjson#35",
+      "evidence/actions.ndjson#43",
+      "evidence/actions.ndjson#46",
+      "evidence/actions.ndjson#48",
+      "evidence/actions.ndjson#49",
+      "evidence/actions.ndjson#51",
+      "evidence/actions.ndjson#53",
+      "evidence/actions.ndjson#54",
+      "evidence/actions.ndjson#56",
+      "evidence/actions.ndjson#57",
+      "evidence/actions.ndjson#58",
+      "evidence/actions.ndjson#59"
+     ],
+     "evidencePackTotal": 22
+    },
+    {
+     "idx": 2,
+     "identity": "pg-002",
+     "startSnapSeq": 63,
+     "endSnapSeq": 63,
+     "enterVia": "nav",
+     "enterViaSeq": 38,
+     "snaps": [
+      63
+     ],
+     "actions": {},
+     "submit": null,
+     "resultUnobserved": 0,
+     "returnTo": 0,
+     "stepLabel": null,
+     "evidence": [
+      38,
+      63
+     ],
+     "evidencePack": [
+      "evidence/actions.ndjson#38",
+      "evidence/page-states.ndjson#63"
+     ],
+     "evidencePackTotal": 2
+    }
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#35",
+    "evidence/page-states.ndjson#63"
+   ],
+   "evidencePackTotal": 2
+  },
+  {
+   "segment": 2,
+   "startTs": 1789331563344,
+   "endTs": 1789331564294,
+   "pageOpenSeq": 62,
+   "evidence": [
+    77,
+    84
+   ],
+   "steps": [
+    {
+     "idx": 1,
+     "identity": "pg-003",
+     "startSnapSeq": 77,
+     "endSnapSeq": 77,
+     "enterVia": "nav",
+     "enterViaSeq": 74,
+     "snaps": [
+      77
+     ],
+     "actions": {
+      "input": 2,
+      "click": 1,
+      "submit": 1
+     },
+     "submit": {
+      "seq": 72
+     },
+     "resultUnobserved": 0,
+     "returnTo": 0,
+     "stepLabel": null,
+     "resultEvidence": {
+      "snapSeq": 84,
+      "why": "nav",
+      "submitSeq": 72,
+      "via": "result-anchor",
+      "bySubmitSeq": 72
+     },
+     "evidence": [
+      68,
+      70,
+      71,
+      72,
+      74,
+      77
+     ],
+     "evidencePack": [
+      "evidence/actions.ndjson#68",
+      "evidence/actions.ndjson#70",
+      "evidence/actions.ndjson#71",
+      "evidence/actions.ndjson#72",
+      "evidence/actions.ndjson#74",
+      "evidence/page-states.ndjson#77"
+     ],
+     "evidencePackTotal": 6
+    },
+    {
+     "idx": 2,
+     "identity": "pg-004",
+     "startSnapSeq": 84,
+     "endSnapSeq": 84,
+     "enterVia": "nav",
+     "enterViaSeq": 74,
+     "snaps": [
+      84
+     ],
+     "actions": {},
+     "submit": null,
+     "resultUnobserved": 0,
+     "returnTo": 0,
+     "stepLabel": null,
+     "evidence": [
+      74,
+      84
+     ],
+     "evidencePack": [
+      "evidence/actions.ndjson#74",
+      "evidence/page-states.ndjson#84"
+     ],
+     "evidencePackTotal": 2
+    }
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#77",
+    "evidence/page-states.ndjson#84"
+   ],
+   "evidencePackTotal": 2
+  }
+ ],
+ "summary": {
+  "segments": 2,
+  "steps": 4,
+  "resultUnobserved": 1
+ }
+}

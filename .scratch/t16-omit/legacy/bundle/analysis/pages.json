@@ -1,0 +1,240 @@
+{
+ "v": 1,
+ "kind": "b-archive.pages",
+ "runId": "run-2026-09-10T11-11-40-564d",
+ "pages": [
+  {
+   "id": "pg-001",
+   "category": "unclassified",
+   "homeCandidate": true,
+   "homeBy": [
+    "first-content-page"
+   ],
+   "repSnapSeq": 17,
+   "path": "/login",
+   "title": "DEMO 业务平台 · 登录",
+   "urlPattern": {
+    "host": null,
+    "path": "/login",
+    "queryKeys": []
+   },
+   "occurrences": 1,
+   "returns": 0,
+   "overlayOn": [],
+   "inSources": [],
+   "outTargets": [
+    "pg-002"
+   ],
+   "evidence": [
+    17
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#17"
+   ],
+   "evidencePackTotal": 1,
+   "evidencePackCapped": false
+  },
+  {
+   "id": "pg-002",
+   "category": "unclassified",
+   "homeCandidate": true,
+   "homeBy": [
+    "max-returns"
+   ],
+   "repSnapSeq": 31,
+   "path": "/",
+   "title": "DEMO 业务平台 · 工作台",
+   "urlPattern": {
+    "host": null,
+    "path": "/",
+    "queryKeys": []
+   },
+   "occurrences": 4,
+   "returns": 1,
+   "overlayOn": [],
+   "inSources": [
+    "pg-001"
+   ],
+   "outTargets": [
+    "pg-003"
+   ],
+   "evidence": [
+    31,
+    175,
+    181,
+    184
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#31",
+    "evidence/page-states.ndjson#175",
+    "evidence/page-states.ndjson#181",
+    "evidence/page-states.ndjson#184"
+   ],
+   "evidencePackTotal": 4,
+   "evidencePackCapped": false
+  },
+  {
+   "id": "pg-003",
+   "category": "unclassified",
+   "homeCandidate": false,
+   "homeBy": [],
+   "repSnapSeq": 37,
+   "path": "/query",
+   "title": "DEMO 业务平台 · 工作台",
+   "urlPattern": {
+    "host": null,
+    "path": "/query",
+    "queryKeys": []
+   },
+   "occurrences": 1,
+   "returns": 0,
+   "overlayOn": [],
+   "inSources": [
+    "pg-002"
+   ],
+   "outTargets": [
+    "pg-004"
+   ],
+   "evidence": [
+    37
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#37"
+   ],
+   "evidencePackTotal": 1,
+   "evidencePackCapped": false
+  },
+  {
+   "id": "pg-004",
+   "category": "unclassified",
+   "homeCandidate": false,
+   "homeBy": [],
+   "repSnapSeq": 47,
+   "path": "/query",
+   "title": "DEMO 业务平台 · 工作台",
+   "urlPattern": {
+    "host": null,
+    "path": "/query",
+    "queryKeys": []
+   },
+   "occurrences": 2,
+   "returns": 1,
+   "overlayOn": [],
+   "inSources": [
+    "pg-003"
+   ],
+   "outTargets": [
+    "pg-006"
+   ],
+   "evidence": [
+    47,
+    158
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#47",
+    "evidence/page-states.ndjson#158"
+   ],
+   "evidencePackTotal": 2,
+   "evidencePackCapped": false
+  },
+  {
+   "id": "pg-005",
+   "category": "dialog-state",
+   "homeCandidate": false,
+   "homeBy": [],
+   "repSnapSeq": 50,
+   "path": "/query",
+   "title": "DEMO 业务平台 · 工作台",
+   "urlPattern": {
+    "host": null,
+    "path": "/query",
+    "queryKeys": []
+   },
+   "occurrences": 1,
+   "returns": 0,
+   "overlayOn": [
+    "pg-004"
+   ],
+   "inSources": [],
+   "outTargets": [],
+   "evidence": [
+    50
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#50"
+   ],
+   "evidencePackTotal": 1,
+   "evidencePackCapped": false
+  },
+  {
+   "id": "pg-006",
+   "category": "detail",
+   "homeCandidate": false,
+   "homeBy": [],
+   "repSnapSeq": 160,
+   "path": "/",
+   "title": "下载",
+   "urlPattern": {
+    "host": null,
+    "path": "/",
+    "queryKeys": []
+   },
+   "occurrences": 1,
+   "returns": 0,
+   "overlayOn": [],
+   "inSources": [
+    "pg-004"
+   ],
+   "outTargets": [],
+   "evidence": [
+    160
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#160"
+   ],
+   "evidencePackTotal": 1,
+   "evidencePackCapped": false
+  }
+ ],
+ "summary": {
+  "identities": 6,
+  "byCategory": {
+   "unclassified": 4,
+   "dialog-state": 1,
+   "detail": 1
+  },
+  "home": null,
+  "homeCandidates": [
+   "pg-001",
+   "pg-002"
+  ],
+  "forwardEdges": [
+   {
+    "from": "pg-001",
+    "to": "pg-002"
+   },
+   {
+    "from": "pg-002",
+    "to": "pg-003"
+   },
+   {
+    "from": "pg-003",
+    "to": "pg-004"
+   },
+   {
+    "from": "pg-004",
+    "to": "pg-006"
+   }
+  ],
+  "returnEdges": [
+   {
+    "from": "pg-005",
+    "to": "pg-004"
+   },
+   {
+    "from": "pg-006",
+    "to": "pg-002"
+   }
+  ]
+ }
+}

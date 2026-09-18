@@ -1,0 +1,208 @@
+{
+ "v": 1,
+ "kind": "b-archive.flows",
+ "runId": "run-2026-09-10T11-11-40-564d",
+ "flows": [
+  {
+   "segment": 1,
+   "startTs": 1789038703073,
+   "endTs": 1789038712465,
+   "pageOpenSeq": 2,
+   "steps": [
+    {
+     "idx": 1,
+     "identity": "pg-001",
+     "startSnapSeq": 17,
+     "endSnapSeq": 17,
+     "enterVia": "nav",
+     "snaps": [
+      17
+     ],
+     "actions": {},
+     "submit": null,
+     "resultUnobserved": 0,
+     "returnTo": 0,
+     "stepLabel": null,
+     "evidencePack": [
+      "evidence/actions.ndjson#2",
+      "evidence/page-states.ndjson#17"
+     ],
+     "evidencePackTotal": 2
+    },
+    {
+     "idx": 2,
+     "identity": "pg-002",
+     "startSnapSeq": 31,
+     "endSnapSeq": 31,
+     "enterVia": "nav",
+     "snaps": [
+      31
+     ],
+     "actions": {
+      "input": 2,
+      "change": 1,
+      "click": 1,
+      "submit": 1
+     },
+     "submit": {
+      "seq": 22
+     },
+     "resultUnobserved": 1,
+     "returnTo": 0,
+     "stepLabel": null,
+     "evidencePack": [
+      "evidence/actions.ndjson#2",
+      "evidence/page-states.ndjson#31"
+     ],
+     "evidencePackTotal": 2
+    },
+    {
+     "idx": 3,
+     "identity": "pg-003",
+     "startSnapSeq": 37,
+     "endSnapSeq": 37,
+     "enterVia": "route",
+     "snaps": [
+      37
+     ],
+     "actions": {
+      "click": 1
+     },
+     "submit": null,
+     "resultUnobserved": 0,
+     "returnTo": 0,
+     "stepLabel": null,
+     "evidencePack": [
+      "evidence/actions.ndjson#2",
+      "evidence/page-states.ndjson#37"
+     ],
+     "evidencePackTotal": 2
+    },
+    {
+     "idx": 4,
+     "identity": "pg-004",
+     "startSnapSeq": 47,
+     "endSnapSeq": 47,
+     "enterVia": "route",
+     "snaps": [
+      47
+     ],
+     "actions": {
+      "input": 2,
+      "click": 1
+     },
+     "submit": null,
+     "resultUnobserved": 0,
+     "returnTo": 0,
+     "stepLabel": null,
+     "evidencePack": [
+      "evidence/actions.ndjson#2",
+      "evidence/page-states.ndjson#47"
+     ],
+     "evidencePackTotal": 2
+    },
+    {
+     "idx": 5,
+     "identity": "pg-005",
+     "startSnapSeq": 50,
+     "endSnapSeq": 50,
+     "enterVia": "route",
+     "snaps": [
+      50
+     ],
+     "actions": {
+      "click": 1
+     },
+     "submit": null,
+     "resultUnobserved": 0,
+     "returnTo": 0,
+     "stepLabel": null,
+     "evidencePack": [
+      "evidence/actions.ndjson#2",
+      "evidence/page-states.ndjson#50"
+     ],
+     "evidencePackTotal": 2
+    }
+   ]
+  },
+  {
+   "segment": 2,
+   "startTs": 1789038715660,
+   "endTs": 1789038721752,
+   "pageOpenSeq": 58,
+   "steps": [
+    {
+     "idx": 1,
+     "identity": "pg-004",
+     "startSnapSeq": 158,
+     "endSnapSeq": 158,
+     "enterVia": "route",
+     "snaps": [
+      158
+     ],
+     "actions": {},
+     "submit": null,
+     "resultUnobserved": 0,
+     "returnTo": 0,
+     "stepLabel": null,
+     "evidencePack": [
+      "evidence/actions.ndjson#58",
+      "evidence/page-states.ndjson#158"
+     ],
+     "evidencePackTotal": 2
+    },
+    {
+     "idx": 2,
+     "identity": "pg-006",
+     "startSnapSeq": 160,
+     "endSnapSeq": 160,
+     "enterVia": "interaction",
+     "snaps": [
+      160
+     ],
+     "actions": {},
+     "submit": null,
+     "resultUnobserved": 0,
+     "returnTo": 0,
+     "stepLabel": null,
+     "evidencePack": [
+      "evidence/actions.ndjson#58",
+      "evidence/page-states.ndjson#160"
+     ],
+     "evidencePackTotal": 2
+    },
+    {
+     "idx": 3,
+     "identity": "pg-002",
+     "startSnapSeq": 175,
+     "endSnapSeq": 184,
+     "enterVia": "route",
+     "snaps": [
+      175,
+      181,
+      184
+     ],
+     "actions": {
+      "click": 5
+     },
+     "submit": null,
+     "resultUnobserved": 0,
+     "returnTo": 0,
+     "stepLabel": null,
+     "evidencePack": [
+      "evidence/actions.ndjson#58",
+      "evidence/page-states.ndjson#175",
+      "evidence/page-states.ndjson#181",
+      "evidence/page-states.ndjson#184"
+     ],
+     "evidencePackTotal": 4
+    }
+   ]
+  }
+ ],
+ "summary": {
+  "segments": 2,
+  "steps": 8,
+  "resultUnobserved": 1
+ }
+}

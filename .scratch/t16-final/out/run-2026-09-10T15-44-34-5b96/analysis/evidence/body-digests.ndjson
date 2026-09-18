@@ -1,0 +1,1 @@
+{"seq":50,"ts":1789055141493,"kind":"net.body","for":null,"dir":null,"url":"http://127.0.0.1:4984/api/list?page=1&order_no=DEMO20260910000000000000000001&customer=%E5%BC%A0%E4%B8%89%E4%B8%B0&region=","resourceType":null,"mimeType":null,"digest":{"truncated":false,"origBytes":null,"note":"body 内容不可读（blob 缺失/越界 ref）——如实标注，不伪造摘要"}}

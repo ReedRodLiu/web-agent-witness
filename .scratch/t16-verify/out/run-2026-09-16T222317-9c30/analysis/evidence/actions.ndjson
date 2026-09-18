@@ -1,0 +1,47 @@
+{"seq":2,"ts":1789597398358,"kind":"action.page-open","page":{"url":"about:blank"}}
+{"seq":4,"ts":1789597398434,"kind":"action.nav","page":{"url":"http://127.0.0.1:4476/login"}}
+{"seq":8,"ts":1789597398570,"kind":"action.focus","page":{"url":"http://127.0.0.1:4476/login","title":"DEMO 业务平台 · 登录"},"target":{"tag":"input","name":"用户名","ctrlType":"text","path":"input#username"},"frameDepth":0}
+{"seq":9,"ts":1789597398584,"kind":"action.input","page":{"url":"http://127.0.0.1:4476/login","title":"DEMO 业务平台 · 登录"},"target":{"tag":"input","name":"用户名","ctrlType":"text","path":"input#username","value":"demo_user"},"frameDepth":0}
+{"seq":10,"ts":1789597398584,"kind":"action.focus","page":{"url":"http://127.0.0.1:4476/login","title":"DEMO 业务平台 · 登录"},"target":{"tag":"input","name":"密码","ctrlType":"password","path":"input#password"},"frameDepth":0}
+{"seq":11,"ts":1789597398717,"kind":"action.input","page":{"url":"http://127.0.0.1:4476/login","title":"DEMO 业务平台 · 登录"},"target":{"tag":"input","name":"密码","ctrlType":"password","path":"input#password","value":"<password>"},"frameDepth":0}
+{"seq":12,"ts":1789597398718,"kind":"action.click","page":{"url":"http://127.0.0.1:4476/login","title":"DEMO 业务平台 · 登录"},"target":{"tag":"button","name":"登 录","path":"button#btn-login"},"frameDepth":0}
+{"seq":13,"ts":1789597398719,"kind":"action.submit","page":{"url":"http://127.0.0.1:4476/login","title":"DEMO 业务平台 · 登录"},"target":{"tag":"FORM","path":"form#login-form","action":"http://127.0.0.1:4476/login"},"frameDepth":0,"fields":[{"name":"username","type":"text","value":"d*******r"},{"name":"password","type":"password","value":"<password>"}]}
+{"seq":18,"ts":1789597398741,"kind":"action.nav","page":{"url":"http://127.0.0.1:4476/"}}
+{"seq":22,"ts":1789597398885,"kind":"action.click","page":{"url":"http://127.0.0.1:4476/","title":"DEMO 业务平台"},"target":{"tag":"div","path":"div.menu-item:nth-of-type(3) < aside < div.layout < body < html"},"ctxText":"业务查询","frameDepth":0}
+{"seq":23,"ts":1789597398888,"kind":"action.nav","page":{"url":"http://127.0.0.1:4476/query"}}
+{"seq":24,"ts":1789597398885,"kind":"action.route","page":{"url":"http://127.0.0.1:4476/query","title":"DEMO 业务平台"},"frameDepth":0}
+{"seq":25,"ts":1789597398899,"kind":"action.focus","page":{"url":"http://127.0.0.1:4476/query","title":"DEMO 业务平台"},"target":{"tag":"input","name":"订单号","ctrlType":"text","path":"input#q-order"},"frameDepth":0}
+{"seq":26,"ts":1789597398951,"kind":"action.input","page":{"url":"http://127.0.0.1:4476/query","title":"DEMO 业务平台"},"target":{"tag":"input","name":"订单号","ctrlType":"text","path":"input#q-order","value":"DEMO2026"},"frameDepth":0}
+{"seq":27,"ts":1789597398951,"kind":"action.focus","page":{"url":"http://127.0.0.1:4476/query","title":"DEMO 业务平台"},"target":{"tag":"input","name":"客户名","ctrlType":"text","path":"input#q-customer"},"frameDepth":0}
+{"seq":28,"ts":1789597398972,"kind":"action.input","page":{"url":"http://127.0.0.1:4476/query","title":"DEMO 业务平台"},"target":{"tag":"input","name":"客户名","ctrlType":"text","path":"input#q-customer","value":"张三丰"},"frameDepth":0}
+{"seq":29,"ts":1789597398972,"kind":"action.click","page":{"url":"http://127.0.0.1:4476/query","title":"DEMO 业务平台"},"target":{"tag":"button","name":"查 询","path":"button#btn-query"},"frameDepth":0}
+{"seq":37,"ts":1789597399023,"kind":"action.click","page":{"url":"http://127.0.0.1:4476/query","title":"DEMO 业务平台"},"target":{"tag":"a","name":"采集实验台","href":"http://127.0.0.1:4476/lab","path":"a#nav-lab"},"frameDepth":0}
+{"seq":39,"ts":1789597399044,"kind":"action.nav","page":{"url":"http://127.0.0.1:4476/lab"}}
+{"seq":43,"ts":1789597399146,"kind":"action.click","page":{"url":"http://127.0.0.1:4476/lab","title":"DEMO 业务平台 · 采集实验台"},"target":{"tag":"div","role":"button","path":"div#lab-icon.icon-btn"},"frameDepth":0}
+{"seq":44,"ts":1789597399163,"kind":"action.contextmenu","page":{"url":"http://127.0.0.1:4476/lab","title":"DEMO 业务平台 · 采集实验台"},"target":{"tag":"div","path":"div#lab-ctx.ctx-zone"},"ctxText":"在此处右键（区域操作）","frameDepth":0}
+{"seq":45,"ts":1789597399191,"kind":"action.focus","page":{"url":"http://127.0.0.1:4476/lab","title":"DEMO 业务平台 · 采集实验台"},"target":{"tag":"input","name":"聚焦我","ctrlType":"text","path":"input#lab-focus-field"},"frameDepth":0}
+{"seq":46,"ts":1789597399191,"kind":"action.click","page":{"url":"http://127.0.0.1:4476/lab","title":"DEMO 业务平台 · 采集实验台"},"target":{"tag":"input","name":"聚焦我","ctrlType":"text","path":"input#lab-focus-field"},"frameDepth":0}
+{"seq":47,"ts":1789597399199,"kind":"action.focus","page":{"url":"http://127.0.0.1:4476/lab","title":"DEMO 业务平台 · 采集实验台"},"target":{"tag":"textarea","ctrlType":"textarea","path":"textarea#anonymousCode.editor"},"frameDepth":0}
+{"seq":48,"ts":1789597399214,"kind":"action.input","page":{"url":"http://127.0.0.1:4476/lab","title":"DEMO 业务平台 · 采集实验台"},"target":{"tag":"textarea","ctrlType":"textarea","path":"textarea#anonymousCode.editor","value":"DEMO 匿名控件自动记录"},"frameDepth":0}
+{"seq":49,"ts":1789597399215,"kind":"action.click","page":{"url":"http://127.0.0.1:4476/lab","title":"DEMO 业务平台 · 采集实验台"},"target":{"tag":"div","role":"button","path":"div#lab-icon.icon-btn"},"frameDepth":0}
+{"seq":50,"ts":1789597399223,"kind":"action.focus","page":{"url":"http://127.0.0.1:4476/lab","title":"DEMO 业务平台 · 采集实验台"},"target":{"tag":"select","name":"状态","ctrlType":"select","path":"select#lab-status"},"frameDepth":0}
+{"seq":51,"ts":1789597399227,"kind":"action.change","page":{"url":"http://127.0.0.1:4476/lab","title":"DEMO 业务平台 · 采集实验台"},"target":{"tag":"select","name":"状态","ctrlType":"select","path":"select#lab-status","value":"待处理"},"frameDepth":0}
+{"seq":52,"ts":1789597399547,"kind":"action.focus","page":{"url":"http://127.0.0.1:4476/lab","title":"DEMO 业务平台 · 采集实验台"},"target":{"tag":"input","name":"仅看紧急","ctrlType":"checkbox","path":"input#lab-urgent"},"frameDepth":0}
+{"seq":53,"ts":1789597399547,"kind":"action.click","page":{"url":"http://127.0.0.1:4476/lab","title":"DEMO 业务平台 · 采集实验台"},"target":{"tag":"input","name":"仅看紧急","ctrlType":"checkbox","path":"input#lab-urgent"},"frameDepth":0}
+{"seq":54,"ts":1789597399548,"kind":"action.change","page":{"url":"http://127.0.0.1:4476/lab","title":"DEMO 业务平台 · 采集实验台"},"target":{"tag":"input","name":"仅看紧急","ctrlType":"checkbox","path":"input#lab-urgent","value":"checked"},"frameDepth":0}
+{"seq":55,"ts":1789597399558,"kind":"action.focus","page":{"url":"http://127.0.0.1:4476/lab","title":"DEMO 业务平台 · 采集实验台"},"target":{"tag":"input","name":"粘贴目标","ctrlType":"text","path":"input#lab-paste"},"frameDepth":0}
+{"seq":56,"ts":1789597399559,"kind":"action.click","page":{"url":"http://127.0.0.1:4476/lab","title":"DEMO 业务平台 · 采集实验台"},"target":{"tag":"input","name":"粘贴目标","ctrlType":"text","path":"input#lab-paste"},"frameDepth":0}
+{"seq":57,"ts":1789597399565,"kind":"action.key","page":{"url":"http://127.0.0.1:4476/lab","title":"DEMO 业务平台 · 采集实验台"},"key":"Ctrl+V","frameDepth":0}
+{"seq":58,"ts":1789597399582,"kind":"action.paste","page":{"url":"http://127.0.0.1:4476/lab","title":"DEMO 业务平台 · 采集实验台"},"target":{"tag":"input","name":"粘贴目标","ctrlType":"text","path":"input#lab-paste"},"valueLen":20,"frameDepth":0}
+{"seq":59,"ts":1789597400002,"kind":"action.key","page":{"url":"http://127.0.0.1:4476/lab","title":"DEMO 业务平台 · 采集实验台"},"key":"Escape","frameDepth":0}
+{"seq":60,"ts":1789597400013,"kind":"action.click","page":{"url":"http://127.0.0.1:4476/lab","title":"DEMO 业务平台 · 采集实验台"},"target":{"tag":"button","name":"打开弹窗","path":"button#lab-popup"},"frameDepth":0}
+{"seq":61,"ts":1789597400104,"kind":"action.page-open","page":{"url":"http://127.0.0.1:4476/about"}}
+{"seq":65,"ts":1789597400722,"kind":"action.page-close","page":{"url":"(closed)"}}
+{"seq":66,"ts":1789597401140,"kind":"action.focus","page":{"url":"http://127.0.0.1:4476/lab","title":"DEMO 业务平台 · 采集实验台"},"target":{"tag":"input","name":"关键字","ctrlType":"text","path":"input#lab-keyword"},"frameDepth":0}
+{"seq":67,"ts":1789597401149,"kind":"action.input","page":{"url":"http://127.0.0.1:4476/lab","title":"DEMO 业务平台 · 采集实验台"},"target":{"tag":"input","name":"关键字","ctrlType":"text","path":"input#lab-keyword","value":"DEMO2026"},"frameDepth":0}
+{"seq":68,"ts":1789597401149,"kind":"action.focus","page":{"url":"http://127.0.0.1:4476/lab","title":"DEMO 业务平台 · 采集实验台"},"target":{"tag":"input","name":"口令","ctrlType":"password","path":"input#lab-pwd"},"frameDepth":0}
+{"seq":69,"ts":1789597401164,"kind":"action.input","page":{"url":"http://127.0.0.1:4476/lab","title":"DEMO 业务平台 · 采集实验台"},"target":{"tag":"input","name":"口令","ctrlType":"password","path":"input#lab-pwd","value":"<password>"},"frameDepth":0}
+{"seq":70,"ts":1789597401164,"kind":"action.click","page":{"url":"http://127.0.0.1:4476/lab","title":"DEMO 业务平台 · 采集实验台"},"target":{"tag":"button","name":"提交表单","path":"button#lab-submit"},"frameDepth":0}
+{"seq":71,"ts":1789597401164,"kind":"action.submit","page":{"url":"http://127.0.0.1:4476/lab","title":"DEMO 业务平台 · 采集实验台"},"target":{"tag":"FORM","path":"form#lab-form","action":"http://127.0.0.1:4476/about"},"frameDepth":0,"fields":[{"name":"keyword","type":"text","value":"DEMO2026"},{"name":"pwd","type":"password","value":"<password>"},{"name":"status","type":"select-one","value":"todo"},{"name":"urgent","type":"checkbox","value":"true"}]}
+{"seq":73,"ts":1789597401176,"kind":"action.nav","page":{"url":"http://127.0.0.1:4476/about"}}
+{"seq":79,"ts":1789597401663,"kind":"action.note","page":{"url":"http://127.0.0.1:4476/about","title":"DEMO 业务平台"},"note":"这是一条 DEMO 业务备注：核对订单 DEMO2026","frameDepth":0}

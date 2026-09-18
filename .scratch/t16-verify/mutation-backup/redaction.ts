@@ -1,0 +1,805 @@
+/**
+ * organize/redaction.ts — 票 15：B 类脱敏引擎（export-time redaction，工单 10 定案）
+ *
+ * 定位（ADR-0002 术语纪律：capture-time ≠ export-time，两词不得混用）：
+ *  - 本模块是**整理期（export-time）**脱敏引擎：organize 产出 B 类时，对档案内**全部文本介质**
+ *    按四档动作 drop / placeholder / hash / mask 处理（工单 10 Answer Q1–Q6 权威口径）。
+ *    它**不是** capture-time 引擎——采集期高危秘密阻断（src/capture/suppress.ts，冻结不改）在
+ *    写盘之前已经让高危秘密只以指纹存在；两套引擎调用时机、规则面、介质面都不同，
+ *    **不复用实现**，仅在「词表同源登记」意义上关联（KR00 规则 = capture 引擎统一秘密键词表
+ *    逐字同源，装载时只读导入并核验，写入 run 规则快照——PROGRESS §3.1.2 NOTE 5 接缝）。
+ *  - **规则三件套**（工单 10 Q3）：内置默认库 `config/default-rules.json`（随代码发布）+
+ *    用户覆盖文件（缺省不存在；`config/redaction-overrides.json` 或环境变量
+ *    `AC_REDACTION_OVERRIDES_JSON` 指向的文件；规则级 merge、用户 id 优先、新 id 追加末位）+
+ *    **run 规则快照必落盘** `analysis/redaction/rules.json`（含 fingerprint，B 类自包含可复现）。
+ *  - **介质矩阵落地（工单 10 Q2）**：文本类介质自动脱敏。应用点 = **序列化前统一 pass**
+ *    （redactDoc 深遍历 B 类文档对象树）：URL 型字段走 netUrl 通道（query 参数键名规则 +
+ *    值形态兜底、主机/路径段值形态兜底、结构字符保留）；操作标签字段走 action 通道；
+ *    其余文本走 struct 通道——每个字符串叶子先查键名规则（具名控件按键名，如
+ *    action.input.value / submit.fields 的 {name,value} 对、body/结构 JSON 键），未命中再按
+ *    值形态兜底（匿名控件按值形态，工单 10 Q6）。**设计上留有接缝性质**：票 16 证据包与
+ *    票 17 coverage.json 接入时，对新增 B 类文档对象调用同一 redactDoc pass 即自动覆盖
+ *    （console/storage/netBody/html 等介质按其通道命名传入即可），无需第二套实现。
+ *  - **截图 / 视频不做自动脱敏/模糊**（工单 10 用户裁定）：redactDoc 不触碰视觉介质；
+ *    生成 `analysis/redaction/review-checklist.md`（buildReviewChecklist：截图/视频 ref +
+ *    命中上下文时间线行 seq），index.redaction.mediaCoverage.manualReview 覆盖截图与视频。
+ *  - **脱敏日志** `analysis/redaction/log.json`：每条 `{medium, where, rule, action, valueFp}`
+ *    （additive 附 `seq` = 所属 B 类条目 evidence 锚即 A 类原文行）——A 类原文(seq) ↔
+ *    B 类脱敏值(where 指针可回查) ↔ 日志(where+指纹) 三方对应；**日志不含原值**
+ *    （valueFp = sha256 前 8 位，与 capture-time 指纹同一 fingerprint8 实现，审计可核对不可逆）。
+ *  - **确定性**：纯函数式规则应用 + 确定性遍历序（对象键序 = 构建序）；无 Date.now()/随机；
+ *    同一 raw 反复整理，redaction 三件与其余 B 类产物字节一致。
+ *  - `where` 指针形态 = `<analysis 内相对文件>#<RFC6901 JSON Pointer>`，可程序化回查到
+ *    脱敏后的叶子（验收测试逐条回查断言）。
+ */
+import fs from 'fs';
+import path from 'path';
+import { repoRoot } from '../paths';
+import { FP_PREFIX, fingerprint8, SECRET_KEY_RE_SOURCE } from '../capture/suppress';
+
+// ------------------------------------------------------------------ 类型
+
+export type RedactionAction = 'drop' | 'placeholder' | 'hash' | 'mask';
+
+export interface RedactionRule {
+  id: string;
+  /** 键名规则靶层：headerKey / paramKey / jsonKey / storageKey（值形态规则无 target）。 */
+  target?: string;
+  pattern: string;
+  action: RedactionAction;
+  /** placeholder 的占位符文本（如 `<password>` / `<idcard>`）；drop 的替换文本（缺省删空）。 */
+  value?: string;
+  /** mask 的类型化掩码（phone/email/intranetIp/name）；缺省按值形态自适应。 */
+  mask?: string;
+  /** hash 取正则捕获组（VR08 key=value：取第 2 组为原值）。 */
+  hashGroup?: number;
+  /** hash 的输出模板（`$1=$FP`：键保留、值为指纹）。 */
+  template?: string;
+  mediums: string[];
+  /** true = 按 capture 引擎词表边界语义编译（`(^|[^a-z0-9])…($|[^a-z0-9])`，防 design/author 误命中）。 */
+  wholeKey?: boolean;
+  note?: string;
+}
+
+export interface RedactionMediumSwitch {
+  enabled: boolean;
+  note?: string;
+}
+
+export interface RedactionRuleset {
+  v: number;
+  profile: string;
+  keyRules: RedactionRule[];
+  valueRules: RedactionRule[];
+  mediums: Record<string, RedactionMediumSwitch>;
+}
+
+export interface LoadedRules {
+  ruleset: RedactionRuleset;
+  builtinFile: string;
+  /** 用户覆盖文件登记名（env 指向时只登记文件名，不含宿主绝对路径——B 类无宿主路径纪律）。 */
+  overridesFile: string | null;
+  overrideApplied: boolean;
+  /** 生效规则集指纹 = sha256 前 8 位（覆盖文件生效即变化）。 */
+  fingerprint: string;
+}
+
+export interface RedactionLogEntry {
+  /** 介质通道（工单 10 介质矩阵词表：netUrl/netHeader/netBody/struct/action/console/storage/html）。 */
+  medium: string;
+  /** 位置指针 = `<analysis 相对文件>#<RFC6901 JSON Pointer>`。 */
+  where: string;
+  rule: string;
+  action: RedactionAction;
+  /** 原值 sha256 前 8 位指纹（同值同指纹；不含原值）。 */
+  valueFp: string;
+  /** 所属 B 类条目 evidence 锚（= A 类原文时间线行 seq）；无锚叶子缺省。 */
+  seq?: number;
+}
+
+// ------------------------------------------------------------------ 规则装载（三件套之一 + 之二）
+
+const BUILTIN_RULES_FILE = 'config/default-rules.json';
+const OVERRIDE_RULES_FILE = 'config/redaction-overrides.json';
+const OVERRIDE_ENV = 'AC_REDACTION_OVERRIDES_JSON';
+
+function readRuleFile(file: string): RedactionRuleset | null {
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf8')) as RedactionRuleset;
+  } catch {
+    return null; // 覆盖文件损坏：如实回落内置默认库（与 capture 侧 loadSuppressOverrides 同范式）
+  }
+}
+
+/**
+ * 装载生效规则集：内置默认库 + 用户覆盖（缺省不存在）→ 规则级 merge（用户 id 优先，
+ * 新 id 追加末位——兜底优先级低于内置具体规则）+ 介质开关覆盖 + fingerprint。
+ * @param opts.overrideJson 直注入覆盖对象（测试用；与 env 文件同语义）
+ * @param opts.env 环境变量表（默认 process.env）
+ */
+export function loadRedactionRules(
+  opts: { overrideJson?: unknown; env?: Record<string, string | undefined>; rootDir?: string } = {},
+): LoadedRules {
+  const rootDir = opts.rootDir ?? repoRoot();
+  const builtinFile = path.join(rootDir, BUILTIN_RULES_FILE);
+  const builtin = readRuleFile(builtinFile);
+  if (!builtin) throw new Error(`内置脱敏规则库不可读：${BUILTIN_RULES_FILE}（export-time redaction 装载失败）`);
+
+  // 覆盖入口优先级：直注 > env 文件 > config/redaction-overrides.json（缺省不存在）
+  let overrideDoc: Partial<RedactionRuleset> | null = null;
+  let overridesFile: string | null = null;
+  const env = opts.env ?? process.env;
+  if (opts.overrideJson !== undefined && opts.overrideJson !== null) {
+    overrideDoc = opts.overrideJson as Partial<RedactionRuleset>;
+    overridesFile = '<inline>';
+  } else if (env[OVERRIDE_ENV]) {
+    const p = String(env[OVERRIDE_ENV]);
+    const doc = readRuleFile(p);
+    if (doc) {
+      overrideDoc = doc;
+      overridesFile = path.basename(p); // 只登记文件名（B 类不得含宿主绝对路径）
+    } else {
+      overridesFile = path.basename(p); // 指定了但不可读：如实回落（overrideApplied=false 承载）
+    }
+  } else {
+    const p = path.join(rootDir, OVERRIDE_RULES_FILE);
+    if (fs.existsSync(p)) {
+      const doc = readRuleFile(p);
+      if (doc) {
+        overrideDoc = doc;
+        overridesFile = OVERRIDE_RULES_FILE;
+      } else {
+        overridesFile = OVERRIDE_RULES_FILE;
+      }
+    }
+  }
+
+  const keyRules = [...builtin.keyRules];
+  const valueRules = [...builtin.valueRules];
+  if (overrideDoc) {
+    for (const r of overrideDoc.keyRules ?? []) {
+      const i = keyRules.findIndex((x) => x.id === r.id);
+      if (i >= 0) keyRules[i] = r;
+      else keyRules.push(r);
+    }
+    for (const r of overrideDoc.valueRules ?? []) {
+      const i = valueRules.findIndex((x) => x.id === r.id);
+      if (i >= 0) valueRules[i] = r;
+      else valueRules.push(r);
+    }
+  }
+  const mediums: Record<string, RedactionMediumSwitch> = {};
+  for (const [k, v] of Object.entries(builtin.mediums)) mediums[k] = { ...v };
+  if (overrideDoc?.mediums) {
+    for (const [k, v] of Object.entries(overrideDoc.mediums)) {
+      mediums[k] = { ...(mediums[k] ?? { enabled: true }), ...v };
+    }
+  }
+
+  const ruleset: RedactionRuleset = { v: builtin.v, profile: builtin.profile, keyRules, valueRules, mediums };
+  const fingerprint = FP_PREFIX + fingerprint8(JSON.stringify({ keyRules, valueRules, mediums }));
+  return { ruleset, builtinFile: BUILTIN_RULES_FILE, overridesFile, overrideApplied: overrideDoc != null, fingerprint };
+}
+
+// ------------------------------------------------------------------ 四档动作与掩码
+
+/** 已是落盘/脱敏形态（幂等护栏：指纹/占位符不二次改写）。 */
+const REDACTED_FORM_RE = /^(?:bearer:|jwt:)?sha256:[0-9a-f]{8}$/;
+const PLACEHOLDER_FORMS = new Set(['<password>', '<idcard>', '<redacted>']);
+
+const MASKS: Record<string, (v: string) => string> = {
+  phone: (v) => v.slice(0, 3) + '****' + v.slice(-4),
+  email: (v) => {
+    const i = v.indexOf('@');
+    return (i > 0 ? v[0] : '') + '***' + (i >= 0 ? v.slice(i) : '');
+  },
+  intranetIp: (v) => {
+    const p = v.split('.');
+    return p.length === 4 ? p[0] + '.' + p[1] + '.*.*' : '*';
+  },
+  name: (v) => (v.length <= 2 ? v[0] + '*' : v[0] + '*'.repeat(v.length - 2) + v[v.length - 1]),
+};
+
+/** 值形态自适应（工单 10 设计缺口 3：键名规则 mask 无类型时按值形态选类型化掩码）。 */
+function adaptiveMask(v: string): string {
+  if (/^1[3-9]\d{9}$/.test(v)) return MASKS.phone(v);
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return MASKS.email(v);
+  if (/^(?:10|172\.(?:1[6-9]|2\d|3[01])|192\.168)\./.test(v)) return MASKS.intranetIp(v);
+  return MASKS.name(v);
+}
+
+function applyAction(rule: RedactionRule, v: string): string {
+  switch (rule.action) {
+    case 'drop':
+      return rule.value != null ? rule.value : '';
+    case 'placeholder':
+      return rule.value || '<redacted>';
+    case 'hash':
+      return REDACTED_FORM_RE.test(v) ? v : FP_PREFIX + fingerprint8(v);
+    case 'mask': {
+      if (rule.mask && MASKS[rule.mask]) return MASKS[rule.mask](v);
+      return adaptiveMask(v);
+    }
+    default:
+      return v;
+  }
+}
+
+// ------------------------------------------------------------------ 引擎
+
+/** B 类叶子 → 介质通道归因（按 JSON 键名 / 值形态；工单 10 介质矩阵通道词表）。 */
+const URL_KEYS = new Set(['url', 'repUrl', 'targetUrl', 'href', 'endpoint', 'pathPattern', 'host', 'wsUrl']);
+const ACTION_KEYS = new Set(['action', 'actionName', 'actionKind', 'actionLabel']);
+const URL_VALUE_RE = /^(?:https?|wss?):\/\//i;
+/** textAuto 声明的固定通道序（介质矩阵文本介质；未出现的通道不虚报）。 */
+export const TEXT_MEDIUM_ORDER = ['netHeader', 'netUrl', 'netBody', 'struct', 'action', 'console', 'storage', 'html'] as const;
+const WALK_DEPTH_CAP = 64;
+
+interface CompiledKeyRule {
+  rule: RedactionRule;
+  re: RegExp;
+}
+
+export interface RedactionStats {
+  processed: number;
+  byAction: Record<RedactionAction, number>;
+  byMedium: Record<string, number>;
+  byRule: Record<string, number>;
+}
+
+export interface RedactionEngine {
+  readonly ruleset: RedactionRuleset;
+  readonly fingerprint: string;
+  /**
+   * 对一份 B 类文档对象做深度脱敏（原位改写）；`file` 为 analysis 内相对文件名（where 指针前缀）。
+   * `opts.userDataKeys`（默认 false）：**键名规则开关**。B 类六清单的 JSON 键是 **schema 结构键**
+   * （如 flows 的 `identity`=页面身份 id、index 的 vocabulary 键 `meta.session`），不是用户数据键——
+   * 对它们套键名规则会误伤（实证：KR14 把 `identity:"pg-002"` 改写成 `<idcard>`、KR00 把词汇表
+   * 键 `meta.session` 的释义哈希化），故六件 pass 默认只跑**值形态兜底**（匿名控件按值形态，
+   * 工单 10 Q6）。票 16 证据包对 raw 行/结构的**内容副本**（含 submit.fields {name,value} 对、
+   * body/storage 用户键值对）开启 userDataKeys=true，同一 pass 即获得「具名控件按键名」覆盖。
+   * URL query 参数键名规则不受此门约束（query 键名是 URL 内的用户数据，介质矩阵明定键名规则+值形态兜底）。
+   *
+   * `opts.userDataKeys=true` 时另启用 **pair-aware**（PROGRESS §3.1.5 NOTE 1 的过度承诺修正，
+   * 票 16 强制接缝）：形如 `{name, value}` 的对象（`action.submit.fields[]`、struct 具名控件节点），
+   * `value` 的规则由**兄弟 `name`** 决定（`name` 命中键名规则 → 该规则作用于 `value`），
+   * 而不是把整个 JSON 当普通叶节点扫描。`name` 未命中键名规则时回落值形态兜底（两机制各司其位）。
+   *
+   * `opts.headerKeys`（默认 false）：**HTTP 头名靶层开关**（票 16 证据包网络行用）。开启后
+   * `headers` 对象的直接子键按介质 `netHeader` 做 `headerKey` 靶向键名规则（KR01 authorization /
+   * KR02 cookie / KR03/KR04 模式），值形态兜底同通道——否则头名（authorization/cookie）不在
+   * 用户数据键空间里，会话凭证会原样穿透（票 14 定案①「header/url 已脱敏」由本开关兑现）。
+   */
+  redactDoc(doc: unknown, file: string, opts?: { userDataKeys?: boolean; headerKeys?: boolean }): void;
+  log(): RedactionLogEntry[];
+  stats(): RedactionStats;
+  /** 本次实际扫描过的文本介质通道（textAuto 声明用；未出现的介质不虚报）。 */
+  scannedChannels(): string[];
+  /**
+   * `download.record` 的 `suggestedFilename` 权威掩码产出（schema 工单 15 追记⑤：organize 期
+   * 10 掩码预览，覆盖 capture 期预览值）。当前 B 类无下载清单（票 16 证据包为消费方），本票
+   * 仅落权威产出能力与登记，不虚构新 B 类文件。
+   */
+  redactFilename(name: string): string;
+}
+
+export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
+  const ruleset = loaded.ruleset;
+  const mediums = ruleset.mediums;
+  const keyRules: CompiledKeyRule[] = ruleset.keyRules.map((r) => ({
+    rule: r,
+    // wholeKey = capture 引擎同源边界语义；其余按草案各自的锚定/子串语义编译
+    re: r.wholeKey ? new RegExp('(^|[^a-z0-9])(?:' + r.pattern + ')($|[^a-z0-9])', 'i') : new RegExp(r.pattern, 'i'),
+  }));
+  const valueRules = ruleset.valueRules.map((r) => ({ rule: r, re: new RegExp(r.pattern, 'g') }));
+
+  const log: RedactionLogEntry[] = [];
+  const scanned: Record<string, number> = {};
+  const byAction: Record<RedactionAction, number> = { drop: 0, placeholder: 0, hash: 0, mask: 0 };
+  const byMedium: Record<string, number> = {};
+  const byRule: Record<string, number> = {};
+
+  const mediumOn = (m: string): boolean => !!(mediums[m] && mediums[m].enabled);
+  const tally = (e: Omit<RedactionLogEntry, 'valueFp'> & { valueFp: string }): void => {
+    log.push(e);
+    byAction[e.action] = (byAction[e.action] ?? 0) + 1;
+    byMedium[e.medium] = (byMedium[e.medium] ?? 0) + 1;
+    byRule[e.rule] = (byRule[e.rule] ?? 0) + 1;
+  };
+
+  const channelOf = (key: string, value: string): string => {
+    if (URL_KEYS.has(key) || URL_VALUE_RE.test(value)) return 'netUrl';
+    if (ACTION_KEYS.has(key)) return 'action';
+    return 'struct';
+  };
+
+  /** 键名规则匹配（targets 按上下文：叶子 = jsonKey；URL query 参数 = jsonKey+paramKey）。 */
+  const matchKeyRule = (key: string, medium: string, targets: string[]): CompiledKeyRule | null => {
+    if (!key) return null;
+    for (const c of keyRules) {
+      if (c.rule.target && !targets.includes(c.rule.target)) continue;
+      if (!c.rule.mediums.includes(medium)) continue;
+      if (c.re.test(key)) return c;
+    }
+    return null;
+  };
+
+  const recordHit = (medium: string, where: string, rule: RedactionRule, orig: string, evidence: number[] | null): void => {
+    tally({
+      medium,
+      where,
+      rule: rule.id,
+      action: rule.action,
+      valueFp: FP_PREFIX + fingerprint8(orig),
+      ...(evidence && evidence.length > 0 ? { seq: evidence[0] } : {}),
+    });
+  };
+
+  /** 值形态规则兜底（介质开关 + 规则介质面双重门控；多规则可依次命中同一文本）。 */
+  const applyValueRules = (text: string, medium: string, where: string, evidence: number[] | null, record = true): string => {
+    if (!mediumOn(medium)) return text;
+    let out = text;
+    for (const vr of valueRules) {
+      if (!vr.rule.mediums.includes(medium)) continue;
+      out = out.replace(vr.re, (...args: unknown[]) => {
+        const m = String(args[0]);
+        const strArgs = args.slice(1, -2).map((a) => (typeof a === 'string' ? a : undefined));
+        const orig = vr.rule.hashGroup ? strArgs[vr.rule.hashGroup - 1] : m;
+        if (orig == null) return m;
+        if (REDACTED_FORM_RE.test(orig) || PLACEHOLDER_FORMS.has(orig)) return m;
+        if (record) recordHit(medium, where, vr.rule, orig, evidence);
+        if (vr.rule.template) {
+          return vr.rule.template.replace('$1', strArgs[0] ?? '').replace('$FP', applyAction(vr.rule, orig));
+        }
+        return applyAction(vr.rule, orig);
+      });
+    }
+    return out;
+  };
+
+  const decodeSafe = (v: string): string => {
+    try {
+      return decodeURIComponent(v);
+    } catch {
+      return v;
+    }
+  };
+
+  /** URL 型字段：query 参数逐个（键名规则 → 值形态兜底）、主机与路径段值形态兜底；结构字符保留；零命中逐字返回。 */
+  const redactUrlString = (text: string, where: string, evidence: number[] | null): string => {
+    const m = /^([^?#]*)(\?[^#]*)?(#.*)?$/.exec(text);
+    if (!m) return applyValueRules(text, 'netUrl', where, evidence);
+    let changed = false;
+    let head = m[1];
+    const schemeIdx = head.indexOf('//');
+    if (schemeIdx >= 0) {
+      const rest = head.slice(schemeIdx + 2);
+      const slash = rest.indexOf('/');
+      const host = slash >= 0 ? rest.slice(0, slash) : rest;
+      const pth = slash >= 0 ? rest.slice(slash) : '';
+      const host2 = applyValueRules(host, 'netUrl', where, evidence);
+      const path2 = pth
+        .split('/')
+        .map((seg) => (seg ? applyValueRules(seg, 'netUrl', where, evidence) : seg))
+        .join('/');
+      if (host2 !== host || path2 !== pth) changed = true;
+      head = head.slice(0, schemeIdx + 2) + host2 + path2;
+    } else {
+      const head2 = head
+        .split('/')
+        .map((seg) => (seg ? applyValueRules(seg, 'netUrl', where, evidence) : seg))
+        .join('/');
+      if (head2 !== head) changed = true;
+      head = head2;
+    }
+    let query = m[2] ?? '';
+    if (query.length > 1) {
+      const parts = query.slice(1).split('&').map((kv) => {
+        const eq = kv.indexOf('=');
+        if (eq < 0) return kv;
+        const k = kv.slice(0, eq);
+        const v = kv.slice(eq + 1);
+        const decoded = decodeSafe(v);
+        const kr = matchKeyRule(decodeSafe(k), 'netUrl', ['jsonKey', 'paramKey']);
+        if (kr) {
+          // capture-time 阻断指纹（如 ?token=sha256:…）幂等跳过：不二次改写、不产生重复台账
+          if (REDACTED_FORM_RE.test(decoded) || PLACEHOLDER_FORMS.has(decoded)) return kv;
+          changed = true;
+          recordHit('netUrl', where, kr.rule, decoded, evidence);
+          return k + '=' + applyAction(kr.rule, decoded);
+        }
+        const vr = applyValueRules(decoded, 'netUrl', where, evidence);
+        if (vr !== decoded) {
+          changed = true;
+          return k + '=' + vr;
+        }
+        return kv; // 未命中：原样字节保留
+      });
+      query = '?' + parts.join('&');
+    }
+    if (!changed) return text;
+    return head + query + (m[3] ?? '');
+  };
+
+  /**
+   * 深遍历：字符串叶子过通道规则；userDataKeys 开启时对象键名命中键名规则的标量值按规则动作处理。
+   * `headerScope`：当前对象是 HTTP `headers`（头名 = 键名，靶层 headerKey）。
+   */
+  const walk = (node: unknown, key: string, pointer: string, file: string, evidence: number[] | null, depth: number, userDataKeys: boolean, headerKeys: boolean, headerScope: boolean): unknown => {
+    if (depth > WALK_DEPTH_CAP) return node;
+    if (typeof node === 'string') {
+      const medium = headerScope ? 'netHeader' : channelOf(key, node);
+      scanned[medium] = (scanned[medium] ?? 0) + 1;
+      if (!mediumOn(medium)) return node;
+      const where = file + '#' + pointer;
+      // ① 具名键名规则（工单 10 Q6：具名控件按键名——如 {phone: …} / {idcard: …} / {password: …}）。
+      //    仅在 userDataKeys 门下生效（B 类六件 schema 键 ≠ 用户数据键，见 redactDoc 注释）；URL query 参数键名不受此门约束。
+      //    headerScope 下靶层 = headerKey（HTTP 头名即用户数据键，不受 userDataKeys 门约束）。
+      const kr = headerScope ? matchKeyRule(key, medium, ['headerKey']) : userDataKeys ? matchKeyRule(key, medium, ['jsonKey']) : null;
+      if (kr) {
+        // capture-time 阻断指纹幂等跳过（不二次改写、不产生重复台账）
+        if (REDACTED_FORM_RE.test(node) || PLACEHOLDER_FORMS.has(node)) return node;
+        recordHit(medium, where, kr.rule, node, evidence);
+        return applyAction(kr.rule, node);
+      }
+      // ② URL 通道（query 参数键名+值形态；主机/路径段值形态）或纯值形态兜底（匿名控件）
+      if (medium === 'netUrl') return redactUrlString(node, where, evidence);
+      return applyValueRules(node, medium, where, evidence);
+    }
+    if (Array.isArray(node)) {
+      let changed = false;
+      const out = node.map((x, i) => {
+        const nx = walk(x, key, pointer + '/' + String(i).replace(/~/g, '~0'), file, evidence, depth + 1, userDataKeys, headerKeys, headerScope);
+        if (nx !== x) changed = true;
+        return nx;
+      });
+      return changed ? out : node;
+    }
+    if (node != null && typeof node === 'object') {
+      const obj = node as Record<string, unknown>;
+      // evidence 锚跟踪：最近祖先条目的 evidence 数组（三方对应的 A 类原文 seq 来源）
+      const ev = obj.evidence;
+      const ctxEv = Array.isArray(ev) && ev.length > 0 && ev.every((x) => typeof x === 'number') ? (ev as number[]) : evidence;
+      // 【票 16 接缝·pair-aware】形如 {name, value} 的对：value 的规则由兄弟 name 决定（PROGRESS §3.1.5 NOTE 1）。
+      // 只在 userDataKeys 门下启用（六清单 schema 键空间无此形态，避免误伤）。
+      const pairName = userDataKeys && typeof obj.name === 'string' && obj.name && 'value' in obj ? obj.name : null;
+      let changed = false;
+      const out: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(obj)) {
+        const childPointer = pointer + '/' + k.replace(/~/g, '~0').replace(/\//g, '~1');
+        if (pairName && k === 'value' && typeof v === 'string') {
+          const medium = channelOf(k, v);
+          if (mediumOn(medium)) {
+            const kr = matchKeyRule(pairName, medium, ['jsonKey']);
+            // 幂等护栏：capture 期已指纹/占位化的值不二次改写
+            if (kr && !(REDACTED_FORM_RE.test(v) || PLACEHOLDER_FORMS.has(v))) {
+              recordHit(medium, file + '#' + childPointer, kr.rule, v, ctxEv);
+              out[k] = applyAction(kr.rule, v);
+              changed = true;
+              continue;
+            }
+          }
+          // name 未命中键名规则（或值已幂等形态）→ 回落常规叶节点处理（值形态兜底）
+        }
+        const childHeaderScope = headerKeys && k === 'headers' && v != null && typeof v === 'object' && !Array.isArray(v);
+        const nv = walk(v, k, childPointer, file, ctxEv, depth + 1, userDataKeys, headerKeys, headerScope || childHeaderScope);
+        if (nv !== v) changed = true;
+        out[k] = nv;
+      }
+      return changed ? out : node;
+    }
+    return node;
+  };
+
+  const engine: RedactionEngine = {
+    ruleset,
+    fingerprint: loaded.fingerprint,
+
+    redactDoc(doc: unknown, file: string, opts?: { userDataKeys?: boolean; headerKeys?: boolean }): void {
+      // 原位改写调用方文档：walk 返回新值仅在发生命中时替换（零命中文档保持引用不变）
+      const next = walk(doc, '', '', file, null, 0, opts?.userDataKeys === true, opts?.headerKeys === true, false);
+      if (next !== doc && doc != null && typeof doc === 'object' && !Array.isArray(doc)) {
+        Object.assign(doc as Record<string, unknown>, next as Record<string, unknown>);
+      }
+    },
+
+    log(): RedactionLogEntry[] {
+      return log;
+    },
+
+    stats(): RedactionStats {
+      return { processed: log.length, byAction: { ...byAction }, byMedium: { ...byMedium }, byRule: { ...byRule } };
+    },
+
+    scannedChannels(): string[] {
+      return TEXT_MEDIUM_ORDER.filter((c) => (scanned[c] ?? 0) > 0);
+    },
+
+    redactFilename(name: string): string {
+      // 文件名无 JSON 指针上下文：走 struct 通道值形态规则；不发台账（本票该权威值尚无 B 类落点，
+      // 无「三方对应」可言——如实登记于 index.redaction.downloads，票 16 证据包接入时由消费方定台账落点）
+      return applyValueRules(String(name ?? ''), 'struct', '<download.record>.suggestedFilename', null, false);
+    },
+  };
+  return engine;
+}
+
+// ------------------------------------------------------------------ run 规则快照（三件套之三：必落盘）
+
+export interface RulesSnapshotInput {
+  runId: string;
+  rawCompletedAt: number;
+  /** manifest.capture.suppression.rulesFingerprint（票 11 铺垫；合成/老 run 无则 null 如实）。 */
+  manifestSuppressionFingerprint: string | null;
+}
+
+export function buildRulesSnapshot(loaded: LoadedRules, input: RulesSnapshotInput): Record<string, unknown> {
+  return {
+    v: 1,
+    kind: 'redaction.rules-snapshot',
+    schema:
+      'docs/schema-v0.1.md CHANGELOG 工单10 追记（run 规则快照必落盘——B 类自包含、可复现：离开代码库也能知道本档案按什么规则脱敏）',
+    runId: input.runId,
+    generatedAt: input.rawCompletedAt,
+    rawCompletedAt: input.rawCompletedAt,
+    profile: loaded.ruleset.profile,
+    source: {
+      builtin: loaded.builtinFile,
+      overridesFile: loaded.overridesFile,
+      overrideApplied: loaded.overrideApplied,
+    },
+    captureEngineEquivalence: {
+      relation: 'same-source-registered',
+      engine: 'src/capture/suppress.ts（capture-time secret suppression，ADR-0002；与 export-time 严格分离，仅词表同源登记，不共享实现）',
+      ruleId: 'KR00',
+      captureSecretKeyWordlist: SECRET_KEY_RE_SOURCE,
+      manifestSuppressionRulesFingerprint: input.manifestSuppressionFingerprint,
+      note:
+        '同源登记：默认库 KR00 的 pattern 与 capture-time 引擎统一秘密键词表（SECRET_KEY_RE_SOURCE）逐字相同' +
+        '（装载时只读导入核验）；capture-time 在写盘前阻断高危秘密（原值永不落盘，指纹形态见 manifest.capture.suppression），' +
+        'export-time 在整理期对 B 类剩余敏感字段按四档动作处理——两词表同源、两引擎不得混用。',
+    },
+    rules: {
+      keyRules: loaded.ruleset.keyRules,
+      valueRules: loaded.ruleset.valueRules,
+      mediums: loaded.ruleset.mediums,
+    },
+    rulesFingerprint: loaded.fingerprint,
+    ruleCounts: { keyRules: loaded.ruleset.keyRules.length, valueRules: loaded.ruleset.valueRules.length },
+  };
+}
+
+// ------------------------------------------------------------------ where 指针解析（消费侧唯一实现）
+
+/**
+ * 把脱敏日志的 `where`（`<analysis 相对文件>#<RFC6901 JSON Pointer>`）解析回**脱敏后**的值。
+ *
+ * **ndjson 介质的指针约定**（additive：票 16 证据包引入；JSON 文档无需约定）：
+ * ndjson 文件在逻辑上是「一组行」，故其指针以 `/rows/<行下标>` 开头（如
+ * `evidence/actions.ndjson#/rows/0/target/name`）——消费方先按行下标取行，再按余下 pointer 下钻。
+ * 本函数是**该约定在代码中的唯一实现**（测试与复核脚本共用，避免各处复制指针解析逻辑）。
+ *
+ * @returns 解析到的值；文件缺失/指针越界返回 undefined（不抛错——日志复核不应因单条解析失败中断）。
+ */
+export function resolveRedactionWhere(analysisDir: string, where: string): unknown {
+  const hashIdx = where.indexOf('#');
+  if (hashIdx < 0) return undefined;
+  const file = where.slice(0, hashIdx);
+  const pointer = where.slice(hashIdx + 1);
+  const abs = path.join(analysisDir, file);
+  let doc: unknown;
+  try {
+    const text = fs.readFileSync(abs, 'utf8');
+    doc = file.endsWith('.ndjson')
+      ? { rows: text.split('\n').filter((l) => l.trim()).map((l) => JSON.parse(l) as unknown) }
+      : (JSON.parse(text) as unknown);
+  } catch {
+    return undefined;
+  }
+  if (!pointer) return doc;
+  let cur: unknown = doc;
+  for (const rawSeg of pointer.split('/').slice(1)) {
+    const seg = String(rawSeg).replace(/~1/g, '/').replace(/~0/g, '~');
+    if (Array.isArray(cur)) cur = cur[Number(seg)];
+    else if (cur != null && typeof cur === 'object') cur = (cur as Record<string, unknown>)[seg];
+    else return undefined;
+  }
+  return cur;
+}
+
+// ------------------------------------------------------------------ 人工复核清单（截图/视频的脱敏替代机制，工单 10 用户裁定）
+
+/** 视觉介质盘点输入（来自时间线 raw 行，organize 侧只读）。 */
+export interface ChecklistShot {
+  seq: number;
+  ts: number;
+  snapshotId: string | null;
+  /** shot.ref.file（相对 raw/）。 */
+  shotFile: string;
+  /**
+   * 票 16 互认（ADR-0003 ⑤）：证据包内对应副本路径（`evidence/screenshots/<name>`，analysis 内相对）
+   * ——同一视觉介质的两个落点同行登记，包内引用可在本清单被定位。
+   */
+  packPath?: string | null;
+}
+
+export interface ChecklistVideo {
+  /** video.seg 的 path（相对 raw/）。 */
+  path: string;
+  seg: number | null;
+  startMs: number | null;
+  endMs: number | null;
+}
+
+export interface ChecklistHit {
+  seq: number;
+  rule: string;
+  medium: string;
+  action: string;
+  valueFp: string;
+}
+
+export interface ChecklistResult {
+  text: string;
+  /** index.redaction.mediaCoverage.manualReview 声明（覆盖截图与视频两介质，0 也如实列出）。 */
+  manualReview: Array<{ medium: string; count: number; withHits: number; checklist: string }>;
+}
+
+/**
+ * 生成 `analysis/redaction/review-checklist.md`（确定性；无命中也落盘并如实说明，
+ * 不假装「无敏感」——画面文字无法自动判定）。
+ *
+ * 命中归窗规则（确定性）：带 seq 的日志条目按其 A 类行 ts 归入「该时刻之后（含同刻）第一张
+ * kept 快照截图」（该截图承载了包含此值的页面状态）；同时落入任一视频段 [startMs, endMs]
+ * 的条目计入该段。无 seq（无 evidence 锚）或晚于全部截图的条目列入「未归窗」段如实呈现。
+ */
+export function buildReviewChecklist(
+  shots: ChecklistShot[],
+  videos: ChecklistVideo[],
+  seqTs: Map<number, number>,
+  log: RedactionLogEntry[],
+): ChecklistResult {
+  const tsOf = (e: RedactionLogEntry): number | null => {
+    if (typeof e.seq !== 'number' || !Number.isFinite(e.seq)) return null;
+    const t = seqTs.get(e.seq);
+    return typeof t === 'number' && Number.isFinite(t) ? t : null;
+  };
+  const hitsOf = (e: RedactionLogEntry): ChecklistHit | null => {
+    const t = tsOf(e);
+    if (t == null) return null;
+    return { seq: e.seq as number, rule: e.rule, medium: e.medium, action: e.action, valueFp: e.valueFp };
+  };
+
+  const anchored: Array<{ hit: ChecklistHit; ts: number }> = [];
+  const unanchored: RedactionLogEntry[] = [];
+  for (const e of log) {
+    const t = tsOf(e);
+    if (t == null) unanchored.push(e);
+    else anchored.push({ hit: hitsOf(e)!, ts: t });
+  }
+
+  const shotsByTs = [...shots].sort((a, b) => a.ts - b.ts || a.seq - b.seq);
+  const shotHits = new Map<number, ChecklistHit[]>(); // shot.seq → hits
+  const orphanAfterShots: Array<{ hit: ChecklistHit; ts: number }> = [];
+  for (const a of anchored) {
+    const shot = shotsByTs.find((s) => s.ts >= a.ts);
+    if (shot) {
+      const arr = shotHits.get(shot.seq) ?? [];
+      arr.push(a.hit);
+      shotHits.set(shot.seq, arr);
+    } else {
+      orphanAfterShots.push(a);
+    }
+  }
+  const videoHits = new Map<string, ChecklistHit[]>(); // video.path → hits
+  for (const a of anchored) {
+    for (const v of videos) {
+      const lo = v.startMs ?? Number.NEGATIVE_INFINITY;
+      const hi = v.endMs ?? Number.POSITIVE_INFINITY;
+      if (a.ts >= lo && a.ts <= hi) {
+        const arr = videoHits.get(v.path) ?? [];
+        arr.push(a.hit);
+        videoHits.set(v.path, arr);
+      }
+    }
+  }
+  const unanchoredHits: Array<{ rule: string; medium: string; action: string; valueFp: string; where: string }> = unanchored.map((e) => ({
+    rule: e.rule, medium: e.medium, action: e.action, valueFp: e.valueFp, where: e.where,
+  }));
+
+  const lines: string[] = [];
+  lines.push('# 外传前人工复核清单（截图 / 视频）');
+  lines.push('');
+  lines.push('> 生成：整理阶段 export-time redaction（工单 10 定案：**截图与视频不做自动模糊**，外传前由人工逐张过目；');
+  lines.push('> ADR-0002：视觉介质不适用 capture-time 阻断——命中标记 + 复核，不是采集期抹除）。');
+  lines.push('> 本清单与 `index.json` 的 `redaction.mediaCoverage.manualReview` 一一对应。');
+  lines.push('> **规则命中标记 ≠ 完整敏感清单**：画面文字无法自动判定，未标记的截图/视频同样须外传前人工过目。');
+  lines.push('> `ref` 相对 run 目录 `raw/`（A 类原始档案，内网留存、不外发；外发包由出包侧承载等价物）。');
+  lines.push('');
+  lines.push(`## 截图（screenshot）：共 ${shots.length} 张，规则命中标记 ${shotHits.size} 张`);
+  lines.push('');
+  if (shots.length > 0) {
+    lines.push('| # | ref（A 类 raw/，内网留存） | 包内路径（B 类证据包） | snapshotId | snap seq | 命中数 |');
+    lines.push('|---|-----|-----|------------|----------|--------|');
+    shots.forEach((s, i) => {
+      lines.push(`| ${i + 1} | ${s.shotFile} | ${s.packPath ?? '—'} | ${s.snapshotId ?? '(无)'} | ${s.seq} | ${shotHits.get(s.seq)?.length ?? 0} |`);
+    });
+  } else {
+    lines.push('（本 run 无截图产物）');
+  }
+  lines.push('');
+  const shotHitLines: string[] = [];
+  for (const s of shots) {
+    const hits = shotHits.get(s.seq);
+    if (!hits || hits.length === 0) continue;
+    shotHitLines.push(`- ${s.shotFile}（snapshotId ${s.snapshotId ?? '(无)'} · snap seq ${s.seq}）`);
+    for (const h of hits) {
+      shotHitLines.push(`  - seq ${h.seq} · rule ${h.rule} · medium ${h.medium} · ${h.action} · valueFp ${h.valueFp}`);
+    }
+  }
+  if (shotHitLines.length > 0) {
+    lines.push('### 命中上下文（对应时间线行）');
+    lines.push('');
+    lines.push(...shotHitLines);
+  } else {
+    lines.push('本 run 规则快照未命中任何文本敏感形态（按截图窗口归集）；**这不代表画面无敏感信息**——全部截图仍须外传前逐张过目。');
+  }
+  lines.push('');
+  lines.push(`## 视频（video）：共 ${videos.length} 段，规则命中标记 ${videoHits.size} 段`);
+  lines.push('');
+  if (videos.length > 0) {
+    lines.push('| # | ref | seg | 时间窗 (startMs–endMs) | 命中数 |');
+    lines.push('|---|-----|-----|------------------------|--------|');
+    videos.forEach((v, i) => {
+      lines.push(`| ${i + 1} | ${v.path} | ${v.seg ?? '(无)'} | ${v.startMs ?? '?'}–${v.endMs ?? '?'} | ${videoHits.get(v.path)?.length ?? 0} |`);
+    });
+  } else {
+    lines.push('（本 run 无视频产物）');
+  }
+  lines.push('');
+  const videoHitLines: string[] = [];
+  for (const v of videos) {
+    const hits = videoHits.get(v.path);
+    if (!hits || hits.length === 0) continue;
+    videoHitLines.push(`- ${v.path}（seg ${v.seg ?? '?'} · ${v.startMs ?? '?'}–${v.endMs ?? '?'}）`);
+    for (const h of hits) {
+      videoHitLines.push(`  - seq ${h.seq} · rule ${h.rule} · medium ${h.medium} · ${h.action} · valueFp ${h.valueFp}`);
+    }
+  }
+  if (videoHitLines.length > 0) {
+    lines.push('### 命中上下文（对应时间线行）');
+    lines.push('');
+    lines.push(...videoHitLines);
+  } else {
+    lines.push('本 run 规则快照未命中任何文本敏感形态（按视频时间窗归集）；**这不代表画面无敏感信息**——全部视频仍须外传前逐段过目。');
+  }
+  lines.push('');
+  lines.push('## 未归窗 / 无证据锚（seq）的命中');
+  lines.push('');
+  const tailLines: string[] = [];
+  for (const o of orphanAfterShots) {
+    tailLines.push(`- seq ${o.hit.seq} · rule ${o.hit.rule} · medium ${o.hit.medium} · ${o.hit.action} · valueFp ${o.hit.valueFp}（晚于全部截图时刻，未归入任何截图窗口）`);
+  }
+  for (const u of unanchoredHits) {
+    tailLines.push(`- rule ${u.rule} · medium ${u.medium} · ${u.action} · valueFp ${u.valueFp} · where ${u.where}（该 B 类位置无 evidence 锚，回查 where 指针核对）`);
+  }
+  if (tailLines.length > 0) {
+    lines.push(...tailLines);
+  } else {
+    lines.push('（无——全部命中均已归入截图/视频窗口，或本次无命中）');
+  }
+  lines.push('');
+  lines.push('## 外发纪律');
+  lines.push('');
+  lines.push('- A 类 `raw/` 不外发；本清单与 `analysis/` 其余文件构成 B 类交付单元。');
+  lines.push('- 外发包（票 16/18）内每个视觉引用必须能在本清单中被定位（ADR-0003 ⑤）。');
+  lines.push('');
+  const text = lines.join('\n');
+  return {
+    text,
+    manualReview: [
+      { medium: 'screenshot', count: shots.length, withHits: shotHits.size, checklist: 'redaction/review-checklist.md' },
+      { medium: 'video', count: videos.length, withHits: videoHits.size, checklist: 'redaction/review-checklist.md' },
+    ],
+  };
+}

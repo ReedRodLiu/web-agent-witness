@@ -1,0 +1,18 @@
+const fs=require('fs'),os=require('os'),path=require('path');
+const {runOrganize}=require('D:/development/网页采集/dist/src/organize/organize-cli');
+const {assertEvidenceReachable}=require('D:/development/网页采集/dist/src/verify/evidence-reachability');
+const base=os.tmpdir();
+const dirs=fs.readdirSync(base).filter(d=>d.startsWith('ac-m16-')&&!d.startsWith('ac-m16min')).map(d=>path.join(base,d)).sort();
+const root=dirs[dirs.length-1];
+const runDir=path.join(root,fs.readdirSync(root)[0]);
+runOrganize(runDir);
+console.log('runDir',runDir);
+const r=assertEvidenceReachable(path.join(runDir,'analysis'),{rawTimeline:path.join(runDir,'raw','timeline.ndjson')});
+for(const c of r.checks) console.log(' ',c.pass,c.name,c.detail);
+if(r.seqRefDangling.length)console.log('dangling',JSON.stringify(r.seqRefDangling));
+if(r.rawPointerHits.length)console.log('rawHits',JSON.stringify(r.rawPointerHits));
+if(r.secretShapedHits.length)console.log('secret',JSON.stringify(r.secretShapedHits));
+const walk=(d)=>{for(const e of fs.readdirSync(d,{withFileTypes:true})){const p=path.join(d,e.name);if(e.isDirectory())walk(p);else if(/\.(json|ndjson|md|txt)$/.test(e.name)){const t=fs.readFileSync(p,'utf8');for(const v of ['13800000000','110101199001010011','DEMOtoken12345678','DEMO_SESSION_VALUE_ABC'])if(t.includes(v))console.log('  LEAK',v,path.relative(path.join(runDir,'analysis'),p));}}};walk(path.join(runDir,'analysis'));
+const a=fs.readFileSync(path.join(runDir,'analysis','evidence','actions.ndjson'),'utf8').split('\n').filter(Boolean).map(JSON.parse);
+console.log('submit fields:',JSON.stringify(a.find(x=>x.kind==='action.submit')?.fields));
+console.log('net req headers:',JSON.stringify(a.length?undefined:0), JSON.stringify(JSON.parse(fs.readFileSync(path.join(runDir,'analysis','evidence','network.ndjson'),'utf8').split('\n')[0]).headers));

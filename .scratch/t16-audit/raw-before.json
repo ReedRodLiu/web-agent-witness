@@ -1,0 +1,18 @@
+{
+ "blobs/body-0fe50b92.txt": "0fe50b92adc4b6b9fe5892a87273a974247fe542cf841d4a631f91b54dd45af3",
+ "blobs/body-577ca316.txt": "577ca31645f2811add229c234038d47f1d491ddef57414e3dd5efa26f24222b7",
+ "blobs/body-b2b77045.txt": "b2b770452ad2190952d00ca621d7a9bc260fa22200abd8d6a266516a97f0d8a8",
+ "blobs/shot/snap-00001-full.jpg": "5fce79f089a89f69c4d20b75bac19f620942432990eee19bcefb721815c003b9",
+ "blobs/shot/snap-00001-v.png": "2703ca8d3ca8179466d48277b39429dcf75137c1513e3ffc2c9cbb2a9959446c",
+ "blobs/shot/snap-00002-v.png": "f115cab68dc339df172b47bcf5a0ccb3a64f8a1975fbee39a9852c168aeb4cc9",
+ "blobs/shot/snap-00003-v.png": "605347b1f66e2d2e7c7b9640de9a0992823401f3ac62f9441e7dd4170003c4bd",
+ "blobs/shot/snap-00004-v.png": "a18a714cfbf6b1173e0a0cf77c279c47970a3ae29830fac9c5ca2e7a9c734c06",
+ "blobs/struct/snap-00001.json": "ee67a1e0189dc6610c05b149bcfff85c5f0cdc943aa8ae82267d0cad698a7229",
+ "blobs/struct/snap-00002.json": "c0987e6cc1dff783fc251932c4fcae71ee89cdf0c2632ab992d055609f6a4a17",
+ "blobs/struct/snap-00003.json": "92356f558f40c9e4e01d43ee65b07c8de40f53a81749f1c554d9ff7fa47991f2",
+ "blobs/struct/snap-00004.json": "da4a6b440ecae30871b5f82768671deaabdc5087dc39ca4a8ed6510aeb7c8307",
+ "blobs/video/seg-00001.webm": "ea6fe04ebe75fb2081211b36e986e33f427be124b785fb603be588038d750149",
+ "meta/clock.json": "66ed9a57c77fe4c4022a76001b09dfa1b04fef929801b5c45f210ffcf4481bf7",
+ "meta/snapshots.json": "015c037ab4cec35d919434ace550a77d069023e5415a73a2c8d44bcaeadd0ea0",
+ "timeline.ndjson": "2a4cd134de81670450859f09e7d3b2b7d9b762d625a4a7116617798ec377ab21"
+}

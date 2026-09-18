@@ -1,0 +1,31 @@
+[ok] 三段注入已就绪（01 捕获 + 05 悬浮控件 + 06 快照触发）+ CDP bridge
+[ok] meta.session 已写，runId=run-2026-09-10T15-44-34-5b96
+==============================================================
+工单22 Vertical Slice · 采集子进程（多通道完整档案）
+  runId     : run-2026-09-10T15-44-34-5b96
+  timeline  : D:\development\网页采集\out\run-2026-09-10T15-44-34-5b96\raw\timeline.ndjson
+  stopMode  : manual (headful)
+  机制      : trigger=BC dedup=D1 guards=on（19 结果态保护）
+==============================================================
+[video] screencast 已启动（1280x720 q80）
+[ok] 采集就绪（manifest.capture.ready=true）
+  #   9 snap.mark why=nav sim=0.000 vSim=- wait=310ms
+  #  32 snap.mark why=nav sim=0.000 vSim=1.000 [结果态] wait=2488ms
+  #  36 snap.mark why=after-action sim=0.876 vSim=1.000 wait=315ms
+  #  41 snap.mark why=route [重要] sim=- vSim=0.000 wait=935ms
+  #  51 snap.mark why=after-response sim=0.715 vSim=0.250 [结果态] wait=1245ms
+  #  54 snap.mark why=dialog-open [重要] sim=- vSim=0.667 wait=1249ms
+  #  57 snap.mark why=dialog-close [重要] sim=- vSim=0.667 wait=1244ms
+[skip] 忽略浏览器内置页：edge://downloads/
+  #  72 snap.mark why=dialog-open [重要] sim=- vSim=0.667 wait=935ms
+  #  74 snap.mark why=dialog-close [重要] sim=- vSim=0.667 wait=1238ms
+  #  88 snap.mark why=expand-open [重要] sim=- vSim=0.000 wait=3118ms
+  #  92 snap.mark (手动保存) shot=snap-00091.png
+  #  95 snap.mark (手动保存) shot=snap-00094.png
+  # 102 action.note
+
+[finalize] 触发原因=float-stop，正在收尾……
+[video] screencast 已停止，分段落盘 2000050 字节
+[ctx] close 事件（剩余页数=0）
+共捕获 108 条事件 → D:\development\网页采集\out\run-2026-09-10T15-44-34-5b96\raw\timeline.ndjson
+快照决策 27 条（拍 12 / 跳 15）

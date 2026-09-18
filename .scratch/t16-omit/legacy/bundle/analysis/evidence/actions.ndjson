@@ -1,0 +1,33 @@
+{"seq":2,"ts":1789038701378,"kind":"page-open","page":{"url":"about:blank"}}
+{"seq":4,"ts":1789038701510,"kind":"nav","page":{"url":"http://127.0.0.1:10597/login"}}
+{"seq":10,"ts":1789038701571,"kind":"nav","page":{"url":"http://127.0.0.1:10597/login"}}
+{"seq":14,"ts":1789038703094,"kind":"focus","page":{"url":"http://127.0.0.1:10597/login","title":"DEMO 业务平台 · 登录"},"target":{"tag":"input","path":"input#username","ctrlType":"text","name":"用户名"}}
+{"seq":15,"ts":1789038703110,"kind":"input","page":{"url":"http://127.0.0.1:10597/login","title":"DEMO 业务平台 · 登录"},"target":{"tag":"input","path":"input#username","ctrlType":"text","name":"用户名","value":"demo_user"}}
+{"seq":16,"ts":1789038703110,"kind":"focus","page":{"url":"http://127.0.0.1:10597/login","title":"DEMO 业务平台 · 登录"},"target":{"tag":"input","path":"input#password","ctrlType":"password","name":"密码"}}
+{"seq":20,"ts":1789038703437,"kind":"input","page":{"url":"http://127.0.0.1:10597/login","title":"DEMO 业务平台 · 登录"},"target":{"tag":"input","path":"input#password","ctrlType":"password","name":"密码","value":"<password>"}}
+{"seq":21,"ts":1789038703438,"kind":"click","page":{"url":"http://127.0.0.1:10597/login","title":"DEMO 业务平台 · 登录"},"target":{"tag":"button","path":"button#btn-login","name":"登 录"}}
+{"seq":26,"ts":1789038703469,"kind":"nav","page":{"url":"http://127.0.0.1:10597/"}}
+{"seq":33,"ts":1789038706034,"kind":"click","page":{"url":"http://127.0.0.1:10597/","title":"DEMO 业务平台 · 工作台"},"target":{"tag":"div","path":"div.menu-item < aside < div.layout < body < html"}}
+{"seq":34,"ts":1789038706042,"kind":"nav","page":{"url":"http://127.0.0.1:10597/query"}}
+{"seq":35,"ts":1789038706035,"kind":"route","page":{"url":"http://127.0.0.1:10597/query","title":"DEMO 业务平台 · 工作台"},"tgt":{"url":"http://127.0.0.1:10597/query"}}
+{"seq":39,"ts":1789038707868,"kind":"focus","page":{"url":"http://127.0.0.1:10597/query","title":"DEMO 业务平台 · 工作台"},"target":{"tag":"input","path":"input#q-order","ctrlType":"text","name":"订单号"}}
+{"seq":40,"ts":1789038707873,"kind":"input","page":{"url":"http://127.0.0.1:10597/query","title":"DEMO 业务平台 · 工作台"},"target":{"tag":"input","path":"input#q-order","ctrlType":"text","name":"订单号","value":"DEMO20260910000000000000000001"}}
+{"seq":41,"ts":1789038707873,"kind":"focus","page":{"url":"http://127.0.0.1:10597/query","title":"DEMO 业务平台 · 工作台"},"target":{"tag":"input","path":"input#q-customer","ctrlType":"text","name":"客户"}}
+{"seq":42,"ts":1789038708191,"kind":"input","page":{"url":"http://127.0.0.1:10597/query","title":"DEMO 业务平台 · 工作台"},"target":{"tag":"input","path":"input#q-customer","ctrlType":"text","name":"客户","value":"张三丰"}}
+{"seq":43,"ts":1789038708191,"kind":"click","page":{"url":"http://127.0.0.1:10597/query","title":"DEMO 业务平台 · 工作台"},"target":{"tag":"button","path":"button#btn-query","name":"查 询"}}
+{"seq":49,"ts":1789038711221,"kind":"click","page":{"url":"http://127.0.0.1:10597/query","title":"DEMO 业务平台 · 工作台"},"target":{"tag":"td","path":"td < tr.clickable < tbody < table#tbl"}}
+{"seq":52,"ts":1789038712847,"kind":"click","page":{"url":"http://127.0.0.1:10597/query","title":"DEMO 业务平台 · 工作台"},"target":{"tag":"button","path":"button#dlg-close","name":"关 闭"}}
+{"seq":53,"ts":1789038714065,"kind":"click","page":{"url":"http://127.0.0.1:10597/query","title":"DEMO 业务平台 · 工作台"},"target":{"tag":"div","path":"div.tab < div.tabs < main < div.layout < body"}}
+{"seq":54,"ts":1789038715283,"kind":"click","page":{"url":"http://127.0.0.1:10597/query","title":"DEMO 业务平台 · 工作台"},"target":{"tag":"button","path":"button#btn-export.ghost","name":"导 出"}}
+{"seq":58,"ts":1789038715348,"kind":"page-open","page":{"url":"edge://downloads-hub/"}}
+{"seq":162,"ts":1789038717108,"kind":"click","page":{"url":"http://127.0.0.1:10597/query","title":"DEMO 业务平台 · 工作台"},"target":{"tag":"div","path":"div.menu-item < aside < div.layout < body < html"}}
+{"seq":163,"ts":1789038717113,"kind":"nav","page":{"url":"http://127.0.0.1:10597/"}}
+{"seq":164,"ts":1789038717108,"kind":"route","page":{"url":"http://127.0.0.1:10597/","title":"DEMO 业务平台 · 工作台"},"tgt":{"url":"http://127.0.0.1:10597/"}}
+{"seq":174,"ts":1789038718646,"kind":"click","page":{"url":"http://127.0.0.1:10597/","title":"DEMO 业务平台 · 工作台"},"target":{"tag":"summary","path":"summary < details < div.panel < div#content","name":"实时推送（SSE 演示）"}}
+{"seq":178,"ts":1789038720164,"kind":"click","page":{"url":"http://127.0.0.1:10597/","title":"DEMO 业务平台 · 工作台"},"target":{"tag":"div","path":"div.ac-tab < div#ac-float","name":"采集控件"}}
+{"seq":179,"ts":1789038720204,"kind":"click","page":{"url":"http://127.0.0.1:10597/","title":"DEMO 业务平台 · 工作台"},"target":{"tag":"button","path":"button.ac-act < div.ac-panel < div#ac-float","name":"手动保存（快照）"}}
+{"seq":182,"ts":1789038721434,"kind":"click","page":{"url":"http://127.0.0.1:10597/","title":"DEMO 业务平台 · 工作台"},"target":{"tag":"button","path":"button.ac-act < div.ac-panel < div#ac-float","name":"添加备注"}}
+{"seq":183,"ts":1789038721441,"kind":"focus","page":{"url":"http://127.0.0.1:10597/","title":"DEMO 业务平台 · 工作台"},"target":{"tag":"textarea","path":"textarea < div.ac-note < div.ac-panel < div#ac-float","ctrlType":"textarea","name":"输入业务备注…"}}
+{"seq":186,"ts":1789038721971,"kind":"input","page":{"url":"http://127.0.0.1:10597/","title":"DEMO 业务平台 · 工作台"},"target":{"tag":"textarea","path":"textarea < div.ac-note < div.ac-panel < div#ac-float","ctrlType":"textarea","name":"输入业务备注…","value":"这是一条 DEMO 业务备注：核对订单 DEMO20260910000000000000000001"}}
+{"seq":187,"ts":1789038721971,"kind":"click","page":{"url":"http://127.0.0.1:10597/","title":"DEMO 业务平台 · 工作台"},"target":{"tag":"button","path":"button.ac-ok < div.ac-note-actions < div.ac-note < div.ac-panel < div#ac-float","name":"提交"}}
+{"seq":190,"ts":1789038722801,"kind":"click","page":{"url":"http://127.0.0.1:10597/","title":"DEMO 业务平台 · 工作台"},"target":{"tag":"button","path":"button.ac-act < div.ac-panel < div#ac-float","name":"结束采集"}}

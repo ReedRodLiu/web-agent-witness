@@ -1,0 +1,39 @@
+[ok] 三段注入已就绪（01 捕获 + 05 悬浮控件 + 06 快照触发）+ CDP bridge
+[ok] meta.session 已写，runId=run-2026-09-10T11-11-40-564d
+==============================================================
+工单22 Vertical Slice · 采集子进程（多通道完整档案）
+  runId     : run-2026-09-10T11-11-40-564d
+  timeline  : D:\development\网页采集\out\run-2026-09-10T11-11-40-564d\raw\timeline.ndjson
+  stopMode  : float + demo-actions (headful)
+  机制      : trigger=BC dedup=D1 guards=on（19 结果态保护）
+==============================================================
+[video] screencast 已启动（1280x720 q80）
+[ok] 采集就绪（manifest.capture.ready=true）
+[driver] 开始 Automated GUI rehearsal（Playwright 驱动，非真人、非 Cua）
+[driver] ✓ 1 打开登录页
+  #  17 snap.mark why=nav sim=0.000 vSim=- wait=1558ms
+  #  31 snap.mark why=nav sim=0.000 vSim=1.000 [结果态] wait=2175ms
+[driver] ✓ 2 输入用户名/密码并登录
+  #  37 snap.mark why=route [重要] sim=- vSim=0.000 wait=1251ms
+[driver] ✓ 3 点左侧菜单「业务查询」（SPA route）
+  #  47 snap.mark why=after-response sim=0.694 vSim=0.250 [结果态/免限流:result-candidate] wait=932ms
+[driver] ✓ 4 填查询条件（含订单号）→ 点查询 → 等表格刷新
+  #  50 snap.mark why=dialog-open [重要] sim=- vSim=0.667 wait=1240ms
+[driver] ✓ 5 点表格行 → 打开详情弹窗 → 关闭
+[driver] ✓ 6 切换顶部 Tab（第二视图）
+  # 158 snap.mark why=dialog-close [重要] sim=- vSim=0.667 wait=2810ms
+  # 160 snap.mark why=dom-change sim=0.000 vSim=- wait=922ms
+[driver] ✓ 7 点「导出」并等待下载真正完成
+  # 175 snap.mark why=expand-open [重要] sim=- vSim=0.000 wait=2483ms
+[driver] ✓ 8 回首页 → 展开折叠面板（重要态 expand）
+  # 181 snap.mark (手动保存) shot=snap-00180.png
+  # 184 snap.mark why=after-action sim=0.853 vSim=1.000 wait=314ms
+  # 188 action.note
+[driver] ✓ 9 手动保存一次 + 加一条业务备注
+[driver] 操作脚本结束：[{"step":"1 打开登录页","ok":true},{"step":"2 输入用户名/密码并登录","ok":true},{"step":"3 点左侧菜单「业务查询」（SPA route）","ok":true},{"step":"4 填查询条件（含订单号）→ 点查询 → 等表格刷新","ok":true},{"step":"5 点表格行 → 打开详情弹窗 → 关闭","ok":true},{"step":"6 切换顶部 Tab（第二视图）","ok":true},{"step":"7 点「导出」并等待下载真正完成","ok":true},{"step":"8 回首页 → 展开折叠面板（重要态 expand）","ok":true},{"step":"9 手动保存一次 + 加一条业务备注","ok":true}]
+
+[finalize] 触发原因=float-stop，正在收尾……
+[video] screencast 已停止，分段落盘 645310 字节
+[ctx] close 事件（剩余页数=0）
+共捕获 194 条事件 → D:\development\网页采集\out\run-2026-09-10T11-11-40-564d\raw\timeline.ndjson
+快照决策 12 条（拍 10 / 跳 2）

@@ -1,0 +1,217 @@
+{
+ "v": 1,
+ "kind": "b-archive.correlation",
+ "schema": "docs/schema-v0.1.md CHANGELOG 工单09 追记（08 因果关联独立承载：正向归因 basis 三档 url-evidence > window > last-of-many + Δ≤300ms 候选因果 / >300ms 只标时间邻近 + alts 留痕；反向关联窗口 =（前 kept 快照, 本快照]、四分类 single/multi:N/ws/other，manual-save 与 submit-before 不参与；WS 帧级并列无 payload 语义。因果词表只有候选强度分级，无确认级——§7.5 不臆测。字段释义见 index.json vocabulary）",
+ "runId": "run-2026-09-10T15-44-34-5b96",
+ "generatedAt": 1789055233352,
+ "rawCompletedAt": 1789055233352,
+ "params": {
+  "preMs": 150,
+  "preMsSource": "default",
+  "postMs": 1500,
+  "postMsSource": "default",
+  "timeAdjacencyMs": 300,
+  "timeAdjacencyMsSource": "default"
+ },
+ "forward": [],
+ "reverse": [
+  {
+   "snapSeq": 9,
+   "snapshotId": "snap-00009",
+   "why": "nav",
+   "cls": "single",
+   "candidates": [
+    7
+   ],
+   "wsFrames": 0,
+   "windowStart": 0,
+   "evidence": [
+    9,
+    7
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#9",
+    "evidence/network.ndjson#7"
+   ],
+   "evidencePackTotal": 2
+  },
+  {
+   "snapSeq": 32,
+   "snapshotId": "snap-00032",
+   "why": "nav",
+   "cls": "single",
+   "candidates": [
+    30
+   ],
+   "wsFrames": 0,
+   "windowStart": 1789055075544,
+   "evidence": [
+    32,
+    30
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#32",
+    "evidence/network.ndjson#30"
+   ],
+   "evidencePackTotal": 2
+  },
+  {
+   "snapSeq": 36,
+   "snapshotId": "snap-00036",
+   "why": "after-action",
+   "cls": "other",
+   "candidates": [],
+   "wsFrames": 0,
+   "windowStart": 1789055100427,
+   "evidence": [
+    36
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#36"
+   ],
+   "evidencePackTotal": 1
+  },
+  {
+   "snapSeq": 41,
+   "snapshotId": "snap-00041",
+   "why": "route",
+   "cls": "other",
+   "candidates": [],
+   "wsFrames": 0,
+   "windowStart": 1789055108198,
+   "evidence": [
+    41
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#41"
+   ],
+   "evidencePackTotal": 1
+  },
+  {
+   "snapSeq": 51,
+   "snapshotId": "snap-00051",
+   "why": "after-response",
+   "cls": "single",
+   "candidates": [
+    49
+   ],
+   "wsFrames": 0,
+   "windowStart": 1789055129304,
+   "evidence": [
+    51,
+    49
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#51",
+    "evidence/network.ndjson#49"
+   ],
+   "evidencePackTotal": 2
+  },
+  {
+   "snapSeq": 54,
+   "snapshotId": "snap-00054",
+   "why": "dialog-open",
+   "cls": "other",
+   "candidates": [],
+   "wsFrames": 0,
+   "windowStart": 1789055142738,
+   "evidence": [
+    54
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#54"
+   ],
+   "evidencePackTotal": 1
+  },
+  {
+   "snapSeq": 57,
+   "snapshotId": "snap-00057",
+   "why": "dialog-close",
+   "cls": "other",
+   "candidates": [],
+   "wsFrames": 0,
+   "windowStart": 1789055147481,
+   "evidence": [
+    57
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#57"
+   ],
+   "evidencePackTotal": 1
+  },
+  {
+   "snapSeq": 72,
+   "snapshotId": "snap-00071",
+   "why": "dialog-open",
+   "cls": "other",
+   "candidates": [],
+   "wsFrames": 0,
+   "windowStart": 1789055150204,
+   "evidence": [
+    72
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#72"
+   ],
+   "evidencePackTotal": 1
+  },
+  {
+   "snapSeq": 74,
+   "snapshotId": "snap-00074",
+   "why": "dialog-close",
+   "cls": "other",
+   "candidates": [],
+   "wsFrames": 0,
+   "windowStart": 1789055181332,
+   "evidence": [
+    74
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#74"
+   ],
+   "evidencePackTotal": 1
+  },
+  {
+   "snapSeq": 88,
+   "snapshotId": "snap-00088",
+   "why": "expand-open",
+   "cls": "other",
+   "candidates": [],
+   "wsFrames": 0,
+   "windowStart": 1789055182675,
+   "evidence": [
+    88
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#88"
+   ],
+   "evidencePackTotal": 1
+  }
+ ],
+ "chains": [],
+ "summary": {
+  "actions": 0,
+  "requests": {
+   "total": 8,
+   "whitelisted": 6,
+   "attributed": 0,
+   "nonWhitelisted": 2,
+   "noActionInWindow": 6,
+   "byBasis": {},
+   "byCausality": {}
+  },
+  "reverse": {
+   "participating": 10,
+   "excluded": 2,
+   "byClass": {
+    "single": 3,
+    "other": 7
+   }
+  },
+  "chains": {
+   "assembled": 0,
+   "complete": 0
+  },
+  "bannedKeyHits": 0
+ }
+}

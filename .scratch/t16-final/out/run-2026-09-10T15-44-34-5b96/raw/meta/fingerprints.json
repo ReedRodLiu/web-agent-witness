@@ -1,0 +1,434 @@
+{
+ "9": {
+  "sig": {
+   "url": "http://127.0.0.1:4984/login",
+   "path": "/login",
+   "title": "DEMO 业务平台 · 登录",
+   "tags": {
+    "div": 8,
+    "h1": 1,
+    "form": 1,
+    "label": 2,
+    "input": 2,
+    "button": 6,
+    "script": 1,
+    "span": 2,
+    "textarea": 1
+   },
+   "vis": 11,
+   "textLen": 25,
+   "dialogOpen": false
+  },
+  "value": {
+   "fp": "da39a3ee",
+   "n": 0,
+   "items": []
+  }
+ },
+ "32": {
+  "sig": {
+   "url": "http://127.0.0.1:4984/",
+   "path": "/",
+   "title": "DEMO 业务平台 · 工作台",
+   "tags": {
+    "div": 17,
+    "aside": 1,
+    "main": 1,
+    "h2": 1,
+    "p": 1,
+    "canvas": 1,
+    "details": 1,
+    "summary": 1,
+    "script": 1,
+    "span": 2,
+    "button": 5,
+    "textarea": 1
+   },
+   "vis": 20,
+   "textLen": 83,
+   "dialogOpen": false
+  },
+  "value": {
+   "fp": "da39a3ee",
+   "n": 0,
+   "items": []
+  }
+ },
+ "36": {
+  "sig": {
+   "url": "http://127.0.0.1:4984/",
+   "path": "/",
+   "title": "DEMO 业务平台 · 工作台",
+   "tags": {
+    "div": 17,
+    "aside": 1,
+    "main": 1,
+    "h2": 1,
+    "p": 1,
+    "canvas": 1,
+    "details": 1,
+    "summary": 1,
+    "script": 1,
+    "span": 2,
+    "button": 5,
+    "textarea": 1
+   },
+   "vis": 27,
+   "textLen": 109,
+   "dialogOpen": false
+  },
+  "value": {
+   "fp": "da39a3ee",
+   "n": 0,
+   "items": []
+  }
+ },
+ "41": {
+  "sig": {
+   "url": "http://127.0.0.1:4984/query",
+   "path": "/query",
+   "title": "DEMO 业务平台 · 工作台",
+   "tags": {
+    "div": 17,
+    "aside": 1,
+    "main": 1,
+    "h2": 1,
+    "label": 3,
+    "input": 2,
+    "select": 1,
+    "option": 4,
+    "button": 7,
+    "table": 1,
+    "thead": 1,
+    "tr": 2,
+    "th": 4,
+    "tbody": 1,
+    "td": 1,
+    "script": 1,
+    "span": 2,
+    "textarea": 1
+   },
+   "vis": 41,
+   "textLen": 121,
+   "dialogOpen": false
+  },
+  "value": {
+   "fp": "e60e7bb6",
+   "n": 5,
+   "items": [
+    "459868e5",
+    "f2068706",
+    "34943c40",
+    "17fc93c9",
+    "12cda0ca"
+   ]
+  }
+ },
+ "51": {
+  "sig": {
+   "url": "http://127.0.0.1:4984/query",
+   "path": "/query",
+   "title": "DEMO 业务平台 · 工作台",
+   "tags": {
+    "div": 17,
+    "aside": 1,
+    "main": 1,
+    "h2": 1,
+    "label": 3,
+    "input": 2,
+    "select": 1,
+    "option": 4,
+    "button": 7,
+    "table": 1,
+    "thead": 1,
+    "tr": 4,
+    "th": 4,
+    "tbody": 1,
+    "td": 12,
+    "script": 1,
+    "span": 2,
+    "textarea": 1
+   },
+   "vis": 54,
+   "textLen": 249,
+   "dialogOpen": false
+  },
+  "value": {
+   "fp": "8794e86c",
+   "n": 16,
+   "items": [
+    "459868e5",
+    "f2068706",
+    "34943c40",
+    "17fc93c9",
+    "e69b40b7",
+    "9dc8f18d",
+    "b69d528d",
+    "8f52e602",
+    "e69b40b7",
+    "6e3da74b",
+    "0efc6d4b",
+    "ec040961",
+    "e69b40b7",
+    "0a405ab3",
+    "fa7136e8",
+    "f3e3bcac"
+   ]
+  }
+ },
+ "54": {
+  "sig": {
+   "url": "http://127.0.0.1:4984/query",
+   "path": "/query",
+   "title": "DEMO 业务平台 · 工作台",
+   "tags": {
+    "div": 20,
+    "aside": 1,
+    "main": 1,
+    "h2": 1,
+    "label": 3,
+    "input": 2,
+    "select": 1,
+    "option": 4,
+    "button": 8,
+    "table": 2,
+    "thead": 1,
+    "tr": 8,
+    "th": 4,
+    "tbody": 2,
+    "td": 20,
+    "script": 1,
+    "span": 2,
+    "textarea": 1,
+    "dialog": 1
+   },
+   "vis": 73,
+   "textLen": 319,
+   "dialogOpen": true
+  },
+  "value": {
+   "fp": "1aa1948e",
+   "n": 24,
+   "items": [
+    "459868e5",
+    "f2068706",
+    "34943c40",
+    "17fc93c9",
+    "e69b40b7",
+    "9dc8f18d",
+    "b69d528d",
+    "8f52e602",
+    "e69b40b7",
+    "6e3da74b",
+    "0efc6d4b",
+    "ec040961",
+    "e69b40b7",
+    "0a405ab3",
+    "fa7136e8",
+    "f3e3bcac",
+    "459868e5",
+    "e69b40b7",
+    "f2068706",
+    "9dc8f18d",
+    "34943c40",
+    "b69d528d",
+    "17fc93c9",
+    "8f52e602"
+   ]
+  }
+ },
+ "57": {
+  "sig": {
+   "url": "http://127.0.0.1:4984/query",
+   "path": "/query",
+   "title": "DEMO 业务平台 · 工作台",
+   "tags": {
+    "div": 17,
+    "aside": 1,
+    "main": 1,
+    "h2": 1,
+    "label": 3,
+    "input": 2,
+    "select": 1,
+    "option": 4,
+    "button": 7,
+    "table": 1,
+    "thead": 1,
+    "tr": 4,
+    "th": 4,
+    "tbody": 1,
+    "td": 12,
+    "script": 1,
+    "span": 2,
+    "textarea": 1
+   },
+   "vis": 54,
+   "textLen": 249,
+   "dialogOpen": false
+  },
+  "value": {
+   "fp": "8794e86c",
+   "n": 16,
+   "items": [
+    "459868e5",
+    "f2068706",
+    "34943c40",
+    "17fc93c9",
+    "e69b40b7",
+    "9dc8f18d",
+    "b69d528d",
+    "8f52e602",
+    "e69b40b7",
+    "6e3da74b",
+    "0efc6d4b",
+    "ec040961",
+    "e69b40b7",
+    "0a405ab3",
+    "fa7136e8",
+    "f3e3bcac"
+   ]
+  }
+ },
+ "72": {
+  "sig": {
+   "url": "http://127.0.0.1:4984/query",
+   "path": "/query",
+   "title": "DEMO 业务平台 · 工作台",
+   "tags": {
+    "div": 20,
+    "aside": 1,
+    "main": 1,
+    "h2": 1,
+    "label": 3,
+    "input": 2,
+    "select": 1,
+    "option": 4,
+    "button": 8,
+    "table": 2,
+    "thead": 1,
+    "tr": 8,
+    "th": 4,
+    "tbody": 2,
+    "td": 20,
+    "script": 1,
+    "span": 2,
+    "textarea": 1,
+    "dialog": 1
+   },
+   "vis": 73,
+   "textLen": 319,
+   "dialogOpen": true
+  },
+  "value": {
+   "fp": "1aa1948e",
+   "n": 24,
+   "items": [
+    "459868e5",
+    "f2068706",
+    "34943c40",
+    "17fc93c9",
+    "e69b40b7",
+    "9dc8f18d",
+    "b69d528d",
+    "8f52e602",
+    "e69b40b7",
+    "6e3da74b",
+    "0efc6d4b",
+    "ec040961",
+    "e69b40b7",
+    "0a405ab3",
+    "fa7136e8",
+    "f3e3bcac",
+    "459868e5",
+    "e69b40b7",
+    "f2068706",
+    "9dc8f18d",
+    "34943c40",
+    "b69d528d",
+    "17fc93c9",
+    "8f52e602"
+   ]
+  }
+ },
+ "74": {
+  "sig": {
+   "url": "http://127.0.0.1:4984/query",
+   "path": "/query",
+   "title": "DEMO 业务平台 · 工作台",
+   "tags": {
+    "div": 17,
+    "aside": 1,
+    "main": 1,
+    "h2": 1,
+    "label": 3,
+    "input": 2,
+    "select": 1,
+    "option": 4,
+    "button": 7,
+    "table": 1,
+    "thead": 1,
+    "tr": 4,
+    "th": 4,
+    "tbody": 1,
+    "td": 12,
+    "script": 1,
+    "span": 2,
+    "textarea": 1
+   },
+   "vis": 54,
+   "textLen": 249,
+   "dialogOpen": false
+  },
+  "value": {
+   "fp": "8794e86c",
+   "n": 16,
+   "items": [
+    "459868e5",
+    "f2068706",
+    "34943c40",
+    "17fc93c9",
+    "e69b40b7",
+    "9dc8f18d",
+    "b69d528d",
+    "8f52e602",
+    "e69b40b7",
+    "6e3da74b",
+    "0efc6d4b",
+    "ec040961",
+    "e69b40b7",
+    "0a405ab3",
+    "fa7136e8",
+    "f3e3bcac"
+   ]
+  }
+ },
+ "88": {
+  "sig": {
+   "url": "http://127.0.0.1:4984/",
+   "path": "/",
+   "title": "DEMO 业务平台 · 工作台",
+   "tags": {
+    "div": 17,
+    "aside": 1,
+    "main": 1,
+    "h2": 1,
+    "p": 1,
+    "canvas": 1,
+    "details": 1,
+    "summary": 1,
+    "script": 1,
+    "span": 2,
+    "button": 5,
+    "textarea": 1
+   },
+   "vis": 27,
+   "textLen": 143,
+   "dialogOpen": false
+  },
+  "value": {
+   "fp": "da39a3ee",
+   "n": 0,
+   "items": []
+  }
+ }
+}

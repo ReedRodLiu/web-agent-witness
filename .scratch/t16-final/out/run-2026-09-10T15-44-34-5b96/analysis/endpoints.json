@@ -1,0 +1,201 @@
+{
+ "v": 1,
+ "kind": "b-archive.endpoints",
+ "schema": "docs/schema-v0.1.md CHANGELOG 工单09 追记（接口表 = method+host+path 归一分组、参数只记键名、状态分布只出事实、WS 帧级计数并列无 payload 语义；§7.5 红线：无用途/语义字段，序列化键黑名单自检零命中；字段释义见 index.json vocabulary）",
+ "runId": "run-2026-09-10T15-44-34-5b96",
+ "generatedAt": 1789055233352,
+ "rawCompletedAt": 1789055233352,
+ "endpoints": [
+  {
+   "endpoint": "GET 127.0.0.1:4984/api/export",
+   "method": "GET",
+   "host": "127.0.0.1:4984",
+   "pathPattern": "/api/export",
+   "resourceTypes": [
+    "document"
+   ],
+   "calls": 2,
+   "responses": 0,
+   "statusDist": {},
+   "paramKeys": [
+    {
+     "key": "format",
+     "n": 2
+    },
+    {
+     "key": "token",
+     "n": 2
+    }
+   ],
+   "firstTs": 1789055152214,
+   "lastTs": 1789055157180,
+   "triggeredBy": [],
+   "attributed": "none",
+   "evidence": [
+    60,
+    65
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#60",
+    "evidence/network.ndjson#65"
+   ],
+   "evidencePackTotal": 2
+  },
+  {
+   "endpoint": "GET 127.0.0.1:4984/api/stream",
+   "method": "GET",
+   "host": "127.0.0.1:4984",
+   "pathPattern": "/api/stream",
+   "resourceTypes": [
+    "eventsource"
+   ],
+   "calls": 2,
+   "responses": 0,
+   "statusDist": {},
+   "paramKeys": [],
+   "firstTs": 1789055098033,
+   "lastTs": 1789055198326,
+   "triggeredBy": [],
+   "attributed": "none",
+   "evidence": [
+    31,
+    84
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#31",
+    "evidence/network.ndjson#84"
+   ],
+   "evidencePackTotal": 2
+  },
+  {
+   "endpoint": "GET 127.0.0.1:4984/",
+   "method": "GET",
+   "host": "127.0.0.1:4984",
+   "pathPattern": "/",
+   "resourceTypes": [
+    "document"
+   ],
+   "calls": 1,
+   "responses": 0,
+   "statusDist": {},
+   "paramKeys": [],
+   "firstTs": 1789055098008,
+   "lastTs": 1789055098008,
+   "triggeredBy": [],
+   "attributed": "none",
+   "evidence": [
+    26
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#26"
+   ],
+   "evidencePackTotal": 1
+  },
+  {
+   "endpoint": "GET 127.0.0.1:4984/api/list",
+   "method": "GET",
+   "host": "127.0.0.1:4984",
+   "pathPattern": "/api/list",
+   "resourceTypes": [
+    "fetch"
+   ],
+   "calls": 1,
+   "responses": 0,
+   "statusDist": {},
+   "paramKeys": [
+    {
+     "key": "customer",
+     "n": 1
+    },
+    {
+     "key": "order_no",
+     "n": 1
+    },
+    {
+     "key": "page",
+     "n": 1
+    },
+    {
+     "key": "region",
+     "n": 1
+    }
+   ],
+   "firstTs": 1789055141491,
+   "lastTs": 1789055141491,
+   "triggeredBy": [],
+   "attributed": "none",
+   "evidence": [
+    48
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#48"
+   ],
+   "evidencePackTotal": 1
+  },
+  {
+   "endpoint": "GET 127.0.0.1:4984/login",
+   "method": "GET",
+   "host": "127.0.0.1:4984",
+   "pathPattern": "/login",
+   "resourceTypes": [
+    "document"
+   ],
+   "calls": 1,
+   "responses": 0,
+   "statusDist": {},
+   "paramKeys": [],
+   "firstTs": 1789055075082,
+   "lastTs": 1789055075082,
+   "triggeredBy": [],
+   "attributed": "none",
+   "evidence": [
+    3
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#3"
+   ],
+   "evidencePackTotal": 1
+  },
+  {
+   "endpoint": "POST 127.0.0.1:4984/api/login",
+   "method": "POST",
+   "host": "127.0.0.1:4984",
+   "pathPattern": "/api/login",
+   "resourceTypes": [
+    "fetch"
+   ],
+   "calls": 1,
+   "responses": 0,
+   "statusDist": {},
+   "paramKeys": [],
+   "firstTs": 1789055098001,
+   "lastTs": 1789055098001,
+   "triggeredBy": [],
+   "attributed": "none",
+   "evidence": [
+    24
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#24"
+   ],
+   "evidencePackTotal": 1
+  }
+ ],
+ "ws": [],
+ "summary": {
+  "endpoints": 6,
+  "requests": 8,
+  "responses": 6,
+  "byAttribution": {
+   "none": 6
+  },
+  "ws": {
+   "connections": 0,
+   "opens": 0,
+   "closes": 0,
+   "framesSent": 0,
+   "framesReceived": 0
+  },
+  "bannedKeyHits": 0
+ }
+}

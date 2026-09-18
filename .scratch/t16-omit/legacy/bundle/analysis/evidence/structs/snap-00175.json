@@ -1,0 +1,193 @@
+{
+ "format": "struct-v0.1",
+ "v": 1,
+ "capturedAt": 1789038719688,
+ "url": "http://127.0.0.1:10597/",
+ "title": "DEMO 业务平台 · 工作台",
+ "legend": {
+  "format": "语义结构树 struct-v0.1：区域/控件/表格/文本的树状摘要；完整像素见同快照截图",
+  "tree": "根为 body 的语义树；kids 按文档序混排文本块 {t} 与元素节点（相邻关系即此顺序）",
+  "节点 ref": "树内短 id（e1/e2…），与 path/bbox 一起构成三重定位（§5.2）",
+  "节点 path": "CSS 短路径（tag#id 锚点或 :nth-of-type），可 querySelector 回环定位原元素",
+  "节点 bbox": "[x, y, w, h] 视口坐标，判断空间位置与相邻",
+  "节点 role": "ARIA 语义角色（显式优先，隐式映射补齐）；name=可访问名",
+  "table": "表格采样：rows/cols 总量 + header 表头 + sample 前3行×前6列文本",
+  "list": "count=项总数；kids 前5项；其余项的交互控件仍会落节点",
+  "iframe": "sameOrigin=1 时 kids 内嵌同源内容；crossOrigin=1 时内容由 frames[] 提供（frameRef 关联）",
+  "frames": "跨域 frame 的独立语义树（Playwright frame 枚举采集；跨域 iframe 页内读不到属正常）",
+  "canvas": "无 DOM 语义，降级标注 w/h/fallback；视觉语义见截图",
+  "svg": "text=svg 内部文本（图例/轴标）；role 常为 img",
+  "landmarks": "页面地标索引（banner/navigation/main/contentinfo…）快速定位区域",
+  "dialogOpen": "可见弹窗数量",
+  "meta": "walker 计数：visited/nodes/textChars/hidden；budgetHit=1 表示触达节点预算（树被截断）"
+ },
+ "viewport": null,
+ "tree": {
+  "ref": "e0",
+  "tag": "body",
+  "path": "body",
+  "kids": [
+   {
+    "ref": "e1",
+    "tag": "aside",
+    "path": "body>div:nth-of-type(1)>aside:nth-of-type(1)",
+    "bbox": [
+     0,
+     0,
+     200,
+     1261
+    ],
+    "role": "complementary",
+    "name": "DEMO 业务平台 首页看板 业务查询 关于",
+    "kids": [
+     {
+      "t": "DEMO 业务平台"
+     },
+     {
+      "t": "首页看板"
+     },
+     {
+      "t": "业务查询"
+     },
+     {
+      "t": "关于"
+     }
+    ]
+   },
+   {
+    "ref": "e2",
+    "tag": "main",
+    "path": "body>div:nth-of-type(1)>main:nth-of-type(1)",
+    "bbox": [
+     200,
+     0,
+     2352,
+     1261
+    ],
+    "role": "main",
+    "name": "视图一 视图二 首页看板 欢迎，demo_user。这里是 DEMO 业务平台工作台。 实时推送（SSE 演示） 收到推送：DEMO 实时推送 2（订单 000",
+    "kids": [
+     {
+      "ref": "e3",
+      "tag": "div",
+      "path": "body>div:nth-of-type(1)>main:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1)",
+      "bbox": [
+       208,
+       0,
+       78,
+       39
+      ],
+      "role": "tab",
+      "name": "视图一",
+      "kids": [
+       {
+        "t": "视图一"
+       }
+      ]
+     },
+     {
+      "ref": "e4",
+      "tag": "div",
+      "path": "body>div:nth-of-type(1)>main:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(2)",
+      "bbox": [
+       286,
+       0,
+       78,
+       39
+      ],
+      "role": "tab",
+      "name": "视图二",
+      "kids": [
+       {
+        "t": "视图二"
+       }
+      ]
+     },
+     {
+      "ref": "e5",
+      "tag": "h2",
+      "path": "div#content>h2:nth-of-type(1)",
+      "bbox": [
+       220,
+       77,
+       2312,
+       27
+      ],
+      "role": "heading",
+      "name": "首页看板",
+      "level": 2,
+      "text": "首页看板"
+     },
+     {
+      "t": "欢迎，demo_user。这里是 DEMO 业务平台工作台。"
+     },
+     {
+      "ref": "e6",
+      "tag": "canvas",
+      "path": "canvas#chart",
+      "bbox": [
+       238,
+       185,
+       561,
+       221
+      ],
+      "role": "canvas",
+      "w": 560,
+      "h": 220,
+      "fallback": 0,
+      "note": "canvas 无可访问内容，视觉语义见同 snap 截图"
+     },
+     {
+      "ref": "e7",
+      "tag": "summary",
+      "path": "div#content>div:nth-of-type(1)>details:nth-of-type(1)>summary:nth-of-type(1)",
+      "bbox": [
+       249,
+       434,
+       2255,
+       17
+      ],
+      "role": "button",
+      "name": "实时推送（SSE 演示）",
+      "kids": [
+       {
+        "t": "实时推送（SSE 演示）"
+       }
+      ]
+     },
+     {
+      "t": "收到推送：DEMO 实时推送 2（订单 00000001 已更新）"
+     }
+    ]
+   }
+  ],
+  "bbox": [
+   0,
+   0,
+   2552,
+   1261
+  ]
+ },
+ "landmarks": [
+  {
+   "role": "complementary",
+   "name": "DEMO 业务平台 首页看板 业务查询 关于",
+   "path": "body>div:nth-of-type(1)>aside:nth-of-type(1)"
+  },
+  {
+   "role": "main",
+   "name": "视图一 视图二 首页看板 欢迎，demo_user。这里是 DEMO 业务平台工作台。 实时推送（SSE 演示） 收到推送：DEMO 实时推送 2（订单 000",
+   "path": "body>div:nth-of-type(1)>main:nth-of-type(1)"
+  }
+ ],
+ "dialogOpen": 0,
+ "frames": [],
+ "meta": {
+  "visited": 20,
+  "nodes": 7,
+  "textChars": 100,
+  "hidden": 0,
+  "budgetHit": 0,
+  "overVisit": 0
+ }
+}

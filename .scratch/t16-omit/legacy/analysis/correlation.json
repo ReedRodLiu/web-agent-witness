@@ -1,0 +1,229 @@
+{
+ "v": 1,
+ "kind": "b-archive.correlation",
+ "schema": "docs/schema-v0.1.md CHANGELOG 工单09 追记（08 因果关联独立承载：正向归因 basis 三档 url-evidence > window > last-of-many + Δ≤300ms 候选因果 / >300ms 只标时间邻近 + alts 留痕；反向关联窗口 =（前 kept 快照, 本快照]、四分类 single/multi:N/ws/other，manual-save 与 submit-before 不参与；WS 帧级并列无 payload 语义。因果词表只有候选强度分级，无确认级——§7.5 不臆测。字段释义见 index.json vocabulary）",
+ "runId": "legacy",
+ "generatedAt": 1789038723197,
+ "rawCompletedAt": 1789038723197,
+ "params": {
+  "preMs": 150,
+  "preMsSource": "default",
+  "postMs": 1500,
+  "postMsSource": "default",
+  "timeAdjacencyMs": 300,
+  "timeAdjacencyMsSource": "default"
+ },
+ "forward": [],
+ "reverse": [
+  {
+   "snapSeq": 17,
+   "snapshotId": "snap-00017",
+   "why": "nav",
+   "cls": "multi:2",
+   "candidates": [
+    7,
+    13
+   ],
+   "wsFrames": 0,
+   "windowStart": 0,
+   "evidence": [
+    17,
+    7,
+    13
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#17",
+    "evidence/network.ndjson#7",
+    "evidence/network.ndjson#13"
+   ],
+   "evidencePackTotal": 3
+  },
+  {
+   "snapSeq": 31,
+   "snapshotId": "snap-00031",
+   "why": "nav",
+   "cls": "single",
+   "candidates": [
+    29
+   ],
+   "wsFrames": 0,
+   "windowStart": 1789038703073,
+   "evidence": [
+    31,
+    29
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#31",
+    "evidence/network.ndjson#29"
+   ],
+   "evidencePackTotal": 2
+  },
+  {
+   "snapSeq": 37,
+   "snapshotId": "snap-00037",
+   "why": "route",
+   "cls": "other",
+   "candidates": [],
+   "wsFrames": 0,
+   "windowStart": 1789038705617,
+   "evidence": [
+    37
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#37"
+   ],
+   "evidencePackTotal": 1
+  },
+  {
+   "snapSeq": 47,
+   "snapshotId": "snap-00047",
+   "why": "after-response",
+   "cls": "single",
+   "candidates": [
+    45
+   ],
+   "wsFrames": 0,
+   "windowStart": 1789038707290,
+   "evidence": [
+    47,
+    45
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#47",
+    "evidence/network.ndjson#45"
+   ],
+   "evidencePackTotal": 2
+  },
+  {
+   "snapSeq": 50,
+   "snapshotId": "snap-00050",
+   "why": "dialog-open",
+   "cls": "other",
+   "candidates": [],
+   "wsFrames": 0,
+   "windowStart": 1789038709128,
+   "evidence": [
+    50
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#50"
+   ],
+   "evidencePackTotal": 1
+  },
+  {
+   "snapSeq": 158,
+   "snapshotId": "snap-00158",
+   "why": "dialog-close",
+   "cls": "single",
+   "candidates": [
+    111
+   ],
+   "wsFrames": 0,
+   "windowStart": 1789038712465,
+   "evidence": [
+    158,
+    111
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#158",
+    "evidence/network.ndjson#111"
+   ],
+   "evidencePackTotal": 2
+  },
+  {
+   "snapSeq": 160,
+   "snapshotId": "snap-00160",
+   "why": "dom-change",
+   "cls": "multi:6",
+   "candidates": [
+    7,
+    13,
+    24,
+    29,
+    45,
+    111
+   ],
+   "wsFrames": 0,
+   "windowStart": 0,
+   "evidence": [
+    160,
+    7,
+    13,
+    24,
+    29,
+    45,
+    111
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#160",
+    "evidence/network.ndjson#7",
+    "evidence/network.ndjson#13",
+    "evidence/network.ndjson#24",
+    "evidence/network.ndjson#29",
+    "evidence/network.ndjson#45",
+    "evidence/network.ndjson#111"
+   ],
+   "evidencePackTotal": 7
+  },
+  {
+   "snapSeq": 175,
+   "snapshotId": "snap-00175",
+   "why": "expand-open",
+   "cls": "other",
+   "candidates": [],
+   "wsFrames": 0,
+   "windowStart": 1789038715660,
+   "evidence": [
+    175
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#175"
+   ],
+   "evidencePackTotal": 1
+  },
+  {
+   "snapSeq": 184,
+   "snapshotId": "snap-00184",
+   "why": "after-action",
+   "cls": "other",
+   "candidates": [],
+   "wsFrames": 0,
+   "windowStart": 1789038719594,
+   "evidence": [
+    184
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#184"
+   ],
+   "evidencePackTotal": 1
+  }
+ ],
+ "chains": [],
+ "summary": {
+  "actions": 0,
+  "requests": {
+   "total": 55,
+   "whitelisted": 6,
+   "attributed": 0,
+   "nonWhitelisted": 49,
+   "noActionInWindow": 6,
+   "byBasis": {},
+   "byCausality": {}
+  },
+  "reverse": {
+   "participating": 9,
+   "excluded": 1,
+   "byClass": {
+    "multi:2": 1,
+    "single": 3,
+    "other": 4,
+    "multi:6": 1
+   }
+  },
+  "chains": {
+   "assembled": 0,
+   "complete": 0
+  },
+  "bannedKeyHits": 0
+ }
+}

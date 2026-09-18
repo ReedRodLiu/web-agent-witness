@@ -1,0 +1,185 @@
+{
+ "v": 1,
+ "kind": "b-archive.evidence.index",
+ "schema": "docs/schema-v0.1.md CHANGELOG 票 16 追记（证据包落点与 evidence 双写语义；ADR-0003 兑现）",
+ "runId": "run-2026-09-10T15-44-34-5b96",
+ "generatedAt": 1789055233352,
+ "rawCompletedAt": 1789055233352,
+ "selfContained": true,
+ "note": "本证据包是 A 类（raw/）的**已脱敏副本**：不依赖 raw/ 即可复核七清单的每条结论（两跳以内）。视觉介质（截图/长图/视频）不做自动脱敏，外传前按 redaction/review-checklist.md 逐张人工过目。包内不写任何 raw/ 路径字面量，也不写宿主绝对路径。按需介质无内容时如实不产出（见 media[].produced）。",
+ "session": {
+  "targetUrl": "http://127.0.0.1:4984/login",
+  "startedAt": 1789055075062,
+  "sealedAt": 1789055233352,
+  "timelineRows": 108
+ },
+ "navigation": [
+  "读档路径 A（两跳）：analysis/index.json → 七清单条目内嵌 evidencePack（如 evidence/page-states.ndjson#9）→ 打开该文件按 seq 定位。",
+  "读档路径 B（两跳）：analysis/index.json → evidence/index.json（本文件：介质表 + seqIndex）→ 具体介质文件。",
+  "不确定某 seq 属于哪个文件时：查本文件 seqIndex（每文件声明的 kinds 与 seqRange）。",
+  "evidence=[seq] 是 A 类内网溯源锚（本包同时携带其副本，故同样可达）；evidencePack=[\"evidence/<file>#<seq>\"] 是外发必达引用。"
+ ],
+ "media": {
+  "actions.ndjson": {
+   "rows": 1,
+   "required": "必选（回答「点击/输入/提交了什么」；含 action.submit.fields 与 action.note）",
+   "produced": true
+  },
+  "network.ndjson": {
+   "rows": 16,
+   "required": "必选（回答「网络发生了什么」；url query 与 header 已过同一脱敏 pass）",
+   "produced": true
+  },
+  "page-states.ndjson": {
+   "rows": 12,
+   "required": "必选（页面状态锚点：每 kept 快照一行，截图/结构树引用的桥）",
+   "produced": true
+  },
+  "structs/": {
+   "files": 0,
+   "required": "必选（回答「页面有哪些组件」；struct-v0.1 文本已过脱敏；明细在页面状态行引用）",
+   "produced": false,
+   "note": "policy=all"
+  },
+  "screenshots/": {
+   "files": 0,
+   "required": "必选（回答「页面看起来怎样」；视觉介质不做自动脱敏，走 redaction/review-checklist.md 人工复核）",
+   "produced": false,
+   "note": "policy=rep-important（视口图 + 长图）"
+  },
+  "body-digests.ndjson": {
+   "rows": 1,
+   "required": "按需（网络 body 摘要：键结构 + 截断采样，已过 netBody 脱敏；raw 无 net.body 行时不产出）",
+   "produced": true
+  },
+  "net-ws.ndjson": {
+   "rows": 0,
+   "required": "按需（WebSocket 帧介质；raw 无 net.ws.* 行时不产出）",
+   "produced": false
+  },
+  "downloads.ndjson": {
+   "rows": 4,
+   "required": "按需（下载记录元数据；文件内容不进包 contentIncluded=false；raw 无 download.record 行时不产出）",
+   "produced": true
+  }
+ },
+ "seqIndex": {
+  "network.ndjson": {
+   "kinds": [
+    "net.failed",
+    "net.request",
+    "net.response"
+   ],
+   "rows": 16,
+   "seqRange": [
+    3,
+    87
+   ],
+   "media": "network"
+  },
+  "page-states.ndjson": {
+   "kinds": [
+    "snap.mark"
+   ],
+   "rows": 12,
+   "seqRange": [
+    9,
+    95
+   ],
+   "media": "page-state"
+  },
+  "body-digests.ndjson": {
+   "kinds": [
+    "net.body"
+   ],
+   "rows": 1,
+   "seqRange": [
+    50,
+    50
+   ],
+   "media": "body-digest"
+  },
+  "downloads.ndjson": {
+   "kinds": [
+    "download.record"
+   ],
+   "rows": 4,
+   "seqRange": [
+    62,
+    68
+   ],
+   "media": "download"
+  },
+  "actions.ndjson": {
+   "kinds": [
+    "action.note"
+   ],
+   "rows": 1,
+   "seqRange": [
+    102,
+    102
+   ],
+   "media": "action"
+  }
+ },
+ "notIncluded": [
+  {
+   "kind": "meta.session / meta.seal / meta.integrity",
+   "reason": "会话元数据（非证据）：会话要点在 evidence/index.json.session 声明，收尾/完整性事实见 run manifest 与 A 类元数据目录（内网留存、不外发，故本包不写其路径字面量）"
+  },
+  {
+   "kind": "console.entry",
+   "reason": "console 通道（16 定案）：本票未纳入证据包介质清单（14 Answer 1 未列）；如需外发须走同一 redactDoc pass 与 schema additive 追记"
+  },
+  {
+   "kind": "storage.snapshot",
+   "reason": "storage 通道（16 定案）：同上未纳入；键值多为凭证类高风险面，外发须专门裁定"
+  },
+  {
+   "kind": "storage.cookies",
+   "reason": "storage 通道（16 定案）：同上未纳入；cookie 值在 capture 期已指纹化（ADR-0002），外发形态须专门裁定（与 storage.snapshot 同族）"
+  },
+  {
+   "kind": "video.seg 文件内容",
+   "reason": "视频为视觉介质（体量大、不做自动脱敏）：包内只登记段与时间窗引用，外传前按 review-checklist 人工复核（工单 10 用户裁定）"
+  }
+ ],
+ "video": {
+  "count": 1,
+  "segments": [
+   {
+    "seg": 1,
+    "startMs": 1789055075253,
+    "endMs": 1789055233087,
+    "size": 2000050
+   }
+  ],
+  "note": "视频段为视觉介质（体量大、不做自动脱敏）：包内不复制字节、不写 raw 路径，只登记段与时间窗；外传前按 redaction/review-checklist.md 逐段人工复核（时间窗可定位）。"
+ },
+ "redaction": {
+  "rulesFile": "redaction/rules.json",
+  "rulesFingerprint": "sha256:4f3fc075",
+  "profile": "export-time-redaction/default-v1",
+  "reviewChecklist": "redaction/review-checklist.md",
+  "captureEngineEquivalence": {
+   "relation": "same-source-registered",
+   "ruleId": "KR00",
+   "captureSecretKeyWordlist": "(password|passwd|pwd|token|refresh_?token|sessionid|session|sid|auth|authorization|jwt|ticket|credential|secret|api_?key|access_?key|client_?secret|signature|sign|sig|private_?key)",
+   "note": "证据包文本介质与七清单同一 pass（同一引擎实例）；KR00 与 capture-time 引擎统一秘密键词表逐字同源（见 redaction/rules.json）。"
+  },
+  "note": "证据包文本介质（actions/network/page-states/structs/body-digests/net-ws/downloads）全部经 export-time redactDoc pass；网络行 headers 走 headerKey 靶层，submit.fields 走 pair-aware（name 决定 value 规则）。截图/长图/视频不做自动脱敏。"
+ },
+ "size": {
+  "measuredBytes": 15985,
+  "softCapBytes": 52428800,
+  "softCapDefaultBytes": 52428800,
+  "withinCap": true,
+  "warning": null
+ },
+ "stats": {
+  "timelineRows": 108,
+  "evidenceEntries": 34,
+  "rowsWithoutSeqRef": 0,
+  "files": 6
+ }
+}

@@ -1,0 +1,12 @@
+const fs=require('fs'),os=require('os'),path=require('path');
+const base=os.tmpdir();
+const dirs=fs.readdirSync(base).filter(d=>d.startsWith('ac-m16-')&&!d.startsWith('ac-m16min')).map(d=>path.join(base,d)).sort();
+const runDir=path.join(dirs[dirs.length-1],fs.readdirSync(dirs[dirs.length-1]).filter(x=>x.startsWith('run-'))[0]);
+const ev=path.join(runDir,'analysis','evidence');
+console.log('shots dir:',fs.readdirSync(path.join(ev,'screenshots')));
+console.log('structs dir:',fs.readdirSync(path.join(ev,'structs')));
+const a=fs.readFileSync(path.join(ev,'actions.ndjson'),'utf8').split('\n').filter(Boolean).map(JSON.parse);
+console.log('click row:',JSON.stringify(a.find(x=>x.kind==='action.click')));
+console.log('all action names:',JSON.stringify(a.map(x=>({k:x.kind,name:x.target&&x.target.name}))));
+const p=path.join(runDir,'analysis','pages.json');
+console.log('pages evidence:',JSON.stringify(JSON.parse(fs.readFileSync(p,'utf8')).pages.map(x=>({id:x.id,ev:x.evidence}))));

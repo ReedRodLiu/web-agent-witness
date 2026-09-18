@@ -328,6 +328,10 @@ Gate 第 1、3、9 项硬失败。若跳过，11 会继承错误的路径方言�
 
 ## I. 待裁定的 HITL 项（**已登记，非本轮新增**；未解决，但**不构成 Gate 阻塞**）
 
+> **✅ 2026-09-18 结项（T17 FINAL RELEASE CLOSURE）**：H1–H5 已按 **ADR-0005 现行标准**完成最终安全分类，**R0 = 0，不阻塞 T17**。逐项裁定见 [`.scratch/v1-implementation/T17-FINAL-CLOSURE.md`](./T17-FINAL-CLOSURE.md) §5 与 `PROGRESS.md` §6.5：
+> **H1 → R2**（两冻结来源口径差异，不涉 policy）· **H2 → R2**（已由票 15/16 收口，权威覆盖已生效）· **H3 → R2**（`KR20`/`KR21` 已在册）· **H4 → R1**（policy 显式、非静默放行，属知情接受边界）· **H5 → R1**（默认关，启用须走 10/13 并回写 ADR-0002）。另新增 **R1-4**（`video-budget` 宿主负载敏感，owner = 票 19）。
+> 下表的 P4 行（`pages[].title` / `endpoints[].action` / `index.overview.note`）亦已于同轮关闭：**`USER_TEXT` / `USER_TEXT` / `STRUCTURAL`**，并新增 FP14–FP20 使 `UNCLASSIFIED production surface = 0`。**本表保留为历史记录。**
+
 | # | 项 | 来源登记 | 影响 |
 |---|---|---|---|
 | **H1** | `maxTextPerNode` 取 **4000**（spec §7 冻结值总表）还是 **200**（工单 07 Answer Q2） | schema CHANGELOG 票 06 追记⑦「须 HITL 复核」 | 两个冻结来源冲突；当前实现取 spec §7。**属既有 Spec 内部冲突**，早已登记，非本次新发现 |

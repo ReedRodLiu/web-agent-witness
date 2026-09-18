@@ -1,0 +1,1 @@
+{"ok":true,"rows":[{"no":"DEMO202609101009","customer":"张三丰","amount":"125800.00","region":"华东"},{"no":"DEMO202609101010","customer":"李思思","amount":"9800.50","region":"华北"},{"no":"DEMO202609101011","customer":"王五","amount":"45200.00","region":"华南"}]}

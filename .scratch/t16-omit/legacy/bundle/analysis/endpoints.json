@@ -1,0 +1,1431 @@
+{
+ "v": 1,
+ "kind": "b-archive.endpoints",
+ "runId": "run-2026-09-10T11-11-40-564d",
+ "endpoints": [
+  {
+   "endpoint": "GET downloads-hub/icons.svg",
+   "method": "GET",
+   "host": "downloads-hub",
+   "pathPattern": "/icons.svg",
+   "resourceTypes": [
+    "other"
+   ],
+   "calls": 6,
+   "statusDist": {
+    "2xx": 6
+   },
+   "paramKeys": [],
+   "bodyRequests": 0,
+   "bodyTotalBytes": 0,
+   "firstTs": 1789038715391,
+   "lastTs": 1789038715599,
+   "triggeredBy": [],
+   "attributed": "none",
+   "evidence": [
+    97,
+    109,
+    110,
+    133,
+    154,
+    155
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#97",
+    "evidence/network.ndjson#109",
+    "evidence/network.ndjson#110",
+    "evidence/network.ndjson#133",
+    "evidence/network.ndjson#154",
+    "evidence/network.ndjson#155"
+   ],
+   "evidencePackTotal": 6,
+   "evidencePackCapped": false
+  },
+  {
+   "endpoint": "GET 127.0.0.1:10597/login",
+   "method": "GET",
+   "host": "127.0.0.1:10597",
+   "pathPattern": "/login",
+   "resourceTypes": [
+    "document"
+   ],
+   "calls": 2,
+   "statusDist": {
+    "2xx": 2
+   },
+   "paramKeys": [],
+   "bodyRequests": 0,
+   "bodyTotalBytes": 0,
+   "firstTs": 1789038701396,
+   "lastTs": 1789038701562,
+   "triggeredBy": [],
+   "attributed": "none",
+   "evidence": [
+    3,
+    9
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#3",
+    "evidence/network.ndjson#9"
+   ],
+   "evidencePackTotal": 2,
+   "evidencePackCapped": false
+  },
+  {
+   "endpoint": "GET 127.0.0.1:10597/api/stream",
+   "method": "GET",
+   "host": "127.0.0.1:10597",
+   "pathPattern": "/api/stream",
+   "resourceTypes": [
+    "eventsource"
+   ],
+   "calls": 2,
+   "statusDist": {
+    "2xx": 2
+   },
+   "paramKeys": [],
+   "bodyRequests": 0,
+   "bodyTotalBytes": 0,
+   "firstTs": 1789038703486,
+   "lastTs": 1789038717115,
+   "triggeredBy": [],
+   "attributed": "none",
+   "evidence": [
+    30,
+    165
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#30",
+    "evidence/network.ndjson#165"
+   ],
+   "evidencePackTotal": 2,
+   "evidencePackCapped": false
+  },
+  {
+   "endpoint": "POST 127.0.0.1:10597/api/login",
+   "method": "POST",
+   "host": "127.0.0.1:10597",
+   "pathPattern": "/api/login",
+   "resourceTypes": [
+    "fetch"
+   ],
+   "calls": 1,
+   "statusDist": {
+    "2xx": 1
+   },
+   "paramKeys": [],
+   "bodyRequests": 0,
+   "bodyTotalBytes": 0,
+   "firstTs": 1789038703448,
+   "lastTs": 1789038703448,
+   "triggeredBy": [
+    {
+     "action": "submit",
+     "basis": "url-evidence",
+     "deltaMs": 2,
+     "causality": "candidate",
+     "actionSeq": 22,
+     "reqSeq": 23
+    }
+   ],
+   "attributed": "candidate-causality",
+   "evidence": [
+    23
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#23"
+   ],
+   "evidencePackTotal": 1,
+   "evidencePackCapped": false
+  },
+  {
+   "endpoint": "GET 127.0.0.1:10597/",
+   "method": "GET",
+   "host": "127.0.0.1:10597",
+   "pathPattern": "/",
+   "resourceTypes": [
+    "document"
+   ],
+   "calls": 1,
+   "statusDist": {
+    "2xx": 1
+   },
+   "paramKeys": [],
+   "bodyRequests": 0,
+   "bodyTotalBytes": 0,
+   "firstTs": 1789038703456,
+   "lastTs": 1789038703456,
+   "triggeredBy": [
+    {
+     "action": "submit",
+     "basis": "last-of-many",
+     "deltaMs": 18,
+     "causality": "candidate",
+     "actionSeq": 22,
+     "reqSeq": 25
+    }
+   ],
+   "attributed": "candidate-causality",
+   "evidence": [
+    25
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#25"
+   ],
+   "evidencePackTotal": 1,
+   "evidencePackCapped": false
+  },
+  {
+   "endpoint": "GET 127.0.0.1:10597/api/list",
+   "method": "GET",
+   "host": "127.0.0.1:10597",
+   "pathPattern": "/api/list",
+   "resourceTypes": [
+    "fetch"
+   ],
+   "calls": 1,
+   "statusDist": {
+    "2xx": 1
+   },
+   "paramKeys": [
+    {
+     "key": "customer",
+     "n": 1
+    },
+    {
+     "key": "order_no",
+     "n": 1
+    },
+    {
+     "key": "page",
+     "n": 1
+    },
+    {
+     "key": "region",
+     "n": 1
+    }
+   ],
+   "bodyRequests": 0,
+   "bodyTotalBytes": 0,
+   "firstTs": 1789038708194,
+   "lastTs": 1789038708194,
+   "triggeredBy": [
+    {
+     "action": "click[查 询]",
+     "basis": "last-of-many",
+     "deltaMs": 2,
+     "causality": "candidate",
+     "actionSeq": 43,
+     "reqSeq": 44
+    }
+   ],
+   "attributed": "candidate-causality",
+   "evidence": [
+    44
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#44"
+   ],
+   "evidencePackTotal": 1,
+   "evidencePackCapped": false
+  },
+  {
+   "endpoint": "GET 127.0.0.1:10597/api/export",
+   "method": "GET",
+   "host": "127.0.0.1:10597",
+   "pathPattern": "/api/export",
+   "resourceTypes": [
+    "document"
+   ],
+   "calls": 1,
+   "statusDist": {},
+   "paramKeys": [
+    {
+     "key": "format",
+     "n": 1
+    },
+    {
+     "key": "token",
+     "n": 1
+    }
+   ],
+   "bodyRequests": 0,
+   "bodyTotalBytes": 0,
+   "firstTs": 1789038715292,
+   "lastTs": 1789038715292,
+   "triggeredBy": [
+    {
+     "action": "click[导 出]",
+     "basis": "last-of-many",
+     "deltaMs": 9,
+     "causality": "candidate",
+     "actionSeq": 54,
+     "reqSeq": 55
+    }
+   ],
+   "attributed": "candidate-causality",
+   "evidence": [
+    55
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#55"
+   ],
+   "evidencePackTotal": 1,
+   "evidencePackCapped": false
+  },
+  {
+   "endpoint": "GET downloads-hub/downloads-hub-app.css",
+   "method": "GET",
+   "host": "downloads-hub",
+   "pathPattern": "/downloads-hub-app.css",
+   "resourceTypes": [
+    "stylesheet"
+   ],
+   "calls": 1,
+   "statusDist": {
+    "2xx": 1
+   },
+   "paramKeys": [],
+   "bodyRequests": 0,
+   "bodyTotalBytes": 0,
+   "firstTs": 1789038715363,
+   "lastTs": 1789038715363,
+   "triggeredBy": [],
+   "attributed": "none",
+   "evidence": [
+    62
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#62"
+   ],
+   "evidencePackTotal": 1,
+   "evidencePackCapped": false
+  },
+  {
+   "endpoint": "GET downloads-hub/edge-hub-toolbar.css",
+   "method": "GET",
+   "host": "downloads-hub",
+   "pathPattern": "/edge-hub-toolbar.css",
+   "resourceTypes": [
+    "stylesheet"
+   ],
+   "calls": 1,
+   "statusDist": {
+    "2xx": 1
+   },
+   "paramKeys": [],
+   "bodyRequests": 0,
+   "bodyTotalBytes": 0,
+   "firstTs": 1789038715366,
+   "lastTs": 1789038715366,
+   "triggeredBy": [],
+   "attributed": "none",
+   "evidence": [
+    63
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#63"
+   ],
+   "evidencePackTotal": 1,
+   "evidencePackCapped": false
+  },
+  {
+   "endpoint": "GET downloads-hub/downloads-list.css",
+   "method": "GET",
+   "host": "downloads-hub",
+   "pathPattern": "/downloads-list.css",
+   "resourceTypes": [
+    "stylesheet"
+   ],
+   "calls": 1,
+   "statusDist": {
+    "2xx": 1
+   },
+   "paramKeys": [],
+   "bodyRequests": 0,
+   "bodyTotalBytes": 0,
+   "firstTs": 1789038715367,
+   "lastTs": 1789038715367,
+   "triggeredBy": [],
+   "attributed": "none",
+   "evidence": [
+    64
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#64"
+   ],
+   "evidencePackTotal": 1,
+   "evidencePackCapped": false
+  },
+  {
+   "endpoint": "GET downloads-hub/download-item.css",
+   "method": "GET",
+   "host": "downloads-hub",
+   "pathPattern": "/download-item.css",
+   "resourceTypes": [
+    "stylesheet"
+   ],
+   "calls": 1,
+   "statusDist": {
+    "2xx": 1
+   },
+   "paramKeys": [],
+   "bodyRequests": 0,
+   "bodyTotalBytes": 0,
+   "firstTs": 1789038715368,
+   "lastTs": 1789038715368,
+   "triggeredBy": [],
+   "attributed": "none",
+   "evidence": [
+    65
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#65"
+   ],
+   "evidencePackTotal": 1,
+   "evidencePackCapped": false
+  },
+  {
+   "endpoint": "GET downloads-hub/text.styles.css",
+   "method": "GET",
+   "host": "downloads-hub",
+   "pathPattern": "/text.styles.css",
+   "resourceTypes": [
+    "stylesheet"
+   ],
+   "calls": 1,
+   "statusDist": {
+    "2xx": 1
+   },
+   "paramKeys": [],
+   "bodyRequests": 0,
+   "bodyTotalBytes": 0,
+   "firstTs": 1789038715368,
+   "lastTs": 1789038715368,
+   "triggeredBy": [],
+   "attributed": "none",
+   "evidence": [
+    66
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#66"
+   ],
+   "evidencePackTotal": 1,
+   "evidencePackCapped": false
+  },
+  {
+   "endpoint": "GET downloads-hub/button.styles.css",
+   "method": "GET",
+   "host": "downloads-hub",
+   "pathPattern": "/button.styles.css",
+   "resourceTypes": [
+    "stylesheet"
+   ],
+   "calls": 1,
+   "statusDist": {
+    "2xx": 1
+   },
+   "paramKeys": [],
+   "bodyRequests": 0,
+   "bodyTotalBytes": 0,
+   "firstTs": 1789038715369,
+   "lastTs": 1789038715369,
+   "triggeredBy": [],
+   "attributed": "none",
+   "evidence": [
+    67
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#67"
+   ],
+   "evidencePackTotal": 1,
+   "evidencePackCapped": false
+  },
+  {
+   "endpoint": "GET downloads-hub/text-input.styles.css",
+   "method": "GET",
+   "host": "downloads-hub",
+   "pathPattern": "/text-input.styles.css",
+   "resourceTypes": [
+    "stylesheet"
+   ],
+   "calls": 1,
+   "statusDist": {
+    "2xx": 1
+   },
+   "paramKeys": [],
+   "bodyRequests": 0,
+   "bodyTotalBytes": 0,
+   "firstTs": 1789038715370,
+   "lastTs": 1789038715370,
+   "triggeredBy": [],
+   "attributed": "none",
+   "evidence": [
+    68
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#68"
+   ],
+   "evidencePackTotal": 1,
+   "evidencePackCapped": false
+  },
+  {
+   "endpoint": "GET downloads-hub/link.styles.css",
+   "method": "GET",
+   "host": "downloads-hub",
+   "pathPattern": "/link.styles.css",
+   "resourceTypes": [
+    "stylesheet"
+   ],
+   "calls": 1,
+   "statusDist": {
+    "2xx": 1
+   },
+   "paramKeys": [],
+   "bodyRequests": 0,
+   "bodyTotalBytes": 0,
+   "firstTs": 1789038715370,
+   "lastTs": 1789038715370,
+   "triggeredBy": [],
+   "attributed": "none",
+   "evidence": [
+    69
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#69"
+   ],
+   "evidencePackTotal": 1,
+   "evidencePackCapped": false
+  },
+  {
+   "endpoint": "GET downloads-hub/progress-bar.styles.css",
+   "method": "GET",
+   "host": "downloads-hub",
+   "pathPattern": "/progress-bar.styles.css",
+   "resourceTypes": [
+    "stylesheet"
+   ],
+   "calls": 1,
+   "statusDist": {
+    "2xx": 1
+   },
+   "paramKeys": [],
+   "bodyRequests": 0,
+   "bodyTotalBytes": 0,
+   "firstTs": 1789038715371,
+   "lastTs": 1789038715371,
+   "triggeredBy": [],
+   "attributed": "none",
+   "evidence": [
+    70
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#70"
+   ],
+   "evidencePackTotal": 1,
+   "evidencePackCapped": false
+  },
+  {
+   "endpoint": "GET downloads-hub/downloads-header.css",
+   "method": "GET",
+   "host": "downloads-hub",
+   "pathPattern": "/downloads-header.css",
+   "resourceTypes": [
+    "stylesheet"
+   ],
+   "calls": 1,
+   "statusDist": {
+    "2xx": 1
+   },
+   "paramKeys": [],
+   "bodyRequests": 0,
+   "bodyTotalBytes": 0,
+   "firstTs": 1789038715371,
+   "lastTs": 1789038715371,
+   "triggeredBy": [],
+   "attributed": "none",
+   "evidence": [
+    71
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#71"
+   ],
+   "evidencePackTotal": 1,
+   "evidencePackCapped": false
+  },
+  {
+   "endpoint": "GET downloads-hub/edge-hub-header.css",
+   "method": "GET",
+   "host": "downloads-hub",
+   "pathPattern": "/edge-hub-header.css",
+   "resourceTypes": [
+    "stylesheet"
+   ],
+   "calls": 1,
+   "statusDist": {
+    "2xx": 1
+   },
+   "paramKeys": [],
+   "bodyRequests": 0,
+   "bodyTotalBytes": 0,
+   "firstTs": 1789038715372,
+   "lastTs": 1789038715372,
+   "triggeredBy": [],
+   "attributed": "none",
+   "evidence": [
+    72
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#72"
+   ],
+   "evidencePackTotal": 1,
+   "evidencePackCapped": false
+  },
+  {
+   "endpoint": "GET downloads-hub/mai-button.css",
+   "method": "GET",
+   "host": "downloads-hub",
+   "pathPattern": "/mai-button.css",
+   "resourceTypes": [
+    "stylesheet"
+   ],
+   "calls": 1,
+   "statusDist": {
+    "2xx": 1
+   },
+   "paramKeys": [],
+   "bodyRequests": 0,
+   "bodyTotalBytes": 0,
+   "firstTs": 1789038715373,
+   "lastTs": 1789038715373,
+   "triggeredBy": [],
+   "attributed": "none",
+   "evidence": [
+    73
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#73"
+   ],
+   "evidencePackTotal": 1,
+   "evidencePackCapped": false
+  },
+  {
+   "endpoint": "GET downloads-hub/mai-text-input.css",
+   "method": "GET",
+   "host": "downloads-hub",
+   "pathPattern": "/mai-text-input.css",
+   "resourceTypes": [
+    "stylesheet"
+   ],
+   "calls": 1,
+   "statusDist": {
+    "2xx": 1
+   },
+   "paramKeys": [],
+   "bodyRequests": 0,
+   "bodyTotalBytes": 0,
+   "firstTs": 1789038715373,
+   "lastTs": 1789038715373,
+   "triggeredBy": [],
+   "attributed": "none",
+   "evidence": [
+    74
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#74"
+   ],
+   "evidencePackTotal": 1,
+   "evidencePackCapped": false
+  },
+  {
+   "endpoint": "GET downloads-hub/mai-message-bar.css",
+   "method": "GET",
+   "host": "downloads-hub",
+   "pathPattern": "/mai-message-bar.css",
+   "resourceTypes": [
+    "stylesheet"
+   ],
+   "calls": 1,
+   "statusDist": {
+    "2xx": 1
+   },
+   "paramKeys": [],
+   "bodyRequests": 0,
+   "bodyTotalBytes": 0,
+   "firstTs": 1789038715374,
+   "lastTs": 1789038715374,
+   "triggeredBy": [],
+   "attributed": "none",
+   "evidence": [
+    75
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#75"
+   ],
+   "evidencePackTotal": 1,
+   "evidencePackCapped": false
+  },
+  {
+   "endpoint": "GET downloads-hub/mai-text.css",
+   "method": "GET",
+   "host": "downloads-hub",
+   "pathPattern": "/mai-text.css",
+   "resourceTypes": [
+    "stylesheet"
+   ],
+   "calls": 1,
+   "statusDist": {
+    "2xx": 1
+   },
+   "paramKeys": [],
+   "bodyRequests": 0,
+   "bodyTotalBytes": 0,
+   "firstTs": 1789038715375,
+   "lastTs": 1789038715375,
+   "triggeredBy": [],
+   "attributed": "none",
+   "evidence": [
+    76
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#76"
+   ],
+   "evidencePackTotal": 1,
+   "evidencePackCapped": false
+  },
+  {
+   "endpoint": "GET downloads-hub/download-group.css",
+   "method": "GET",
+   "host": "downloads-hub",
+   "pathPattern": "/download-group.css",
+   "resourceTypes": [
+    "stylesheet"
+   ],
+   "calls": 1,
+   "statusDist": {
+    "2xx": 1
+   },
+   "paramKeys": [],
+   "bodyRequests": 0,
+   "bodyTotalBytes": 0,
+   "firstTs": 1789038715375,
+   "lastTs": 1789038715375,
+   "triggeredBy": [],
+   "attributed": "none",
+   "evidence": [
+    77
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#77"
+   ],
+   "evidencePackTotal": 1,
+   "evidencePackCapped": false
+  },
+  {
+   "endpoint": "GET downloads-hub/mai-link.css",
+   "method": "GET",
+   "host": "downloads-hub",
+   "pathPattern": "/mai-link.css",
+   "resourceTypes": [
+    "stylesheet"
+   ],
+   "calls": 1,
+   "statusDist": {
+    "2xx": 1
+   },
+   "paramKeys": [],
+   "bodyRequests": 0,
+   "bodyTotalBytes": 0,
+   "firstTs": 1789038715376,
+   "lastTs": 1789038715376,
+   "triggeredBy": [],
+   "attributed": "none",
+   "evidence": [
+    78
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#78"
+   ],
+   "evidencePackTotal": 1,
+   "evidencePackCapped": false
+  },
+  {
+   "endpoint": "GET downloads-hub/mai-progress-bar.css",
+   "method": "GET",
+   "host": "downloads-hub",
+   "pathPattern": "/mai-progress-bar.css",
+   "resourceTypes": [
+    "stylesheet"
+   ],
+   "calls": 1,
+   "statusDist": {
+    "2xx": 1
+   },
+   "paramKeys": [],
+   "bodyRequests": 0,
+   "bodyTotalBytes": 0,
+   "firstTs": 1789038715377,
+   "lastTs": 1789038715377,
+   "triggeredBy": [],
+   "attributed": "none",
+   "evidence": [
+    79
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#79"
+   ],
+   "evidencePackTotal": 1,
+   "evidencePackCapped": false
+  },
+  {
+   "endpoint": "GET downloads-hub/downloads-modal-dialog.css",
+   "method": "GET",
+   "host": "downloads-hub",
+   "pathPattern": "/downloads-modal-dialog.css",
+   "resourceTypes": [
+    "stylesheet"
+   ],
+   "calls": 1,
+   "statusDist": {
+    "2xx": 1
+   },
+   "paramKeys": [],
+   "bodyRequests": 0,
+   "bodyTotalBytes": 0,
+   "firstTs": 1789038715378,
+   "lastTs": 1789038715378,
+   "triggeredBy": [],
+   "attributed": "none",
+   "evidence": [
+    80
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#80"
+   ],
+   "evidencePackTotal": 1,
+   "evidencePackCapped": false
+  },
+  {
+   "endpoint": "GET downloads-hub/mai-menu-list.css",
+   "method": "GET",
+   "host": "downloads-hub",
+   "pathPattern": "/mai-menu-list.css",
+   "resourceTypes": [
+    "stylesheet"
+   ],
+   "calls": 1,
+   "statusDist": {
+    "2xx": 1
+   },
+   "paramKeys": [],
+   "bodyRequests": 0,
+   "bodyTotalBytes": 0,
+   "firstTs": 1789038715378,
+   "lastTs": 1789038715378,
+   "triggeredBy": [],
+   "attributed": "none",
+   "evidence": [
+    81
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#81"
+   ],
+   "evidencePackTotal": 1,
+   "evidencePackCapped": false
+  },
+  {
+   "endpoint": "GET downloads-hub/mai-menu-item.css",
+   "method": "GET",
+   "host": "downloads-hub",
+   "pathPattern": "/mai-menu-item.css",
+   "resourceTypes": [
+    "stylesheet"
+   ],
+   "calls": 1,
+   "statusDist": {
+    "2xx": 1
+   },
+   "paramKeys": [],
+   "bodyRequests": 0,
+   "bodyTotalBytes": 0,
+   "firstTs": 1789038715379,
+   "lastTs": 1789038715379,
+   "triggeredBy": [],
+   "attributed": "none",
+   "evidence": [
+    82
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#82"
+   ],
+   "evidencePackTotal": 1,
+   "evidencePackCapped": false
+  },
+  {
+   "endpoint": "GET fileicon/",
+   "method": "GET",
+   "host": "fileicon",
+   "pathPattern": "/",
+   "resourceTypes": [
+    "image"
+   ],
+   "calls": 1,
+   "statusDist": {
+    "2xx": 1
+   },
+   "paramKeys": [
+    {
+     "key": "path",
+     "n": 1
+    }
+   ],
+   "bodyRequests": 0,
+   "bodyTotalBytes": 0,
+   "firstTs": 1789038715380,
+   "lastTs": 1789038715380,
+   "triggeredBy": [],
+   "attributed": "none",
+   "evidence": [
+    83
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#83"
+   ],
+   "evidencePackTotal": 1,
+   "evidencePackCapped": false
+  },
+  {
+   "endpoint": "GET resources/js/edge-color-change-listener.js",
+   "method": "GET",
+   "host": "resources",
+   "pathPattern": "/js/edge-color-change-listener.js",
+   "resourceTypes": [
+    "script"
+   ],
+   "calls": 1,
+   "statusDist": {
+    "2xx": 1
+   },
+   "paramKeys": [],
+   "bodyRequests": 0,
+   "bodyTotalBytes": 0,
+   "firstTs": 1789038715400,
+   "lastTs": 1789038715400,
+   "triggeredBy": [],
+   "attributed": "none",
+   "evidence": [
+    106
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#106"
+   ],
+   "evidencePackTotal": 1,
+   "evidencePackCapped": false
+  },
+  {
+   "endpoint": "GET downloads-hub/hub.js",
+   "method": "GET",
+   "host": "downloads-hub",
+   "pathPattern": "/hub.js",
+   "resourceTypes": [
+    "script"
+   ],
+   "calls": 1,
+   "statusDist": {
+    "2xx": 1
+   },
+   "paramKeys": [],
+   "bodyRequests": 0,
+   "bodyTotalBytes": 0,
+   "firstTs": 1789038715400,
+   "lastTs": 1789038715400,
+   "triggeredBy": [],
+   "attributed": "none",
+   "evidence": [
+    107
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#107"
+   ],
+   "evidencePackTotal": 1,
+   "evidencePackCapped": false
+  },
+  {
+   "endpoint": "GET downloads-hub/chunk-KX6LTVLU.js",
+   "method": "GET",
+   "host": "downloads-hub",
+   "pathPattern": "/chunk-KX6LTVLU.js",
+   "resourceTypes": [
+    "script"
+   ],
+   "calls": 1,
+   "statusDist": {
+    "2xx": 1
+   },
+   "paramKeys": [],
+   "bodyRequests": 0,
+   "bodyTotalBytes": 0,
+   "firstTs": 1789038715417,
+   "lastTs": 1789038715417,
+   "triggeredBy": [],
+   "attributed": "none",
+   "evidence": [
+    117
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#117"
+   ],
+   "evidencePackTotal": 1,
+   "evidencePackCapped": false
+  },
+  {
+   "endpoint": "GET resources/js/edge-error-reporting.js",
+   "method": "GET",
+   "host": "resources",
+   "pathPattern": "/js/edge-error-reporting.js",
+   "resourceTypes": [
+    "script"
+   ],
+   "calls": 1,
+   "statusDist": {
+    "2xx": 1
+   },
+   "paramKeys": [],
+   "bodyRequests": 0,
+   "bodyTotalBytes": 0,
+   "firstTs": 1789038715417,
+   "lastTs": 1789038715417,
+   "triggeredBy": [],
+   "attributed": "none",
+   "evidence": [
+    118
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#118"
+   ],
+   "evidencePackTotal": 1,
+   "evidencePackCapped": false
+  },
+  {
+   "endpoint": "GET resources/js/edge_color_change_listener_browser_proxy-2FITRY4R.js",
+   "method": "GET",
+   "host": "resources",
+   "pathPattern": "/js/edge_color_change_listener_browser_proxy-2FITRY4R.js",
+   "resourceTypes": [
+    "script"
+   ],
+   "calls": 1,
+   "statusDist": {
+    "2xx": 1
+   },
+   "paramKeys": [],
+   "bodyRequests": 0,
+   "bodyTotalBytes": 0,
+   "firstTs": 1789038715418,
+   "lastTs": 1789038715418,
+   "triggeredBy": [],
+   "attributed": "none",
+   "evidence": [
+    119
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#119"
+   ],
+   "evidencePackTotal": 1,
+   "evidencePackCapped": false
+  },
+  {
+   "endpoint": "GET resources/js/edge_color_change_listener.mojom-webui.js",
+   "method": "GET",
+   "host": "resources",
+   "pathPattern": "/js/edge_color_change_listener.mojom-webui.js",
+   "resourceTypes": [
+    "script"
+   ],
+   "calls": 1,
+   "statusDist": {
+    "2xx": 1
+   },
+   "paramKeys": [],
+   "bodyRequests": 0,
+   "bodyTotalBytes": 0,
+   "firstTs": 1789038715421,
+   "lastTs": 1789038715421,
+   "triggeredBy": [],
+   "attributed": "none",
+   "evidence": [
+    122
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#122"
+   ],
+   "evidencePackTotal": 1,
+   "evidencePackCapped": false
+  },
+  {
+   "endpoint": "GET resources/js/load_time_data.js",
+   "method": "GET",
+   "host": "resources",
+   "pathPattern": "/js/load_time_data.js",
+   "resourceTypes": [
+    "script"
+   ],
+   "calls": 1,
+   "statusDist": {
+    "2xx": 1
+   },
+   "paramKeys": [],
+   "bodyRequests": 0,
+   "bodyTotalBytes": 0,
+   "firstTs": 1789038715422,
+   "lastTs": 1789038715422,
+   "triggeredBy": [],
+   "attributed": "none",
+   "evidence": [
+    124
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#124"
+   ],
+   "evidencePackTotal": 1,
+   "evidencePackCapped": false
+  },
+  {
+   "endpoint": "GET resources/mojo/mojo/public/js/bindings.js",
+   "method": "GET",
+   "host": "resources",
+   "pathPattern": "/mojo/mojo/public/js/bindings.js",
+   "resourceTypes": [
+    "script"
+   ],
+   "calls": 1,
+   "statusDist": {
+    "2xx": 1
+   },
+   "paramKeys": [],
+   "bodyRequests": 0,
+   "bodyTotalBytes": 0,
+   "firstTs": 1789038715425,
+   "lastTs": 1789038715425,
+   "triggeredBy": [],
+   "attributed": "none",
+   "evidence": [
+    127
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#127"
+   ],
+   "evidencePackTotal": 1,
+   "evidencePackCapped": false
+  },
+  {
+   "endpoint": "GET resources/mojo/mojo_browser_proxy.js",
+   "method": "GET",
+   "host": "resources",
+   "pathPattern": "/mojo/mojo_browser_proxy.js",
+   "resourceTypes": [
+    "script"
+   ],
+   "calls": 1,
+   "statusDist": {
+    "2xx": 1
+   },
+   "paramKeys": [],
+   "bodyRequests": 0,
+   "bodyTotalBytes": 0,
+   "firstTs": 1789038715426,
+   "lastTs": 1789038715426,
+   "triggeredBy": [],
+   "attributed": "none",
+   "evidence": [
+    128
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#128"
+   ],
+   "evidencePackTotal": 1,
+   "evidencePackCapped": false
+  },
+  {
+   "endpoint": "GET resources/js/assert.js",
+   "method": "GET",
+   "host": "resources",
+   "pathPattern": "/js/assert.js",
+   "resourceTypes": [
+    "script"
+   ],
+   "calls": 1,
+   "statusDist": {
+    "2xx": 1
+   },
+   "paramKeys": [],
+   "bodyRequests": 0,
+   "bodyTotalBytes": 0,
+   "firstTs": 1789038715427,
+   "lastTs": 1789038715427,
+   "triggeredBy": [],
+   "attributed": "none",
+   "evidence": [
+    129
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#129"
+   ],
+   "evidencePackTotal": 1,
+   "evidencePackCapped": false
+  },
+  {
+   "endpoint": "GET downloads-hub/edge_downloads.mojom-webui.js",
+   "method": "GET",
+   "host": "downloads-hub",
+   "pathPattern": "/edge_downloads.mojom-webui.js",
+   "resourceTypes": [
+    "script"
+   ],
+   "calls": 1,
+   "statusDist": {
+    "2xx": 1
+   },
+   "paramKeys": [],
+   "bodyRequests": 0,
+   "bodyTotalBytes": 0,
+   "firstTs": 1789038715477,
+   "lastTs": 1789038715477,
+   "triggeredBy": [],
+   "attributed": "none",
+   "evidence": [
+    135
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#135"
+   ],
+   "evidencePackTotal": 1,
+   "evidencePackCapped": false
+  },
+  {
+   "endpoint": "GET resources/mojo/mojo/public/mojom/base/string16.mojom-webui.js",
+   "method": "GET",
+   "host": "resources",
+   "pathPattern": "/mojo/mojo/public/mojom/base/string16.mojom-webui.js",
+   "resourceTypes": [
+    "script"
+   ],
+   "calls": 1,
+   "statusDist": {
+    "2xx": 1
+   },
+   "paramKeys": [],
+   "bodyRequests": 0,
+   "bodyTotalBytes": 0,
+   "firstTs": 1789038715484,
+   "lastTs": 1789038715484,
+   "triggeredBy": [],
+   "attributed": "none",
+   "evidence": [
+    137
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#137"
+   ],
+   "evidencePackTotal": 1,
+   "evidencePackCapped": false
+  },
+  {
+   "endpoint": "GET resources/mojo/url/mojom/url.mojom-webui.js",
+   "method": "GET",
+   "host": "resources",
+   "pathPattern": "/mojo/url/mojom/url.mojom-webui.js",
+   "resourceTypes": [
+    "script"
+   ],
+   "calls": 1,
+   "statusDist": {
+    "2xx": 1
+   },
+   "paramKeys": [],
+   "bodyRequests": 0,
+   "bodyTotalBytes": 0,
+   "firstTs": 1789038715484,
+   "lastTs": 1789038715484,
+   "triggeredBy": [],
+   "attributed": "none",
+   "evidence": [
+    138
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#138"
+   ],
+   "evidencePackTotal": 1,
+   "evidencePackCapped": false
+  },
+  {
+   "endpoint": "GET resources/mojo/mojo/public/mojom/base/big_buffer.mojom-webui.js",
+   "method": "GET",
+   "host": "resources",
+   "pathPattern": "/mojo/mojo/public/mojom/base/big_buffer.mojom-webui.js",
+   "resourceTypes": [
+    "script"
+   ],
+   "calls": 1,
+   "statusDist": {
+    "2xx": 1
+   },
+   "paramKeys": [],
+   "bodyRequests": 0,
+   "bodyTotalBytes": 0,
+   "firstTs": 1789038715488,
+   "lastTs": 1789038715488,
+   "triggeredBy": [],
+   "attributed": "none",
+   "evidence": [
+    141
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#141"
+   ],
+   "evidencePackTotal": 1,
+   "evidencePackCapped": false
+  },
+  {
+   "endpoint": "GET resources/mojo/mojo/public/mojom/base/string16.mojom-converters.js",
+   "method": "GET",
+   "host": "resources",
+   "pathPattern": "/mojo/mojo/public/mojom/base/string16.mojom-converters.js",
+   "resourceTypes": [
+    "script"
+   ],
+   "calls": 1,
+   "statusDist": {
+    "2xx": 1
+   },
+   "paramKeys": [],
+   "bodyRequests": 0,
+   "bodyTotalBytes": 0,
+   "firstTs": 1789038715489,
+   "lastTs": 1789038715489,
+   "triggeredBy": [],
+   "attributed": "none",
+   "evidence": [
+    142
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#142"
+   ],
+   "evidencePackTotal": 1,
+   "evidencePackCapped": false
+  },
+  {
+   "endpoint": "GET resources/mojo/mojo/public/mojom/base/string16_converter.js",
+   "method": "GET",
+   "host": "resources",
+   "pathPattern": "/mojo/mojo/public/mojom/base/string16_converter.js",
+   "resourceTypes": [
+    "script"
+   ],
+   "calls": 1,
+   "statusDist": {
+    "2xx": 1
+   },
+   "paramKeys": [],
+   "bodyRequests": 0,
+   "bodyTotalBytes": 0,
+   "firstTs": 1789038715490,
+   "lastTs": 1789038715490,
+   "triggeredBy": [],
+   "attributed": "none",
+   "evidence": [
+    143
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#143"
+   ],
+   "evidencePackTotal": 1,
+   "evidencePackCapped": false
+  },
+  {
+   "endpoint": "GET resources/mojo/url/mojom/url.mojom-converters.js",
+   "method": "GET",
+   "host": "resources",
+   "pathPattern": "/mojo/url/mojom/url.mojom-converters.js",
+   "resourceTypes": [
+    "script"
+   ],
+   "calls": 1,
+   "statusDist": {
+    "2xx": 1
+   },
+   "paramKeys": [],
+   "bodyRequests": 0,
+   "bodyTotalBytes": 0,
+   "firstTs": 1789038715490,
+   "lastTs": 1789038715490,
+   "triggeredBy": [],
+   "attributed": "none",
+   "evidence": [
+    144
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#144"
+   ],
+   "evidencePackTotal": 1,
+   "evidencePackCapped": false
+  },
+  {
+   "endpoint": "GET resources/mojo/url/mojom/url_converter.js",
+   "method": "GET",
+   "host": "resources",
+   "pathPattern": "/mojo/url/mojom/url_converter.js",
+   "resourceTypes": [
+    "script"
+   ],
+   "calls": 1,
+   "statusDist": {
+    "2xx": 1
+   },
+   "paramKeys": [],
+   "bodyRequests": 0,
+   "bodyTotalBytes": 0,
+   "firstTs": 1789038715491,
+   "lastTs": 1789038715491,
+   "triggeredBy": [],
+   "attributed": "none",
+   "evidence": [
+    145
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#145"
+   ],
+   "evidencePackTotal": 1,
+   "evidencePackCapped": false
+  },
+  {
+   "endpoint": "GET downloads-hub/edge_downloads_btr.mojom-webui.js",
+   "method": "GET",
+   "host": "downloads-hub",
+   "pathPattern": "/edge_downloads_btr.mojom-webui.js",
+   "resourceTypes": [
+    "script"
+   ],
+   "calls": 1,
+   "statusDist": {
+    "2xx": 1
+   },
+   "paramKeys": [],
+   "bodyRequests": 0,
+   "bodyTotalBytes": 0,
+   "firstTs": 1789038715498,
+   "lastTs": 1789038715498,
+   "triggeredBy": [],
+   "attributed": "none",
+   "evidence": [
+    151
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#151"
+   ],
+   "evidencePackTotal": 1,
+   "evidencePackCapped": false
+  }
+ ],
+ "ws": []
+}

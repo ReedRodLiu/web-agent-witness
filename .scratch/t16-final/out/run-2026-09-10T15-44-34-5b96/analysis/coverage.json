@@ -1,0 +1,219 @@
+{
+ "v": 1,
+ "kind": "b-archive.coverage",
+ "schema": "docs/schema-v0.1.md CHANGELOG 工单09 追记（覆盖报告骨架：resultUnobserved / 灰区对 / 无归因接口 / 未归类页 / 已知盲区）+ 工单11 追记（discovery[] 元素级条目 / reportView 七类视图 / runs[] 会话链 / 01-07 路径归一与五级对齐链；name 不进匹配键）；字段释义见 index.json vocabulary",
+ "runId": "run-2026-09-10T15-44-34-5b96",
+ "generatedAt": 1789055233352,
+ "rawCompletedAt": 1789055233352,
+ "stats": {
+  "timelineRows": 108,
+  "snapshotsKept": 12,
+  "identities": 12,
+  "slimmed": 0,
+  "flows": {
+   "segments": 1,
+   "steps": 12,
+   "resultUnobserved": 0
+  },
+  "discovered": 0,
+  "interactedElements": 0,
+  "discoveredOnly": 0,
+  "siteElements": 0,
+  "unmatchedInteractions": 0,
+  "collectorUiExcluded": 0,
+  "pageLevelSubmits": 0,
+  "staleSnapshotsSkipped": 0,
+  "byKindDiscovered": {},
+  "byPage": {}
+ },
+ "discovery": [],
+ "reportView": {
+  "menus": {
+   "visited": [],
+   "discoveredNotVisited": []
+  },
+  "buttons": {
+   "clicked": [],
+   "appearedNotClicked": []
+  },
+  "links": {
+   "visited": [],
+   "discoveredNotVisited": []
+  },
+  "formControls": {
+   "used": [],
+   "appearedNotUsed": []
+  },
+  "pagesVisited": [
+   {
+    "id": "pg-001",
+    "path": null,
+    "category": "unclassified",
+    "occurrences": 1
+   },
+   {
+    "id": "pg-002",
+    "path": null,
+    "category": "unclassified",
+    "occurrences": 1
+   },
+   {
+    "id": "pg-003",
+    "path": null,
+    "category": "unclassified",
+    "occurrences": 1
+   },
+   {
+    "id": "pg-004",
+    "path": null,
+    "category": "unclassified",
+    "occurrences": 1
+   },
+   {
+    "id": "pg-005",
+    "path": null,
+    "category": "unclassified",
+    "occurrences": 1
+   },
+   {
+    "id": "pg-006",
+    "path": null,
+    "category": "unclassified",
+    "occurrences": 1
+   },
+   {
+    "id": "pg-007",
+    "path": null,
+    "category": "unclassified",
+    "occurrences": 1
+   },
+   {
+    "id": "pg-008",
+    "path": null,
+    "category": "unclassified",
+    "occurrences": 1
+   },
+   {
+    "id": "pg-009",
+    "path": null,
+    "category": "unclassified",
+    "occurrences": 1
+   },
+   {
+    "id": "pg-010",
+    "path": null,
+    "category": "unclassified",
+    "occurrences": 1
+   },
+   {
+    "id": "pg-011",
+    "path": null,
+    "category": "unclassified",
+    "occurrences": 1
+   },
+   {
+    "id": "pg-012",
+    "path": null,
+    "category": "detail",
+    "occurrences": 1
+   }
+  ],
+  "dialogsOpened": [],
+  "unexploredEntries": {
+   "footer": [],
+   "nav": [],
+   "content": []
+  }
+ },
+ "runs": [
+  {
+   "runId": "run-2026-09-10T15-44-34-5b96",
+   "role": "base"
+  }
+ ],
+ "gaps": {
+  "resultUnobserved": [],
+  "greyZonePairs": [],
+  "unattributedEndpoints": [
+   {
+    "endpoint": "GET 127.0.0.1:4984/api/export",
+    "calls": 2
+   },
+   {
+    "endpoint": "GET 127.0.0.1:4984/api/stream",
+    "calls": 2
+   },
+   {
+    "endpoint": "GET 127.0.0.1:4984/",
+    "calls": 1
+   },
+   {
+    "endpoint": "GET 127.0.0.1:4984/api/list",
+    "calls": 1
+   },
+   {
+    "endpoint": "GET 127.0.0.1:4984/login",
+    "calls": 1
+   },
+   {
+    "endpoint": "POST 127.0.0.1:4984/api/login",
+    "calls": 1
+   }
+  ],
+  "unclassifiedPages": [
+   {
+    "id": "pg-001",
+    "path": null
+   },
+   {
+    "id": "pg-002",
+    "path": null
+   },
+   {
+    "id": "pg-003",
+    "path": null
+   },
+   {
+    "id": "pg-004",
+    "path": null
+   },
+   {
+    "id": "pg-005",
+    "path": null
+   },
+   {
+    "id": "pg-006",
+    "path": null
+   },
+   {
+    "id": "pg-007",
+    "path": null
+   },
+   {
+    "id": "pg-008",
+    "path": null
+   },
+   {
+    "id": "pg-009",
+    "path": null
+   },
+   {
+    "id": "pg-010",
+    "path": null
+   },
+   {
+    "id": "pg-011",
+    "path": null
+   }
+  ],
+  "unmatchedInteractions": []
+ },
+ "knownBlindSpots": [
+  "struct 缺失的快照不参与身份比较（各自成组保守保留）",
+  "07 struct 护栏截断（maxTextTotal=4000）使 textLen 特征有上限失真",
+  "重要态快照（important）永不 slim，但同身份重复 important 明细仍展开",
+  "WS 只做帧级时间线并列与计数，无 payload 语义（08 定案）",
+  "DOM 里不存在的功能发现不了：发现集严格以快照结构树为准，权限不可见项（DOM 无节点）永远不在发现名单，本报告只描述快照时点实际可见的控件、不假装已穷尽平台功能（工单 11 Q4）",
+  "展开时未触发快照的控件不留痕（无快照无证据，工单 11 Q4）——hover/点击展开那一刻没有快照，其内容不进发现集"
+ ]
+}

@@ -14,7 +14,8 @@
 | 已闭合票（实现 + 独立审核通过） | **17 / 20**（01–17 全部闭合；票 16 最终验收 PASS WITH NOTES；**票 15 产物在票 16 期间被修改，已补干净复核 PASS WITH NOTES**，见 §1.4） |
 | 未开工票 | 3（18、19、20） |
 | 本地领先 `origin/master` | 收口时点见 git log（票 16 实现 `38ed555` + 七轮修复/收口 `26fd19f`→`d5ae1cd`；推送按用户「按进度推进」口径另行核实） |
-| 当前门禁 | `npm run typecheck` PASS · `npm test` **374/374**（T15→T16 Contract Recovery 轮收口后主会话实测；票 16 收口时为 370/370，本轮 +3 T15 侧 +1 T16 锁⑱）· `node scripts/crash-drill.js` ALL PASS（票 11 后未触及崩溃安全网，沿用票 11 结论） |
+| 当前门禁 | `npm run typecheck` PASS · `npm test`（**新双车道编排**）**PASS ×3 连续**（unit **409/409** · headful **5/5**，零漂移）· `node scripts/crash-drill.js` **ALL PASS ×2 连续**（41 项全绿）· `npm run verify:archive`（README 记载目标 run）**PASS 6/6** · 声明式边界定向集 **42/42 PASS**（2026-09-18 T17 收口轮实测） |
+| T17 Release Gate | **`PASS`**（2026-09-18；报告 = `.scratch/v1-implementation/T17-FINAL-CLOSURE.md`，schema CHANGELOG ⑱） |
 
 ### 1.1 已闭合票
 
@@ -199,7 +200,8 @@ digest.keys[]  = ["sessionMap","sessionMap.sha256:73e2bfb75f87084b","sessionMap.
 
 **门禁复跑**：`typecheck` PASS · `build` PASS · `crash-drill` ALL PASS · `verify:archive` PASS 6/6 · 全量测试 **401–404 / 402–405 PASS**。
 
-**唯一不稳定项 = `tests/float-ui.test.js`（非代码缺陷，如实登记）**：全量并行下 FAIL，错误 `Unable to deserialize cloned data due to invalid or unsupported version.`，栈**全在 `node:internal/test_runner/runner`**（父进程反序列化子进程消息）、**栈内无项目代码**；单独运行 **5/5 PASS**；连续三轮失败计数随机（404/405、401/402、403/404）；该文件对 `redaction` 引用数 = **0**。判定为 Node 测试运行器在 **headful 浏览器并行**下的 IPC 序列化不稳定，属环境/工具链问题。**未做任何规避性修改**（不掩盖失败）。去向 = 独立工单（移出并行集或 `--test-concurrency=1` 串行）。
+**唯一不稳定项 = `tests/float-ui.test.js`（**2026-09-18 T17 收口轮已消除**）**：全量并行下曾 FAIL，错误 `Unable to deserialize cloned data due to invalid or unsupported version.`，栈**全在 `node:internal/test_runner/runner`**（父进程反序列化子进程消息）、**栈内无项目代码**；单独运行 **5/5 PASS**；连续三轮失败计数随机（404/405、401/402、403/404）；该文件对 `redaction` 引用数 = **0**。判定为 Node 测试运行器在 **headful 浏览器并行**下的 IPC 序列化不稳定，属环境/工具链问题。**未做任何规避性修改**（不掩盖失败）。
+→ **收口处置（T17，见 §1 与 `T17-FINAL-CLOSURE.md`）**：改**测试执行拓扑**（`scripts/run-tests.mjs` 双车道 + 原生 `--test-concurrency`），实测 **PASS ×3 连续、零漂移**。**同时更正根因登记**：先前「纯 runner flaky」不完整——碰撞实验暴露出 `video-budget.test.js` 票 07 标准档的 `video.seg.size` 超 `SEG_UPPER_MARGIN`（2.69× > 2.5×），因果探针证实为「固定调度延迟 × 极小注入 `segMaxBytes`」放大（`tickMs=1000` → 3.59×；`tickMs=50` → 1.23×），属该文件头部**已登记的「环境级 flake」**，**非产品缺陷**，新增残余 **R1-4 / owner = 票 19**。`P1 = CLOSED`（原议题范围），`R1-4` 不在本轮强改。
 
 **git 对象库损坏（已修复，如实登记）**：开工时仓库出现 `bad tree object HEAD` / `Could not read <sha>`。根因为**松散引用/Pack 索引静默写入失败**（本项目已知陷阱）。诊断 = `multi-pack-index` 无法解析**实际存在**的对象、`HEAD` 的 tree 与父提交本地缺失；确权 = `git ls-remote origin refs/heads/master` 与本地一致（`de18c1911...`），**服务端有全部对象、无数据丢失**；修复 = `git fetch --force --refetch origin master`（强制重传）+ Node 直写 `.git/refs/remotes/origin/master`（绕开 Git Bash 静默失败路径）+ `git multi-pack-index write`。验证：`git rev-list --count HEAD` = **84**、父链完整、`git status` 正常、`git fsck` 仅剩 dangling 对象。**未执行 reset --hard / clean / 强推**。
 
@@ -389,3 +391,84 @@ npm run verify:archive -- <run 绝对路径>  # 档案完整性核验
 **实测吞吐**：前 17 票约 2.2 小时/票；**票 16 显著超支**（五轮 BLOCK + 票 15 补复核 + 双并行复核，单票耗时远超均值）——根因是脱敏边的形态空间远宽于票面验收面，且暴露了下游票为上游票欠账买单的模式（票 16 是第一个把 B 类全量文本喂给票 15 引擎的消费者）。此模式已作为经验登记，供 18/19/20 估算参考。
 
 **所有工单均未标记 resolved**——按既定纪律，HITL 拍板权归用户。
+
+---
+
+## 6. T17 FINAL RELEASE CLOSURE（2026-09-18）
+
+> 范围：**只收口 P4 / P2 / P1 + HITL 最终分类**。**不是**新一轮 Stabilization Audit。
+> **未**重开票 15/16 · **未**重跑旧启发式对抗轮 · **未**改 `isOpaqueKey` · **未**造第 10/11 轮 token 形态 · **未**重构 suppress/redaction 引擎 · **未**启动票 17 · **未**修票 17/19 名下普通残留 · **未**再进 `/wayfinder` 或 `/to-spec`。
+> 完整报告：**[`T17-FINAL-CLOSURE.md`](./T17-FINAL-CLOSURE.md)** · schema 登记：**CHANGELOG ⑱（纯追加，`git diff --numstat` = 28 insertions / 0 deletions）**
+
+### 6.1 结论
+
+```
+T17 RELEASE GATE = PASS
+```
+
+| 类别 | 结果 |
+|---|---|
+| Architecture（ADR-0005 未回退到启发式授权） | PASS |
+| Policy（`UNCLASSIFIED = 0`、`policy conflict = 0`） | PASS |
+| Security（S0 回归 / B 类零明文 / raw 只读） | PASS |
+| Dynamic maps（生产探针 / 结构容器 / 动态键代理 / 冲突 fail-closed） | PASS |
+| Consumer（T15→T16 / evidence-bundle） | PASS |
+| Target URL（旧 `manifest.targetUrl` 逃逸已闭环 + 回归） | PASS |
+| Tests（normal + headful 串行，**不依赖重试取绿**） | PASS |
+| HITL（R0 = 0） | PASS |
+
+### 6.2 P4 —— 三字段 provenance 与最终 role
+
+| 字段 | 产出点（已枚举，非按名猜） | 最终 role | 关键证据 |
+|---|---|---|---|
+| `pages[].title` | `src/capture/snapshot.ts:857` 读目标页 `<title>` → `evidence.ts:150-152` 转发 | **`USER_TEXT`**（FP14） | 38082 处扫描 / 7 值 88 次；**非** `STRUCTURAL`、**不降级** `USER_SAFE` |
+| `endpoints[].triggeredBy[].action` | `endpoints.ts:148-150` `actionLabel()` = 固定 8 值枚举（`correlation.ts:38`）+ 目标页控件可见名 | **`USER_TEXT`**（FP15） | 16 值 / 156 次、15/16 为 `kind[...]`、8 个中文名；**明确不因样本安全设 `USER_SAFE`** |
+| `index.overview.seal.note` | 仅 2 处写入：`capture-child.ts:657` / `repair.ts:180`，全为源码字面量无插值；`organize-cli.ts:715-721` 纯转发 | **`STRUCTURAL`**（登记 `structuralKeys`） | 穷尽核对 **1730/1730 解释、0 未解释**；713 可回放样本**字节级一致**。**无需拆分 ⇒ 无 schema contract change ⇒ 无需上报主会话** |
+
+### 6.3 Policy 完备性
+
+- 永久门禁 = **`tests/policy-completeness.test.ts`（10/10 PASS）**，从**真实产物重新推导**数据面（`docDict`/`scaffold`/`userData` 三分类），含**非真空反证**。
+- **`UNCLASSIFIED production surface = 0`** · **`policy conflict = 0`** · `STRUCTURAL`×`USER_*` = 0。
+- 新关闭 **5 个真实覆盖缺口**：**FP16** `href` · **FP17** `endpoint` · **FP18** `normPath` · **FP19** `paramKeys[].key` · **FP20** `pagePath`；另 **29 个程序生成键**登记 `STRUCTURAL`。`fieldPolicies` **20** 条 / `structuralKeys` **73** 项。
+
+### 6.4 P1 —— 编排结果与根因更正
+
+| 运行 | unit 车道 | headful 车道 | 总计 |
+|---|---|---|---|
+| run1 / run2 / run3 | **409/409** ×3 | **5/5** ×3 | **PASS ×3，零漂移** |
+
+- 机制 = `scripts/run-tests.mjs` 双车道 + Node **原生** `--test-concurrency`（unit 8 / headful 1）；**非**重试、**非** skip、**非**放宽断言、`src/` 零改动。
+- **根因更正**：先前「纯 runner flaky」**不完整**。碰撞实验（`crash-drill` × 全量测试并发）显示 `float-ui` 已稳，却打挂 `video-budget` 标准档：
+  - 失败 = `video.seg.size` **40305（2.69×）** > 上界 37500（`SEG_UPPER_MARGIN`=2.5）
+  - 因果探针：`tickMs=1000` → 最大 **3.59×**（2 段超界）/ `tickMs=50` → 最大 **1.23×**（0 段超界）
+  - 机制 = 固定调度延迟（**~832ms**）在测试注入的极小 `segMaxBytes=15000`（预算仅 **129ms**）下被放大；**排除**码率跳升（`measuredBytesPerMs` 恒 = 116.25）、事件循环阻塞（`recv−ts` 最大 **2ms**）、产物截断（大小/哈希全一致）
+  - ⇒ 属该文件头部**已登记的「环境级 flake」**，**非产品缺陷**；登记 **R1-4 / owner = 票 19**，**未**在轮内改产品代码或提高余量
+
+### 6.5 HITL 最终分类（R0 = 0，不阻塞）
+
+| 编号 | 事项 | 分类 | 依据 |
+|---|---|---|---|
+| H1 | `maxTextPerNode` 4000 vs 200 | **R2** | 两冻结来源口径差异，不涉 policy、不改完备性 |
+| H2 | `suggestedFilenameRedacted` 落位 | **R2** | **已解**：`organize-cli.ts:926-930` 已登记 authoritative/consumer/capability；`evidence.ts:480` 权威覆盖生效 |
+| H3 | storage password 键漏拦 | **R2** | **已解**：`KR20`（`storageKey` + `hash`，`mediums:[storage]`）+ `KR21` 在册 |
+| H4 | console 裸随机串 | **R1** | policy 已显式、VR01–VR08 仍作用于 console、非静默放行 ⇒ 需知情接受的产品边界 |
+| H5 | `--also-dom` 无 capture-time 阻断 | **R1** | `capture-child.ts:372` 默认**关**；启用须走 10/13 规则并回写 ADR-0002 |
+| **R1-4** | `video-budget` 宿主负载敏感（见 6.4） | **R1** | owner = **票 19** |
+
+**R0 四类硬条件逐项判定**：B 类面无 policy = 否（`UNCLASSIFIED = 0`）· 可恢复秘密明文逃逸 = 否 · role 冲突致行为不确定 = 否（`conflict = 0`）· fail-closed 不成立 = 否。⇒ **R0 = 0，HITL 不阻塞 T17。未触发 `SPEC ESCALATION REQUIRED`。**
+
+### 6.6 本轮踩坑（已固化）
+
+| 陷阱 | 事实 |
+|---|---|
+| `path:` 选择器**不支持通配符** | `path:/pages/*/title` 永不匹配（判据 = `pointer === prefix \|\| startsWith(prefix + '/')`）→ 改用 `key:` |
+| `path:` **尾斜杠产生 `//`** | `path:/endpoints/` 静默不匹配 |
+| `path:` 前缀**过宽会吞子路径** | `path:/endpoints` 同时吞 `paramKeys`(FP09)/`actionName`(FP03) → 2 处真冲突 |
+| 介质限定**不能用内联后缀** | `key:action:struct` 不匹配 → 用**独立 `medium` 字段** |
+| `--test-skip-pattern` 匹配**测试名不是文件名** | 用它排除文件会静默无效、两车道重叠 |
+| 否定 glob **被静默接受但不生效** | `node --test "a/*.js" "!a/b.js"` 仍执行 `b.js` → 排除逻辑放脚本内 |
+| 全量扫 `out/` 的 `verify:archive` **不是**可用通过判据 | 173 run 仅 6 PASS —— 其余含历史 schema/崩溃构造档，**本就应 FAIL** |
+
+### 6.7 下一步
+
+**冻结当前脱敏基线**，直接进入 **票 17 `/implement`**：干净实现子代理 → `/tdd` → 独立 `/code-review` → 主会话验收。**不**重新审计票 15/16。

@@ -1,0 +1,273 @@
+{
+ "v": 1,
+ "kind": "b-archive.endpoints",
+ "schema": "docs/schema-v0.1.md CHANGELOG 工单09 追记（接口表 = method+host+path 归一分组、参数只记键名、状态分布只出事实、WS 帧级计数并列无 payload 语义；§7.5 红线：无用途/语义字段，序列化键黑名单自检零命中；字段释义见 index.json vocabulary）",
+ "runId": "run-2026-09-16T223656-5eca",
+ "generatedAt": 1789598222174,
+ "rawCompletedAt": 1789598222174,
+ "endpoints": [
+  {
+   "endpoint": "GET 127.0.0.1:5207/",
+   "method": "GET",
+   "host": "127.0.0.1:5207",
+   "pathPattern": "/",
+   "resourceTypes": [
+    "document"
+   ],
+   "calls": 1,
+   "responses": 1,
+   "statusDist": {
+    "2xx": 1
+   },
+   "paramKeys": [],
+   "firstTs": 1789598218227,
+   "lastTs": 1789598218227,
+   "triggeredBy": [
+    {
+     "action": "submit[form#login-form]",
+     "actionKind": "submit",
+     "actionName": "form#login-form",
+     "basis": "last-of-many",
+     "causality": "candidate",
+     "count": 1,
+     "actionSeqs": [
+      13
+     ],
+     "evidence": [
+      17
+     ]
+    }
+   ],
+   "attributed": "candidate-causality",
+   "evidence": [
+    17
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#17"
+   ],
+   "evidencePackTotal": 1
+  },
+  {
+   "endpoint": "GET 127.0.0.1:5207/lab",
+   "method": "GET",
+   "host": "127.0.0.1:5207",
+   "pathPattern": "/lab",
+   "resourceTypes": [
+    "document"
+   ],
+   "calls": 1,
+   "responses": 1,
+   "statusDist": {
+    "2xx": 1
+   },
+   "paramKeys": [],
+   "firstTs": 1789598218577,
+   "lastTs": 1789598218577,
+   "triggeredBy": [
+    {
+     "action": "contextmenu[div#lab-ctx.ctx-zone]",
+     "actionKind": "contextmenu",
+     "actionName": "div#lab-ctx.ctx-zone",
+     "basis": "last-of-many",
+     "causality": "candidate",
+     "count": 1,
+     "actionSeqs": [
+      44
+     ],
+     "evidence": [
+      38
+     ]
+    }
+   ],
+   "attributed": "candidate-causality",
+   "evidence": [
+    38
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#38"
+   ],
+   "evidencePackTotal": 1
+  },
+  {
+   "endpoint": "GET 127.0.0.1:5207/login",
+   "method": "GET",
+   "host": "127.0.0.1:5207",
+   "pathPattern": "/login",
+   "resourceTypes": [
+    "document"
+   ],
+   "calls": 1,
+   "responses": 1,
+   "statusDist": {
+    "2xx": 1
+   },
+   "paramKeys": [],
+   "firstTs": 1789598217911,
+   "lastTs": 1789598217911,
+   "triggeredBy": [
+    {
+     "action": "focus[用户名]",
+     "actionKind": "focus",
+     "actionName": "用户名",
+     "basis": "window",
+     "causality": "candidate",
+     "count": 1,
+     "actionSeqs": [
+      8
+     ],
+     "evidence": [
+      3
+     ]
+    }
+   ],
+   "attributed": "candidate-causality",
+   "evidence": [
+    3
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#3"
+   ],
+   "evidencePackTotal": 1
+  },
+  {
+   "endpoint": "POST 127.0.0.1:5207/about",
+   "method": "POST",
+   "host": "127.0.0.1:5207",
+   "pathPattern": "/about",
+   "resourceTypes": [
+    "document"
+   ],
+   "calls": 1,
+   "responses": 1,
+   "statusDist": {
+    "2xx": 1
+   },
+   "paramKeys": [],
+   "firstTs": 1789598220773,
+   "lastTs": 1789598220773,
+   "triggeredBy": [
+    {
+     "action": "submit[form#lab-form]",
+     "actionKind": "submit",
+     "actionName": "form#lab-form",
+     "basis": "url-evidence",
+     "causality": "candidate",
+     "count": 1,
+     "actionSeqs": [
+      71
+     ],
+     "evidence": [
+      72
+     ]
+    }
+   ],
+   "attributed": "candidate-causality",
+   "evidence": [
+    72
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#72"
+   ],
+   "evidencePackTotal": 1
+  },
+  {
+   "endpoint": "POST 127.0.0.1:5207/api/login",
+   "method": "POST",
+   "host": "127.0.0.1:5207",
+   "pathPattern": "/api/login",
+   "resourceTypes": [
+    "fetch"
+   ],
+   "calls": 1,
+   "responses": 1,
+   "statusDist": {
+    "2xx": 1
+   },
+   "paramKeys": [],
+   "firstTs": 1789598218211,
+   "lastTs": 1789598218211,
+   "triggeredBy": [
+    {
+     "action": "submit[form#login-form]",
+     "actionKind": "submit",
+     "actionName": "form#login-form",
+     "basis": "last-of-many",
+     "causality": "candidate",
+     "count": 1,
+     "actionSeqs": [
+      13
+     ],
+     "evidence": [
+      14
+     ]
+    }
+   ],
+   "attributed": "candidate-causality",
+   "evidence": [
+    14
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#14"
+   ],
+   "evidencePackTotal": 1
+  },
+  {
+   "endpoint": "POST 127.0.0.1:5207/api/query",
+   "method": "POST",
+   "host": "127.0.0.1:5207",
+   "pathPattern": "/api/query",
+   "resourceTypes": [
+    "fetch"
+   ],
+   "calls": 1,
+   "responses": 1,
+   "statusDist": {
+    "2xx": 1
+   },
+   "paramKeys": [],
+   "firstTs": 1789598218492,
+   "lastTs": 1789598218492,
+   "triggeredBy": [
+    {
+     "action": "click[采集实验台]",
+     "actionKind": "click",
+     "actionName": "采集实验台",
+     "basis": "last-of-many",
+     "causality": "candidate",
+     "count": 1,
+     "actionSeqs": [
+      37
+     ],
+     "evidence": [
+      30
+     ]
+    }
+   ],
+   "attributed": "candidate-causality",
+   "evidence": [
+    30
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#30"
+   ],
+   "evidencePackTotal": 1
+  }
+ ],
+ "ws": [],
+ "summary": {
+  "endpoints": 6,
+  "requests": 6,
+  "responses": 6,
+  "byAttribution": {
+   "candidate-causality": 6
+  },
+  "ws": {
+   "connections": 0,
+   "opens": 0,
+   "closes": 0,
+   "framesSent": 0,
+   "framesReceived": 0
+  },
+  "bannedKeyHits": 0
+ }
+}

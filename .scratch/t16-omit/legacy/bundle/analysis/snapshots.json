@@ -1,0 +1,174 @@
+{
+ "v": 1,
+ "kind": "b-archive.snapshots",
+ "runId": "run-2026-09-10T11-11-40-564d",
+ "params": {
+  "identTh": 0.92,
+  "carrierNote": "struct-v0.1 离线指纹（06 活 DOM 口径移植），阈值待独立校准"
+ },
+ "greyZone": [],
+ "groups": [
+  {
+   "id": "pg-001",
+   "repSeq": 17,
+   "path": "/login",
+   "title": "DEMO 业务平台 · 登录",
+   "dialogOpen": false,
+   "occurrences": 1,
+   "firstTs": 1789038703073,
+   "lastTs": 1789038703073,
+   "members": [
+    {
+     "seq": 17,
+     "ts": 1789038703073,
+     "why": "nav",
+     "important": false,
+     "simToRep": null,
+     "slimmed": false,
+     "staleContent": 0
+    }
+   ]
+  },
+  {
+   "id": "pg-002",
+   "repSeq": 31,
+   "path": "/",
+   "title": "DEMO 业务平台 · 工作台",
+   "dialogOpen": false,
+   "occurrences": 4,
+   "firstTs": 1789038705617,
+   "lastTs": 1789038721752,
+   "members": [
+    {
+     "seq": 31,
+     "ts": 1789038705617,
+     "why": "nav",
+     "important": false,
+     "simToRep": null,
+     "slimmed": false,
+     "staleContent": 0
+    },
+    {
+     "seq": 175,
+     "ts": 1789038719594,
+     "why": "expand-open",
+     "important": true,
+     "simToRep": 1,
+     "slimmed": false,
+     "staleContent": 0
+    },
+    {
+     "seq": 181,
+     "ts": 1789038720204,
+     "why": "manual-save",
+     "important": true,
+     "simToRep": 1,
+     "slimmed": false,
+     "staleContent": 0
+    },
+    {
+     "seq": 184,
+     "ts": 1789038721752,
+     "why": "after-action",
+     "important": false,
+     "simToRep": 1,
+     "slimmed": true,
+     "staleContent": 0
+    }
+   ]
+  },
+  {
+   "id": "pg-003",
+   "repSeq": 37,
+   "path": "/query",
+   "title": "DEMO 业务平台 · 工作台",
+   "dialogOpen": false,
+   "occurrences": 1,
+   "firstTs": 1789038707290,
+   "lastTs": 1789038707290,
+   "members": [
+    {
+     "seq": 37,
+     "ts": 1789038707290,
+     "why": "route",
+     "important": true,
+     "simToRep": null,
+     "slimmed": false,
+     "staleContent": 0
+    }
+   ]
+  },
+  {
+   "id": "pg-004",
+   "repSeq": 47,
+   "path": "/query",
+   "title": "DEMO 业务平台 · 工作台",
+   "dialogOpen": false,
+   "occurrences": 2,
+   "firstTs": 1789038709128,
+   "lastTs": 1789038715660,
+   "members": [
+    {
+     "seq": 47,
+     "ts": 1789038709128,
+     "why": "after-response",
+     "important": false,
+     "simToRep": null,
+     "slimmed": false,
+     "staleContent": 0
+    },
+    {
+     "seq": 158,
+     "ts": 1789038715660,
+     "why": "dialog-close",
+     "important": true,
+     "simToRep": 1,
+     "slimmed": false,
+     "staleContent": 0
+    }
+   ]
+  },
+  {
+   "id": "pg-005",
+   "repSeq": 50,
+   "path": "/query",
+   "title": "DEMO 业务平台 · 工作台",
+   "dialogOpen": true,
+   "occurrences": 1,
+   "firstTs": 1789038712465,
+   "lastTs": 1789038712465,
+   "members": [
+    {
+     "seq": 50,
+     "ts": 1789038712465,
+     "why": "dialog-open",
+     "important": true,
+     "simToRep": null,
+     "slimmed": false,
+     "staleContent": 0
+    }
+   ]
+  },
+  {
+   "id": "pg-006",
+   "repSeq": 160,
+   "path": "/",
+   "title": "下载",
+   "dialogOpen": false,
+   "occurrences": 1,
+   "firstTs": 1789038716702,
+   "lastTs": 1789038716702,
+   "members": [
+    {
+     "seq": 160,
+     "ts": 1789038716702,
+     "why": "dom-change",
+     "important": false,
+     "simToRep": null,
+     "slimmed": false,
+     "staleContent": 0
+    }
+   ]
+  }
+ ]
+}

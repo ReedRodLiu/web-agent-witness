@@ -1,0 +1,404 @@
+{
+ "v": 1,
+ "kind": "b-archive.correlation",
+ "schema": "docs/schema-v0.1.md CHANGELOG 工单09 追记（08 因果关联独立承载：正向归因 basis 三档 url-evidence > window > last-of-many + Δ≤300ms 候选因果 / >300ms 只标时间邻近 + alts 留痕；反向关联窗口 =（前 kept 快照, 本快照]、四分类 single/multi:N/ws/other，manual-save 与 submit-before 不参与；WS 帧级并列无 payload 语义。因果词表只有候选强度分级，无确认级——§7.5 不臆测。字段释义见 index.json vocabulary）",
+ "runId": "run-2026-09-17T030358-01f4",
+ "generatedAt": 1789614243287,
+ "rawCompletedAt": 1789614243287,
+ "params": {
+  "preMs": 150,
+  "preMsSource": "default",
+  "postMs": 1500,
+  "postMsSource": "default",
+  "timeAdjacencyMs": 300,
+  "timeAdjacencyMsSource": "default"
+ },
+ "forward": [
+  {
+   "reqSeq": 3,
+   "requestId": "r1",
+   "actionSeq": 9,
+   "actionKind": "input",
+   "actionName": "用户名",
+   "basis": "last-of-many",
+   "alts": [
+    8
+   ],
+   "deltaMs": -150,
+   "causality": "candidate",
+   "evidence": [
+    3,
+    9,
+    8
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#3",
+    "evidence/actions.ndjson#9",
+    "evidence/actions.ndjson#8"
+   ],
+   "evidencePackTotal": 3,
+   "actionPack": "evidence/actions.ndjson#9",
+   "reqPack": "evidence/network.ndjson#3"
+  },
+  {
+   "reqSeq": 14,
+   "requestId": "r2",
+   "actionSeq": 22,
+   "actionKind": "click",
+   "actionName": "div.menu-item:nth-of-type(3) < aside < div.layout < body < html",
+   "basis": "last-of-many",
+   "alts": [
+    8,
+    9,
+    10,
+    11,
+    12,
+    13
+   ],
+   "deltaMs": -149,
+   "causality": "candidate",
+   "evidence": [
+    14,
+    22,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#14",
+    "evidence/actions.ndjson#22",
+    "evidence/actions.ndjson#8",
+    "evidence/actions.ndjson#9",
+    "evidence/actions.ndjson#10",
+    "evidence/actions.ndjson#11",
+    "evidence/actions.ndjson#12",
+    "evidence/actions.ndjson#13"
+   ],
+   "evidencePackTotal": 8,
+   "actionPack": "evidence/actions.ndjson#22",
+   "reqPack": "evidence/network.ndjson#14"
+  },
+  {
+   "reqSeq": 17,
+   "requestId": "r3",
+   "actionSeq": 22,
+   "actionKind": "click",
+   "actionName": "div.menu-item:nth-of-type(3) < aside < div.layout < body < html",
+   "basis": "last-of-many",
+   "alts": [
+    8,
+    9,
+    10,
+    11,
+    12,
+    13
+   ],
+   "deltaMs": -139,
+   "causality": "candidate",
+   "evidence": [
+    17,
+    22,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#17",
+    "evidence/actions.ndjson#22",
+    "evidence/actions.ndjson#8",
+    "evidence/actions.ndjson#9",
+    "evidence/actions.ndjson#10",
+    "evidence/actions.ndjson#11",
+    "evidence/actions.ndjson#12",
+    "evidence/actions.ndjson#13"
+   ],
+   "evidencePackTotal": 8,
+   "actionPack": "evidence/actions.ndjson#22",
+   "reqPack": "evidence/network.ndjson#17"
+  },
+  {
+   "reqSeq": 30,
+   "requestId": "r4",
+   "actionSeq": 34,
+   "actionKind": "click",
+   "actionName": "采集实验台",
+   "basis": "last-of-many",
+   "alts": [
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    22,
+    25,
+    26,
+    27,
+    28,
+    29
+   ],
+   "deltaMs": -47,
+   "causality": "candidate",
+   "evidence": [
+    30,
+    34,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    22,
+    25,
+    26,
+    27,
+    28,
+    29
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#30",
+    "evidence/actions.ndjson#34",
+    "evidence/actions.ndjson#8",
+    "evidence/actions.ndjson#9",
+    "evidence/actions.ndjson#10",
+    "evidence/actions.ndjson#11",
+    "evidence/actions.ndjson#12",
+    "evidence/actions.ndjson#13",
+    "evidence/actions.ndjson#22",
+    "evidence/actions.ndjson#25",
+    "evidence/actions.ndjson#26",
+    "evidence/actions.ndjson#27",
+    "evidence/actions.ndjson#28",
+    "evidence/actions.ndjson#29"
+   ],
+   "evidencePackTotal": 14,
+   "actionPack": "evidence/actions.ndjson#34",
+   "reqPack": "evidence/network.ndjson#30"
+  },
+  {
+   "reqSeq": 35,
+   "requestId": "r5",
+   "actionSeq": 43,
+   "actionKind": "click",
+   "actionName": "div#lab-icon.icon-btn",
+   "basis": "last-of-many",
+   "alts": [
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    22,
+    25,
+    26,
+    27,
+    28,
+    29,
+    34
+   ],
+   "deltaMs": -137,
+   "causality": "candidate",
+   "evidence": [
+    35,
+    43,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    22,
+    25,
+    26,
+    27,
+    28,
+    29,
+    34
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#35",
+    "evidence/actions.ndjson#43",
+    "evidence/actions.ndjson#8",
+    "evidence/actions.ndjson#9",
+    "evidence/actions.ndjson#10",
+    "evidence/actions.ndjson#11",
+    "evidence/actions.ndjson#12",
+    "evidence/actions.ndjson#13",
+    "evidence/actions.ndjson#22",
+    "evidence/actions.ndjson#25",
+    "evidence/actions.ndjson#26",
+    "evidence/actions.ndjson#27",
+    "evidence/actions.ndjson#28",
+    "evidence/actions.ndjson#29",
+    "evidence/actions.ndjson#34"
+   ],
+   "evidencePackTotal": 15,
+   "actionPack": "evidence/actions.ndjson#43",
+   "reqPack": "evidence/network.ndjson#35"
+  },
+  {
+   "reqSeq": 73,
+   "requestId": "r6",
+   "actionSeq": 72,
+   "actionKind": "submit",
+   "actionName": "form#lab-form",
+   "basis": "url-evidence",
+   "alts": [
+    59,
+    60,
+    61,
+    67,
+    68,
+    69,
+    70,
+    71
+   ],
+   "deltaMs": 9,
+   "causality": "candidate",
+   "evidence": [
+    73,
+    72,
+    59,
+    60,
+    61,
+    67,
+    68,
+    69,
+    70,
+    71
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#73",
+    "evidence/actions.ndjson#72",
+    "evidence/actions.ndjson#59",
+    "evidence/actions.ndjson#60",
+    "evidence/actions.ndjson#61",
+    "evidence/actions.ndjson#67",
+    "evidence/actions.ndjson#68",
+    "evidence/actions.ndjson#69",
+    "evidence/actions.ndjson#70",
+    "evidence/actions.ndjson#71"
+   ],
+   "evidencePackTotal": 10,
+   "actionPack": "evidence/actions.ndjson#72",
+   "reqPack": "evidence/network.ndjson#73"
+  }
+ ],
+ "reverse": [
+  {
+   "snapSeq": 63,
+   "snapshotId": "snap-00002",
+   "why": "dropdown-change",
+   "cls": "multi:3",
+   "candidates": [
+    20,
+    32,
+    40
+   ],
+   "wsFrames": 0,
+   "windowStart": 1789614239521,
+   "evidence": [
+    63,
+    20,
+    32,
+    40
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#63",
+    "evidence/network.ndjson#20",
+    "evidence/network.ndjson#32",
+    "evidence/network.ndjson#40"
+   ],
+   "evidencePackTotal": 4
+  },
+  {
+   "snapSeq": 84,
+   "snapshotId": "snap-00004",
+   "why": "nav",
+   "cls": "single",
+   "candidates": [
+    76
+   ],
+   "wsFrames": 0,
+   "windowStart": 1789614241985,
+   "evidence": [
+    84,
+    76
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#84",
+    "evidence/network.ndjson#76"
+   ],
+   "evidencePackTotal": 2
+  }
+ ],
+ "chains": [
+  {
+   "actionSeq": 72,
+   "actionKind": "submit",
+   "actionName": "form#lab-form",
+   "reqSeq": 73,
+   "fwdBasis": "url-evidence",
+   "fwdDeltaMs": 9,
+   "fwdCausality": "candidate",
+   "respSeq": 76,
+   "respStatus": 200,
+   "respMs": 3,
+   "snapSeq": 84,
+   "snapWhy": "nav",
+   "complete": 1,
+   "evidence": [
+    72,
+    73,
+    76,
+    84
+   ],
+   "evidencePack": [
+    "evidence/actions.ndjson#72",
+    "evidence/network.ndjson#73",
+    "evidence/network.ndjson#76",
+    "evidence/page-states.ndjson#84"
+   ],
+   "evidencePackTotal": 4,
+   "actionPack": "evidence/actions.ndjson#72",
+   "reqPack": "evidence/network.ndjson#73"
+  }
+ ],
+ "summary": {
+  "actions": 38,
+  "requests": {
+   "total": 6,
+   "whitelisted": 6,
+   "attributed": 6,
+   "nonWhitelisted": 0,
+   "noActionInWindow": 0,
+   "byBasis": {
+    "last-of-many": 5,
+    "url-evidence": 1
+   },
+   "byCausality": {
+    "candidate": 6
+   }
+  },
+  "reverse": {
+   "participating": 2,
+   "excluded": 2,
+   "byClass": {
+    "multi:3": 1,
+    "single": 1
+   }
+  },
+  "chains": {
+   "assembled": 1,
+   "complete": 1
+  },
+  "bannedKeyHits": 0
+ }
+}

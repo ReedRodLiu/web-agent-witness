@@ -1,0 +1,354 @@
+{
+ "v": 1,
+ "kind": "session-manifest",
+ "schema": "docs/schema-v0.1.md §1（元数据单一落点）",
+ "runId": "run-2026-09-10T11-11-40-564d",
+ "note": "工单21 接线原型：本 manifest 由 capture 启动时创建，收尾/整理/出包各阶段回写状态（additive）。",
+ "startedAt": 1789038700883,
+ "targetUrl": "http://127.0.0.1:10597/login",
+ "outRoot": "D:/development/网页采集/out",
+ "tool": {
+  "capture": "v0.1-prototype-22-vertical-slice",
+  "organize": "09-organize-pipeline",
+  "evidence": "14-evidence-bundle"
+ },
+ "capture": {
+  "status": "sealed",
+  "stopMode": "float",
+  "demoActions": true,
+  "headless": false,
+  "ready": true,
+  "sealReason": "float-stop",
+  "events": 194,
+  "sealedAt": 1789038723197,
+  "channels": {
+   "action": true,
+   "network": {
+    "request": 55,
+    "response": 55,
+    "body": 1,
+    "whitelisted": 2
+   },
+   "video": "enabled",
+   "snapshot": 10,
+   "struct": true,
+   "download": true,
+   "console": true,
+   "storage": true,
+   "resultProtection": {
+    "trigger": "BC",
+    "dedup": "D1",
+    "guards": true
+   }
+  }
+ },
+ "createdAt": 1789038700884,
+ "updatedAt": 1789614380748,
+ "organize": {
+  "status": "ok",
+  "startedAt": 1789614380709,
+  "finishedAt": 1789614380748,
+  "durationMs": 39,
+  "outDir": "analysis/",
+  "files": [
+   "analysis/index.json",
+   "analysis/pages.json",
+   "analysis/snapshots.json",
+   "analysis/flows.json",
+   "analysis/endpoints.json",
+   "analysis/correlation.json",
+   "analysis/coverage.json",
+   "analysis/evidence/index.json",
+   "analysis/evidence/actions.ndjson",
+   "analysis/evidence/network.ndjson",
+   "analysis/evidence/page-states.ndjson",
+   "analysis/evidence/structs/",
+   "analysis/evidence/screenshots/",
+   "analysis/redaction/rules.json",
+   "analysis/redaction/log.json",
+   "analysis/redaction/review-checklist.md"
+  ],
+  "degraded": false,
+  "degradedReason": null,
+  "seal": {
+   "sealedAtEntry": true,
+   "reason": "float-stop",
+   "repaired": false,
+   "crashSeal": false
+  },
+  "integrity": {
+   "tornTail": false
+  },
+  "determinism": {
+   "rawCompletedAt": 1789038723197,
+   "timelineRows": 194,
+   "badJsonRows": 0,
+   "note": "同一份 raw 反复整理，analysis/index.json、pages.json、snapshots.json、flows.json、endpoints.json、correlation.json、coverage.json、evidence/ 证据包（含截图/长图/结构树副本，按内容拷贝）与 redaction/ 三件字节一致。"
+  },
+  "identities": 10,
+  "groups": 10,
+  "slimmed": 0,
+  "flows": {
+   "segments": 1,
+   "steps": 10,
+   "resultUnobserved": 0
+  },
+  "endpoints": 48,
+  "attributedRequests": 0,
+  "redaction": {
+   "processed": 0,
+   "fingerprint": "sha256:4f3fc075",
+   "overrideApplied": false
+  },
+  "evidence": {
+   "entries": 125,
+   "textFiles": [
+    "evidence/actions.ndjson",
+    "evidence/network.ndjson",
+    "evidence/page-states.ndjson",
+    "evidence/body-digests.ndjson",
+    "evidence/downloads.ndjson"
+   ],
+   "visualFiles": 0,
+   "videoSegments": 1,
+   "totalBytes": 71900,
+   "softCapBytes": 52428800,
+   "withinCap": true,
+   "sizeWarning": null,
+   "media": {
+    "actions.ndjson": {
+     "produced": true,
+     "rows": 1
+    },
+    "network.ndjson": {
+     "produced": true,
+     "rows": 111
+    },
+    "page-states.ndjson": {
+     "produced": true,
+     "rows": 10
+    },
+    "structs/": {
+     "produced": false,
+     "files": 0
+    },
+    "screenshots/": {
+     "produced": false,
+     "files": 0
+    },
+    "body-digests.ndjson": {
+     "produced": true,
+     "rows": 1
+    },
+    "net-ws.ndjson": {
+     "produced": false,
+     "rows": 0
+    },
+    "downloads.ndjson": {
+     "produced": true,
+     "rows": 2
+    }
+   },
+   "doubleWrite": {
+    "arrays": 88,
+    "refs": 115,
+    "packs": 0,
+    "capped": 0
+   }
+  }
+ },
+ "export": {
+  "status": "ok",
+  "durationMs": 1780,
+  "zip": "bundle/run-2026-09-10T11-11-40-564d-bundle.zip",
+  "zipBytes": 406559,
+  "bundleBytes": 745519,
+  "verifyLite": {
+   "pass": true,
+   "available": true
+  },
+  "evidence": {
+   "structs": 10,
+   "screenshots": 9,
+   "redactionHits": {
+    "total": 4,
+    "byMedium": {
+     "netHeader": 2,
+     "netUrl": 2
+    },
+    "byRule": {
+     "KR01": 2,
+     "KR11": 2
+    }
+   }
+  },
+  "contents": {
+   "fileCount": 37,
+   "files": [
+    {
+     "rel": "analysis/correlation.json",
+     "bytes": 3111
+    },
+    {
+     "rel": "analysis/coverage.json",
+     "bytes": 4993
+    },
+    {
+     "rel": "analysis/endpoints.json",
+     "bytes": 29019
+    },
+    {
+     "rel": "analysis/evidence/actions.ndjson",
+     "bytes": 6458
+    },
+    {
+     "rel": "analysis/evidence/body-digests.ndjson",
+     "bytes": 523
+    },
+    {
+     "rel": "analysis/evidence/index.json",
+     "bytes": 3713
+    },
+    {
+     "rel": "analysis/evidence/net-ws.ndjson",
+     "bytes": 0
+    },
+    {
+     "rel": "analysis/evidence/network.ndjson",
+     "bytes": 59649
+    },
+    {
+     "rel": "analysis/evidence/page-states.ndjson",
+     "bytes": 3385
+    },
+    {
+     "rel": "analysis/evidence/screenshots/snap-00017.png",
+     "bytes": 48114
+    },
+    {
+     "rel": "analysis/evidence/screenshots/snap-00031.png",
+     "bytes": 57706
+    },
+    {
+     "rel": "analysis/evidence/screenshots/snap-00037.png",
+     "bytes": 61676
+    },
+    {
+     "rel": "analysis/evidence/screenshots/snap-00047.png",
+     "bytes": 70240
+    },
+    {
+     "rel": "analysis/evidence/screenshots/snap-00050.png",
+     "bytes": 90062
+    },
+    {
+     "rel": "analysis/evidence/screenshots/snap-00158.png",
+     "bytes": 70240
+    },
+    {
+     "rel": "analysis/evidence/screenshots/snap-00160.png",
+     "bytes": 12350
+    },
+    {
+     "rel": "analysis/evidence/screenshots/snap-00175.png",
+     "bytes": 62872
+    },
+    {
+     "rel": "analysis/evidence/screenshots/snap-00181.png",
+     "bytes": 74998
+    },
+    {
+     "rel": "analysis/evidence/structs/snap-00017.json",
+     "bytes": 3261
+    },
+    {
+     "rel": "analysis/evidence/structs/snap-00031.json",
+     "bytes": 4918
+    },
+    {
+     "rel": "analysis/evidence/structs/snap-00037.json",
+     "bytes": 6381
+    },
+    {
+     "rel": "analysis/evidence/structs/snap-00047.json",
+     "bytes": 7232
+    },
+    {
+     "rel": "analysis/evidence/structs/snap-00050.json",
+     "bytes": 8898
+    },
+    {
+     "rel": "analysis/evidence/structs/snap-00158.json",
+     "bytes": 7232
+    },
+    {
+     "rel": "analysis/evidence/structs/snap-00160.json",
+     "bytes": 1940
+    },
+    {
+     "rel": "analysis/evidence/structs/snap-00175.json",
+     "bytes": 5014
+    },
+    {
+     "rel": "analysis/evidence/structs/snap-00181.json",
+     "bytes": 5014
+    },
+    {
+     "rel": "analysis/evidence/structs/snap-00184.json",
+     "bytes": 5014
+    },
+    {
+     "rel": "analysis/flows.json",
+     "bytes": 4006
+    },
+    {
+     "rel": "analysis/index.json",
+     "bytes": 3884
+    },
+    {
+     "rel": "analysis/pages.json",
+     "bytes": 4147
+    },
+    {
+     "rel": "analysis/redaction/log.json",
+     "bytes": 1078
+    },
+    {
+     "rel": "analysis/redaction/review-checklist.md",
+     "bytes": 1757
+    },
+    {
+     "rel": "analysis/redaction/rules.json",
+     "bytes": 8794
+    },
+    {
+     "rel": "analysis/snapshots.json",
+     "bytes": 3347
+    },
+    {
+     "rel": "analysis/verify-report.json",
+     "bytes": 2070
+    },
+    {
+     "rel": "manifest.json",
+     "bytes": 2423
+    }
+   ]
+  },
+  "determinism": {
+   "evidenceIndexNormalizedFrom": 1789038723640,
+   "indexNormalized": {
+    "before": 1789038723197,
+    "after": 1789038723197,
+    "sanitized": 0,
+    "skipped": false
+   },
+   "manifestSanitized": 0,
+   "bundleAnalysisHashes": {
+    "index.json": "781e53cca54a353f",
+    "verify-report.json": "f0f4d2db68909518"
+   },
+   "scope": "analysis/ 与 bundle/analysis/ 内的 JSON 字节可重现；bundle/manifest.json（过程记录，含墙上时钟）与 .zip 容器（内嵌文件修改时间）不主张字节可重现。"
+  }
+ }
+}

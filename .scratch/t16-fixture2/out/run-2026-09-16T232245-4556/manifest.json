@@ -1,0 +1,471 @@
+{
+ "v": 1,
+ "kind": "session-manifest",
+ "schema": "docs/schema-v0.1.md §1（元数据单一落点）",
+ "runId": "run-2026-09-16T232245-4556",
+ "startedAt": 1789600965545,
+ "targetUrl": "http://127.0.0.1:7381/login",
+ "mode": "demo",
+ "tool": {
+  "capture": "v0.1.0-ticket01",
+  "playwright": "1.63.0",
+  "node": "v24.18.0"
+ },
+ "params": {
+  "schemaVersion": 1,
+  "source": "default",
+  "file": "config/params.json",
+  "fileLoaded": true,
+  "overrideApplied": false,
+  "snapshot": {
+   "QUIET_SIG_MS": 800,
+   "QUIET_ANY_MS": 300,
+   "MIN_INTERVAL_MS": 2000,
+   "MAX_WAIT_MS": 8000,
+   "SUBMIT_GRACE_MS": 5000,
+   "RESULT_MIN_GAP_MS": 1000,
+   "RESULT_CAP_PER_MIN": 15
+  },
+  "attribution": {
+   "PRE_MS": 150,
+   "POST_MS": 1500,
+   "TIME_ADJACENCY_MS": 300
+  },
+  "organize": {
+   "IDENT_TH": 0.92,
+   "FLOW_GAP_MS": 300000,
+   "ENTER_NEAR_MS": 10000,
+   "STEP_ACTION_BACK_MS": 60000
+  },
+  "sources": {
+   "snapshot": {
+    "QUIET_SIG_MS": "default",
+    "QUIET_ANY_MS": "default",
+    "MIN_INTERVAL_MS": "default",
+    "MAX_WAIT_MS": "default",
+    "SUBMIT_GRACE_MS": "default",
+    "RESULT_MIN_GAP_MS": "default",
+    "RESULT_CAP_PER_MIN": "default"
+   },
+   "attribution": {
+    "PRE_MS": "default",
+    "POST_MS": "default",
+    "TIME_ADJACENCY_MS": "default"
+   },
+   "organize": {
+    "IDENT_TH": "default",
+    "FLOW_GAP_MS": "default",
+    "ENTER_NEAR_MS": "default",
+    "STEP_ACTION_BACK_MS": "default"
+   }
+  }
+ },
+ "capture": {
+  "status": "sealed",
+  "mode": "demo",
+  "stopMode": "float",
+  "ready": true,
+  "profile": "standard",
+  "degradeDeclarations": [
+   {
+    "channel": "video",
+    "enabled": true,
+    "status": "enabled-with-evidence",
+    "reason": "启动档位=standard：视频通道按 03 定案录制（page.screencast，1280×720 q80，stop() 分段落盘）",
+    "evidence": {
+     "dir": "raw/blobs/video/",
+     "segments": 1,
+     "segmentsBytes": 178931,
+     "quotaHit": false,
+     "encoderBroken": false
+    },
+    "action": "record-and-continue"
+   },
+   {
+    "channel": "longShot",
+    "enabled": true,
+    "status": "enabled-with-evidence",
+    "reason": "启动档位=standard：长图（fullPage）分块低频补拍开启（可滚动页面即补拍，≥16384px 才分块，单张 10MB 提醒）",
+    "evidence": {
+     "dir": "raw/blobs/shot/",
+     "shots": 1,
+     "chunks": 1,
+     "oversize": 0
+    },
+    "action": "record-and-continue"
+   }
+  ],
+  "video": {
+   "enabled": true,
+   "preset": {
+    "width": 1280,
+    "height": 720,
+    "quality": 80
+   },
+   "limits": {
+    "segMaxBytes": 314572800,
+    "sessionSoftLimitBytes": 2147483648,
+    "minSegmentMs": 5000,
+    "tickMs": 1000,
+    "bytesPerMsSeed": 116.25
+   },
+   "segments": 1,
+   "segmentsBytes": 178931,
+   "maxSegmentBytes": 178931,
+   "rotations": 0,
+   "segFull": 0,
+   "quotaHit": false,
+   "quotaAtBytes": null,
+   "encoderFails": 0,
+   "encoderBroken": false,
+   "measuredBytesPerMs": 116.25,
+   "maxGapMs": 0,
+   "spanMs": 3891,
+   "dir": "raw/blobs/video/",
+   "lastError": null
+  },
+  "longShot": {
+   "enabled": true,
+   "limits": {
+    "chunkPx": 16384,
+    "reminderBytes": 10485760,
+    "minIntervalMs": 30000,
+    "minOverflowPx": 0,
+    "quality": 60
+   },
+   "shots": 1,
+   "chunks": 1,
+   "bytes": 64694,
+   "oversize": 0,
+   "maxPageHeightPx": 948,
+   "dir": "raw/blobs/shot/"
+  },
+  "sealReason": "float-stop",
+  "events": 85,
+  "sealedAt": 1789600970593,
+  "droppedAfterSeal": 0,
+  "droppedNoTimestamp": 0,
+  "transport": {
+   "binding": 51,
+   "fallback": 0,
+   "bindingStatus": "ok"
+  },
+  "network": {
+   "request": 6,
+   "response": 6,
+   "failed": 0,
+   "bodies": 3,
+   "wsOpen": 0,
+   "wsFrame": 0,
+   "wsClose": 0,
+   "sseMsg": 0,
+   "bodiesBytes": 377,
+   "sessionQuotaHit": false,
+   "metaBytes": 9372,
+   "metaQuotaHit": false,
+   "noRequestFinished": 0,
+   "expectedDownload": 0,
+   "requestCookieRows": 0,
+   "bodyReadFailures": 1,
+   "tCdpUnmatched": 6,
+   "cdpAttachFailures": 0,
+   "cdpOffsetMedianMs": 1789499714170.801,
+   "cdpOffsetSamples": 9,
+   "pages": [
+    {
+     "pageId": "p0",
+     "url": "http://127.0.0.1:7381/about"
+    },
+    {
+     "pageId": "p1",
+     "url": "http://127.0.0.1:7381/about"
+    }
+   ],
+   "limits": {
+    "maxBodyBytes": 10485760,
+    "reliableBodyBytes": 5242880,
+    "sessionBodyQuotaBytes": 209715200,
+    "bodyReadTimeoutMs": 30000,
+    "sessionMetaQuotaBytes": 52428800
+   },
+   "whitelist": [
+    "xhr",
+    "fetch",
+    "document",
+    "eventsource"
+   ],
+   "bodyWhitelist": [
+    "xhr",
+    "fetch",
+    "eventsource"
+   ]
+  },
+  "snapshot": {
+   "kept": 4,
+   "skipped": 1,
+   "failed": 1,
+   "shots": 4,
+   "shotsBytes": 200769,
+   "oversize": 0,
+   "inactiveSkipped": 1,
+   "decisionsWritten": 6,
+   "skipReasons": {
+    "dup": 1
+   },
+   "why": {
+    "submit-before": 2,
+    "dropdown-change": 1,
+    "nav": 1
+   },
+   "decisionsFile": "raw/meta/snapshots.json",
+   "structs": 3,
+   "structsBytes": 32276,
+   "structFailed": 1,
+   "structBudgetHit": 0,
+   "structFrames": 0,
+   "structDomWritten": 0,
+   "structDir": "raw/blobs/struct/",
+   "longShots": 1,
+   "longShotChunks": 1,
+   "longShotBytes": 64694,
+   "longShotOversize": 0
+  },
+  "download": {
+   "records": 0,
+   "started": 0,
+   "finished": 0,
+   "canceled": 0,
+   "failed": 0,
+   "interrupted": 0,
+   "bySourceType": {},
+   "saved": {
+    "full": 0,
+    "sample": 0,
+    "none": 0
+   },
+   "savedBytes": 0,
+   "fullSaveSkippedByQuota": 0,
+   "suspectedWithoutEvent": 0,
+   "listeners": {
+    "page": 0,
+    "context": 0,
+    "duplicates": 0
+   },
+   "limitations": [
+    "「另存为」系统对话框无法捕获：Playwright 自动接管下载（不弹系统对话框）；若用户浏览器设置为「每次都询问保存位置」，该下载不会派发 download 事件 —— 采集器以「响应带 Content-Disposition 但无 download 事件」的可疑下载记录如实暴露，绝不假装已捕获。",
+    "下载样本来自本地靶场（真实 Chromium + 真实 Playwright 下载通道），非真实公网业务站点；真实站点登录态下载 / 超大文件写盘失败未取证。"
+   ],
+   "policy": {
+    "whitelistMaxBytes": 5242880,
+    "sessionQuotaBytes": 52428800,
+    "largeThresholdBytes": 52428800,
+    "sampleBytes": 1048576,
+    "textWhitelist": [
+     "csv",
+     "json",
+     "xml"
+    ],
+    "magicBytesLen": 16,
+    "textHeadSampleBytes": 256
+   }
+  },
+  "console": {
+   "entries": 8,
+   "byLevel": {
+    "log": 6,
+    "error": 1,
+    "verbose": 1
+   },
+   "always": 1,
+   "sampled": 7,
+   "droppedSampled": 0,
+   "droppedBySeal": 0,
+   "writtenBytes": 3214,
+   "quotaBytes": 2097152,
+   "quotaHit": false,
+   "collectorNoise": 6,
+   "pageErrors": 0,
+   "entryMaxBytes": 4096,
+   "depth": 3,
+   "channel": "page.on(console)+pageerror"
+  },
+  "storage": {
+   "snapshots": 3,
+   "entries": 4,
+   "secretEntries": 2,
+   "byArea": {
+    "local": 4,
+    "session": 0
+   },
+   "cookieRows": 3,
+   "cookies": 0,
+   "httpOnlyCookies": 0,
+   "mergedFromBothSources": 0,
+   "networkOnlyCookies": 0,
+   "cdpFailures": 0,
+   "channel": "snapshot-time evaluate + cdp:Network.getCookies"
+  },
+  "suppression": {
+   "urlHits": 0,
+   "headerHits": 0,
+   "cookiePairHits": 0,
+   "keyValueHits": 3,
+   "textFormHits": 0,
+   "bodyScanned": 3,
+   "bodyBytes": 377,
+   "bodySkippedOversize": 0,
+   "rules": {
+    "version": "v1-unified(13-answer)",
+    "keyNames": "(password|passwd|pwd|token|refresh_?token|sessionid|session|sid|auth|authorization|jwt|ticket|credential|secret|api_?key|access_?key|client_?secret|signature|sign|sig|private_?key)",
+    "highRiskHeaders": "(authorization|proxy-authorization|cookie|set-cookie|x-api-key|api-key|apikey|x-auth-token|x-access-token|x-csrf-token|csrf-token|x-session-token|private-key)",
+    "valueForms": [
+     "private-key-block",
+     "bearer",
+     "akia",
+     "jwt",
+     "key=value"
+    ],
+    "bodyScanCapBytes": 131072,
+    "highRiskMime": "(json|urlencoded|xml|graphql)",
+    "rulesFingerprint": "e70bd8ed",
+    "overrideApplied": false
+   },
+   "overrideFile": "config/suppress-overrides.json",
+   "overrideFileLoaded": false,
+   "passwordPlaceholder": "<password>",
+   "bodyScanCapBytes": 131072
+  },
+  "channels": {
+   "action": true,
+   "network": true,
+   "snapshot": true,
+   "download": true,
+   "struct": true,
+   "video": true,
+   "longShot": true,
+   "console": true,
+   "storage": true
+  }
+ },
+ "createdAt": 1789600965546,
+ "updatedAt": 1789600971097,
+ "degrade": [
+  {
+   "code": "body.evicted",
+   "reason": "响应体读取失败（inspector 逐出 / 超时）：response.body: Protocol error (Network.getResponseBody): No resource with given identifier found\nResponse body is not available for a response that was navigated away from. Read response.body() before triggering any navigation.",
+   "action": "record-and-continue",
+   "atSeq": 21
+  }
+ ],
+ "organize": {
+  "status": "ok",
+  "startedAt": 1789600970913,
+  "finishedAt": 1789600970965,
+  "durationMs": 52,
+  "outDir": "analysis/",
+  "files": [
+   "analysis/index.json",
+   "analysis/pages.json",
+   "analysis/snapshots.json",
+   "analysis/flows.json",
+   "analysis/endpoints.json",
+   "analysis/correlation.json",
+   "analysis/coverage.json",
+   "analysis/evidence/index.json",
+   "analysis/evidence/actions.ndjson",
+   "analysis/evidence/network.ndjson",
+   "analysis/evidence/page-states.ndjson",
+   "analysis/evidence/structs/",
+   "analysis/evidence/screenshots/",
+   "analysis/redaction/rules.json",
+   "analysis/redaction/log.json",
+   "analysis/redaction/review-checklist.md"
+  ],
+  "degraded": false,
+  "determinism": {
+   "rawCompletedAt": 1789600970591,
+   "timelineRows": 85,
+   "badJsonRows": 0,
+   "note": "同一份 raw 反复整理，analysis/index.json、pages.json、snapshots.json、flows.json、endpoints.json、correlation.json、coverage.json、evidence/ 证据包（含截图/长图/结构树副本，按内容拷贝）与 redaction/ 三件字节一致。"
+  },
+  "identities": 4,
+  "groups": 4,
+  "slimmed": 0,
+  "flows": {
+   "segments": 2,
+   "steps": 4,
+   "resultUnobserved": 1
+  },
+  "endpoints": 6,
+  "attributedRequests": 6,
+  "redaction": {
+   "processed": 2,
+   "fingerprint": "sha256:413322d0",
+   "overrideApplied": false
+  },
+  "evidence": {
+   "entries": 68,
+   "textFiles": [
+    "evidence/actions.ndjson",
+    "evidence/network.ndjson",
+    "evidence/structs/snap-00001.json",
+    "evidence/structs/snap-00002.json",
+    "evidence/structs/snap-00003.json",
+    "evidence/page-states.ndjson",
+    "evidence/body-digests.ndjson"
+   ],
+   "visualFiles": 5,
+   "videoSegments": 1,
+   "totalBytes": 326111,
+   "softCapBytes": 52428800,
+   "withinCap": true,
+   "sizeWarning": null,
+   "media": {
+    "actions.ndjson": {
+     "produced": true,
+     "rows": 48
+    },
+    "network.ndjson": {
+     "produced": true,
+     "rows": 12
+    },
+    "page-states.ndjson": {
+     "produced": true,
+     "rows": 4
+    },
+    "structs/": {
+     "produced": true,
+     "files": 3
+    },
+    "screenshots/": {
+     "produced": true,
+     "files": 5
+    },
+    "body-digests.ndjson": {
+     "produced": true,
+     "rows": 4
+    },
+    "net-ws.ndjson": {
+     "produced": false,
+     "rows": 0
+    },
+    "downloads.ndjson": {
+     "produced": false,
+     "rows": 0
+    }
+   },
+   "doubleWrite": {
+    "arrays": 40,
+    "refs": 130,
+    "packs": 14,
+    "capped": 0
+   }
+  }
+ },
+ "export": {
+  "status": "ok",
+  "durationMs": 48,
+  "bundle": "bundle/",
+  "bundleFiles": 24
+ }
+}

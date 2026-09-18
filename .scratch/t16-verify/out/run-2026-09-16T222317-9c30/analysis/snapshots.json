@@ -1,0 +1,143 @@
+{
+ "v": 1,
+ "kind": "b-archive.snapshots",
+ "schema": "docs/schema-v0.1.md CHANGELOG 工单09 追记（跨时间身份分组 + slimmed 瘦身映射；字段释义见 index.json vocabulary）",
+ "runId": "run-2026-09-16T222317-9c30",
+ "generatedAt": 1789597402547,
+ "rawCompletedAt": 1789597402547,
+ "params": {
+  "identTh": 0.92,
+  "identThSource": "default"
+ },
+ "groups": [
+  {
+   "id": "pg-001",
+   "repSeq": 34,
+   "repSnapshotId": "snap-00001",
+   "repUrl": "http://127.0.0.1:4476/login",
+   "path": "/login",
+   "title": "DEMO 业务平台",
+   "dialogOpen": false,
+   "occurrences": 1,
+   "firstTs": 1789597398727,
+   "lastTs": 1789597398727,
+   "evidence": [
+    34
+   ],
+   "members": [
+    {
+     "seq": 34,
+     "ts": 1789597398727,
+     "why": "submit-before",
+     "important": true,
+     "simToRep": null,
+     "slimmed": false,
+     "staleContent": 1
+    }
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#34"
+   ],
+   "evidencePackTotal": 1
+  },
+  {
+   "id": "pg-002",
+   "repSeq": 62,
+   "repSnapshotId": "snap-00002",
+   "repUrl": "http://127.0.0.1:4476/lab",
+   "path": "/lab",
+   "title": "DEMO 业务平台 · 采集实验台",
+   "dialogOpen": false,
+   "occurrences": 1,
+   "firstTs": 1789597400115,
+   "lastTs": 1789597400115,
+   "evidence": [
+    62
+   ],
+   "members": [
+    {
+     "seq": 62,
+     "ts": 1789597400115,
+     "why": "dropdown-change",
+     "important": true,
+     "simToRep": null,
+     "slimmed": false,
+     "staleContent": 0
+    }
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#62"
+   ],
+   "evidencePackTotal": 1
+  },
+  {
+   "id": "pg-003",
+   "repSeq": 76,
+   "repSnapshotId": "snap-00003",
+   "repUrl": "http://127.0.0.1:4476/lab",
+   "path": "/lab",
+   "title": "DEMO 业务平台",
+   "dialogOpen": false,
+   "occurrences": 1,
+   "firstTs": 1789597401169,
+   "lastTs": 1789597401169,
+   "evidence": [
+    76
+   ],
+   "members": [
+    {
+     "seq": 76,
+     "ts": 1789597401169,
+     "why": "submit-before",
+     "important": true,
+     "simToRep": null,
+     "slimmed": false,
+     "staleContent": 1
+    }
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#76"
+   ],
+   "evidencePackTotal": 1
+  },
+  {
+   "id": "pg-004",
+   "repSeq": 83,
+   "repSnapshotId": "snap-00004",
+   "repUrl": "http://127.0.0.1:4476/about",
+   "path": "/about",
+   "title": null,
+   "dialogOpen": false,
+   "occurrences": 1,
+   "firstTs": 1789597402128,
+   "lastTs": 1789597402128,
+   "evidence": [
+    83
+   ],
+   "members": [
+    {
+     "seq": 83,
+     "ts": 1789597402128,
+     "why": "nav",
+     "important": false,
+     "simToRep": null,
+     "slimmed": false,
+     "staleContent": 0
+    }
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#83"
+   ],
+   "evidencePackTotal": 1
+  }
+ ],
+ "greyZonePairs": [],
+ "summary": {
+  "snapshots": 4,
+  "groups": 4,
+  "slimmed": 0,
+  "identTh": 0.92,
+  "greyZonePairs": 0,
+  "structMissingSnaps": 0
+ }
+}
