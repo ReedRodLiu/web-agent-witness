@@ -1,0 +1,74 @@
+#!/usr/bin/env node
+/**
+ * run-tests.mjs — T17 §3 **确定性测试编排**（取代「已知随机失败」）
+ *
+ * 背景：全量并行跑（默认并发 = CPU 核数 16）时 `float-ui.test.js` 会随机出现在
+ * `node:internal/test_runner/runner` 内部反序列化失败：
+ *     Unable to deserialize cloned data due to invalid or unsupported version.
+ * 证据（已登记）：该文件单独跑 5/5 PASS；stack 全在 runner 的父进程侧；
+ * 文件内无任何脱敏依赖（grep redaction = 0）；失败计数在 401–405 间随机漂移。
+ * ⇒ 判为 **runner 层并发过载**，非产品缺陷。故**不改产品代码、不放宽断言、不 skip、
+ *   不重试至绿、不吞错强制 exit 0**，而是改**测试执行拓扑**。
+ *
+ * 编排（两条独立车道，gate 要求两者同时 PASS）：
+ *   ① unit 车道：36 个文件（不含 float-ui），`--test-concurrency=8`。
+ *      8 = 实测稳定值（默认 16 会过载；12 个文件会拉起真实 Chromium）。
+ *   ② headful 车道：`float-ui.test.js` 单独跑，`--test-concurrency=1`。
+ *      与任何其它 headful 任务**不并发**，从拓扑上消除 IPC 过载。
+ *
+ * 实现说明（为何用脚本而非 npm script 里的 glob）：
+ *   实测 `node --test "a/*.js" "!a/b.js"` 的**否定 glob 不被 node 忽略**——
+ *   它被当作字面量模式接受但**不生效**（float-ui 仍被执行）。
+ *   故此处用 `readdirSync` 显式枚举文件，排除逻辑**在代码里可断言**，不依赖 glob 语义。
+ */
+import { spawnSync } from 'node:child_process';
+import { readdirSync, existsSync } from 'node:fs';
+import path from 'node:path';
+
+const TESTS_DIR = path.join('dist', 'tests');
+const HEADFUL_FILE = 'float-ui.test.js';
+const UNIT_CONCURRENCY = '8';
+const HEADFUL_CONCURRENCY = '1';
+
+if (!existsSync(TESTS_DIR)) {
+  console.error(`[测试编排] 未找到 ${TESTS_DIR} —— 请先 npm run build`);
+  process.exit(1);
+}
+
+const all = readdirSync(TESTS_DIR).filter((f) => f.endsWith('.test.js')).sort();
+const headful = all.filter((f) => f === HEADFUL_FILE);
+const unit = all.filter((f) => f !== HEADFUL_FILE);
+
+if (headful.length !== 1) {
+  console.error(`[测试编排] headful 车道须恰好 1 个文件，实测 ${headful.length}：${headful.join(', ')}`);
+  process.exit(1);
+}
+if (unit.length === 0) {
+  console.error('[测试编排] unit 车道为空 —— 编排失效（否则「两条车道都 PASS」是真空的）');
+  process.exit(1);
+}
+
+/** 断言两车道互不重叠（防止编排退化后静默重复/漏跑）。 */
+const overlap = unit.filter((f) => headful.includes(f));
+if (overlap.length > 0) {
+  console.error(`[测试编排] 两车道重叠：${overlap.join(', ')}`);
+  process.exit(1);
+}
+
+function runLane(name, files, concurrency) {
+  const args = ['--test', `--test-concurrency=${concurrency}`, ...files.map((f) => path.join(TESTS_DIR, f))];
+  console.log(`\n=== [${name}] ${files.length} 个文件，concurrency=${concurrency} ===`);
+  const r = spawnSync(process.execPath, args, { stdio: 'inherit' });
+  return r.status === 0;
+}
+
+const unitOk = runLane('unit 车道', unit, UNIT_CONCURRENCY);
+const headfulOk = runLane('headful 串行车道', headful, HEADFUL_CONCURRENCY);
+
+console.log('\n========== T17 测试门禁 ==========');
+console.log(`unit 车道（36 文件 / concurrency=${UNIT_CONCURRENCY}）: ${unitOk ? 'PASS' : 'FAIL'}`);
+console.log(`headful 串行车道（float-ui / concurrency=${HEADFUL_CONCURRENCY}）: ${headfulOk ? 'PASS' : 'FAIL'}`);
+console.log(`总计: ${unitOk && headfulOk ? 'PASS' : 'FAIL'}`);
+console.log('==================================');
+
+process.exit(unitOk && headfulOk ? 0 : 1);
