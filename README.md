@@ -29,7 +29,7 @@
 | 门 | 命令 | 结果 |
 |---|---|---|
 | 类型检查 | `npm run typecheck` | PASS |
-| 全量测试 | `npm test` | **404 / 405 PASS**（唯一 flaky：`float-ui.test.js`，见下） |
+| 全量测试 | `npm test` | **401–404 / 402–405 PASS**（唯一 flaky：`float-ui.test.js`，见 P1） |
 | 崩溃安全网实测 | `node scripts/crash-drill.js` | ALL PASS（含真实 `taskkill`） |
 | 档案核验 | `npm run verify:archive -- <runDir>` | PASS 6/6 |
 
