@@ -1,0 +1,39 @@
+case                | R6 20f4e66                   | HEAD 69d1813
+obj_hash_mix        | clean proxy=y log=1          | LEAK proxy=n log=0   <<< DIFF
+    R6  out= {"digest":{"sample":{"hash":"sha256:64cafcda"}}} 
+    HEAD out= {"digest":{"sample":{"hash":"Rq41xK2mVpR4t"}}}
+obj_etag_mix        | clean proxy=y log=1          | LEAK proxy=n log=0   <<< DIFF
+    R6  out= {"digest":{"sample":{"etag":"sha256:64cafcda"}}} 
+    HEAD out= {"digest":{"sample":{"etag":"Rq41xK2mVpR4t"}}}
+obj_md5_mix         | clean proxy=y log=1          | LEAK proxy=n log=0   <<< DIFF
+    R6  out= {"digest":{"sample":{"md5":"sha256:64cafcda"}}} 
+    HEAD out= {"digest":{"sample":{"md5":"Rq41xK2mVpR4t"}}}
+obj_digest_mix      | clean proxy=y log=1          | LEAK proxy=n log=0   <<< DIFF
+    R6  out= {"digest":{"sample":{"digest":"sha256:64cafcda"}}} 
+    HEAD out= {"digest":{"sample":{"digest":"Rq41xK2mVpR4t"}}}
+obj_checksum_mix    | clean proxy=y log=1          | LEAK proxy=n log=0   <<< DIFF
+    R6  out= {"digest":{"sample":{"checksum":"sha256:64cafcda"}}} 
+    HEAD out= {"digest":{"sample":{"checksum":"Rq41xK2mVpR4t"}}}
+obj_sha256_mix      | clean proxy=y log=1          | LEAK proxy=n log=0   <<< DIFF
+    R6  out= {"digest":{"sample":{"sha256":"sha256:64cafcda"}}} 
+    HEAD out= {"digest":{"sample":{"sha256":"Rq41xK2mVpR4t"}}}
+obj_fileHash_mix    | clean proxy=y log=1          | LEAK proxy=n log=0   <<< DIFF
+    R6  out= {"digest":{"sample":{"fileHash":"sha256:64cafcda"}}} 
+    HEAD out= {"digest":{"sample":{"fileHash":"Rq41xK2mVpR4t"}}}
+obj_hashtag_mix     | clean proxy=y log=1          | LEAK proxy=n log=0   <<< DIFF
+    R6  out= {"digest":{"sample":{"hashtag":"sha256:64cafcda"}}} 
+    HEAD out= {"digest":{"sample":{"hashtag":"Rq41xK2mVpR4t"}}}
+obj_CacheDigest_mix | clean proxy=y log=1          | LEAK proxy=n log=0   <<< DIFF
+    R6  out= {"digest":{"sample":{"CacheDigest":"sha256:64cafcda"}}} 
+    HEAD out= {"digest":{"sample":{"CacheDigest":"Rq41xK2mVpR4t"}}}
+obj_hash_uuid       | LEAK proxy=n log=0           | LEAK proxy=n log=0 
+obj_hash_u24        | LEAK proxy=n log=0           | LEAK proxy=n log=0 
+obj_hash_h24        | LEAK proxy=n log=0           | LEAK proxy=n log=0 
+ctl_nothash_mix     | clean proxy=y log=1          | clean proxy=y log=1 
+str_hash_mix        | clean proxy=y log=1          | clean proxy=y log=1 
+coverage_hash_mix   | LEAK proxy=n log=0           | LEAK proxy=n log=0 
+actions_hash_mix    | LEAK proxy=n log=0           | clean proxy=y log=1   <<< DIFF
+    R6  out= {"rows":[{"valueFp":"Rq41xK2mVpR4t"}]} 
+    HEAD out= {"rows":[{"valueFp":"sha256:64cafcda"}]}
+
+DIFF count = 10

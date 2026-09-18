@@ -1,0 +1,29 @@
+case             | OLD                        | HEAD
+obj_hash_mix     | LEAK proxy=n log=0         | LEAK proxy=n log=0
+obj_etag_h24     | LEAK proxy=n log=0         | LEAK proxy=n log=0
+obj_digest_mix   | LEAK proxy=n log=0         | LEAK proxy=n log=0
+obj_checksum_h24 | LEAK proxy=n log=0         | LEAK proxy=n log=0
+obj_nothash_mix  | clean proxy=y log=1        | clean proxy=y log=1
+obj_nothash_l16  | clean proxy=y log=1        | clean proxy=y log=1
+obj_pathsign_u24 | clean proxy=y log=1        | clean proxy=y log=1
+text_mix         | LEAK proxy=n log=0         | clean proxy=y log=1
+   >> DIFF  OLD out= "{\"rows\":[{\"payload\":{\"text\":\"pad=Rq41xK2mVpR4t\"}}]}" 
+   >>       HEAD out= "{\"rows\":[{\"payload\":{\"text\":\"pad=sha256:64cafcda\"}}]}"
+text_l16         | LEAK proxy=n log=0         | LEAK proxy=n log=0
+text_u24         | LEAK proxy=n log=0         | LEAK proxy=n log=0
+path_mix         | LEAK proxy=n log=0         | clean proxy=y log=1
+   >> DIFF  OLD out= "{\"discovery\":[{\"pagePath\":\"body>#Rq41xK2mVpR4t\"}]}" 
+   >>       HEAD out= "{\"discovery\":[{\"pagePath\":\"body>#sha256:64cafcda\"}]}"
+path_paths_mix   | LEAK proxy=n log=0         | LEAK proxy=n log=0
+path_refs_mix    | LEAK proxy=n log=0         | LEAK proxy=n log=0
+path_path_mix    | LEAK proxy=n log=0         | clean proxy=y log=1
+   >> DIFF  OLD out= "{\"discovery\":[{\"path\":\"body>#Rq41xK2mVpR4t\"}]}" 
+   >>       HEAD out= "{\"discovery\":[{\"path\":\"body>#sha256:64cafcda\"}]}"
+url_uuid         | LEAK proxy=n log=0         | LEAK proxy=n log=0
+url_mix          | LEAK proxy=n log=0         | LEAK proxy=n log=0
+url_h24          | LEAK proxy=n log=0         | LEAK proxy=n log=0
+href_mix         | LEAK proxy=n log=0         | LEAK proxy=n log=0
+dotsep_mix       | LEAK proxy=n log=0         | LEAK proxy=n log=0
+colonsep_mix     | LEAK proxy=n log=0         | LEAK proxy=n log=0
+space_mix        | LEAK proxy=n log=0         | LEAK proxy=n log=0
+nbsp_mix         | LEAK proxy=n log=0         | LEAK proxy=n log=0

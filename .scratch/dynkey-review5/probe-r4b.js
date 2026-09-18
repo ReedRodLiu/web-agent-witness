@@ -1,0 +1,11 @@
+const {load,SBX}=require('D:/development/网页采集/.scratch/dynkey-review5/lib.js');
+const HEAD=load(SBX);
+const biz={code:0,message:'ok',traceId:'9bf1a2c3d4e5f607',data:{userId:'u-10024',orderId:'A20260917001',uuid:'3f2b7c9d-1a2b-4c3d-8e9f-0a1b2c3d4e5f',createdAt:'2026-09-17T10:00:00Z',rows_2026_09_17:[1],deviceMap:{'device-8f3a1b':{v:1}} ,regionsMap:{beijing:{pop:1}},tokenMap:{'tok-xyz789':{t:1}},sessionMap:{'sess-abc123':{s:1}},profile:{nickname:'张三丰',age:30},items:[{sku:'X1'}],status:'paid',secret_channel_alpha:{a:1},abcDEF123456:{z:1}}};
+const e=HEAD.createRedactionEngine(HEAD.loadRedactionRules({env:{}}));
+const d=JSON.parse(JSON.stringify(biz));
+e.redactDoc(d,'coverage.json');
+console.log('结构域日志:');for(const x of e.log()) console.log('  '+JSON.stringify(x));
+const e2=HEAD.createRedactionEngine(HEAD.loadRedactionRules({env:{}}));
+const d2=JSON.parse(JSON.stringify(biz));
+e2.redactUserDataKeys(d2,{file:'f',pointer:'/p',medium:'netBody'});
+console.log('user-data 域日志:');for(const x of e2.log()) console.log('  '+JSON.stringify(x));

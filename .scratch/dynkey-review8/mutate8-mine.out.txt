@@ -1,0 +1,10 @@
+[x1_whole_string_pct_veto] pass=16 fail=1 → KILLED   restore=7d63c305ca6a183f
+[x2_split_no_dash] pass=17 fail=0 → SURVIVED   restore=7d63c305ca6a183f
+[x3_uuid_signal_off] pass=17 fail=0 → SURVIVED   restore=7d63c305ca6a183f
+[x4_pathlike_back_to_enum] pass=16 fail=1 → KILLED   restore=7d63c305ca6a183f
+[x5_digest_key_exclusion_off] pass=17 fail=0 → SURVIVED   restore=7d63c305ca6a183f
+[x6_digest_key_exclusion_widen] pass=15 fail=2 → KILLED   restore=7d63c305ca6a183f
+[x7_len_signal_12] pass=16 fail=1 → KILLED   restore=7d63c305ca6a183f
+[x8_case_signal_inverted] pass=15 fail=2 → KILLED   restore=7d63c305ca6a183f
+[x9_fallback_no_log] pass=17 fail=0 → SURVIVED   restore=7d63c305ca6a183f
+--- killed 5/9; survived=[x2_split_no_dash, x3_uuid_signal_off, x5_digest_key_exclusion_off, x9_fallback_no_log]

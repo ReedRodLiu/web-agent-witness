@@ -1,0 +1,36 @@
+[m1_dynkey_off] pass=8 fail=9 → KILLED   restore=7d63c305ca6a183f
+[m2_no_collision_fail] pass=15 fail=2 → KILLED   restore=7d63c305ca6a183f
+[m3_no_singlequote] pass=17 fail=0 → SURVIVED   restore=7d63c305ca6a183f
+[m4_no_quoted_key_rename] pass=17 fail=0 → SURVIVED   restore=7d63c305ca6a183f
+[m5_no_percent] pass=16 fail=1 → KILLED   restore=7d63c305ca6a183f
+[m6_no_barekey] pass=17 fail=0 → SURVIVED   restore=7efe47e81874096e
+[m7_evidence_no_rename] pass=16 fail=1 → KILLED   restore=5d996787019f5b26
+[n1_no_scope_inherit] pass=16 fail=1 → KILLED   restore=7d63c305ca6a183f
+[n2_no_opaque] pass=16 fail=1 → KILLED   restore=7d63c305ca6a183f
+[n3_no_text_key_rename] pass=17 fail=0 → SURVIVED   restore=7d63c305ca6a183f
+[n4_keyname_rule_off] pass=12 fail=5 → KILLED   restore=7d63c305ca6a183f
+[n5_no_dedup_guard] pass=16 fail=1 → KILLED   restore=7d63c305ca6a183f
+[p1_no_url_param_key] pass=12 fail=5 → KILLED   restore=7d63c305ca6a183f
+[p2_no_header_key] pass=15 fail=2 → KILLED   restore=7d63c305ca6a183f
+[p3_no_field_name] pass=16 fail=1 → KILLED   restore=7d63c305ca6a183f
+[p4_no_paramkeys_list] pass=16 fail=1 → KILLED   restore=7d63c305ca6a183f
+[p6_keyname_no_segments] pass=14 fail=3 → KILLED   restore=7d63c305ca6a183f
+[q1_header_no_collision_check] pass=15 fail=2 → KILLED   restore=7d63c305ca6a183f
+[q2_segments_narrow] pass=15 fail=2 → KILLED   restore=7d63c305ca6a183f
+[q3_query_sep_narrow] pass=16 fail=1 → KILLED   restore=7d63c305ca6a183f
+[q4_inline_extra_off] pass=17 fail=0 → SURVIVED   restore=7d63c305ca6a183f
+[r1_name_value_off] pass=16 fail=1 → KILLED   restore=7d63c305ca6a183f
+[r2_querykeys_off] pass=16 fail=1 → KILLED   restore=7d63c305ca6a183f
+[r3_fragment_off] pass=16 fail=1 → KILLED   restore=7d63c305ca6a183f
+[r4_syntax_family_off] pass=17 fail=0 → SURVIVED   restore=7d63c305ca6a183f
+[r5_generic_widen] pass=15 fail=2 → KILLED   restore=7d63c305ca6a183f
+[s1_name_allowlist_off] pass=16 fail=1 → KILLED   restore=7d63c305ca6a183f
+[s2_action_channel_name_off] pass=16 fail=1 → KILLED   restore=7d63c305ca6a183f
+[s3_querykeys_array_off] pass=16 fail=1 → KILLED   restore=7d63c305ca6a183f
+[s4_nested_url_off] pass=16 fail=1 → KILLED   restore=7d63c305ca6a183f
+[s5_segment_len_guard] pass=17 fail=0 → SURVIVED   restore=7d63c305ca6a183f
+[s6_adjacent_family_off] pass=17 fail=0 → SURVIVED   restore=7d63c305ca6a183f
+[t1_token_scrub_off] pass=15 fail=2 → KILLED   restore=7d63c305ca6a183f
+[t2_token_rule_widen] MUTATION NO-OP（锚点未命中——代码已变，须重新锚定）
+[t3_percent_guard_off] MUTATION NO-OP（锚点未命中——代码已变，须重新锚定）
+--- killed 25/35; survived=[m3_no_singlequote, m4_no_quoted_key_rename, m6_no_barekey, n3_no_text_key_rename, q4_inline_extra_off, r4_syntax_family_off, s5_segment_len_guard, s6_adjacent_family_off]

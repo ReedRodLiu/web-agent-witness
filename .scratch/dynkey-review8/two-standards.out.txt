@@ -1,0 +1,70 @@
+
+混合大小写无分隔          | a.对象键位         | LEAK  | proxy=n
+混合大小写无分隔          | b.文本 token     | clean | proxy=y
+混合大小写无分隔          | c.路径字段         | clean | proxy=y
+混合大小写无分隔          | d.URL 路径段      | LEAK  | proxy=n
+
+连字符连接             | a.对象键位         | LEAK  | proxy=n
+连字符连接             | b.文本 token     | clean | proxy=y
+连字符连接             | c.路径字段         | clean | proxy=y
+连字符连接             | d.URL 路径段      | LEAK  | proxy=n
+
+UUID              | a.对象键位         | LEAK  | proxy=n
+UUID              | b.文本 token     | clean | proxy=y
+UUID              | c.路径字段         | clean | proxy=y
+UUID              | d.URL 路径段      | LEAK  | proxy=n
+
+点分隔               | a.对象键位         | LEAK  | proxy=n
+点分隔               | b.文本 token     | LEAK  | proxy=n
+点分隔               | c.路径字段         | LEAK  | proxy=n
+点分隔               | d.URL 路径段      | LEAK  | proxy=n
+
+冒号分隔              | a.对象键位         | LEAK  | proxy=n
+冒号分隔              | b.文本 token     | LEAK  | proxy=n
+冒号分隔              | c.路径字段         | LEAK  | proxy=n
+冒号分隔              | d.URL 路径段      | LEAK  | proxy=n
+
+斜杠分隔（AWS 形）       | a.对象键位         | LEAK  | proxy=n
+斜杠分隔（AWS 形）       | b.文本 token     | LEAK  | proxy=n
+斜杠分隔（AWS 形）       | c.路径字段         | LEAK  | proxy=n
+斜杠分隔（AWS 形）       | d.URL 路径段      | LEAK  | proxy=n
+
+加号/等号（base64 形）   | a.对象键位         | LEAK  | proxy=n
+加号/等号（base64 形）   | b.文本 token     | LEAK  | proxy=n
+加号/等号（base64 形）   | c.路径字段         | LEAK  | proxy=n
+加号/等号（base64 形）   | d.URL 路径段      | LEAK  | proxy=n
+
+空格分隔              | a.对象键位         | LEAK  | proxy=n
+空格分隔              | b.文本 token     | LEAK  | proxy=n
+空格分隔              | c.路径字段         | LEAK  | proxy=n
+空格分隔              | d.URL 路径段      | clean | proxy=n
+
+CJK 分隔            | a.对象键位         | LEAK  | proxy=n
+CJK 分隔            | b.文本 token     | LEAK  | proxy=n
+CJK 分隔            | c.路径字段         | LEAK  | proxy=n
+CJK 分隔            | d.URL 路径段      | clean | proxy=n
+
+全小写 16hex         | a.对象键位         | LEAK  | proxy=n
+全小写 16hex         | b.文本 token     | LEAK  | proxy=n
+全小写 16hex         | c.路径字段         | LEAK  | proxy=n
+全小写 16hex         | d.URL 路径段      | LEAK  | proxy=n
+
+全小写+下划线 24        | a.对象键位         | LEAK  | proxy=n
+全小写+下划线 24        | b.文本 token     | LEAK  | proxy=n
+全小写+下划线 24        | c.路径字段         | LEAK  | proxy=n
+全小写+下划线 24        | d.URL 路径段      | LEAK  | proxy=n
+
+机器 token 形（item_） | a.对象键位         | LEAK  | proxy=n
+机器 token 形（item_） | b.文本 token     | LEAK  | proxy=n
+机器 token 形（item_） | c.路径字段         | LEAK  | proxy=n
+机器 token 形（item_） | d.URL 路径段      | LEAK  | proxy=n
+
+DOP 云 token 形     | a.对象键位         | LEAK  | proxy=n
+DOP 云 token 形     | b.文本 token     | LEAK  | proxy=n
+DOP 云 token 形     | c.路径字段         | LEAK  | proxy=n
+DOP 云 token 形     | d.URL 路径段      | LEAK  | proxy=n
+
+含 %2F（编码秘密）       | a.对象键位         | LEAK  | proxy=n
+含 %2F（编码秘密）       | b.文本 token     | LEAK  | proxy=n
+含 %2F（编码秘密）       | c.路径字段         | LEAK  | proxy=n
+含 %2F（编码秘密）       | d.URL 路径段      | clean | proxy=n

@@ -1,0 +1,4 @@
+baseline: pct:clean:log1 pagePath:clean uuid:clean
+[x1] observable=true :: pct:LEAK:log0 pagePath:clean uuid:clean
+[x4] observable=true :: pct:clean:log1 pagePath:LEAK uuid:clean
+restore ok = true

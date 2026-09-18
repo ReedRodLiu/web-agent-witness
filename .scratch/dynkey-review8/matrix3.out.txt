@@ -1,0 +1,27 @@
+case               | 39c9332 原         |20f4e66 轮6        |69d1813 轮7/HEAD   
+r1_root_mix        | LEAK pn l0        |LEAK pn l0        |LEAK pn l0        
+r1_strjson_mix     | LEAK pn l0        |clean py l1       |clean py l1       
+r7_pct_mix         | LEAK pn l0        |LEAK pn l0        |clean py l1       
+r7_uuid_path       | LEAK pn l0        |LEAK pn l0        |clean py l1       
+r7_hyph_css        | LEAK pn l0        |LEAK pn l0        |clean py l1       
+r7_hex_content     | LEAK pn l0        |LEAK pn l0        |clean py l1       
+newA_l16_content   | LEAK pn l0        |clean py l1       |LEAK pn l0        
+newA_l16_pathfield | LEAK pn l0        |LEAK pn l0        |LEAK pn l0        
+newA_u24_content   | LEAK pn l0        |LEAK pn l0        |LEAK pn l0        
+newA_u24_pathfield | LEAK pn l0        |LEAK pn l0        |LEAK pn l0        
+newA_item_content  | LEAK pn l0        |LEAK pn l0        |LEAK pn l0        
+newA_aws_content   | LEAK pn l0        |LEAK pn l0        |LEAK pn l0        
+newA_dot_content   | LEAK pn l0        |LEAK pn l0        |LEAK pn l0        
+newB_hash_obj      | LEAK pn l0        |clean py l1       |LEAK pn l0        
+newB_etag_obj      | LEAK pn l0        |LEAK pn l0        |LEAK pn l0        
+newB_hashtag_obj   | LEAK pn l0        |clean py l1       |LEAK pn l0        
+newB_hash_str      | LEAK pn l0        |clean py l1       |clean py l1       
+newC_paths_field   | LEAK pn l0        |LEAK pn l0        |LEAK pn l0        
+newC_refs_field    | LEAK pn l0        |LEAK pn l0        |LEAK pn l0        
+newC_route_field   | LEAK pn l0        |LEAK pn l0        |LEAK pn l0        
+newD_repurl_mix    | LEAK pn l0        |LEAK pn l0        |LEAK pn l0        
+newD_repurl_uuid   | LEAK pn l0        |LEAK pn l0        |LEAK pn l0        
+newD_href_mix      | LEAK pn l0        |LEAK pn l0        |LEAK pn l0        
+newD_wsurl_h24     | LEAK pn l0        |LEAK pn l0        |LEAK pn l0        
+newE_double_enc    | LEAK pn l0        |LEAK pn l0        |clean pn l1       
+newE_pct_in_secret | LEAK pn l0        |LEAK pn l0        |LEAK pn l0        

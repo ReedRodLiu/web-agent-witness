@@ -1,0 +1,123 @@
+== A 组：同一秘密多种位置组合（URL 名 + 头名 + 字段名同时出现）
+clean A1 同一秘密 × 4 位置同 run
+
+== B 组：边界长度名字（11/12 字符 isOpaqueKey 边界；120/121 键正则界）
+clean B1 恰好 11 字符（预期不改名——已登记判据下界）
+clean B2 恰好 12 字符（应改名）
+clean B3 键长 120（正则 {1,120} 内）
+clean B4 键长 121（正则界外——如实测）
+clean B5 值长 4000/4001（值正则界）
+
+== C 组：Unicode 归一化变体（全角/半角、NFKC、混杂）
+clean C1 全角键（对象路径）
+clean C2 全角 + 半角混杂
+LEAK  C3 NFKC 后仍 12 位的全角串（文本键位）  leaked=["Ｒｇ７ｘＫ２ｍＶｐＱ"]
+      out={"rows":[{"payload":{"text":"{\"Ｒｇ７ｘＫ２ｍＶｐＱ\":1}"}}]}
+LEAK  C4 半角对照（应改名）  leaked=["Rg7xK2mVpRt"]
+      out={"rows":[{"payload":{"text":"{\"Rg7xK2mVpRt\":1}"}}]}
+
+== D 组：大小写混用 / 零宽字符
+clean D1 大小写混用键
+clean D2 零宽空格插入（\u200B）
+clean D3 BOM 插入（\uFEFF）
+clean D4 ZWJ 插入（\u200D）
+
+== E 组：非 canonical 百分号转义 / 嵌套编码
+clean E1 双重编码 JSON（键位）
+clean E2 转义十六进制小写（应解码）
+clean E3 非 canonical（尾部多余 %00）
+LEAK  E4 URL 内嵌 URL 内嵌 map 名位  leaked=["R6a02Zq7xT2mVp"]
+      out={"rows":[{"payload":{"text":"https://a.local/?u=https%3A%2F%2Fb.local%2Fapi%3Fdata%5BsessionMap%5D%5BR6a02Zq7xT2mVp%5D%3D1"}}]}
+LEAK  E5 URL→JSON→URL→名位  leaked=["R6a02Zq7xT2mVp"]
+      out={"rows":[{"payload":{"text":"https://a.local/?payload=%7B%22q%22%3A%22https%3A%2F%2Fb.local%2Fx%3Fdata%5BsessionMap%5D%5BR6a02Zq7xT2mVp%5D%3D1%22%7D"}}]}
+
+== F 组：multipart boundary= 与嵌套 name= / SSE / WS 子协议 / ICU
+clean F1 multipart boundary= 名字位
+clean F2 multipart 嵌套（boundary 后 name=）
+clean F3 multipart 无引号 name= 内嵌 map
+clean F4 multipart _charset_ 字段名
+LEAK  F5 SSE id:/event: 字段名  leaked=["R6a03Zq7xT2mVp"]
+      out={"rows":[{"payload":{"text":"id: R6a03Zq7xT2mVp\nevent: R6a03Zq7xT2mVp"}}]}
+LEAK  F6 WS 子协议名  leaked=["R6a03Zq7xT2mVp"]
+      out={"rows":[{"payload":{"text":"sec-websocket-protocol: R6a03Zq7xT2mVp"}}]}
+LEAK  F7 ICU 占位符  leaked=["R6a03Zq7xT2mVp"]
+      out={"rows":[{"payload":{"text":"{count, plural, one {# R6a03Zq7xT2mVp}}"}}]}
+clean F8 ICU select 名位
+
+== G 组：XML / SVG / CSS
+LEAK  G1 XML 注释里的名字位  leaked=["R6a04Zq7xT2mVp"]
+      out={"rows":[{"payload":{"text":"<!-- <R6a04Zq7xT2mVp attr=\"1\"> -->"}}]}
+clean G2 XML CDATA 内名位
+LEAK  G3 处理指令名位  leaked=["R6a04Zq7xT2mVp"]
+      out={"rows":[{"payload":{"text":"<?R6a04Zq7xT2mVp value=\"1\"?>"}}]}
+LEAK  G4 SVG xlink:href 名字位  leaked=["R6a04Zq7xT2mVp"]
+      out={"rows":[{"payload":{"text":"<svg><use xlink:href=\"#R6a04Zq7xT2mVp\"/></svg>"}}]}
+clean G5 SVG viewBox/属性名
+LEAK  G6 CSS @media 条件名  leaked=["R6a04Zq7xT2mVp"]
+      out={"rows":[{"payload":{"text":"@media (R6a04Zq7xT2mVp: 100px) { }"}}]}
+LEAK  G7 CSS @supports 条件名  leaked=["R6a04Zq7xT2mVp"]
+      out={"rows":[{"payload":{"text":"@supports (R6a04Zq7xT2mVp: grid) { }"}}]}
+clean G8 CSS var(--名) 引用
+
+== H 组：JS 展开 / 反射 / 模板
+clean H1 对象展开 {...{<S>:1}}
+LEAK  H2 Reflect.set  leaked=["R6a05Zq7xT2mVp"]
+      out={"rows":[{"payload":{"text":"Reflect.set(obj, 'R6a05Zq7xT2mVp', 1)"}}]}
+LEAK  H3 Object.defineProperty  leaked=["R6a05Zq7xT2mVp"]
+      out={"rows":[{"payload":{"text":"Object.defineProperty(o, 'R6a05Zq7xT2mVp', {value:1})"}}]}
+LEAK  H4 模板串内名位  leaked=["R6a05Zq7xT2mVp"]
+      out={"rows":[{"payload":{"text":"const k = `R6a05Zq7xT2mVp`; o[k]=1"}}]}
+clean H5 computed 无引号
+LEAK  H6 Map set 名字位  leaked=["R6a05Zq7xT2mVp"]
+      out={"rows":[{"payload":{"text":"m.set('R6a05Zq7xT2mVp', 1)"}}]}
+clean H7 DOM dataset 引号
+
+== I 组：HTTP 头/伪头/报告头
+clean I1 HTTP/2 :path 内 query 名位
+clean I2 Link 头内 URL 名位
+clean I3 Refresh 头 URL 名位
+LEAK  I4 report-to/NEL 头键  leaked=["R6a06Zq7xT2mVp"]
+      out={"rows":[{"headers":{"report-to":"{\"group\":\"R6a06Zq7xT2mVp\",\"max_age\":1}"}}]}
+clean I5 CSP 报告字段名
+clean I6 Set-Cookie 属性名
+clean I7 Authorization 内嵌 key=value
+
+== J 组：ld+json / SAML / JWT claim 名位
+LEAK  J1 ld+json @id 名位  leaked=["R6a07Zq7xT2mVp"]
+      out={"rows":[{"payload":{"text":"{\"@context\":\"x\",\"@id\":\"R6a07Zq7xT2mVp\",\"@type\":\"R6a07Zq7xT2mVp\"}"}}]}
+clean J2 SAML 属性名位
+clean J3 JWT claim 名位（文本）
+clean J4 graphql variables 键
+LEAK  J5 form-urlencoded 无值整项  leaked=["R6a07Zq7xT2mVp"]
+      out={"rows":[{"payload":{"text":"a=1&R6a07Zq7xT2mVp"}}]}
+LEAK  J6 query `;` 后无值整项  leaked=["R6a07Zq7xT2mVp"]
+      out={"rows":[{"payload":{"text":"a=1;R6a07Zq7xT2mVp"}}]}
+
+== K 组：值位（对照，已登记覆盖面）
+LEAK  K1 纯值位不透明串（既定：不改——登记边界）  leaked=["R6a08Zq7xT2mVp"]
+      out={"rows":[{"payload":{"text":"{\"note\":\"R6a08Zq7xT2mVp\"}"}}]}
+clean K2 值位手机号（VR01）
+clean K3 boundary= 纯值位
+
+== 引擎级合计：37/58 clean；失败 21
+  FAIL C3 NFKC 后仍 12 位的全角串（文本键位） → ["Ｒｇ７ｘＫ２ｍＶｐＱ"]
+  FAIL C4 半角对照（应改名） → ["Rg7xK2mVpRt"]
+  FAIL E4 URL 内嵌 URL 内嵌 map 名位 → ["R6a02Zq7xT2mVp"]
+  FAIL E5 URL→JSON→URL→名位 → ["R6a02Zq7xT2mVp"]
+  FAIL F5 SSE id:/event: 字段名 → ["R6a03Zq7xT2mVp"]
+  FAIL F6 WS 子协议名 → ["R6a03Zq7xT2mVp"]
+  FAIL F7 ICU 占位符 → ["R6a03Zq7xT2mVp"]
+  FAIL G1 XML 注释里的名字位 → ["R6a04Zq7xT2mVp"]
+  FAIL G3 处理指令名位 → ["R6a04Zq7xT2mVp"]
+  FAIL G4 SVG xlink:href 名字位 → ["R6a04Zq7xT2mVp"]
+  FAIL G6 CSS @media 条件名 → ["R6a04Zq7xT2mVp"]
+  FAIL G7 CSS @supports 条件名 → ["R6a04Zq7xT2mVp"]
+  FAIL H2 Reflect.set → ["R6a05Zq7xT2mVp"]
+  FAIL H3 Object.defineProperty → ["R6a05Zq7xT2mVp"]
+  FAIL H4 模板串内名位 → ["R6a05Zq7xT2mVp"]
+  FAIL H6 Map set 名字位 → ["R6a05Zq7xT2mVp"]
+  FAIL I4 report-to/NEL 头键 → ["R6a06Zq7xT2mVp"]
+  FAIL J1 ld+json @id 名位 → ["R6a07Zq7xT2mVp"]
+  FAIL J5 form-urlencoded 无值整项 → ["R6a07Zq7xT2mVp"]
+  FAIL J6 query `;` 后无值整项 → ["R6a07Zq7xT2mVp"]
+  FAIL K1 纯值位不透明串（既定：不改——登记边界） → ["R6a08Zq7xT2mVp"]

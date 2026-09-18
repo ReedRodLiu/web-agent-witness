@@ -1,0 +1,243 @@
+{
+ "oldLeak": [
+  "coverage.json",
+  "endpoints.json",
+  "evidence\\actions.ndjson",
+  "evidence\\net-ws.ndjson",
+  "evidence\\network.ndjson",
+  "evidence\\structs\\snap-00001.json"
+ ],
+ "headLeak": [
+  "evidence\\net-ws.ndjson"
+ ],
+ "perVector": [
+  {
+   "name": "r1 nested container chain",
+   "leak": false
+  },
+  {
+   "name": "r1 root-level map key",
+   "leak": false
+  },
+  {
+   "name": "r1 truncated copy",
+   "leak": false
+  },
+  {
+   "name": "r1 socket.io prefix frame",
+   "leak": false
+  },
+  {
+   "name": "r1 single-quote pseudo JSON keys",
+   "leak": false
+  },
+  {
+   "name": "r1 unquoted keys",
+   "leak": false
+  },
+  {
+   "name": "r1 canonical percent encoding keys",
+   "leak": false
+  },
+  {
+   "name": "r2 URL query param name",
+   "leak": false
+  },
+  {
+   "name": "r2 URL query param name (map form)",
+   "leak": false
+  },
+  {
+   "name": "r2 URL query param name (encoded)",
+   "leak": false
+  },
+  {
+   "name": "r2 endpoints paramKeys[].key",
+   "leak": false
+  },
+  {
+   "name": "r2 HTTP header name",
+   "leak": false
+  },
+  {
+   "name": "r2 submit.fields[].name",
+   "leak": false
+  },
+  {
+   "name": "r2 form-urlencoded param name",
+   "leak": false
+  },
+  {
+   "name": "r2 multipart name=\"…\"",
+   "leak": false
+  },
+  {
+   "name": "r2 HTML bare attribute name",
+   "leak": false
+  },
+  {
+   "name": "r3 query separator ;",
+   "leak": false
+  },
+  {
+   "name": "r3 query separator |",
+   "leak": false
+  },
+  {
+   "name": "r3 query separator ~",
+   "leak": false
+  },
+  {
+   "name": "r3 query separator %20",
+   "leak": false
+  },
+  {
+   "name": "r3 object-path segment 配置[Rk1",
+   "leak": false
+  },
+  {
+   "name": "r3 object-path segment user m",
+   "leak": false
+  },
+  {
+   "name": "r3 object-path segment 配置.map",
+   "leak": false
+  },
+  {
+   "name": "r3 object-path segment x-Rk11",
+   "leak": false
+  },
+  {
+   "name": "r3 inline syntax digit-leading key",
+   "leak": false
+  },
+  {
+   "name": "r3 inline syntax bracket key",
+   "leak": false
+  },
+  {
+   "name": "r3 inline syntax dataset",
+   "leak": false
+  },
+  {
+   "name": "r3 inline syntax computed prop",
+   "leak": false
+  },
+  {
+   "name": "r3 inline syntax GraphQL var",
+   "leak": false
+  },
+  {
+   "name": "r3 inline syntax Content-ID",
+   "leak": false
+  },
+  {
+   "name": "r4 name position without value sibling",
+   "leak": false
+  },
+  {
+   "name": "r4 urlPattern.queryKeys[] (string[])",
+   "leak": false
+  },
+  {
+   "name": "r4 URL fragment name",
+   "leak": false
+  },
+  {
+   "name": "r4 syntax family multipart unquoted name=",
+   "leak": false
+  },
+  {
+   "name": "r4 syntax family filename*",
+   "leak": false
+  },
+  {
+   "name": "r4 syntax family Content-ID single",
+   "leak": false
+  },
+  {
+   "name": "r4 syntax family TOML",
+   "leak": false
+  },
+  {
+   "name": "r4 syntax family XML element",
+   "leak": false
+  },
+  {
+   "name": "r4 syntax family JSON Pointer",
+   "leak": false
+  },
+  {
+   "name": "r4 syntax family JSONPath",
+   "leak": false
+  },
+  {
+   "name": "r4 syntax family JS destructure",
+   "leak": false
+  },
+  {
+   "name": "r4 syntax family JS template",
+   "leak": false
+  },
+  {
+   "name": "r4 syntax family protobuf",
+   "leak": false
+  },
+  {
+   "name": "r5 seven-list discovery[].name",
+   "leak": false
+  },
+  {
+   "name": "r5 seven-list reportView names[]",
+   "leak": false
+  },
+  {
+   "name": "r5 seven-list correlation.actionName",
+   "leak": false
+  },
+  {
+   "name": "r5 seven-list endpoints.triggeredBy[].action",
+   "leak": false
+  },
+  {
+   "name": "r5 nested URL inner param name",
+   "leak": false
+  },
+  {
+   "name": "r5 single-char prefix segment 配.",
+   "leak": false
+  },
+  {
+   "name": "r5 single-char prefix segment 配[",
+   "leak": false
+  },
+  {
+   "name": "r5 single-char prefix segment 配 ",
+   "leak": false
+  },
+  {
+   "name": "r5 syntax adjacency XML w/ attr",
+   "leak": false
+  },
+  {
+   "name": "r5 syntax adjacency XML PI",
+   "leak": false
+  },
+  {
+   "name": "r5 syntax adjacency CSS @media",
+   "leak": false
+  },
+  {
+   "name": "r5 syntax adjacency Reflect.set",
+   "leak": false
+  },
+  {
+   "name": "r5 syntax adjacency defineProperty",
+   "leak": false
+  },
+  {
+   "name": "r5 syntax adjacency bare form item",
+   "leak": false
+  }
+ ]
+}

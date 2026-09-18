@@ -1,0 +1,96 @@
+[clean] nested-3
+[clean] nested-4
+[clean] nested-cjk
+[clean] nested-enc-3
+[clean] name-plus
+[clean] name-pct20
+[clean] name-plus-pre
+[clean] name-pct20-pre
+[LEAK ] value-plus
+        secret=Rk11Zq7xT2mVp out={"rows":[{"url":"https://f.local/api?q=a+Rk11Zq7xT2mVp"}]}
+[clean] dup-whole
+[clean] dup-map
+[clean] dup-mixed
+[clean] dup-semi
+[LEAK ] h2-pseudo
+        secret=Rk11Zq7xT2mVp out={"rows":[{"headers":{":authority":"Rk11Zq7xT2mVp"}}]}
+[clean] h2-pseudo-name
+[LEAK ] h2-pseudo-text
+        secret=Rk11Zq7xT2mVp out={"rows":[{"payload":{"text":":authority: Rk11Zq7xT2mVp"}}]}
+[clean] cookie-name-text
+[clean] cookie-name-2
+[clean] cookie-attr
+[LEAK ] cookie-json-cookie
+        secret=Rk11Zq7xT2mVp out={"rows":[{"cookies":{"Rk11Zq7xT2mVp":"v"}}]}
+[clean] cookie-requestCookies
+[LEAK ] mp-filename-star
+        secret=Rk11Zq7xT2mVp out={"rows":[{"payload":{"text":"Content-Disposition: form-data; name=\"file\"; filename*=UTF-8''Rk11Zq7xT2mVp"}}]}
+[LEAK ] mp-content-id
+        secret=Rk11Zq7xT2mVp out={"rows":[{"payload":{"text":"Content-ID: <Rk11Zq7xT2mVp>"}}]}
+[LEAK ] mp-ctype-param
+        secret=Rk11Zq7xT2mVp out={"rows":[{"payload":{"text":"Content-Type: multipart/form-data; boundary=Rk11Zq7xT2mVp"}}]}
+[LEAK ] mp-name-unquoted
+        secret=Rk11Zq7xT2mVp out={"rows":[{"payload":{"text":"Content-Disposition: form-data; name=Rk11Zq7xT2mVp"}}]}
+[clean] mp-filename
+[clean] html-data-attr
+[clean] html-aria-attr
+[clean] html-xlink
+[clean] html-single-quote
+[clean] html-noquote
+[clean] html-svg-attr
+[clean] js-bracket-unquoted
+[clean] js-bracket-unquoted-num
+[LEAK ] js-template
+        secret=Rk11Zq7xT2mVp out={"rows":[{"payload":{"text":"const p = `form[${\"Rk11Zq7xT2mVp\"}]`;"}}]}
+[LEAK ] js-destructure
+        secret=Rk11Zq7xT2mVp out={"rows":[{"payload":{"text":"const { Rk11Zq7xT2mVp } = obj;"}}]}
+[clean] js-optional-chain
+[clean] gql-alias
+[LEAK ] gql-directive
+        secret=Rk11Zq7xT2mVp out={"rows":[{"payload":{"text":"query Q { user @include(if: $x) { id } } # Rk11Zq7xT2mVp"}}]}
+[clean] gql-arg-name
+[clean] gql-app-content
+[clean] css-var
+[LEAK ] css-var-use
+        secret=Rk11Zq7xT2mVp out={"rows":[{"payload":{"text":"div { color: var(--Rk11Zq7xT2mVp); }"}}]}
+[clean] css-attr-sel
+[LEAK ] json-pointer
+        secret=Rk11Zq7xT2mVp out={"rows":[{"payload":{"text":"/data/Rk11Zq7xT2mVp/sid"}}]}
+[LEAK ] jsonpath
+        secret=Rk11Zq7xT2mVp out={"rows":[{"payload":{"text":"$.data[Rk11Zq7xT2mVp].sid"}}]}
+[clean] jsonpath-bracket
+[LEAK ] yaml-key
+        secret=Rk11Zq7xT2mVp out={"rows":[{"payload":{"text":"data:\n  Rk11Zq7xT2mVp: 1\n"}}]}
+[LEAK ] toml-key
+        secret=Rk11Zq7xT2mVp out={"rows":[{"payload":{"text":"[Rk11Zq7xT2mVp]\nkey = 1\n"}}]}
+[LEAK ] xml-elem
+        secret=Rk11Zq7xT2mVp out={"rows":[{"payload":{"text":"<Rk11Zq7xT2mVp>text</Rk11Zq7xT2mVp>"}}]}
+[LEAK ] xml-ns
+        secret=Rk11Zq7xT2mVp out={"rows":[{"payload":{"text":"<ns:Rk11Zq7xT2mVp>text</ns:Rk11Zq7xT2mVp>"}}]}
+[clean] form-nested-enc
+[clean] form-nested-raw
+[clean] form-nested-dot
+[clean] form-whole
+[clean] ndjson-line
+[clean] gql-ctype
+[LEAK ] protobuf-field
+        secret=Rk11Zq7xT2mVp out={"rows":[{"payload":{"text":"message M { string Rk11Zq7xT2mVp = 1; }"}}]}
+[LEAK ] grpc-md
+        secret=Rk11Zq7xT2mVp out={"rows":[{"payload":{"text":"grpc-metadata-Rk11Zq7xT2mVp: v"}}]}
+[LEAK ] ws-handshake
+        secret=Rk11Zq7xT2mVp out={"rows":[{"headers":{"sec-websocket-protocol":"Rk11Zq7xT2mVp"}}]}
+[LEAK ] fragment-param
+        secret=Rk11Zq7xT2mVp out={"rows":[{"url":"https://f.local/#a=1&Rk11Zq7xT2mVp=2"}]}
+[LEAK ] fragment-param2
+        secret=Rk11Zq7xT2mVp out={"rows":[{"url":"https://f.local/page#Rk11Zq7xT2mVp"}]}
+[clean] referer-query
+[clean] location-header
+[clean] paramKeys-nested
+[LEAK ] queryKeys-list
+        secret=Rk11Zq7xT2mVp out={"pages":[{"urlPattern":{"queryKeys":["Rk11Zq7xT2mVp"]}}]}
+[LEAK ] obj-root-cjk
+        secret=Rk11Zq7xT2mVp out={"rows":[{"payload":{"text":"{\"令牌Rk11Zq7xT2mVp\":{\"a\":1}}"}}]}
+[clean] obj-mixed-sep
+[clean] obj-array-key
+
+=== probe-r2a: clean=44 bad=25 (total 69) ===

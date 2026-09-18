@@ -1,0 +1,9 @@
+baseline:
+jsonkey_us leak=false proxy=true log=1
+jsonkey_mix leak=false proxy=true log=1
+barekey_us leak=false proxy=true log=1
+
+[m4_disable_quoted_key_rename] NO-OP
+[n3_disable_text_key_rename] observable=true
+  - barekey_us leak=false proxy=true log=1
+  + barekey_us leak=true proxy=false log=0

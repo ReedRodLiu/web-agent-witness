@@ -1,0 +1,13 @@
+baseline:
+x2_seg_only :: out,IN,out,out log=1
+x2_ctrl :: IN log=0
+x3_uuid :: out,IN log=1
+x3_ctrl :: out log=1
+x5_digestpath :: IN,out log=0
+x5_hashPath :: IN,out log=0
+x5_ctrl_plainpath :: out,IN log=1
+x9_log :: out,IN log=1
+
+[x2_split_no_dash] observable=true restore=7d63c305ca6a
+   - x2_seg_only :: out,IN,out,out log=1
+   + x2_seg_only :: IN,out,IN,out log=0

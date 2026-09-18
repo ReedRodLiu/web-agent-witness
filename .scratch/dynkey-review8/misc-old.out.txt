@@ -1,0 +1,27 @@
+== R3 structural / user-data 边界 ==
+  R3a 结构键集前后相等 = true  (log=0)
+  R3b 安全键保留 = true
+  R3c 静态文案逐字节 = true
+  R3d 路径类样本改写 = 0/15  被改写=[]
+  R3e 业务/机器 token 误伤 = 0/7 被改写
+== R4 碰撞 fail-closed ==
+  R4-pre 碰撞对同代理 = true
+  R4a 对象路径 THREW=true 错误含原键=false 对象不变=true
+  R4b 头名路径 THREW=false 错误含原键=n/a 头集不变=true
+  R4c 植入兄弟代理名 THREW=true 对象不变=true
+== R5 表示与 provenance ==
+D:\development\网页采集\.scratch\dynkey-review8\probe-misc.js:91
+  eng.redactUserDataKeys(doc.digest.sample, { file: 'evidence/body-digests.ndjson', pointer: '/rows/0/digest/sample', medium: 'netBody' });
+      ^
+
+TypeError: eng.redactUserDataKeys is not a function
+    at Object.<anonymous> (D:\development\网页采集\.scratch\dynkey-review8\probe-misc.js:91:7)
+    at Module._compile (node:internal/modules/cjs/loader:1871:14)
+    at Object..js (node:internal/modules/cjs/loader:2002:10)
+    at Module.load (node:internal/modules/cjs/loader:1594:32)
+    at Module._load (node:internal/modules/cjs/loader:1396:12)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:255:19)
+    at Module.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:154:5)
+    at node:internal/main/run_main_module:33:47
+
+Node.js v24.18.0

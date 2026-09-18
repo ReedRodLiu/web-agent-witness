@@ -1,0 +1,9 @@
+baseline:
+trunc_uskey leak=false proxy=true log=1
+nest_uskey leak=false proxy=true log=1
+
+line636 = "        out = out.replace(/\"((?:[^\"\\\\]|\\\\.){1,120})\"\\s*:/g, (m, k) => {
+restore ok = true
+[m4-off] observable=true
+  - trunc_uskey leak=false proxy=true log=1
+  + trunc_uskey leak=true proxy=false log=0

@@ -1,0 +1,16 @@
+baseline probe:
+trunc_key :: out,IN log=1
+unquoted_key :: out,IN log=1
+singlequote_key :: out,IN log=1
+singlequote_val :: out,IN log=1
+computed_key :: out,IN log=2
+escape_adj :: out,IN log=2
+escape_only :: IN,IN log=0
+bare_key_header :: out,IN log=1
+
+[m4_no_quoted_key_rename] probe changed = false  restore=7d63c305ca6a
+[m6_no_barekey] probe changed = false  restore=7efe47e81874
+[n3_no_text_key_rename] probe changed = false  restore=7d63c305ca6a
+[t3_percent_guard_off] probe changed = false  restore=7d63c305ca6a
+[m3_no_singlequote] probe changed = false  restore=7d63c305ca6a
+[q4_inline_extra_off] probe changed = false  restore=7d63c305ca6a

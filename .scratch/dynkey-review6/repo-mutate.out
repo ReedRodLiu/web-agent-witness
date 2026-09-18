@@ -1,0 +1,78 @@
+[m1_dynkey_off] pass=6 fail=9 → KILLED
+    AssertionError [ERR_ASSERTION]: B 类不得保留该秘密的原文/可恢复形态：Zq7xK2mVpR4t
+    AssertionError [ERR_ASSERTION]: 串内 JSON 的 dynamic key 零明文（含多层嵌套）
+[m2_no_collision_fail] pass=13 fail=2 → KILLED
+    AssertionError [ERR_ASSERTION]: Missing expected exception: 头名碰撞必须 fail closed 且错误信息不含原键
+    AssertionError [ERR_ASSERTION]: Missing expected exception: redacted-key collision 必须 fail closed
+[m3_no_singlequote] pass=13 fail=2 → KILLED
+    AssertionError [ERR_ASSERTION]: B 类不得保留该秘密的原文/可恢复形态：Wq5zNc7mLk3J
+    AssertionError [ERR_ASSERTION]: 编码变体/裸 key 头零明文：Wq5zNc7mLk3J
+[m4_no_quoted_key_rename] pass=14 fail=1 → KILLED
+    AssertionError [ERR_ASSERTION]: BLOCK-3a 截断副本：不得明文（{"rows":[{"payload":{"text":"{\"sessionMap\":{\"Rk11Zq7xT2mVp\":{\"sid\":1},\"filler\":\"
+[m5_no_percent] pass=12 fail=3 → KILLED
+    AssertionError [ERR_ASSERTION]: B 类不得保留该秘密的原文/可恢复形态：Tb4rYe9uIo1P
+    AssertionError [ERR_ASSERTION]: BLOCK-4c 百分号编码的键位：不得明文（{"rows":[{"payload":{"text":"%7B%22sessionMap%22%3A%7B%22Rk11Zq7xT2mVp%22%3A%7B%7D%7D
+[m6_no_barekey] pass=13 fail=2 → KILLED
+    AssertionError [ERR_ASSERTION]: B 类不得保留该秘密的原文/可恢复形态：Vc3kNq7zWs5L
+    AssertionError [ERR_ASSERTION]: 编码变体/裸 key 头零明文：Vc3kNq7zWs5L
+[m7_evidence_no_rename] pass=14 fail=1 → KILLED
+    AssertionError [ERR_ASSERTION]: B 类不得保留该秘密的原文/可恢复形态：Zq7xK2mVpR4t
+[n1_no_scope_inherit] pass=14 fail=1 → KILLED
+    AssertionError [ERR_ASSERTION]: 凭证容器深层的 id 键须被改名（作用域继承），实测={"sessionMap":{"sha256:a622b10d":{"ab12":{"sid":1},"cd34":{"sid":2}}}}
+[n2_no_opaque] pass=14 fail=1 → KILLED
+    AssertionError [ERR_ASSERTION]: BLOCK-2 根级 {<secret>:{}}：不得明文（{"rows":[{"payload":{"text":"{\"Rk11Zq7xT2mVp\":{\"a\":1}}"}}]}）
+[n3_no_text_key_rename] pass=13 fail=2 → KILLED
+    AssertionError [ERR_ASSERTION]: BLOCK-3a 截断副本：不得明文（{"rows":[{"payload":{"text":"{\"sessionMap\":{\"Rk11Zq7xT2mVp\":{\"sid\":1},\"filler\":\"
+    AssertionError [ERR_ASSERTION]: 名字位（字段名/form/multipart/HTML 属性）零明文：{"rows":[{"kind":"action.submit","fields":[{"name":"sha256:21a920d4","val
+[n4_keyname_rule_off] pass=9 fail=6 → KILLED
+    AssertionError [ERR_ASSERTION]: BLOCK-3a 截断副本：不得明文（{"rows":[{"payload":{"text":"{\"sessionMap\":{\"Rk11Zq7xT2mVp\":{\"sid\":1},\"filler\":\"
+    AssertionError [ERR_ASSERTION]: URL 参数名（整键/内嵌/编码三态）与 paramKeys[] 零明文：{"pages":[{"repUrl":"https://f.local/list?Rk11Zq7xT2mVp=1"},{"repUrl":"
+[n5_no_dedup_guard] pass=14 fail=1 → KILLED
+    AssertionError [ERR_ASSERTION]: 二次 pass 键名逐字节稳定（无代理的代理）
+[p1_no_url_param_key] pass=10 fail=5 → KILLED
+    AssertionError [ERR_ASSERTION]: URL 参数名（整键/内嵌/编码三态）与 paramKeys[] 零明文：{"pages":[{"repUrl":"https://f.local/list?Rk11Zq7xT2mVp=1"},{"repUrl":"
+    AssertionError [ERR_ASSERTION]: 内嵌片段秘密不得明文（分段判据）：{"rows":[{"url":"https://f.local/api?%E9%85%8D%E7%BD%AE%5Bcache%5D%5BKk7xT2mVpR4t%5D=1"}]}
+[p2_no_header_key] pass=13 fail=2 → KILLED
+    AssertionError [ERR_ASSERTION]: 头名键位零明文
+    AssertionError [ERR_ASSERTION]: 头名命中须入台账
+[p3_no_field_name] pass=12 fail=3 → KILLED
+    AssertionError [ERR_ASSERTION]: 名字位（字段名/form/multipart/HTML 属性）零明文：{"rows":[{"kind":"action.submit","fields":[{"name":"Rk11Zq7xT2mVp","value
+    AssertionError [ERR_ASSERTION]: 无 value 兄弟的 name 位零明文（修复前明文）
+[p4_no_paramkeys_list] pass=14 fail=1 → KILLED
+    AssertionError [ERR_ASSERTION]: URL 参数名（整键/内嵌/编码三态）与 paramKeys[] 零明文：{"pages":[{"repUrl":"https://f.local/list?sha256:21a920d4=1"},{"repUrl"
+[p6_keyname_no_segments] pass=12 fail=3 → KILLED
+    AssertionError [ERR_ASSERTION]: 内嵌片段秘密不得明文（分段判据）：{"rows":[{"url":"https://f.local/api?%E9%85%8D%E7%BD%AE%5Bcache%5D%5BKk7xT2mVpR4t%5D=1"}]}
+    AssertionError [ERR_ASSERTION]: 分段形态零明文：配置[Rk11Zq7xT2mVp]
+[q1_header_no_collision_check] pass=13 fail=2 → KILLED
+[q2_segments_narrow] pass=13 fail=2 → KILLED
+    AssertionError [ERR_ASSERTION]: 分段形态零明文：配置.map.Rk11Zq7xT2mVp
+    AssertionError [ERR_ASSERTION]: 对象路径的单字符前缀段零明文
+[q3_query_sep_narrow] pass=14 fail=1 → KILLED
+    AssertionError [ERR_ASSERTION]: 分隔符 ;：参数名零明文（https://f.local/api?a=1;Rk11Zq7xT2mVp=2）
+[q4_inline_extra_off] pass=14 fail=1 → KILLED
+    AssertionError [ERR_ASSERTION]: 内联名字位零明文（dataset）
+[r1_name_value_off] pass=12 fail=3 → KILLED
+    AssertionError [ERR_ASSERTION]: 名字位（字段名/form/multipart/HTML 属性）零明文：{"rows":[{"kind":"action.submit","fields":[{"name":"Rk11Zq7xT2mVp","value
+    AssertionError [ERR_ASSERTION]: 无 value 兄弟的 name 位零明文（修复前明文）
+[r2_querykeys_off] pass=14 fail=1 → KILLED
+    AssertionError [ERR_ASSERTION]: queryKeys[]（真实 string[] 形态）零明文：{"pages":[{"urlPattern":{"queryKeys":["data[sessionMap][Rk11Zq7xT2mVp]","139*
+[r3_fragment_off] pass=14 fail=1 → KILLED
+    AssertionError [ERR_ASSERTION]: fragment 名字位零明文：https://f.local/p#a=1&Rk11Zq7xT2mVp=2
+[r4_syntax_family_off] pass=13 fail=2 → KILLED
+    AssertionError [ERR_ASSERTION]: 文本名字位语法族零明文（multipart 无引号 name=）
+    AssertionError [ERR_ASSERTION]: 相邻语法族零明文（XML 带属性）
+[r5_generic_widen] pass=13 fail=2 → KILLED
+    AssertionError [ERR_ASSERTION]: digest.keys[] 含 S1 的确定性代理（修复前为明文）
+    AssertionError [ERR_ASSERTION]: 保守判据不得误伤：data.sessionMap.sha256:84a7f0bb
+[s1_name_allowlist_off] pass=14 fail=1 → KILLED
+    AssertionError [ERR_ASSERTION]: 七清单名字位零明文（修复前明文）：{"discovery":[{"name":"Rk11Zq7xT2mVp","path":"body>button"}],"reportView":{"buttons":{"clic
+[s2_action_channel_name_off] pass=14 fail=1 → KILLED
+    AssertionError [ERR_ASSERTION]: 七清单名字位零明文（修复前明文）：{"discovery":[{"name":"sha256:21a920d4","path":"body>button"}],"reportView":{"buttons":{"cl
+[s3_querykeys_array_off] pass=14 fail=1 → KILLED
+    AssertionError [ERR_ASSERTION]: queryKeys[]（真实 string[] 形态）零明文：{"pages":[{"urlPattern":{"queryKeys":["data[sessionMap][Rk11Zq7xT2mVp]","139*
+[s4_nested_url_off] pass=14 fail=1 → KILLED
+    AssertionError [ERR_ASSERTION]: 嵌套 URL 内层参数名零明文：https://f.local/redir?u=https%3A%2F%2Ff.local%2Fapi%3Fdata%5BsessionMap%5D%5BRk11Zq7xT2mVp%5
+[s5_segment_len_guard] pass=15 fail=0 → SURVIVED
+[s6_adjacent_family_off] pass=14 fail=1 → KILLED
+    AssertionError [ERR_ASSERTION]: 相邻语法族零明文（XML 带属性）
+--- killed 31/32

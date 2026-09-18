@@ -1,0 +1,48 @@
+================ R3. structural / user-data 边界 + 派生视图一致性 ================
+  pages 顶层键集: generatedAt,kind,pages,rawCompletedAt,runId,summary,v
+  pages[0] 键集: category,evidence,homeBy,homeCandidate,id,inSources,occurrences,outTargets,overlayOn,path,repSnapSeq,repUrl,returns,title,urlPattern
+  urlPattern 键集: host,path,queryKeys
+  summary 键集: byCategory,dialogOverlays,firstContentEvidence,forwardEdges,home,homeCandidates,homeCriteria,identities,returnEdges
+  queryKeys → ["sha256:84a7f0bb","a"]
+  repUrl → https://f.local/p?a=1&sha256:84a7f0bb=2
+  安全键误伤检查: keep=14 lost/renamed=[]
+  digest 无「代理的代理」: true
+  digest.keys[] 样本: ["page","page.url","data","data.sessionMap","data.sessionMap.sha256:366c1204","data.sessionMap.sha256:366c1204.sid","data.plain"]
+  digest.keys[] 双重哈希: false
+  digest.keys[] 原键残留(S1/S2): false
+
+================ R4. 过度改写量化 ================
+  结构作用域: 键名总数=35 键位改名=0 = 0.0%
+  user-data 作用域: 键名总数=35 键位改名=" + renamed.length + " = 20.0%
+    被改名: device-8f3a1b, device-9c2d4e, tok-xyz789, sess-abc123, 0, 0, 1
+
+================ R5. 碰撞 fail-closed ================
+  暴力搜索碰撞对: K00000061514 / K00000064653 / sha256:52d0599c
+  对象路径: threw=true 错误含原键=false 对象不变=true 台账=0
+  头名路径: threw=true 错误含原键=false 对象不变=true
+  植入既有代理名: threw=true 错误含原键=false
+
+================ R6. 表示与 provenance ================
+  条目数=3
+   {"medium":"netBody","where":"evidence/net-ws.ndjson#/rows/0/payload/text/sessionMap/sha256:84a7f0bb","rule":"KEY-OPAQUE","action":"hash","valueFp":"sha256:84a7f0bb"}
+   {"medium":"netBody","where":"evidence/net-ws.ndjson#/rows/0/payload/text/sessionMap/sha256:3acd335f","rule":"KEY-OPAQUE","action":"hash","valueFp":"sha256:3acd335f"}
+   {"medium":"netBody","where":"evidence/net-ws.ndjson#/rows/0/payload/text/name2","rule":"VR01","action":"mask","valueFp":"sha256:b79f5a75"}
+  where 唯一性: true
+  日志含原键/原值: false
+  valueFp = 原键 fp: true
+  跨实例确定性: true
+
+================ R7. 递归边界 10 项 ================
+  PASS  ① 第一层 map 键（串内 JSON）
+  PASS  ② 三层对象嵌套
+  PASS  ③ 声明式入口（digest.sample）
+  LEAK  ④ 多层序列化 1–8 层（首个泄漏层=8）
+  PASS  ⑦ safe 键不误伤
+  PASS  ⑧ structural 不改写
+  PASS  ⑨ 两敏感键并存不合并
+  PASS  ⑩ 同键多次稳定（代理出现 2 次）
+
+================ R9. 幂等与确定性 + raw 只读 ================
+  两轮 analysis/ 字节一致 (19 文件): true
+  raw 逐字节只读 (5 文件): true
+  幂等：文本稳定=true 台账 1→1

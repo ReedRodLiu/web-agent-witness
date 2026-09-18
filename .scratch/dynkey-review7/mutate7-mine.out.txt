@@ -1,0 +1,58 @@
+[
+ {
+  "name": "y1_scrub_surface_netbody_off",
+  "verdict": "KILLED",
+  "pass": 15,
+  "fail": 1,
+  "failures": [
+   "AssertionError [ERR_ASSERTION]: 开放集形态零明文（A 内联 CJK 前缀段）：{\"rows\":[{\"payload\":{\"text\":\"data.配.Rk11Zq7xT2mVp\"}}]}"
+  ],
+  "restored": true
+ },
+ {
+  "name": "y2_scrub_min_len_20",
+  "verdict": "KILLED",
+  "pass": 15,
+  "fail": 1,
+  "failures": [
+   "AssertionError [ERR_ASSERTION]: 开放集形态零明文（A 内联 CJK 前缀段）：{\"rows\":[{\"payload\":{\"text\":\"data.配.Rk11Zq7xT2mVp\"}}]}"
+  ],
+  "restored": true
+ },
+ {
+  "name": "y3_scrub_requires_underscore",
+  "verdict": "KILLED",
+  "pass": 15,
+  "fail": 1,
+  "failures": [
+   "AssertionError [ERR_ASSERTION]: 开放集形态零明文（A 内联 CJK 前缀段）：{\"rows\":[{\"payload\":{\"text\":\"data.配.Rk11Zq7xT2mVp\"}}]}"
+  ],
+  "restored": true
+ },
+ {
+  "name": "y4_hex_guard_off",
+  "verdict": "SURVIVED",
+  "pass": 16,
+  "fail": 0,
+  "failures": [],
+  "restored": true
+ },
+ {
+  "name": "y5_pct_guard_scoped",
+  "verdict": "KILLED",
+  "pass": 15,
+  "fail": 1,
+  "failures": [
+   "URIError: URI malformed"
+  ],
+  "restored": true
+ },
+ {
+  "name": "y6_scrub_off_for_verbs",
+  "verdict": "SURVIVED",
+  "pass": 16,
+  "fail": 0,
+  "failures": [],
+  "restored": true
+ }
+]

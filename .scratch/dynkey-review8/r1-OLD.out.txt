@@ -1,0 +1,33 @@
+r1a    LEAK  log=0     容器链 sessionMap.user-1001.<S>
+r1b    LEAK  log=0     根级 {<S>:…}
+r1c    LEAK  log=0     截断副本
+r1d    LEAK  log=0     socket.io 前缀帧
+r2a    LEAK  log=0     URL query 参数名 ?<S>=1
+r2b    LEAK  log=1     URL 参数名 内嵌 map 编码态
+r2c    LEAK  log=0     paramKeys[].key
+r2d    LEAK  log=0     HTTP 头名 = <S>
+r2e    LEAK  log=0     submit.fields[].name = <S>
+r2f    LEAK  log=0     form/multipart/HTML 属性名
+r3a    LEAK  log=0     query 分隔符 ;|~%20 参数名
+r3b    LEAK  log=0     对象路径分段 配置[<S>]/x-<S>
+r3c    LEAK  log=0     内联语法面（数字起始/计算属性/dataset/GraphQL/Content-ID）
+r4a    LEAK  log=0     name 位无 value 兄弟
+r4b    LEAK  log=0     urlPattern.queryKeys[] 真形态
+r4c    LEAK  log=0     URL fragment 名字位
+r4d    LEAK  log=0     文本名字位语法族（multipart/YAML/XML/Pointer/JSONPath/JS/protobuf）
+r5a    LEAK  log=0     七清单名字位
+r5b    LEAK  log=0     嵌套 URL 内层参数名
+r5c    LEAK  log=0     单字符前缀段 配.<S>
+r5d    LEAK  log=0     XML 带属性/PI + CSS @media + JS 名位实参 + 裸 form 项
+r6a    LEAK  log=0     内联 CJK 前缀段 data.配.<S>
+r6b    LEAK  log=0     JSON Pointer 多段 #/<S>/x
+r6c    LEAK  log=0     CSS 路径段 body>button#<S>
+r6d    LEAK  log=0     INI section 名 + 带引号键
+r7a    LEAK  log=0     %XX 同串（按 token 让路）
+r7b    LEAK  log=0     UUID 在路径类字段（整串判定）
+r7c    LEAK  log=0     连字符令牌在 CSS 路径（整体代理）
+r7d    LEAK  log=0     整叶裸 24-hex 内容副本
+r7e    LEAK  log=0     百分号编码 map key（内容副本面）
+r7f    LEAK  log=0     嵌套 URL 内层参数名（内容副本面）
+
+summary: clean+proxy=0 LEAK=31 neither=0 [] total=31

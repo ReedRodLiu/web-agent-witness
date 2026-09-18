@@ -1,0 +1,11 @@
+line found = false
+restore ok = true
+[m4] observable=true
+  - jsonkey_us leak=false proxy=true log=1
+  + 
+  - jsonkey_mix leak=false proxy=true log=1
+  + undefined
+  - barekey_us leak=false proxy=true log=1
+  + undefined
+  - 
+  + undefined

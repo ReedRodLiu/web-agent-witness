@@ -1,0 +1,31 @@
+fix(v1-16/15): 双复核 NOTES 收口——省略原因诚实性 + 四把补锁 + KR03 偏差登记
+
+票 16 最终验收（PASS WITH NOTES）与票 15 补复核（PASS WITH NOTES）提出的 NOTES 收口。
+
+一、真实缺陷修复（票 16 验收 NOTE 1）：
+evidence/page-states.ndjson 的 omittedInBundle 原对**一切**省略统一标 policy=<裁剪档>，
+把「blob 缺失/不可读」「信封形态无法识别（旧版扁平 {file} 而非冻结的 {ref:{file}}）」也
+误标成裁剪档决定——外部读档方被告知错误原因，违反「缺失证据须明确表达 gap」。
+修复：省略原因如实三分类 crop-policy / blob-missing / envelope-unrecognized，写入
+omittedInBundle.reason。实测 legacy run（out/run-2026-09-10T11-11-40-564d）10 张截图 +
+10 份结构树由「policy 裁剪」更正为 envelope-unrecognized。**不擅自扩兼容旧信封**
+（冻结 schema 第 97 行明写 shot{ref}/struct{ref}，扁平 {file} 为冻结前格式）。
+
+二、补锁四把（复核 N1/N3/N4 + 上述诚实性；各配变异自证）：
+- 锁⑪ KR03 须覆盖 x-app-key（N1：该头名原无任何回归锁，变异去 x-app-key → 恰 FAIL；
+  实测删除后 x-app-key 头值明文穿透）。
+- 锁⑫ 转义键名（\u0074oken）与数组内字符串 JSON 零明文（N3：5b2ad74「递归去门」这一
+  delta 原无判别性锁）；三条对照（转义键/数组内/对象内）实测均已覆盖。
+- 锁⑬ 空/纯空白敏感值不得产出无意义指纹（N4：sha256:e3b0c442 = sha256("") 前8）；
+  变异中和两处空值守卫 → 恰 FAIL。
+- 锁⑭ page-states 省略原因须如实区分；变异退回统一 policy → 恰 FAIL。
+
+三、规则来源登记补全（复核 N2）：KR03 补 x-app-key 未登记 meta.deviations（违反票 15
+「deviations 如实登记全部偏差」字面）→ 补入第 4 条。
+
+如实纠正复核方一处误判：票 16 验收 NOTE 4 称 net.ws.frame 的 payloadTruncated 在
+slice 后计算致 >200B 帧恒报 false —— **实测不成立**（代码 406 行在 slice 之前计算；
+端到端实测 500B 帧 payloadTruncated=true、50B 帧 false），记为「已核查、非缺陷」。
+
+门禁：typecheck PASS；聚焦 32/32；全量 npm test 365/365。未标记票 16 resolved。
+

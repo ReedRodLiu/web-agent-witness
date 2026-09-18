@@ -1,0 +1,12 @@
+baseline:
+key=sess_9f8e7d6c5b4a3f2 leak=false proxy=true log=1
+key=dop_v1_a1b2c3d4e5f60 leak=false proxy=true log=1
+key=Rq41xK2mVpR4t leak=false proxy=true log=1
+
+rules anchor found = true
+restore ok = true
+[m6-off] observable=true
+  - key=sess_9f8e7d6c5b4a3f2 leak=false proxy=true log=1
+  + key=sess_9f8e7d6c5b4a3f2 leak=true proxy=false log=0
+  - key=dop_v1_a1b2c3d4e5f60 leak=false proxy=true log=1
+  + key=dop_v1_a1b2c3d4e5f60 leak=true proxy=false log=0

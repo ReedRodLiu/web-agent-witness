@@ -1,0 +1,55 @@
+## R3 structural / user-data boundary
+- schema structure keys preserved: PASS
+- home/repUrl/evidence untouched (safe keys, no rewrite needed): PASS
+- doc byte length change: 495 -> 495
+- safe dynamic keys in user-data scope: PASS (beijing/shanghai kept) | sessionMap keys kept=["user1001"]
+- static prose untouched: PASS
+
+## R4 over-redaction (scrub surface)
+- log rules: {}
+- sample after: {"code":0,"message":"ok","total":42,"page":1,"pageSize":20,"items":[{"id":"item_1_title_link","sku":"SKU-2026-000123","name":"示例商品","price":19.9,"qty":3,"status":"on","traceId":"a1b2c3d4e5f60718293a4b5c6d7e8f90","createdAt":"2026-09-01T10:00:00Z","updatedAt":"2026-09-02T11:00:00Z"}]}
+- byte ratio: 284 -> 284 (100.0%)
+- representative element paths rewritten: 0/6 -> ["body>div#app","body>div#root","body>main>section#content","body>ul#item_1_title_link","body>div#52d0599c","body>div#550e8400-e29b-41d4-a716-446655440000"]
+- struct-copy business text untouched: PASS
+
+## R5 collision safety (fail closed)
+- object path two colliding keys: threw=true | object byte-identical after throw=true | msg contains originals=false
+  log entries after throw: 0
+- header path two colliding header names: organize threw=true | msg contains originals=false
+  analysis files written: 0
+- planted sibling proxy key: threw=true | byte-identical=true
+
+## R6 representation & provenance
+- log entries: 5 | rules: ["KR10","VR01","KR01","KEY-OPAQUE"]
+- log contains any original: 
+- all valueFp well-formed: true
+- all action in {drop,placeholder,hash,mask}: true
+- where pointers: resolved 5/5
+- where shape sample: ["evidence/actions.ndjson#/rows/1/fields/0/value","evidence/network.ndjson#/rows/0/url","evidence/network.ndjson#/rows/0/headers/authorization","evidence/net-ws.ndjson#/rows/0/payload/text/sessionMap/sha256:fdf62da4","evidence/net-ws.ndjson#/rows/0/payload/text/phone"]
+- proxy present: true | no double hash of proxy: true
+
+## R7 recursion boundaries
+- ⑤ digest.keys[] = ["sessionMap","sessionMap.sha256:b6516c8d"]
+- ⑥ digest.sample = {"sessionMap":{"sha256:b6516c8d":{}}}
+- no double hash: true
+- ① first-level map key in JSON string: clean
+- ② three-level nested object key: clean
+- ③ declarative entry (digest.sample): clean
+- ④ serialization depth 2: clean
+- ④ serialization depth 3: clean
+- ④ serialization depth 4: clean
+- ④ serialization depth 5: clean
+- ④ serialization depth 6: clean
+- ④ serialization depth 7: clean
+- ④ serialization depth 8: clean
+- ④ serialization depth 9: clean
+- ⑨ two secrets distinct proxies: **LEAK distinct-fp**
+- ⑩ same key twice -> same proxy (occurrences=10): clean
+
+## R9 idempotence / determinism / raw read-only
+- determinism (two organize passes over the same raw): differing files = none (16 files)
+- raw read-only: differing raw files = none (2 files)
+- second in-memory pass: text stable=true | ledger 1 -> 1
+- proxy of proxy: none
+
+(redaction.js sandbox restore verified)

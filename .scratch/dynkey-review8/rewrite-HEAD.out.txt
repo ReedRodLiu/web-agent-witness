@@ -1,0 +1,3 @@
+键数 = 12 | 改写字段 = 4 ["traceId","sessionToken","etagValue","sha256sum"]
+改写后 = {"traceId":"sha256:ff25d238","orderNo":"SO20260901000123","sku":"SKU-2026-000123","createdAt":"2026-09-17T19:00:00.000Z","amount":12.5,"currency":"CNY","items":[{"id":1,"name":"示例商品","qty":2}],"userId
+log = [["KEY-OPAQUE","n#/rows/0/payload/text/traceId"],["KR11","ws/0/payload/text/sessionToken"],["KEY-OPAQUE","/rows/0/payload/text/etagValue"],["KEY-OPAQUE","/rows/0/payload/text/sha256sum"]]

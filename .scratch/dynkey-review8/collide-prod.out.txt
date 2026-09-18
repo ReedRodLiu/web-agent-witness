@@ -1,0 +1,3 @@
+collision pair same fp = true sha256:52d0599c
+organize THREW = true | msg = redaction: dynamic key surrogate collision（fail closed，禁止静默合并；详情见 schema 追记）
+analysis/ 文件数 = 0 （0 = 无半成品落盘）

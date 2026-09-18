@@ -1,0 +1,24 @@
+clean	G01 field=path, value=opaque token (struct/CSS path id)	
+LEAK	G02 field=path, value=uuid (analytics/UAID form)	coverage.json,evidence/structs/snap-00001.json
+LEAK	G03 field=path, value=dash-pair token	coverage.json,evidence/structs/snap-00001.json
+clean	G04 field=path, value=24-hex session id	
+LEAK	G05 netBody leaf = bare 24-hex (whole-string hex guard)	evidence/body-digests.ndjson
+LEAK	G06 netBody leaf = bare 32-hex	evidence/body-digests.ndjson
+LEAK	G07 netBody text: opaque token + %XX in same string	evidence/body-digests.ndjson
+LEAK	G08 netBody text: percent-encoded map key in prose	evidence/body-digests.ndjson
+clean	G09 netBody text: form-urlencoded bracket map key (no %XX)	
+clean	G10 netBody text: form-urlencoded bracket map key + %XX elsewhere	
+LEAK	G11 ws frame: INI section name + %XX elsewhere	evidence/net-ws.ndjson
+clean	G12 ws frame: INI section name (no %XX)	
+clean	G13 ws frame: JSON pointer segment + %XX elsewhere	
+clean	G14 ws frame: JSON pointer segment (no %XX)	
+clean	G15 ws frame: plain JSON map key + %XX in same string	
+clean	G16 ws frame: plain JSON map key (control)	
+LEAK	G17 ws frame: opaque token in value position + %XX	evidence/net-ws.ndjson
+clean	G18 ws frame: opaque token in value position (control)	
+LEAK	G19 downloads.textHeadSample percent-encoded map key	evidence/downloads.ndjson
+LEAK	G20 lower+underscore random token in path field (registered residual)	coverage.json,evidence/structs/snap-00001.json
+clean	G21 netBody JSON with object-key secret (control, covered class)	
+clean	G22 queryKeys[] string[] form (round-5 class)	
+clean	G23 coverage/discovery path with opaque element id through action target.path	
+LEAK	G24 hex-ish 16-char string used as whole netBody leaf (sha256-like)	evidence/body-digests.ndjson

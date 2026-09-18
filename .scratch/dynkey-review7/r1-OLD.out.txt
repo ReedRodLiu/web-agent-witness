@@ -1,0 +1,41 @@
+### REV7 R1 — sandbox=D:/development/dynkey-review7-old tag=OLD run=run-2026-01-01T000000-abcd
+organize thrown: no
+bundle thrown: no
+analysis exists: true ; files: 18
+
+| vector | secrets | LEAK(analysis) | LEAK(bundle) | inLog | inChecklist | proxy in A | files |
+|---|---|---|---|---|---|---|---|
+| r1a | Zq01xK2mVpR4t | **YES(1)** | **YES(1)** | - | - | no | evidence/body-digests.ndjson |
+| r1b | Zq02xK2mVpR4t | **YES(1)** | **YES(1)** | - | - | no | evidence/body-digests.ndjson |
+| r1c | Zq03xK2mVpR4t | **YES(1)** | **YES(1)** | - | - | no | evidence/net-ws.ndjson |
+| r1d | Zq04xK2mVpR4t | **YES(1)** | **YES(1)** | - | - | no | evidence/net-ws.ndjson |
+| r1e1 | Zq05xK2mVpR4t | **YES(1)** | **YES(1)** | - | - | no | evidence/net-ws.ndjson |
+| r1e2 | Zq06xK2mVpR4t | **YES(1)** | **YES(1)** | - | - | no | evidence/net-ws.ndjson |
+| r1e3 | Zq07xK2mVpR4t | **YES(1)** | **YES(1)** | - | - | no | evidence/net-ws.ndjson |
+| r2a | Zq08xK2mVpR4t | **YES(4)** | **YES(4)** | - | - | no | coverage.json, endpoints.json, evidence/network.ndjson, evidence/structs/snap-00001.json |
+| r2b | Zq09xK2mVpR4t | **YES(1)** | **YES(1)** | - | - | no | evidence/network.ndjson |
+| r2c | Zq10xK2mVpR4t | **YES(2)** | **YES(2)** | - | - | no | coverage.json, evidence/actions.ndjson |
+| r2d | Zq11xK2mVpR4t | **YES(1)** | **YES(1)** | - | - | no | evidence/body-digests.ndjson |
+| r2e | Zq12xK2mVpR4t | **YES(1)** | **YES(1)** | - | - | no | evidence/body-digests.ndjson |
+| r2f | Zq13xK2mVpR4t | **YES(1)** | **YES(1)** | - | - | no | evidence/body-digests.ndjson |
+| r3a | Zq14xK2mVpR4t | **YES(1)** | **YES(1)** | - | - | no | evidence/network.ndjson |
+| r3b | Zq15xK2mVpR4t / Zq16xK2mVpR4t / Zq17xK2mVpR4t / Zq18xK2mVpR4t | **YES(4)** | **YES(4)** | - | - | no | evidence/network.ndjson |
+| r3c | Zq19xK2mVpR4t / Zq20xK2mVpR4t / Zq21xK2mVpR4t | **YES(3)** | **YES(3)** | - | - | no | evidence/net-ws.ndjson |
+| r3d | Zq22xK2mVpR4t / Zq23xK2mVpR4t / Zq24xK2mVpR4t / Zq25xK2mVpR4t / Zq26xK2mVpR4t | **YES(5)** | **YES(5)** | - | - | no | evidence/net-ws.ndjson |
+| r3e | K00000061514 / K00000064653 | no | no | - | - | no |  |
+| r4a | Zq27xK2mVpR4t / Zq28xK2mVpR4t | **YES(3)** | **YES(3)** | - | - | no | coverage.json, evidence/structs/snap-00001.json |
+| r4b | Zq29xK2mVpR4t | **YES(2)** | **YES(2)** | - | - | no | endpoints.json, evidence/network.ndjson |
+| r4c | Zq30xK2mVpR4t | **YES(1)** | **YES(1)** | - | - | no | evidence/network.ndjson |
+| r4d | Zq31xK2mVpR4t / Zq32xK2mVpR4t / Zq33xK2mVpR4t / Zq34xK2mVpR4t / Zq35xK2mVpR4t / Zq36xK2mVpR4t / Zq37xK2mVpR4t | **YES(7)** | **YES(7)** | - | - | no | evidence/body-digests.ndjson |
+| r5a | Zq38xK2mVpR4t / Zq39xK2mVpR4t | **YES(5)** | **YES(5)** | - | - | no | coverage.json, evidence/actions.ndjson, evidence/structs/snap-00001.json |
+| r5b | Zq40xK2mVpR4t | **YES(2)** | **YES(2)** | - | - | no | endpoints.json, evidence/network.ndjson |
+| r5c | Zq41xK2mVpR4t | **YES(2)** | **YES(2)** | - | - | no | evidence/body-digests.ndjson, evidence/network.ndjson |
+| r5d | Zq42xK2mVpR4t | **YES(2)** | **YES(2)** | - | - | no | endpoints.json, evidence/network.ndjson |
+| r5e | Zq43xK2mVpR4t / Zq44xK2mVpR4t / Zq45xK2mVpR4t / Zq46xK2mVpR4t / Zq47xK2mVpR4t | **YES(5)** | **YES(5)** | - | - | no | evidence/body-digests.ndjson |
+| r5f | Lqw2KmVpR4tw2KmVpR4tw2KmVpR4tw2KmVpR4tw2KmVpR4tw2KmVpR4tw2KmVpR4tw2KmVpR4tw2KmVpR4tw2KmVpR4tw2KmVpR4tw2KmVpR4tw2KmVpR4tNn3Px9YtQm7Zb1Vc | **YES(1)** | **YES(1)** | - | - | no | evidence/net-ws.ndjson |
+| r6a | Zq48xK2mVpR4t | **YES(1)** | **YES(1)** | - | - | no | evidence/net-ws.ndjson |
+| r6b | Zq49xK2mVpR4t / Zq50xK2mVpR4t | **YES(2)** | **YES(2)** | - | - | no | evidence/net-ws.ndjson |
+| r6c | Zq51xK2mVpR4t / Zq52xK2mVpR4t | **YES(3)** | **YES(3)** | - | - | no | coverage.json, evidence/structs/snap-00001.json, evidence/actions.ndjson |
+| r6d | Zq53xK2mVpR4t / Zq54xK2mVpR4t | **YES(2)** | **YES(2)** | - | - | no | evidence/net-ws.ndjson |
+
+**vectors with plaintext leak into analysis: 31 / 32**

@@ -1,0 +1,20 @@
+/** rev7 R8c — verify patch efficacy for the fallback-off mutation (diagnostic). */
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const L = require('./lib.js');
+const RED = path.join(L.DIST, 'src/organize/redaction.js');
+const orig = fs.readFileSync(RED);
+const patched = orig.toString().split("const scrubOn = medium === 'netBody' || PATH_LIKE_KEYS.has(key);").join('const scrubOn = false;');
+console.log('patch changed bytes:', patched !== orig.toString());
+fs.writeFileSync(RED, patched);
+const keys = Object.keys(require.cache).filter((k) => /redaction\.js$/.test(k));
+console.log('cached redaction modules:', JSON.stringify(keys));
+for (const k of keys) delete require.cache[k];
+const eng = L.engine();
+const d = { render: { payload: { text: "el.dataset['RqS2xK2mVpR4t']" } } };
+eng.redactDoc(d, 'evidence/net-ws.ndjson', { userDataKeys: true, fallbackMedium: 'netBody' });
+console.log('with scrub off ->', JSON.stringify(d.render.payload.text), 'rules', JSON.stringify(eng.log().map((e) => e.rule)));
+fs.writeFileSync(RED, orig);
+console.log('restored:', crypto.createHash('sha256').update(fs.readFileSync(RED)).digest('hex') === crypto.createHash('sha256').update(orig).digest('hex'));

@@ -1,0 +1,32 @@
+== R3 structural / user-data 边界 ==
+  R3a 结构键集前后相等 = true  (log=0)
+  R3b 安全键保留 = true
+  R3c 静态文案逐字节 = true
+  R3d 路径类样本改写 = 2/15  被改写=["body>div#3f2504e0-4f89-11d3-9a0c-0305e82c3301","body>div#Rk11Zq7xT2mVp"]
+  R3e 业务/机器 token 误伤 = 0/7 被改写
+== R4 碰撞 fail-closed ==
+  R4-pre 碰撞对同代理 = true
+  R4a 对象路径 THREW=true 错误含原键=false 对象不变=true
+  R4b 头名路径 THREW=true 错误含原键=false 头集不变=true
+  R4c 植入兄弟代理名 THREW=true 对象不变=true
+== R5 表示与 provenance ==
+  R5a 条目=[{"m":"netBody","w":"evidence/body-digests.ndjson#/rows/0/digest/sample/sessionMap/sha256:21a920d4","r":"KEY-OPAQUE","a":"hash","fp":"sha256:21a920d4"}]
+  R5b 日志不含原值 = true
+  R5c where 解析（按 ndjson 约定）=[["evidence/body-digests.ndjson#/rows/0/digest/sample/sessionMap/sha256:21a920d4",true]]
+  R5d 代理形态匹配 = true 二次 pass 稳定 = true
+  R5d2 声明式入口幂等（第二段） = true
+  R5e 兜底幂等(转义形态) = true
+  R5e 兜底幂等(UUID 形态) = true
+== R6 递归边界 10 项 ==
+  PASS ①第一层 map 键
+  PASS ②三层嵌套
+  PASS ③声明式入口
+  PASS ④多层序列化 1..9  9/9
+  PASS ⑤⑥同源代理(keys/sample)  （由 probe-prod2 生产面核）
+  PASS ⑦安全键不误伤
+  PASS ⑧structural 不改写  （R3a）
+  PASS ⑨两键不合并
+  PASS ⑩同键 10 次稳定  count=10
+== R8 幂等与确定性 ==
+  R8a 跨实例确定性 = true
+  R8b 同实例二次 pass 幂等 = true

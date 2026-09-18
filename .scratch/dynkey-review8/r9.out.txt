@@ -1,0 +1,21 @@
+== R9 生产 E2E（HEAD 沙箱）==
+1) raw 只读 = true
+2) 两轮 analysis 字节一致 = true | 文件数=18
+3) R7_MIX   clean  []
+3) R7_UUID  clean  []
+3) R7_HYPH  clean  []
+3) R7_HEX   clean  []
+3) B1_HASH  LEAK   [evidence/body-digests.ndjson]
+3) B2_DOT   LEAK   [evidence/body-digests.ndjson]
+4) 阳性对照代理在位 = ["Rk11Zq7xT2:true","3f2504e0-4:true","Zq02xK2m-V:true","f3a7b1c9d2:true"]
+5) 台账条目 = 6 | where 未解析 = 0 []
+   台账零原值 = true
+6) assertEvidenceReachable pass = true | 检查项 = 0/15 | secretShapedHits = []
+7) verifyArchive pass = true []
+8) bundle 文件 = 19 | bundle 命中 = 2 [
+  'analysis/evidence/body-digests.ndjson::Zq7xK2mVpR4t',
+  'analysis/evidence/body-digests.ndjson::Wq5zNc7m.Lk3'
+]
+   bundle assertEvidenceReachable pass = true
+9) 指纹同源 = true sha256:1f03470f | captureEngineEquivalence = same-source-registered
+10) 二次 pass 台账条目 = 15 （幂等护栏：期望 0 或仅对已命中的稳定不新增）

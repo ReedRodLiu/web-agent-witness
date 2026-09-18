@@ -1,0 +1,46 @@
+CAPTURE-GATE pass-through all = true ""
+
+### 生产 analysis 命中（HEAD 沙箱 D:/development/dynkey-review8）
+LEAK   B1 hash 字段名（混合大小写，非 hex）        [evidence/body-digests.ndjson]
+LEAK   B1 etag 字段名（混合大小写）              [evidence/body-digests.ndjson]
+LEAK   B1 fileHash 字段名（混合）             [evidence/body-digests.ndjson]
+LEAK   B1 hashtag 字段名（混合）              [evidence/body-digests.ndjson]
+LEAK   B1 md5 字段名（24hex）               [evidence/body-digests.ndjson]
+LEAK   B2 点分隔 token                    [evidence/net-ws.ndjson]
+LEAK   B2 冒号分隔 token                   [evidence/net-ws.ndjson]
+LEAK   B2 斜杠分隔 token（AWS 形）            [evidence/net-ws.ndjson]
+LEAK   B2 加号分隔 token                   [evidence/net-ws.ndjson]
+LEAK   B2 空格分隔 token                   [evidence/net-ws.ndjson]
+LEAK   B2 下划线长串（DO token 形）            [evidence/net-ws.ndjson]
+LEAK   B2 12-19 小写无下划线                 [evidence/net-ws.ndjson]
+
+LOG entries = 0 | log 含原值 = 0
+KEY-OPAQUE 条目 = 0 []
+
+### BUNDLE 命中
+LEAK  B1 hash 字段名（混合大小写，非 hex）        [analysis/evidence/body-digests.ndjson]
+LEAK  B1 etag 字段名（混合大小写）              [analysis/evidence/body-digests.ndjson]
+LEAK  B1 fileHash 字段名（混合）             [analysis/evidence/body-digests.ndjson]
+LEAK  B1 hashtag 字段名（混合）              [analysis/evidence/body-digests.ndjson]
+LEAK  B1 md5 字段名（24hex）               [analysis/evidence/body-digests.ndjson]
+LEAK  B2 点分隔 token                    [analysis/evidence/net-ws.ndjson]
+LEAK  B2 冒号分隔 token                   [analysis/evidence/net-ws.ndjson]
+LEAK  B2 斜杠分隔 token（AWS 形）            [analysis/evidence/net-ws.ndjson]
+LEAK  B2 加号分隔 token                   [analysis/evidence/net-ws.ndjson]
+LEAK  B2 空格分隔 token                   [analysis/evidence/net-ws.ndjson]
+LEAK  B2 下划线长串（DO token 形）            [analysis/evidence/net-ws.ndjson]
+LEAK  B2 12-19 小写无下划线                 [analysis/evidence/net-ws.ndjson]
+
+### 键位 vs 文本位（同一字符串）
+  B1 hash 字段名（混合大小写，非 hex）       键位=proxy  文本位=proxy
+  B1 etag 字段名（混合大小写）             键位=proxy  文本位=proxy
+  B1 fileHash 字段名（混合）            键位=proxy  文本位=proxy
+  B1 hashtag 字段名（混合）             键位=proxy  文本位=proxy
+  B1 md5 字段名（24hex）              键位=proxy  文本位=proxy
+  B2 点分隔 token                   键位=proxy  文本位=NO
+  B2 冒号分隔 token                  键位=proxy  文本位=NO
+  B2 斜杠分隔 token（AWS 形）           键位=proxy  文本位=NO
+  B2 加号分隔 token                  键位=proxy  文本位=NO
+  B2 空格分隔 token                  键位=no  文本位=NO
+  B2 下划线长串（DO token 形）           键位=proxy  文本位=NO
+  B2 12-19 小写无下划线                键位=proxy  文本位=NO
