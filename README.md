@@ -6,9 +6,9 @@
 
 ---
 
-## 当前进度（2026-09-13）
+## 当前进度（2026-09-18）
 
-**已进入 V1 实现阶段：20 张实现票中 9 张已闭合**（实现 + 独立双轴审核通过）。仓库现有生产代码（`src/` 29 个 TS 文件）、测试（`tests/` 24 个）、本地靶场（`fixture/`）与崩溃演练脚本（`scripts/`）。
+**V1 实现阶段：20 张实现票中 9 张已闭合**（实现 + 独立双轴审核通过）。仓库现有生产代码（`src/` 41 个 TS 文件）、测试（`tests/` 36 个）、本地靶场（`fixture/`）与崩溃演练脚本（`scripts/`）。
 
 | 票 | 标题 | 提交 | 审核结论 |
 |---|---|---|---|
@@ -29,11 +29,63 @@
 | 门 | 命令 | 结果 |
 |---|---|---|
 | 类型检查 | `npm run typecheck` | PASS |
-| 全量测试 | `npm test` | **198 / 198 PASS** |
+| 全量测试 | `npm test` | **404 / 405 PASS**（唯一 flaky：`float-ui.test.js`，见下） |
 | 崩溃安全网实测 | `node scripts/crash-drill.js` | ALL PASS（含真实 `taskkill`） |
+| 档案核验 | `npm run verify:archive -- <runDir>` | PASS 6/6 |
 
 > 详细进度、已修缺陷、未消除隐患与逐票去向见 [`.scratch/v1-implementation/PROGRESS.md`](./.scratch/v1-implementation/PROGRESS.md)。
 > **所有工单均未标记 resolved** —— 按既定纪律，HITL 拍板权归用户。
+
+### ⚠️ 当前问题（2026-09-18，如实登记）
+
+#### P1 · `float-ui.test.js` 在全量并行下 flaky（非代码缺陷）
+
+| 项 | 实测 |
+|---|---|
+| 现象 | 全量 `npm test` 时该**文件级**子测试 FAIL（`not ok 13 - dist\tests\float-ui.test.js`） |
+| 错误 | `Unable to deserialize cloned data due to invalid or unsupported version.` |
+| 栈位置 | 全部落在 `node:internal/test_runner/runner`（**父进程**反序列化子进程消息），栈内**无任何项目代码** |
+| 单独运行 | **5/5 PASS**（`node --test dist/tests/float-ui.test.js`） |
+| 复现性 | 连续三轮全量：404/405、401/402、403/404 —— **失败计数随机**，证实为资源/时序竞争 |
+| 关联性 | `tests/float-ui.test.ts` 对 `redaction` 的引用数 = **0**，与本轮改动面无关 |
+
+**判定**：这是 Node 测试运行器在**有头浏览器并行**下的 IPC 序列化不稳定，属**环境/工具链**问题，不是采集器逻辑缺陷。**未做任何规避性修改**（不掩盖失败）。建议后续将其移出并行集或以 `--test-concurrency=1` 单独串行，属**独立工单**，本轮不动。
+
+#### P2 · git 对象库松散引用损坏（已修复，需记录）
+
+本轮开工时发现仓库出现 `bad tree object HEAD` / `Could not read <sha>` 类错误，根因 = **松散引用/Pack 索引静默写入失败**（本项目已知环境陷阱：Git Bash 下 `update-ref` 可能 exit=0 但引用文件未落盘）。
+
+| 步骤 | 动作 | 结果 |
+|---|---|---|
+| 1 | 诊断 | `multi-pack-index` 无法解析**实际存在**的对象；`HEAD` 的 tree 与父提交缺失 |
+| 2 | 确权 | `git ls-remote origin refs/heads/master` = `de18c1911...` —— **与服务端一致，无数据丢失风险** |
+| 3 | 修复 | `git fetch --force --refetch origin master`（强制重传全部对象） |
+| 4 | 补引用 | 用 Node 直写 `.git/refs/remotes/origin/master`（绕开 Git Bash 静默失败路径） |
+| 5 | 重建 | `git multi-pack-index write` |
+| 6 | 验证 | `git rev-list --count HEAD` = **84**；父链完整；`git status` 正常；`git fsck` 仅剩无害 dangling 对象 |
+
+**结论**：仓库已完全修复，历史 84 个提交完整。**未执行任何破坏性操作**（无 `reset --hard` / 无 `clean` / 无强推）。
+
+#### P3 · HITL 未决项（待用户拍板，不阻塞）
+
+| 编号 | 事项 | 状态 |
+|---|---|---|
+| H1 | `maxTextPerNode` 阈值 4000 vs 200 | 待拍板 |
+| H2 | `suggestedFilenameRedacted` 落位 | 待拍板 |
+| H3 | storage KR10 覆盖缺口 | 待拍板 |
+| H4 | console 裸随机串 | 待拍板 |
+| H5 | `--also-dom` 无 capture-time 阻断 | 待拍板 |
+
+#### P4 · 声明面残留缺口（已登记去向）
+
+| 位置 | 现状 | 去向 |
+|---|---|---|
+| `pages[].title` | `UNCLASSIFIED` / fail-closed | 待登记 policy |
+| `endpoints[].action` | `UNCLASSIFIED` / fail-closed | 待登记 policy |
+| `index.overview.note` | 归类 `STRUCTURAL`，但实际承载用户文本（**角色冲突**） | 待 HITL 裁定 |
+| `VR08` 自由文本 `key=value` | 分隔符仅限 `=`；键集缺 8 项（`jsessionid`/`phpsessid`/`password`/`secret`/`client_secret`/`appsecret`/`access_key`/`auth`） | 已量化，未扩面 |
+
+> **未触发 `SPEC ESCALATION REQUIRED`。**
 
 ### ✅ 稳定化恢复（2026-09-13）：`STABILIZATION GATE` 由 **FAIL → PASS**
 
@@ -106,7 +158,8 @@ npm run demo -- --out <临时目录>
 | 文档 | 内容 |
 |---|---|
 | [`docs/schema-v0.1.md`](./docs/schema-v0.1.md) | **数据契约 V0.1**：时间线信封与 kind 词表、目录布局、additive 冻结规则、CHANGELOG（含各实现票的 additive 契约面追记） |
-| [`docs/adr/`](./docs/adr/README.md) | 架构决策记录 0001–0004（数据契约 / capture-time 阻断 / 证据包 / MAX_WAIT 修订） |
+| [`docs/adr/`](./docs/adr/README.md) | 架构决策记录 0001–0005（数据契约 / capture-time 阻断 / 证据包 / MAX_WAIT 修订 / **声明式脱敏边界**） |
+| [`docs/adr/0005-declarative-redaction-boundary.md`](./docs/adr/0005-declarative-redaction-boundary.md) | **ADR-0005 声明式脱敏边界**：边界 = `medium + schema/path + field role`，不再靠值/键字符串形态猜；六角色（含 `UNCLASSIFIED` fail-closed）；dynamic map 键一律代理且**禁止遍历所有键**；摘要排除按 provenance；surrogate 16 hex + 碰撞 fail-closed |
 | [`CONTEXT.md`](./CONTEXT.md) | 领域术语表（glossary，随定案即时回写）+ 设计原则 + V1 约束 |
 | [`docs/v1-acceptance-checklist.md`](./docs/v1-acceptance-checklist.md) | V1 手工验收十一条（操作 / 检查对象 / 通过判据 / 产物位置） |
 | [`.scratch/v1-implementation/spec.md`](./.scratch/v1-implementation/spec.md) | V1 实现规格（64 条 user story / Implementation Decisions / 冻结值总表） |

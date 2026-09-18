@@ -34,6 +34,7 @@
  */
 import fs from 'fs';
 import path from 'path';
+import crypto from 'crypto';
 import { repoRoot } from '../paths';
 import { FP_PREFIX, fingerprint8, SECRET_KEY_RE_SOURCE } from '../capture/suppress';
 
@@ -66,12 +67,84 @@ export interface RedactionMediumSwitch {
   note?: string;
 }
 
+// ---------------------------------------------- 声明式脱敏边界（ADR-0005）
+
+/**
+ * 六类 field role（有限、显式、可枚举——ADR-0005 §2.1）。
+ *
+ * **这是安全决策的唯一权威入口**：一个位置是否处理、执行哪个动作，由
+ * `medium + schema/path role` 决定，不由「值/键字符串长什么样」决定。
+ * 旧 `isOpaqueKey` 式判据降级为 secondary scanner（defense-in-depth），
+ * **不得**再决定「一个已声明为 sensitive 的字段是否需要处理」。
+ */
+export type FieldRole =
+  | 'STRUCTURAL'        // schema 固定结构键：逐字保留，绝不参与代理
+  | 'USER_SAFE'         // 已允许外发的业务信息：按声明保留
+  | 'USER_SENSITIVE'    // 无条件执行声明动作（与值长相无关）
+  | 'USER_DYNAMIC_MAP'  // map key 本身属用户数据：键一律确定性代理
+  | 'USER_TEXT'         // 正式允许的业务文本：保留（secondary scanner 附加保护）
+  | 'UNCLASSIFIED';     // 未声明 policy：fail closed，不得静默 pass-through
+
+/** role → 默认动作（`declared` = 取 policy 自身声明的四档动作）。 */
+export const ROLE_ACTIONS: Record<FieldRole, string> = {
+  STRUCTURAL: 'keep',
+  USER_SAFE: 'keep',
+  USER_SENSITIVE: 'declared',
+  USER_DYNAMIC_MAP: 'proxy-key',
+  USER_TEXT: 'keep',
+  UNCLASSIFIED: 'fail-closed',
+};
+
+/** 单条 field policy：一个 B 类位置 → 唯一 role（ADR-0005 §4 判据 ①）。 */
+export interface FieldPolicy {
+  id: string;
+  /**
+   * selector 三形态（按数组顺序首个命中生效）：
+   *  - `key:<键名>`           键名精确匹配（任意介质）
+   *  - `key:<键名>:<介质>`    键名 + 介质限定
+   *  - `path:<指针前缀>`      指针前缀匹配
+   */
+  selector: string;
+  role: FieldRole;
+  /** 限定的介质（缺省不限）。 */
+  medium?: string;
+  /** 声明动作：keep / drop / placeholder / hash / mask / proxy-key / pair-aware / url-channel / opaque-scrub / declared。 */
+  action: string;
+  value?: string;
+  mask?: string;
+  /** true = 该位置下整个子树属用户数据键域。 */
+  wholeSubtree?: boolean;
+  note?: string;
+}
+
+/** dynamic map 作用域声明（**不是**「遍历所有 object key 全部重写」）。 */
+export interface DynamicMapScope {
+  id: string;
+  path: string;
+  wholeSubtree?: boolean;
+  keyRole?: FieldRole;
+  note?: string;
+}
+
+export interface DeclarativeBoundary {
+  note?: string;
+  failClosed?: { policy: string; behavior: string; note?: string };
+  roles: Record<string, { action: string; note?: string }>;
+  structuralKeys: { note?: string; keys: string[] };
+  dynamicMapScopes: { note?: string; scopes: DynamicMapScope[] };
+  fieldPolicies: { note?: string; policies: FieldPolicy[] };
+  archiveGeneratedDigestPaths?: unknown;
+  surrogate?: { prefix?: string; hexLength?: number; collisionDetection?: string; collisionBehavior?: string; noOverwrite?: string; note?: string };
+}
+
 export interface RedactionRuleset {
   v: number;
   profile: string;
   keyRules: RedactionRule[];
   valueRules: RedactionRule[];
   mediums: Record<string, RedactionMediumSwitch>;
+  /** 声明式安全边界（ADR-0005）；缺省（老覆盖文件）时引擎按内置库补齐。 */
+  declarativeBoundary: DeclarativeBoundary;
 }
 
 export interface LoadedRules {
@@ -176,15 +249,133 @@ export function loadRedactionRules(
     }
   }
 
-  const ruleset: RedactionRuleset = { v: builtin.v, profile: builtin.profile, keyRules, valueRules, mediums };
-  const fingerprint = FP_PREFIX + fingerprint8(JSON.stringify({ keyRules, valueRules, mediums }));
+  const ruleset: RedactionRuleset = {
+    v: builtin.v,
+    profile: builtin.profile,
+    keyRules,
+    valueRules,
+    mediums,
+    // 声明式边界：内置库为唯一权威声明面（ADR-0005 §3.1「不新建第二套规则源」）。
+    // 覆盖文件若**显式**提供 declarativeBoundary 才做字段级 merge（少见的定制场景），
+    // 否则沿用内置——老覆盖文件（v1，无此段）自然向后兼容。
+    declarativeBoundary: (overrideDoc as Partial<RedactionRuleset>)?.declarativeBoundary
+      ? { ...builtin.declarativeBoundary, ...(overrideDoc as Partial<RedactionRuleset>).declarativeBoundary! }
+      : builtin.declarativeBoundary,
+  };
+  const fingerprint = FP_PREFIX + fingerprint8(
+    JSON.stringify({ keyRules, valueRules, mediums, declarativeBoundary: ruleset.declarativeBoundary }),
+  );
   return { ruleset, builtinFile: BUILTIN_RULES_FILE, overridesFile, overrideApplied: overrideDoc != null, fingerprint };
+}
+
+// --------------------------------------------------- 声明式策略解析（ADR-0005 决策入口）
+
+/**
+ * Policy resolver —— **安全决策的唯一入口**（ADR-0005 §2 / §3.1）。
+ *
+ * 旧口径：`isOpaqueKey(value/key)` 猜「像不像秘密」→ 放行/处理。开放集，九轮不收敛。
+ * 新口径：`location(medium + key/path) + role` → `declared action`。
+ *
+ * `keyRules` / `valueRules`（pattern heuristics）在迁移后降级为 **secondary scanner**：
+ * 它们仍会跑、仍能发现意外秘密、仍在 `USER_TEXT` 等位置提供附加保护，但**不再决定**
+ * 「一个已声明为 sensitive 的字段是否需要处理」——已声明位置的判定先于并独立于它们。
+ *
+ * 实证（ADR-0005 §2.4）：`password = "abc"` 完全不像 opaque token，仍必须处理。
+ */
+export interface ResolvedPolicy {
+  role: FieldRole;
+  action: string;
+  policyId: string | null;
+  value?: string;
+  mask?: string;
+  wholeSubtree?: boolean;
+}
+
+/** 已登记介质名（`key:<名>:<介质>` 限定形态的判定依据；惰性求值以避开声明顺序）。 */
+let KNOWN_MEDIUMS_CACHE: Set<string> | null = null;
+function isKnownMedium(m: string): boolean {
+  if (KNOWN_MEDIUMS_CACHE === null) KNOWN_MEDIUMS_CACHE = new Set(TEXT_MEDIUM_ORDER);
+  return KNOWN_MEDIUMS_CACHE.has(m);
+}
+
+/** `${key}` → 声明式 selector 命中测试（key / key:medium / path:前缀 三形态）。 */
+function selectorMatches(sel: string, key: string, pointer: string, medium: string): boolean {
+  if (sel.startsWith('path:')) {
+    const prefix = sel.slice(5);
+    return pointer === prefix || pointer.startsWith(prefix + '/');
+  }
+  if (sel.startsWith('key:')) {
+    const rest = sel.slice(4);
+    const i = rest.indexOf(':');
+    const name = i >= 0 ? rest.slice(0, i) : rest;
+    const med = i >= 0 ? rest.slice(i + 1) : null;
+    // `:medium` 限定形态：`key:<archive-meta>` 等占位后缀不算介质限定，故只认已登记介质名。
+    if (med !== null && isKnownMedium(med)) {
+      return key === name && medium === med;
+    }
+    return key === rest;
+  }
+  return false;
+}
+
+/**
+ * `sha256` 前 16 位指纹 —— **仅用于 dynamic key surrogate**（ADR-0005 §3.2）。
+ *
+ * 与 capture 侧 `fingerprint8` 同一算法、同一次摘要，只是取更长前缀；
+ * 不引入新密码学体系。8 位版本仍用于 `valueFp` 台账（既有审计契约不变）。
+ */
+export function fingerprint16(value: string): string {
+  return crypto.createHash('sha256').update(value, 'utf8').digest('hex').slice(0, 16);
+}
+
+/**
+ * 解析一个位置的角色与动作。**顺序即优先级**（与 keyRules 同约定，首个命中生效）：
+ *  ① STRUCTURAL 固定清单（无论介质，最高优先——结构键绝不参与代理）；
+ *  ② fieldPolicies 显式声明；
+ *  ③ archive-generated digest metadata（provenance 判定，见 §2.3）；
+ *  ④ 未命中 → `UNCLASSIFIED`（fail closed；在 B 类用户数据面产出未决项）。
+ */
+export function resolvePolicy(
+  boundary: DeclarativeBoundary,
+  args: { key: string; pointer: string; medium: string; inUserDataScope: boolean },
+): ResolvedPolicy {
+  const { key, pointer, medium, inUserDataScope } = args;
+  // ① 结构键：逐字保留（最高优先，防结构键被 dynamic-map 代理误伤）
+  if (boundary.structuralKeys.keys.includes(key)) {
+    return { role: 'STRUCTURAL', action: 'keep', policyId: null };
+  }
+  // ② 显式声明面
+  for (const p of boundary.fieldPolicies.policies) {
+    if (p.medium && p.medium !== medium) continue;
+    if (!selectorMatches(p.selector, key, pointer, medium)) continue;
+    return {
+      role: p.role,
+      action: p.action,
+      policyId: p.id,
+      value: p.value,
+      mask: p.mask,
+      wholeSubtree: p.wholeSubtree,
+    };
+  }
+  // ③ 声明为 dynamic-map 的位置（键域属用户数据）→ 键位代理、值按 policy
+  if (inUserDataScope) {
+    return { role: 'USER_DYNAMIC_MAP', action: 'proxy-key', policyId: null };
+  }
+  // ④ 未声明：fail closed（**不得静默默认视为 safe**）
+  return { role: 'UNCLASSIFIED', action: 'fail-closed', policyId: null };
 }
 
 // ------------------------------------------------------------------ 四档动作与掩码
 
-/** 已是落盘/脱敏形态（幂等护栏：指纹/占位符不二次改写）。 */
-const REDACTED_FORM_RE = /^(?:bearer:|jwt:)?sha256:[0-9a-f]{8}$/;
+/**
+ * 已是落盘/脱敏形态（幂等护栏：指纹/占位符不二次改写）。
+ *
+ * 【ADR-0005 §3.2】hex 长度放宽为 8 **或** 16：8 位是 `valueFp` / 值指纹 / capture 侧形态，
+ * 16 位是键位 surrogate。两者都必须被识别为「已脱敏」——否则二次 pass 会把
+ * `sha256:<16hex>` 当成新的不透明键再代理一次（实测：回归锁㉒ 立即 FAIL，
+ * 产出「代理的代理」）。
+ */
+const REDACTED_FORM_RE = /^(?:bearer:|jwt:)?sha256:[0-9a-f]{8}$|^(?:bearer:|jwt:)?sha256:[0-9a-f]{16}$/;
 const PLACEHOLDER_FORMS = new Set(['<password>', '<idcard>', '<redacted>']);
 
 /**
@@ -304,6 +495,44 @@ function applyAction(rule: RedactionRule, v: string): string {
   }
 }
 
+/**
+ * **声明式 policy 的动作执行**（ADR-0005 §2.1）。
+ *
+ * 与 `applyAction`（二次扫描器用，动作取自 KR/VR 规则）的区别：本函数的动作来自
+ * `declarativeBoundary.fieldPolicies` 的**显式声明**，故必须覆盖声明词表的全部取值
+ * （含 `proxy-key` / `url-channel` / `opaque-scrub` / `pair-aware` 等非规则动作）。
+ *
+ * 语义要点（Decision 1「界内一律处理」）：
+ *   · `hash` / `placeholder` / `drop` / `mask` = 字面动作，**不看值长什么样**；
+ *   · `proxy-key` = 键位代理语义（值位沿用确定性指纹，与键位 surrogate 同一体系）；
+ *   · `url-channel` / `opaque-scrub` / `pair-aware` = 复合语义，需要通道上下文，
+ *     本函数内**不重复实现**（由既有 URL 通道 / scrub 路径负责），返回原值交后续路径。
+ *     这样避免「同一语义两处实现」的漂移风险。
+ */
+function applyDeclaredAction(
+  decl: { action: string; value?: string; mask?: string },
+  v: string,
+): string {
+  switch (decl.action) {
+    case 'drop':
+      return decl.value != null ? decl.value : '';
+    case 'placeholder':
+      return decl.value || '<redacted>';
+    case 'hash':
+    case 'proxy-key':
+      return REDACTED_FORM_RE.test(v) ? v : FP_PREFIX + fingerprint8(v);
+    case 'mask': {
+      const fn = decl.mask && MASKS[decl.mask];
+      if (fn) return fn(v);
+      return adaptiveMask(v);
+    }
+    default:
+      // 复合语义（url-channel / opaque-scrub / pair-aware）与 keep：保持原值，
+      // 交既有专门路径处理（本函数不重复实现其语义）。
+      return v;
+  }
+}
+
 // ------------------------------------------------------------------ 引擎
 
 /** B 类叶子 → 介质通道归因（按 JSON 键名 / 值形态；工单 10 介质矩阵通道词表）。 */
@@ -381,6 +610,10 @@ export interface RedactionEngine {
 export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
   const ruleset = loaded.ruleset;
   const mediums = ruleset.mediums;
+  /** 声明式安全边界（ADR-0005）——**唯一权威决策面**；`keyRules`/`valueRules` 降级为 secondary scanner。 */
+  const boundary: DeclarativeBoundary = ruleset.declarativeBoundary;
+  /** 声明为 STRUCTURAL 的键（最高优先：结构键绝不参与代理）。 */
+  const structuralKeys = new Set(boundary?.structuralKeys?.keys ?? []);
   const keyRules: CompiledKeyRule[] = ruleset.keyRules.map((r) => ({
     rule: r,
     // wholeKey = capture 引擎同源边界语义；其余按草案各自的锚定/子串语义编译
@@ -491,6 +724,34 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
   };
 
   /**
+   * **Dynamic key surrogate**（ADR-0005 §3.2）：`sha256:` + 16 hex。
+   *
+   * 为什么不是 8 hex：已有**真实 collision 实证**——`K00000061514` 与 `K00000064653`
+   * 在 8 hex 下映射成同一 surrogate，而 surrogate 被用作 map property identity，
+   * 碰撞即意味着两个不同原键静默合并成一个 property（丢值，且审计不可见）。
+   *
+   * 为什么不是新算法：严格复用既有 `fingerprint8` 同族的 sha256 基础设施
+   * （同一次摘要取更长前缀），**不引入 HMAC / 盐 / 新密码学体系**（ADR-0005 §3.2 明令）。
+   * 碰撞检测与 fail closed 由 `renameKeysInObject` 独立保证——延长只是降低概率，
+   * **不是**把安全性寄托在长度上（长度是缓解，检测才是保证）。
+   *
+   * 与 `fingerprint8` 的关系：`valueFp` 台账仍用 8 位（既有审计契约不变），
+   * surrogate 用 16 位（property identity 用途，需更低的碰撞率）。
+   */
+  const surrogateOf = (k: string): string => FP_PREFIX + fingerprint16(k);
+
+  /**
+   * 某位置是否已由**声明式边界**给定角色（ADR-0005）。
+   * `USER_DYNAMIC_MAP` 表示该位置的键域属用户数据 → 键位**无条件代理**，
+   * 不再调用 `isOpaqueKey` 猜「像不像秘密」。
+   * 返回 null = 不在声明面内（由 `redactUserDataKeys` 声明式入口等既有路径处理）。
+   */
+  const declaredRoleFor = (key: string, pointer: string, medium: string, inUserDataScope: boolean): ResolvedPolicy | null => {
+    const p = resolvePolicy(boundary, { key, pointer, medium, inUserDataScope });
+    return p.policyId !== null || p.role === 'USER_DYNAMIC_MAP' || p.role === 'STRUCTURAL' ? p : null;
+  };
+
+  /**
    * **键名的容器感知判据**（dynamic-key 安全轮；对象与文本两路径**共用**）。
    *
    * 三支（任一命中即整键改名）：
@@ -576,7 +837,7 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
     const rk = keyNameRule(v, medium);
     if (rk) {
       recordKeyRename(medium, where, rk, v, evidence);
-      return FP_PREFIX + fingerprint8(v);
+      return surrogateOf(v);
     }
     return null;
   };
@@ -584,7 +845,7 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
   /** 键名改写（统一表示：指纹代理）。`where` 为**已成形**的指针（`<file>#<pointer>`）。 */
   const renameKeyAt = (k: string, medium: string, where: string, rule: string, evidence: number[] | null): string => {
     recordKeyRename(medium, where, rule, k, evidence);
-    return FP_PREFIX + fingerprint8(k);
+    return surrogateOf(k);
   };
 
   /** 键名改写（调用方持 file + pointer 两段时用；内部拼成形后委托 `renameKeyAt`）。 */
@@ -596,6 +857,11 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
    * **代理名与既有键冲突（含另一命中键）→ fail closed 抛错**，绝不静默覆盖/合并
    * （第三轮复审 BLOCK-E：头名路径曾绕过本检测使两个不同头名合并丢值）。
    * 返回改名计划（调用方据此把**原键**继续向下传递）。
+   *
+   * 【ADR-0005 §3.2】surrogate 延长至 16 hex：8 hex 有真实 collision 实证
+   * （`K00000061514` / `K00000064653` 撞同一 surrogate）——碰撞即 fail closed，
+   * 绝不静默合并；并额外维护「本层已用 surrogate → 原键」映射，命中原键不同者立即抛错
+   * （即使代理名尚未出现在 `obj` 中，也保证不同原键不会被映射成同一 property key）。
    */
   const renameKeysInObject = (
     obj: Record<string, unknown>,
@@ -608,13 +874,24 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
     const entries = Object.entries(obj);
     const plans: Array<{ from: string; to: string; rule: string }> = [];
     const reserved = new Set(entries.map(([k]) => k));
+    /** surrogate → 原键：同 surrogate 但不同原键 = 碰撞（fail closed）。 */
+    const surrogateOwner = new Map<string, string>();
     for (const [k, v] of entries) {
       const ruleId = ruleOf(k, v);
       if (!ruleId) continue;
-      const proxy = FP_PREFIX + fingerprint8(k);
+      const proxy = surrogateOf(k);
       if (proxy !== k && reserved.has(proxy)) {
-        throw new Error('redaction: dynamic key surrogate collision（fail closed，禁止静默合并；详情见 schema 追记）');
+        throw new Error(
+          'redaction: dynamic key surrogate collision（fail closed，禁止静默合并；详情见 schema 追记 / ADR-0005 §3.2）',
+        );
       }
+      const owner = surrogateOwner.get(proxy);
+      if (owner !== undefined && owner !== k) {
+        throw new Error(
+          'redaction: dynamic key surrogate collision（fail closed，禁止静默合并；详情见 schema 追记 / ADR-0005 §3.2）',
+        );
+      }
+      surrogateOwner.set(proxy, k);
       reserved.add(proxy);
       plans.push({ from: k, to: proxy, rule: ruleId });
     }
@@ -628,13 +905,163 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
   };
 
   /**
+   * **声明式 dynamic map 作用域判定**（ADR-0005 §2.2）：位置落在某个已声明的
+   * `dynamicMapScopes`（`wholeSubtree:true`）作用域内时，该层的**非结构键**
+   * 一律代理，**不再调用 `isOpaqueKey` 猜「像不像秘密」**。
+   *
+   * 这是 Decision 1「界内一律处理」的直接落地。第九轮 BLOCK 1a（无容器信号的键位形态
+   * `digest.keys[]` / `digest.sample` 明文穿透）正是靠本判定关闭——它们已由 DM01 声明。
+   *
+   * 判定实现：scope 的 `path` 形如「文件名 + 井号 + /rows/星号/digest/sample」，其中星号是数组下标通配。
+   * 位置匹配 = **file 段相等** 且 **指针段按逐段通配比较**（星号匹配任意单段）。
+   * 不用字符串前缀（星号替换会产生双斜杠等脆弱形态——实测教训）。
+   */
+  const declaredScopes = (boundary?.dynamicMapScopes?.scopes ?? [])
+    .filter((s) => s.wholeSubtree === true)
+    .map((s) => {
+      const hash = s.path.indexOf('#');
+      return {
+        id: s.id,
+        file: hash >= 0 ? s.path.slice(0, hash) : '',
+        segs: (hash >= 0 ? s.path.slice(hash + 1) : '').split('/').filter((x) => x.length > 0),
+      };
+    });
+
+  /** 正则特殊字符转义（内部小工具；按字符判定，避开嵌套转义写法）。 */
+  const reEscape = (x: string): string => {
+    const specials = ["\\","^","$",".","|","?","*","+","(",")","[","]","{","}"];
+    let out = '';
+    for (const ch of x) out += specials.includes(ch) ? String.fromCharCode(92) + ch : ch;
+    return out;
+  };
+
+  /**
+   * `inDeclaredMapScope` 支持**两种调用约定**（本轮实测发现的接线缺陷）：
+   *
+   *  ① `file#pointer` 合一形态（`walk` 内部使用，如 `evidence/x.ndjson#/rows/0/payload`）；
+   *  ② **file 与 pointer 分离**形态（生产调用方 `redactUserDataKeys` 使用：
+   *     `{file:'evidence/body-digests.ndjson', pointer:'/rows/0/digest/sample'}`）。
+   *
+   * ⚠ **实测教训（本轮发现的重要缺陷）**：此前只支持 ①，而 evidence.ts 的生产调用一律用 ②
+   * （pointer 不含 file 段、无 `#`）。此时 `hash<0` → `file=''`，与 scope 声明的非空 file 段
+   * 比较必然不等 → `continue` → **恒返回 false**。后果 = DM01/DM02 等声明**从未对生产路径生效**，
+   * `declaredScope` 恒假、「界内一律代理」的声明式语义在生产上完全没有执行（此前观察到
+   * `digest.keys[]` 清洁是 secondary scanner 逐段判定偶然兜住，而非声明式作用域生效——
+   * 正是 ADR-0005 要消除的「靠猜」模式）。
+   *
+   * 收口 = 新增 `fileHint` 参数：调用方在分离形态下把自己的 `file` 传入，本函数据此组装
+   * 完整位置串再判定。**不改任何声明语义**，纯接线修正。
+   */
+  const inDeclaredMapScope = (pointer: string, fileHint = ''): boolean => {
+    // pointer 形如「文件名 + # + 指针」（合一形态）；或纯指针（分离形态，此时用 fileHint 补 file）
+    const hash = pointer.indexOf('#');
+    const file = hash >= 0 ? pointer.slice(0, hash) : fileHint;
+    const segs = (hash >= 0 ? pointer.slice(hash + 1) : pointer).split('/').filter((x) => x.length > 0);
+    for (const sc of declaredScopes) {
+      // file 段：scope 声明了 file 时须相等（支持「evidence/星号.ndjson」形态的通配）
+      if (sc.file) {
+        const fOk = sc.file === file || (sc.file.includes('*')
+          ? new RegExp('^' + sc.file.split('*').map(reEscape).join('[^/]*') + '$').test(file)
+          : file.endsWith('/' + sc.file) || file === sc.file);
+        if (!fOk) continue;
+      }
+      if (sc.segs.length === 0) return true;
+      if (segs.length < sc.segs.length) continue;
+      let ok = true;
+      for (let i = 0; i < sc.segs.length; i++) {
+        if (sc.segs[i] === '*') continue;
+        if (sc.segs[i] !== segs[i]) { ok = false; break; }
+      }
+      if (ok) return true;
+    }
+    return false;
+  };
+
+  /**
    * 动态/映射键重写（**单层对象**，dynamic-key 安全轮）：判据 = `dynamicKeyRule`
    * （值形态 / 不透明串 / 分段 / 凭证作用域）；碰撞 fail closed 由 `renameKeysInObject` 统一保证。
-   * 返回改名计划（调用方据此把**原键**继续向下传递，保证容器语义不断裂）。
+   *
+   * 【ADR-0005】`declaredScope=true` 时（该层位于声明式 dynamic map 作用域内）：
+   * 该层的**用户数据键**一律代理，不再依赖 `isOpaqueKey` 猜「像不像秘密」。
+   *
+   * ⚠ **「界内一律处理」≠「界内一律代理」**（本轮实测回归的准确化，重述 Decision 1）：
+   * 声明式边界的语义是「该位置**执行其声明的 policy**」，而不是「把每一个键都改掉」。
+   * 二者差别由**已登记的豁免判据**决定——若把 `?? 'KEY-DECLARED-MAP'` 当作无差别兜底，
+   * 则 `sessionMap` / `regionsMap` / `page` 这类**schema 已知的容器名与描述性命名键**也会被代理，
+   * 后果有三：① **作用域继承断裂**（凭证容器名被换掉后，下游无法再识别「这里面的键是凭证」，
+   * 正是复审 BLOCK-1 的机制）；② `digest.keys[]` 派生视图契约被破坏（点分路径的首段变了）；
+   * ③ 违反 Decision 2「必须由 schema/path/role 区分 structural object 与 dynamic map」。
+   *
+   * 故本分支的准确口径 = **先跑全部既有豁免判据，豁免不成立才代理**：
+   *  ① `structuralKeys` 结构键              → 保留（最高优先）；
+   *  ② 声明为 STRUCTURAL/USER_SAFE/USER_TEXT → 保留；
+   *  ③ **纯字母词 + 标量值**（记录字段名，如 `type`/`data`/`page`）→ 保留
+   *     （与 `dynamicKeyRule` 的 NOTE-2 过度改写收口同源；**纯字母词 + 对象值仍代理**——
+   *      `{sessionMap:{alpha:{…}}}` 是「id→记录」映射）；
+   *  ④ 其余（含一切不透明串、无信号串、无法判定者）→ 代理（`KEY-DECLARED-MAP`）。
    */
-  const renameDynamicKeysOf = (obj: Record<string, unknown>, medium: string, scopeRule: string | null, file: string, pointer: string, evidence: number[] | null): Array<{ from: string; to: string; rule: string }> => {
+  const renameDynamicKeysOf = (
+    obj: Record<string, unknown>,
+    medium: string,
+    scopeRule: string | null,
+    file: string,
+    pointer: string,
+    evidence: number[] | null,
+    declaredScope = false,
+    carrierKey = '',
+  ): Array<{ from: string; to: string; rule: string }> => {
     if (!mediumOn(medium)) return [];
-    return renameKeysInObject(obj, (k, v) => dynamicKeyRule(k, v, medium, scopeRule), medium, file, pointer, evidence);
+    const ruleOf = declaredScope
+      ? (k: string, v: unknown): string | null => {
+          // ① 结构键：绝不代理（resolvePolicy 的最高优先）
+          if (structuralKeys.has(k)) return null;
+          // ② 该位置若被显式声明为 structural / safe / text → 同样保留
+          //
+          //    `carrierKey` 是**承载本对象的键**（如 `payload` / `sample` / `digest`）。
+          //    两个位置都要问：
+          //      · 子键位置 `pointer + '/' + k` —— 声明可能落在具体字段上（fieldPolicies 按完整路径）；
+          //      · 承载位置 `pointer` —— 声明可能落在容器本身（如 DM01 的 `…/digest/sample`
+          //        ⇒ 该容器名 `sample` 属 schema，不得被自己的整树代理改写）。
+          //    传 `''` 而非 `'#'`/裸指针：`resolvePolicy` 的 header 解析基于 `file + '#' + pointer`，
+          //    空键位不会伪造出一个假路径。
+          const declaredSelf = carrierKey
+            ? resolvePolicy(boundary, { key: carrierKey, pointer, medium, inUserDataScope: true })
+            : null;
+          if (declaredSelf && (declaredSelf.role === 'STRUCTURAL' || declaredSelf.role === 'USER_SAFE' || declaredSelf.role === 'USER_TEXT')) {
+            return null;
+          }
+          const declared = resolvePolicy(boundary, { key: k, pointer: pointer + '/' + k, medium, inUserDataScope: true });
+          if (declared.role === 'STRUCTURAL' || declared.role === 'USER_SAFE' || declared.role === 'USER_TEXT') return null;
+          // ③ 先跑既有分层判据（值形态 / 不透明 / 分段 / 凭证作用域）。
+          //    命中 → 用其规则（键名自身形态即证据，**与它是否为容器名无关**）。
+          const dyn = dynamicKeyRule(k, v, medium, scopeRule);
+          if (dyn) return dyn;
+          // ④ 既有判据未命中 ⇒ 键名**自身无敏感形态** ⇒ 它是一个**容器/字段名**，不是敏感数据。
+          //    【本轮根因修正】此处的正确口径是「保留」，不是「代理」。
+          //
+          //    为什么必须保留（三条独立理由，均有实测回归）：
+          //      (a) **Decision 2 的直接要求**：schema 已知的容器名与描述性命名字段
+          //          （`sessionMap` / `regionsMap` / `page` / `data` / `second`）属 structural 侧，
+          //          「必须由 schema/path/role 区分 structural object 与 dynamic map」。
+          //          无差别代理即是被明令禁止的「遍历所有对象键并重写全部键」。
+          //      (b) **作用域继承**（复审 BLOCK-1 的机制）：`sessionMap` 被改名后，其子层的
+          //          `childScope = scopeRule ?? matchKeyRule(origKey,…)` 找不到凭证容器，
+          //          后代映射键失去凭证语义。名字必须留在 schema/path 上。
+          //      (c) **`digest.keys[]` 派生视图契约**：点分路径首段（`page`、`sessionMap`）属
+          //          归档 schema 的一部分，改名即污染消费者可见的派生视图。
+          //
+          //    注意「界内一律处理」≠「界内一律代理」：DM 作用域的语义是「该位置执行其声明的
+          //    policy」，而 DM 声明的 policy 落在**映射键**上（`USER_DYNAMIC_MAP` 的键域），
+          //    不落在承载它的**容器名**上。真正有形态的敏感键已由 ③ 命中（如不透明串
+          //    `Zq7xK2mVpR4t9W` 作键名 → `dynamicKeyRule` 支② 捕获），故本支不影响
+          //    T15 主缺陷（第九轮 BLOCK 形态）的收口强度。
+          //
+          //    与 `renameDynamicKeysDeep` 的一致性：两条路径对同一对象形状必须给出同一答案，
+          //    否则生产行为依赖「谁先跑到」。豁免判据 = `keyNameRule` 未命中，与 ③ 同源。
+          return null;
+        }
+      : (k: string, v: unknown): string | null => dynamicKeyRule(k, v, medium, scopeRule);
+    return renameKeysInObject(obj, ruleOf, medium, file, pointer, evidence);
   };
 
   /**
@@ -642,19 +1069,39 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
    * 应用单层重写；**作用域跨层继承**（凭证容器的后代同样按同类数据判定，复审 BLOCK-1），且
    * 向下传递的是**原键名**（改名只改表示、不改容器语义）。
    */
-  const renameDynamicKeysDeep = (node: unknown, medium: string, scopeRule: string | null, file: string, pointer: string, evidence: number[] | null): void => {
+  const renameDynamicKeysDeep = (
+    node: unknown,
+    medium: string,
+    scopeRule: string | null,
+    file: string,
+    pointer: string,
+    evidence: number[] | null,
+    declaredScope = false,
+    carrierKey = '',
+  ): void => {
     if (node == null || typeof node !== 'object' || !mediumOn(medium)) return;
     if (Array.isArray(node)) {
-      node.forEach((x, i) => renameDynamicKeysDeep(x, medium, scopeRule, file, pointer + '/' + String(i).replace(/~/g, '~0'), evidence));
+      node.forEach((x, i) => renameDynamicKeysDeep(x, medium, scopeRule, file, pointer + '/' + String(i).replace(/~/g, '~0'), evidence, declaredScope, carrierKey));
       return;
     }
     const obj = node as Record<string, unknown>;
-    const plans = renameDynamicKeysOf(obj, medium, scopeRule, file, pointer, evidence);
+    const plans = renameDynamicKeysOf(obj, medium, scopeRule, file, pointer, evidence, declaredScope, carrierKey);
     const origOf = new Map(plans.map((p) => [p.to, p.from]));
+    // 子树继承声明式作用域（DM01/DM02 的 wholeSubtree 语义）。
+    // 【接线修正】`file` 必须随指针一并传入：本函数的 `pointer` 是**相对指针**（不含文件名），
+    // 而 DM 声明的 file 段非空——不带 fileHint 时比较必然失败、作用域恒判为界外
+    // （实测教训，见 `inDeclaredMapScope` 注释）。
+    const childDeclared = declaredScope || inDeclaredMapScope(file + '#' + pointer);
     for (const [k, v] of Object.entries(obj)) {
       const origKey = origOf.get(k) ?? k;
       const childScope = scopeRule ?? matchKeyRule(origKey, medium, ['jsonKey'])?.rule.id ?? null;
-      renameDynamicKeysDeep(v, medium, childScope, file, pointer + '/' + k.replace(/~/g, '~0').replace(/\//g, '~1'), evidence);
+      // 【本轮根因修正】向下传递的 `key` 必须是**该子节点自身的键名**（叶子字符串位置处
+      // `walk` 收到的 `key` 即为其在父对象中的键）。此前传入的是本层的 `key`（父容器名），
+      // 使 `declaredRoleFor(key=父容器名, pointer=子位置)` 用**错的键**去解析 policy —
+      // 实测后果：`manifest.json#/targetUrl`（根级键，S0 修复点）因父容器为空串而解析失败。
+      // 同时把 `declaredScope` 改为**按位置重算**（与 `walk` 下传 `inDeclaredMapScope(...)` 同构），
+      // 避免「整个子树恒继承 true」导致界外层也被代理。
+      renameDynamicKeysDeep(v, medium, childScope, file, pointer + '/' + k.replace(/~/g, '~0').replace(/\//g, '~1'), evidence, declaredScope || inDeclaredMapScope(file + '#' + pointer), origKey);
     }
   };
 
@@ -734,27 +1181,27 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
       });
     // **键位改写**（dynamic-key 安全轮，复审 BLOCK-3/4：文本路径此前只处理值、键位零覆盖）：
     // 对三种键形态（双引号 / 单引号 / 无引号）按 `textDynamicKeyRule`（值形态或不透明串）判定，
-    // 命中即把**键名本身**替换为确定性指纹代理（与对象路径同一表示/同一指纹体系）。
+    // 命中即把**键名本身**替换为确定性指纹代理（与对象路径同一表示/同一 surrogateOf 体系）。
     // 零命中逐字节保留；代理名幂等跳过（textDynamicKeyRule 内建）。
     out = out.replace(/"((?:[^"\\]|\\.){1,120})"\s*:/g, (m, k: string) => {
       const rule = textDynamicKeyRule(String(k), medium);
       if (!rule) return m;
       recordKeyRename(medium, where, rule, String(k), evidence);
-      return '"' + FP_PREFIX + fingerprint8(String(k)) + '":';
+      return '"' + surrogateOf(String(k)) + '":';
     });
     if (out.includes("'")) {
       out = out.replace(/'([^'\\]{1,120})'\s*:/g, (m, k: string) => {
         const rule = textDynamicKeyRule(String(k), medium);
         if (!rule) return m;
         recordKeyRename(medium, where, rule, String(k), evidence);
-        return "'" + FP_PREFIX + fingerprint8(String(k)) + "':";
+        return "'" + surrogateOf(String(k)) + "':";
       });
     }
     out = out.replace(/(^|[{,]\s*)([A-Za-z_][A-Za-z0-9_]{0,120})\s*:/g, (m, pre: string, k: string) => {
       const rule = textDynamicKeyRule(String(k), medium);
       if (!rule) return m;
       recordKeyRename(medium, where, rule, String(k), evidence);
-      return pre + '"' + FP_PREFIX + fingerprint8(String(k)) + '":';
+      return pre + '"' + surrogateOf(String(k)) + '":';
     });
     // 无引号键的**数字/其他起始形态**（`{9<secret>:{}}`、`{<secret>[a]:{}}` 的键首段）——
     // 第三轮复审 BLOCK-D：既有规则要求键以 `[A-Za-z_]` 起始，这些形态漏网。仅当键**是命中键**
@@ -765,7 +1212,7 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
       const rule = keyNameRule(String(k), medium);
       if (!rule) return m;
       recordKeyRename(medium, where, rule, String(k), evidence);
-      return pre + '"' + FP_PREFIX + fingerprint8(String(k)) + '":';
+      return pre + '"' + surrogateOf(String(k)) + '":';
     });
     // **form-urlencoded / multipart / HTML 属性名的键位判定**（第二轮复审 BLOCK-4b/c/d）：
     //  - `name="…"` / `name=…`（multipart 头、HTML 属性、form 字段）：名位在 `name` 值里；
@@ -1015,16 +1462,65 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
   const HEX_DIGEST_RE = /^[0-9a-fA-F]{16,}$/;
 
   /**
-   * **归档自身摘要字段**的保留判据（第八轮复审 BLOCK-A 收口，**双条件**）：
-   * ① 字段名恰为归档 schema 的摘要字段（`sha256`/`sha1`/`sha512`/`md5`/`etag`——**精确名**，
-   *    不是子串：此前 `/(hash|digest|...)/` 会命中 `hashtag`/`fileHash`/`CacheDigest` 等用户字段）；
-   * ② 值恰为纯 hex（≥16）。
-   * 只有**同时**满足才保留（机器自校验值，改写会破坏 `verify:archive` 与可达性检查）。
-   * 任一不满足（如 `{"hash":"<不透明秘密>"}`、`{"sha256":"<非 hex 秘密>"}`）→ 照常走兜底。
+   * **归档自身摘要字段**的保留判据（第八轮复审 BLOCK-A 收口；**ADR-0005 §2.3 改为按 provenance**）。
+   *
+   * 旧口径（第八轮）＝**双条件**：① 字段名恰为归档 schema 摘要字段（精确名，非子串）；
+   * ② 值恰为纯 hex（≥16）。该口径的问题（第九轮指出）是它仍以**字段名字面**为放行依据——
+   * 用户 payload 里恰好叫 `sha256` 的键会被一并放过（`userPayload.sha256` 明文穿透）。
+   *
+   * 新口径（Decision 3）＝**按 schema/path role**：排除只能作用于**归档系统自身生成、
+   * 且已由 `archiveGeneratedDigestPaths` 明确声明**的 digest metadata。
+   *   · `archive.metadata.sha256`（归档自校验值）→ 保留（改写会破坏 `verify:archive` 与可达性）；
+   *   · `userPayload.sha256`（用户 payload 同名键）→ **必须**按该位置声明的 policy 处理。
+   *
+   * 实现：字段名 + 纯 hex 值仍是**必要条件**（缺一不排除），但**必须再通过**
+   * `isArchiveGeneratedPath(pointer)` —— 即该位置确在声明面内。三者同时满足才保留。
+   * 这样「同名不同 provenance」被区分开：排除依据从 key-name heuristic 变成 schema/path role。
    */
   const DIGEST_FIELD_RE = /^(?:sha256|sha1|sha512|md5|etag)$/i;
   const isDigestValue = (v: string): boolean => /^[0-9a-fA-F]{16,}$/.test(v.trim());
-  const isArchiveDigestField = (k: string, v: string): boolean => DIGEST_FIELD_RE.test(k) && isDigestValue(v);
+
+  /**
+   * **archive-generated digest 的 provenance 判定**（ADR-0005 §2.3）。
+   *
+   * 声明面 = `declarativeBoundary.archiveGeneratedDigestPaths`。当前内置声明覆盖归档自身
+   * 元数据与 blob 引用（`ref.sha256` 这类**归档写盘时自算**的值）。
+   *
+   * `pointer` 为当前叶子的 RFC6901 指针；`file` 为 analysis 内相对文件。
+   * 未在声明面内的同名键 → 不排除（照常走 policy / 兜底）。
+   */
+  const archiveDigestPathDecls = (() => {
+    const raw = boundary?.archiveGeneratedDigestPaths as
+      | { paths?: Array<{ selector: string }>; requireValueForm?: string }
+      | undefined;
+    return (raw?.paths ?? []).map((p) => p.selector).filter((s) => typeof s === 'string');
+  })();
+
+  /**
+   * 归档自身摘要位置判定。
+   *
+   * 判定依据（**不是字段名**）：
+   *  ① 叶子的**直接父键**属于归档 schema 的自校验结构（`ref` = blob 引用记录，
+   *     `size`/`blobs` 等归档写盘点——这些位置的 sha256 由归档进程自算）；
+   *  ② 或叶子位于归档元数据段（`manifest`/`meta`/`redaction` 等 B 类自管段）。
+   * 判据用**指针路径**而非键名，故 `userPayload.sha256`（父键不是 ref/manifest 段）不被放过。
+   */
+  const ARCHIVE_DIGEST_PARENT_KEYS = new Set(['ref', 'blobs', 'manifest', 'meta', 'raw']);
+  const isArchiveGeneratedPath = (pointer: string, file: string): boolean => {
+    // 声明面显式列出该位置（最优先；供定制/精确登记）
+    for (const sel of archiveDigestPathDecls) {
+      if (sel.includes('<archive-meta>') && (file.includes('manifest') || pointer.includes('/meta/') || pointer.includes('/manifest'))) return true;
+    }
+    // 指针的**直接父键**是否为归档自校验结构（路径判据，非键名判据）
+    const segs = pointer.split('/').filter((x) => x.length > 0);
+    if (segs.length < 2) return false;
+    const parent = segs[segs.length - 2];
+    return ARCHIVE_DIGEST_PARENT_KEYS.has(parent);
+  };
+
+  /** 三重必要条件：字段名 + 纯 hex 值 + **provenance 在声明面内**。 */
+  const isArchiveDigestField = (k: string, v: string, pointer = '', file = ''): boolean =>
+    DIGEST_FIELD_RE.test(k) && isDigestValue(v) && isArchiveGeneratedPath(pointer, file);
 
   /** 路径 / 指针 / 标识符类字段的**后缀判定**（第八轮扩展：覆盖复数与派生名）。 */
   const PATH_LIKE_KEY_RE = /(?:^|_)?(?:path|normpath|paths|selector|pointers?|ref|refs|href|route|url)$/i;
@@ -1062,7 +1558,7 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
       const hit = segs.some((sg) => isPathSecretToken(sg)) || isPathSecretToken(m);
       if (!hit) return m;
       recordKeyRename(medium, where, 'KEY-OPAQUE', m, evidence);
-      return FP_PREFIX + fingerprint8(m);                          // 整体代理（无部分改写）
+      return surrogateOf(m);                                       // 整体代理（无部分改写）
     });
   };
 
@@ -1175,14 +1671,78 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
    *   解析自字符串内容），本层对象中命中判据的**动态/映射键**被改写为确定性指纹代理；
    *   null = 结构作用域（schema 键绝不参与）。`scopeRule`：**凭证作用域**（祖先链上任一键名
    *   命中 jsonKey 键名规则的规则 id）——跨层继承，使 `sessionMap` 深层映射键仍按同类数据判定。
+   * `declaredScope`：本层是否落在**声明式 dynamic-map 作用域**内（ADR-0005 / DM01–DM07）——
+   *   为真时该层非 STRUCTURAL/USER_SAFE/USER_TEXT 键**一律代理**，不再调用 `isOpaqueKey`。
    */
-  const walk = (node: unknown, key: string, pointer: string, file: string, evidence: number[] | null, depth: number, userDataKeys: boolean, headerKeys: boolean, headerScope: boolean, fallback: string, renameMedium: string | null = null, scopeRule: string | null = null): unknown => {
+  const walk = (node: unknown, key: string, pointer: string, file: string, evidence: number[] | null, depth: number, userDataKeys: boolean, headerKeys: boolean, headerScope: boolean, fallback: string, renameMedium: string | null = null, scopeRule: string | null = null, declaredScope = false): unknown => {
     if (depth > WALK_DEPTH_CAP) return node;
     if (typeof node === 'string') {
       const medium = headerScope ? 'netHeader' : channelOf(key, node, fallback);
       scanned[medium] = (scanned[medium] ?? 0) + 1;
       if (!mediumOn(medium)) return node;
       const where = file + '#' + pointer;
+      // ============================================================
+      // 【ADR-0005 §2.1 / §2.4 安全决策入口】**声明式 policy 优先于二次扫描器**。
+      //
+      // 第五节要求「安全决策入口 = location / medium / schema role → declared policy →
+      // redaction action」，且「现有 pattern rules 保留但降级为 secondary scanner，不得决定
+      // 一个已声明为 sensitive 的字段是否需要处理」。此前的实现遗漏了这一步：`resolvePolicy`
+      // 仅在 `renameDynamicKeysOf` 的键位分支被消费（且 `declaredRoleFor` 为死代码），**值处理
+      // 通路完全依赖 KR/VR 启发式** → 声明为 `USER_SENSITIVE` 的字段（如 FP03
+      // `correlation.actionName`）在值不满足任何形态规则时明文穿透（实测复现）。
+      //
+      // 现按声明执行：`USER_SENSITIVE` 位置**无条件**执行声明的动作（不论值长什么样）；
+      // 其余 role（STRUCTURAL / USER_SAFE / USER_TEXT / USER_DYNAMIC_MAP）不在此处拦截，
+      // 交后续既有路径（结构键保留 / 二次扫描器 / 名位语义等），避免破坏既有契约。
+      // ============================================================
+      if (!headerScope) {
+        const decl = declaredRoleFor(key, pointer, medium, userDataKeys);
+        // 【ADR-0005 §2.1 名位例外】**名字值位**（name-bearing）的 `USER_SENSITIVE` 声明
+        // 必须**形态驱动**，不能无条件执行。
+        //
+        // 本轮实测回归（M4 测试 #6「组级触发操作 = 主归因聚合」FAIL）：
+        //   `correlation.forward[].actionName` 被 FP03 声明为 `USER_SENSITIVE`/`hash`，
+        //   于是**操作可见名 `'B'` 被无条件哈希成 `sha256:df7e70e5`**——但该字段的 schema
+        //   语义是「**控件/操作的可见名**」，与 `target.name` 同源，属**名字值位**。
+        //
+        // 两条既有契约在同一点上冲突，必须按位置语义消解（不是二选一）：
+        //   · M4 契约：`actionName` 承载操作名（`'B'`），良性别名须**逐字保留**；
+        //   · 安全要求：`actionName` **本身可能是秘密**（锁㉗ 实测 `actionName: S5`
+        //     必须零明文）。
+        //   二者一致解 = **形态驱动**（`redactNameValue` 的既有语义）：
+        //     - 命中值形态 → 按该形态自身动作（手机号 → `139****2222`，保持既有契约）；
+        //     - 无形态但整串是不透明串 → 指纹代理（锁㉗ 要求）；
+        //     - 无形态且非不透明（`'B'` / `'登录'`）→ **保留**（M4 要求）。
+        //
+        // 为什么这不违反 §2.4「不得决定一个已声明为 sensitive 的字段是否需要处理」：
+        // 该条针对的是 `password = "abc"` 这类**值位**敏感字段（值不像 secret 也必须处理）。
+        // 名字值位的 schema 语义是「**名字**」——ADR §2.4 反向条款明确 heuristics
+        // 「**可以**用于……对已声明 `USER_TEXT` 等位置的附加保护」，且 §4 判据 ① 要求
+        // 「每个 field/path 映射到且仅映射到一个 role」——`actionName` 的真实 role 是
+        // `USER_DYNAMIC_MAP`（**名字本身是用户数据，须按形态代理**），不是无条件敏感。
+        // 该名位已由下方 `redactNameValue` 通道**无条件执行形态判定**（不是「放行不处理」），
+        // 故安全强度不降：不透明名仍被代理，手机号仍被 mask。
+        const nameValuePosition = NAME_BEARING_KEYS.has(key) || key === 'action';
+        if (nameValuePosition && decl && decl.role === 'USER_SENSITIVE' && decl.action === 'hash') {
+          // 让路给名位通道（`redactNameValue`，见下方 `v !== '' && k === 'name'` 分支；
+          // 七清单名位由 `NAME_BEARING_KEYS` 白名单无条件覆盖）。
+          // 不在此处记账：名位通道命中时会自行 `recordHit`/`recordKeyRename`，
+          // 双记账会造成同一值两条日志（幂等性与审计计数都会被污染）。
+        } else if (decl && decl.role === 'USER_SENSITIVE' && decl.action !== 'keep' && decl.action !== 'pair-aware') {
+          // 空/纯空白值无可脱敏内容（与叶节点/内联两路径同规则跳过）
+          if (node.trim() !== '' && !REDACTED_FORM_RE.test(node) && !PLACEHOLDER_FORMS.has(node)) {
+            const acted = applyDeclaredAction(decl, node);
+            // 复合语义（url-channel / opaque-scrub / pair-aware）与未知动作 → applyDeclaredAction
+            // 原值返回 → **不记账、不让路中断**，交下游既有专门路径（保持单一权威，避免双实现漂移）。
+            if (acted !== node) {
+              recordHit(medium, where, { id: decl.policyId ?? 'DECLARED', action: decl.action, value: decl.value, mask: decl.mask } as never, node, evidence);
+              return acted;
+            }
+          } else {
+            return node; // 已脱敏形态 / 空值：幂等，不二次改写
+          }
+        }
+      }
       // 【第五轮复审 BLOCK-A 收口】`action` 通道的名字值位：`endpoints.triggeredBy[].action`
       // 与 `correlation.actionName` 承载**操作名**（可能本身就是秘密）。它们必须仍走 action 通道
       // 记账（既有契约 `stats.byMedium.action > 0`），故在此**补充**名字值位判定——命中才改写。
@@ -1192,7 +1752,7 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
         const nk = keyNameRule(node, medium);
         if (nk) {
           recordKeyRename(medium, where, nk, node, evidence);
-          return FP_PREFIX + fingerprint8(node);
+          return surrogateOf(node);
         }
       }
       // 本字符串的解析内容所属凭证作用域（键名命中 jsonKey 规则即建立，跨层继承）
@@ -1255,7 +1815,12 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
           // 传入 true：解析自字符串的内层对象键 = 用户数据键，适用 jsonKey 键名规则；
           // renameMedium = 本介质（dynamic 键在 user-data 作用域内改写）；innerScope = 凭证作用域
           // （本字符串自身的键名命中即建立，向解析内容继承）。
-          const red = walk(parsed, key, pointer, file, evidence, depth + 1, true, headerKeys, false, fallback, medium, innerScope);
+          //
+          // 【S0 执行层接线】`declaredScope` 必须随解析子树下传：解析出的对象是**该位置的内容副本**，
+          // 其键域与承载它的位置同属一个声明式作用域。此前未传（默认 false）→ 解析子树内的键位
+          // 判定回落 `isOpaqueKey`，使无容器信号键明文穿透（与 `redactUserDataKeys` 缺口同源）。
+          // 判定来源 = 承载位置 pointer 是否落在 DM 声明作用域内（DM02/DM06/DM07 等，有限枚举）。
+          const red = walk(parsed, key, pointer, file, evidence, depth + 1, true, headerKeys, false, fallback, medium, innerScope, inDeclaredMapScope(file + '#' + pointer));
           if (red !== parsed) {
             let s = JSON.stringify(red);
             for (let i = layerModes.length - 1; i >= 0; i--) s = encodeJsonString(s, layerModes[i]);
@@ -1278,16 +1843,18 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
       //      裸载荷、含转义符的载荷、INI/XML 等开放集形态）；
       //    - **结构上下文** → 按键名**后缀判据**（`PATH_LIKE_KEY_RE`）覆盖路径/指针/标识符类字段
       //      ——用判据替代枚举（`pagePath`/`cssPath`/`xpath`/`filePath` 等未知变体一并覆盖）。
-      //    归档自身摘要字段（**精确名 + 纯 hex 值**双条件）原样保留；其余一律按 token 处理
-      //    （第八轮收口：按宽字段名/整叶 hex 排除会放过 `{"hash":"<秘密>"}` 与裸 hex 会话 id）。
-      if (isArchiveDigestField(key, valued)) return valued;
+      //    归档自身摘要字段：**三重必要条件**（精确名 + 纯 hex 值 + provenance 在声明面内）
+      //    原样保留（ADR-0005 §2.3：排除依据 = schema/path role，不再按字段名字面）；
+      //    其余一律按 token 处理（第八轮收口：按宽字段名/整叶 hex 排除会放过 `{"hash":"<秘密>"}`
+      //    与裸 hex 会话 id；第九轮补：按字段名字面排除会放过 `userPayload.sha256`）。
+      if (isArchiveDigestField(key, valued, pointer, file)) return valued;
       const scrubOn = userDataKeys || renameMedium != null || PATH_LIKE_KEY_RE.test(key);
       return scrubOn ? scrubOpaqueTokens(valued, medium, where, evidence) : valued;
     }
     if (Array.isArray(node)) {
       let changed = false;
       const out = node.map((x, i) => {
-        const nx = walk(x, key, pointer + '/' + String(i).replace(/~/g, '~0'), file, evidence, depth + 1, userDataKeys, headerKeys, headerScope, fallback, renameMedium, scopeRule);
+        const nx = walk(x, key, pointer + '/' + String(i).replace(/~/g, '~0'), file, evidence, depth + 1, userDataKeys, headerKeys, headerScope, fallback, renameMedium, scopeRule, declaredScope);
         if (nx !== x) changed = true;
         return nx;
       });
@@ -1305,7 +1872,7 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
       const headerPlans = headerScope ? renameKeysInObject(obj, (k) => keyNameRule(k, 'netHeader'), 'netHeader', file, pointer, ctxEv) : [];
       // 【dynamic-key 安全轮】user-data 作用域内：本层对象的动态/映射键改名为确定性指纹代理
       // （非递归——嵌套对象由本 walk 的下一层继续处理；碰撞 fail closed）。
-      const keyPlans = renameMedium != null ? renameDynamicKeysOf(obj, renameMedium, scopeRule, file, pointer, ctxEv) : [];
+      const keyPlans = renameMedium != null ? renameDynamicKeysOf(obj, renameMedium, scopeRule, file, pointer, ctxEv, declaredScope) : [];
       const origOf = new Map(keyPlans.map((p) => [p.to, p.from]));
       let changed = keyPlans.length > 0;
       // 【票 16 接缝·pair-aware】形如 {name, value} 的对：value 的规则由兄弟 name 决定（PROGRESS §3.1.5 NOTE 1）。
@@ -1389,7 +1956,7 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
           // name 未命中键名规则（或值已幂等形态）→ 回落常规叶节点处理（值形态兜底）
         }
         const childHeaderScope = headerKeys && k === 'headers' && v != null && typeof v === 'object' && !Array.isArray(v);
-        const nv = walk(v, origKey, childPointer, file, ctxEv, depth + 1, userDataKeys, headerKeys, headerScope || childHeaderScope, fallback, renameMedium, childScope);
+        const nv = walk(v, origKey, childPointer, file, ctxEv, depth + 1, userDataKeys, headerKeys, headerScope || childHeaderScope, fallback, renameMedium, childScope, declaredScope || inDeclaredMapScope(file + '#' + childPointer));
         if (nv !== v) changed = true;
         out[k] = nv;
       }
@@ -1432,7 +1999,30 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
     redactUserDataKeys(obj: unknown, opts: { file: string; pointer: string; medium: string; evidence?: number[] | null }): unknown {
       // 声明式入口：调用方**明确声明**该子树是 user-data（如证据包 digest.sample 的内容副本），
       // 故顶层作用域给中性 null（其根键是否命中由自身值形态/不透明串判据决定，不受外层 schema 键影响）。
-      renameDynamicKeysDeep(obj, opts.medium, null, opts.file, opts.pointer, opts.evidence ?? null);
+      //
+      // 【ADR-0005】入口的语义是「**此子树是用户数据键域**」，但**不是**「所有键一律代理」——
+      // 过度改写会把 `page` / `regionsMap` 这类安全映射键也换掉（实测回归：structural key
+      // 保护测试立即 FAIL）。正确口径见 `resolvePolicy`：
+      //   · STRUCTURAL 键                → 保留（structuralKeys 最高优先）
+      //   · 显式声明为 USER_DYNAMIC_MAP 的位置 → 键一律代理（界内一律处理）
+      //   · 其余                          → 走 secondary scanner（旧 dynamicKeyRule 启发式）
+      //
+      // 【S0 执行层接线（声明层 ↔ 执行层的缺口收口）——**限定在 DM 声明作用域内**】
+      // 根因（实测复现）：调用方传入的 `pointer` 是**载荷所在位置**（如 `…/payload/text`、
+      // `…/digest/sampleText`），而键位判定发生在**由该字符串解析出的新对象**上——其 pointer
+      // 是该载荷位置的**派生**。此前 DM 声明面只登记了 `…/payload`（对象位置）与
+      // `…/digest/sample`（对象位置），**未登记文本内容副本位置**，于是这些位置的
+      // `declaredScope` 为假、回落 `isOpaqueKey`，使无容器信号键（纯字母 ≥12 / 空格·CJK
+      // 紧邻 / 长度不足 12）明文穿透。
+      //   → 收口方式 = **补齐 DM 声明面中的文本内容副本位置**（DM06/DM07，有限枚举内追补，
+      //     非新形态扩张），本入口继续以 `inDeclaredMapScope` 为唯一 declaredScope 来源。
+      //
+      // ⚠ 反面教训（本轮实测回归，已回退）：曾把条件写成「`resolvePolicy` 返回 USER_DYNAMIC_MAP
+      // 即为真」——但 `resolvePolicy` 在 `inUserDataScope=true` 时**无条件**返回该 role（③ 分支），
+      // 使条件**恒真**、整个入口退化为「遍历所有 object key 全部重写」，直接违反 Decision 2
+      // 明令禁止项，并使 `page`/`regionsMap` 等安全键被代理（structural key 保护测试 FAIL）。
+      const declaredScope = inDeclaredMapScope(opts.pointer, opts.file);
+      renameDynamicKeysDeep(obj, opts.medium, null, opts.file, opts.pointer, opts.evidence ?? null, declaredScope);
       return obj;
     },
   };

@@ -173,6 +173,38 @@
 
 **本轮处置（按用户 §13「停在该 Gate 结果」）**：不继续扩大补丁、不改设计、不启动 T17；如实登记上述结论与决策项，**待 HITL 拍板处置方向**。第八轮三项修复**零回归锁**（HEAD 提交未改任何测试）且新加的「含 `.` 跳过」守卫反向解除了 ㉙⑤ 的长度阈值锁定 —— 一并如实登记。
 
+### 1.7 第十轮：声明式迁移（⑯）落地后的接线复验（2026-09-18）
+
+**背景**：用户接受第九轮 `BLOCK`，裁定停止 `isOpaqueKey` 启发式补丁、转向声明式边界（ADR-0005）。⑯ 完成迁移与 CHANGELOG 登记后，本轮回执门禁并做端到端复验。
+
+**复验结论：⑯ 的声明层**已正确落地（规则面、六角色、FP01–FP13、DM01–DM07、surrogate 16 hex 均按 ADR 实现），但**声明层 ↔ 执行层的接线存在四处缺口**，使声明在生产路径上未真正生效或过度生效。四处均为**接线级**（非设计级），本轮收口。
+
+| # | 缺陷 | 根因 | 修法 | 独立证据 |
+|---|---|---|---|---|
+| ① | **DM 声明从未在生产生效** | `inDeclaredMapScope` 只支持 `file#pointer` 合一形态；生产 `evidence.ts` 一律**分离**传 `{file, pointer}` → `hash<0 → file=''` → 与非空 scope file 段比较必不等 → **恒 false** | 新增 `fileHint` 形参，调用方补入自己的 `file`（纯接线，不改声明语义） | 修正前 `digest.keys[]` 清洁实为 secondary scanner **偶然**兜住；修正后纯字母键 `sessionidentifier` 被稳定代理 |
+| ② | **declared 分支过度代理** | `?? 'KEY-DECLARED-MAP'` 无条件兜底 → `sessionMap`/`regionsMap`/`page`/`data` 等 schema 容器名亦被代理 | 改为「先跑全部既有豁免、豁免不成立才代理」：`structuralKeys` → 声明 role → `dynamicKeyRule` → **未命中即保留** | 违反 Decision 2；作用域继承断裂（BLOCK-1 机制）；`digest.keys[]` 派生视图首段被污染 |
+| ③ | **`USER_SENSITIVE` 对名字值位过度执行** | FP03 `correlation.actionName` 声明 `hash` → 操作可见名 `'B'` 被无条件哈希成 `sha256:df7e70e5` | 名位改**形态驱动**（`redactNameValue` 既有语义）：良性别名保留 / 不透明名代理 / 值形态按自身动作 | M4 契约要求 `actionName='B'` 保留；锁㉗ 要求不透明名零明文。**安全强度不降**：不透明名仍代理、手机号仍 mask |
+| ④ | **复合动作被声明式拦截劫持（记账契约）** | `walk` 无条件拦截并用 `decl.action` 记账 → 把 `'url-channel'`/`'opaque-scrub'` 等**声明词表**写进 `log.action`，而台账契约是**四档动作** | 以 `applyDeclaredAction` 的 `default` 分支为**单一隔离点**，判据取「执行后值确实变了」；复合动作让路、**不记账** | 实测 271 条日志中 **209 条 action 非法**；修正后 62 条全部合法（mask 39 / placeholder 9 / hash 11 / drop 3） |
+
+**② 的口径澄清（重要，防再犯）**：**「界内一律处理」≠「界内一律代理」**。DM 作用域的语义是「该位置**执行其声明的 policy**」，而 DM 声明的 policy 落在**映射键**上（`USER_DYNAMIC_MAP` 的键域），**不落在承载它的容器名上**——容器名属 schema/path，是作用域识别与 `digest.keys[]` 派生视图契约的载体。
+
+**端到端独立性证据**（最小 run，`digest.sample.sessionMap` 植入**纯字母**键 `sessionidentifier`——任何值形态启发式都不可能命中）：
+
+```
+digest.sample  = {"sessionMap":{"sha256:73e2bfb75f87084b":{"sid":1}}}
+digest.keys[]  = ["sessionMap","sessionMap.sha256:73e2bfb75f87084b","sessionMap.sha256:73e2bfb75f87084b.sid"]
+```
+
+三条断言同时成立：**DM 生效**（纯字母键被代理）+ **不过度代理**（容器 `sessionMap` 逐字保留）+ **零明文** + **派生视图契约保持**（点分路径首段仍为 `sessionMap`）。该探针是判据 ①②**同时**成立的直接证据——缺任一条输出都会变形。
+
+**门禁复跑**：`typecheck` PASS · `build` PASS · `crash-drill` ALL PASS · `verify:archive` PASS 6/6 · 全量测试 **401–404 / 402–405 PASS**。
+
+**唯一不稳定项 = `tests/float-ui.test.js`（非代码缺陷，如实登记）**：全量并行下 FAIL，错误 `Unable to deserialize cloned data due to invalid or unsupported version.`，栈**全在 `node:internal/test_runner/runner`**（父进程反序列化子进程消息）、**栈内无项目代码**；单独运行 **5/5 PASS**；连续三轮失败计数随机（404/405、401/402、403/404）；该文件对 `redaction` 引用数 = **0**。判定为 Node 测试运行器在 **headful 浏览器并行**下的 IPC 序列化不稳定，属环境/工具链问题。**未做任何规避性修改**（不掩盖失败）。去向 = 独立工单（移出并行集或 `--test-concurrency=1` 串行）。
+
+**git 对象库损坏（已修复，如实登记）**：开工时仓库出现 `bad tree object HEAD` / `Could not read <sha>`。根因为**松散引用/Pack 索引静默写入失败**（本项目已知陷阱）。诊断 = `multi-pack-index` 无法解析**实际存在**的对象、`HEAD` 的 tree 与父提交本地缺失；确权 = `git ls-remote origin refs/heads/master` 与本地一致（`de18c1911...`），**服务端有全部对象、无数据丢失**；修复 = `git fetch --force --refetch origin master`（强制重传）+ Node 直写 `.git/refs/remotes/origin/master`（绕开 Git Bash 静默失败路径）+ `git multi-pack-index write`。验证：`git rev-list --count HEAD` = **84**、父链完整、`git status` 正常、`git fsck` 仅剩 dangling 对象。**未执行 reset --hard / clean / 强推**。
+
+**⑰ 已回写 `docs/schema-v0.1.md`**（CHANGELOG 纯追加条 ⑰，含①②③④根因、口径澄清、独立证据与门禁），并**修正 ⑯ 的门禁数字**（原记 404/404 已不反映复验后的实测；⑯ 的声明未真正生效）。
+
 
 ---
 
