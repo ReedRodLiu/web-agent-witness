@@ -51,6 +51,12 @@ const K3 = 'Tb4rYe9uIo1P';   // 百分号编码 JSON 的 token 值
 const HQ = 'Vc3kNq7zWs5L';   // 裸 `key` 头值
 
 const fp = (v: string): string => 'sha256:' + crypto.createHash('sha256').update(v).digest('hex').slice(0, 8);
+/**
+ * **键位代理**（ADR-0005 §3.2）：16 hex —— 8 hex 有真实 collision 实证
+ * （`K00000061514` / `K00000064653` 撞同一 surrogate），故 property identity 用更长前缀。
+ * `fp()`（8 位）仍是日志 valueFp 与值指纹的形态，两者不可混用。
+ */
+const fpk = (v: string): string => 'sha256:' + crypto.createHash('sha256').update(v).digest('hex').slice(0, 16);
 
 interface Node { [k: string]: unknown }
 
@@ -169,19 +175,19 @@ test('dynamic-key 主回归：map key 秘密在 B 类全量零明文（digest.ke
   const digests = fs.readFileSync(path.join(runDir, 'analysis', 'evidence', 'body-digests.ndjson'), 'utf8')
     .split('\n').filter((l) => l.trim()).map((l) => JSON.parse(l) as { digest: { keys: string[]; sample: Node } })[0];
   const keysText = digests.digest.keys.join('\n');
-  assert.ok(keysText.includes(fp(S1)), 'digest.keys[] 含 S1 的确定性代理（修复前为明文）');
-  assert.ok(keysText.includes(fp(S2)), 'digest.keys[] 含 S2 的确定性代理');
+  assert.ok(keysText.includes(fpk(S1)), 'digest.keys[] 含 S1 的确定性代理（修复前为明文）');
+  assert.ok(keysText.includes(fpk(S2)), 'digest.keys[] 含 S2 的确定性代理');
   assert.ok(!keysText.includes(S1) && !keysText.includes(S2), 'digest.keys[] 零明文');
   const sample = digests.digest.sample as { data: { sessionMap: Node; second: { sessionMap: Node } } };
   const smKeys = Object.keys(sample.data.sessionMap);
-  assert.deepEqual(smKeys.sort(), [fp(S1), fp(S2)].sort(), 'digest.sample 的 sessionMap 键 = 两个代理（不同原键不得合并）');
-  assert.deepEqual(Object.keys(sample.data.second.sessionMap), [fp(S1)], '同键二次出现 → 同一代理（稳定性）');
+  assert.deepEqual(smKeys.sort(), [fpk(S1), fpk(S2)].sort(), 'digest.sample 的 sessionMap 键 = 两个代理（不同原键不得合并）');
+  assert.deepEqual(Object.keys(sample.data.second.sessionMap), [fpk(S1)], '同键二次出现 → 同一代理（稳定性）');
 
   // ③ 日志：命中确有条目、where 可回查、日志零明文、valueFp 为原键指纹
   const log = JSON.parse(fs.readFileSync(path.join(runDir, 'analysis', 'redaction', 'log.json'), 'utf8')) as {
     entries: Array<{ medium: string; where: string; rule: string; action: string; valueFp: string }>;
   };
-  const keyHit = log.entries.find((e) => e.where.includes('/digest/sample/') && e.where.includes(fp(S1)));
+  const keyHit = log.entries.find((e) => e.where.includes('/digest/sample/') && e.where.includes(fpk(S1)));
   assert.ok(keyHit, 'dynamic key 命中须入日志（where 使用脱敏后的键段）：' + JSON.stringify(log.entries.map((e) => e.where).slice(0, 40)));
   assert.equal(keyHit.valueFp, fp(S1), 'valueFp = 原键指纹（非原键）');
   assert.equal(keyHit.action, 'hash', '键代理动作 = hash（统一指纹代理）');
@@ -250,17 +256,17 @@ test('引擎级判据：value-form 键 / 凭证容器映射键 / 多层嵌套；
   assert.ok(!out.includes(S1) && !out.includes(S2), '串内 JSON 的 dynamic key 零明文（含多层嵌套）');
   const t1 = (doc.rows as Node[])[0].payload as { text: string };
   const parsed1 = JSON.parse(t1.text) as { data: { tokenMap: Node; regionsMap: { beijing: Node } } };
-  assert.deepEqual(Object.keys(parsed1.data.tokenMap), [fp(S1)], '凭证容器（tokenMap）→ 映射键代理');
+  assert.deepEqual(Object.keys(parsed1.data.tokenMap), [fpk(S1)], '凭证容器（tokenMap）→ 映射键代理');
   assert.deepEqual(Object.keys(parsed1.data.regionsMap), ['beijing'], '安全容器（regionsMap）→ 键逐字保留');
   const t2 = (doc.rows as Node[])[1].payload as { text: string };
   const parsed2 = JSON.parse(t2.text) as { deep: { nested: { sessionMap: Node } } };
-  assert.deepEqual(Object.keys(parsed2.deep.nested.sessionMap), [fp(S2)], '多层嵌套中的凭证容器映射键同样代理');
+  assert.deepEqual(Object.keys(parsed2.deep.nested.sessionMap), [fpk(S2)], '多层嵌套中的凭证容器映射键同样代理');
 
   // 同键同代理：与另一处出现的 S1 代理一致
   const eng2 = createRedactionEngine(loadRedactionRules({ env: {} }));
   const doc2 = { rows: [{ sample: { sessionMap: { [S1]: {} } } }] };
   eng2.redactUserDataKeys(doc2, { file: 'evidence/body-digests.ndjson', pointer: '/rows/0/digest/sample', medium: 'netBody' });
-  assert.ok(JSON.stringify(doc2).includes(fp(S1)), '声明式入口（digest.sample）使用同一确定性代理');
+  assert.ok(JSON.stringify(doc2).includes(fpk(S1)), '声明式入口（digest.sample）使用同一确定性代理');
 });
 
 test('复核锁⑲：首轮复审 4 类 BLOCK 全覆盖——嵌套容器 / 根级 / 截断与前缀 / 编码变体键位', () => {
@@ -286,11 +292,11 @@ test('复核锁⑲：首轮复审 4 类 BLOCK 全覆盖——嵌套容器 / 根�
 
   // ① BLOCK-1：容器链（中间层非凭证键名；含 id 型映射键）
   const b1a = run('BLOCK-1a sessionMap.user-1001.<secret>', wrap(JSON.stringify({ sessionMap: { 'user-1001': { [S]: {} } } })), W);
-  assert.ok(b1a.includes(fp(S)), 'BLOCK-1a：深层代理在位');
+  assert.ok(b1a.includes(fpk(S)), 'BLOCK-1a：深层代理在位');
   run('BLOCK-1b sessionMap.data.<secret>', wrap(JSON.stringify({ sessionMap: { data: { [S]: {} } } })), W);
   // ② BLOCK-2：根级 map 键（无任何容器信号）
   const b2 = run('BLOCK-2 根级 {<secret>:{}}', wrap(JSON.stringify({ [S]: { a: 1 } })), W);
-  assert.ok(b2.includes(fp(S)), 'BLOCK-2：根级代理在位');
+  assert.ok(b2.includes(fpk(S)), 'BLOCK-2：根级代理在位');
   // ③ BLOCK-3：截断副本（键在前 200 内、值被截断）+ 非 JSON 前缀帧
   const full = JSON.stringify({ sessionMap: { [S]: { sid: 1 }, filler: 'x'.repeat(400) } });
   run('BLOCK-3a 截断副本', wrap(full.slice(0, 200)), W);
@@ -299,13 +305,13 @@ test('复核锁⑲：首轮复审 4 类 BLOCK 全覆盖——嵌套容器 / 根�
   run('BLOCK-4a 单引号伪 JSON 键位', wrap("{'sessionMap':{'" + S + "':{}}}"), W);
   run('BLOCK-4b 无引号键的键位', wrap('{sessionMap:{' + S + ':{}}}'), W);
   const b4c = run('BLOCK-4c 百分号编码的键位', wrap(encodeURIComponent(JSON.stringify({ sessionMap: { [S]: {} } }))), W);
-  assert.ok(decodeURIComponent(b4c).includes(fp(S)), 'BLOCK-4c：编码体解码后代理在位');
+  assert.ok(decodeURIComponent(b4c).includes(fpk(S)), 'BLOCK-4c：编码体解码后代理在位');
   // ⑤ 声明式入口的嵌套容器（证据包 digest.sample 形态）
   const decl: Node = { data: { sessionMap: { [S]: { sid: 9 } } } };
   const engD = createRedactionEngine(loadRedactionRules({ env: {} }));
   engD.redactUserDataKeys(decl, { file: 'evidence/body-digests.ndjson', pointer: '/rows/0/digest/sample', medium: 'netBody' });
   assert.ok(!JSON.stringify(decl).includes(S), '声明式入口嵌套零明文');
-  assert.ok(JSON.stringify(decl).includes(fp(S)), '声明式入口嵌套代理在位');
+  assert.ok(JSON.stringify(decl).includes(fpk(S)), '声明式入口嵌套代理在位');
 });
 
 test('复核锁㉑：作用域继承的**独立**证据——非不透明 id 键在凭证容器深层仍被改名', () => {
@@ -321,7 +327,7 @@ test('复核锁㉑：作用域继承的**独立**证据——非不透明 id 键
   const text = (doc.rows as Array<{ payload: { text: string } }>)[0].payload.text;
   for (const id of IDS) {
     assert.ok(!text.includes('"' + id + '"'), `凭证容器深层的 id 键须被改名（作用域继承），实测=${text}`);
-    assert.ok(text.includes(fp(id)), `id 键代理在位（${id}）`);
+    assert.ok(text.includes(fpk(id)), `id 键代理在位（${id}）`);
   }
   // 对照组：**同一 id 键置于安全容器**则不得被改名（证明改名由作用域驱动，非键名形态驱动）
   const safe = { regionsMap: { wrapper: { [IDS[0]]: { pop: 1 } } } };
@@ -333,7 +339,7 @@ test('复核锁㉑：作用域继承的**独立**证据——非不透明 id 键
   const decl: Node = { wrapper: { sessionMap: { [IDS[0]]: { sid: 3 } } } };
   const eng3 = createRedactionEngine(loadRedactionRules({ env: {} }));
   eng3.redactUserDataKeys(decl, { file: 'evidence/body-digests.ndjson', pointer: '/rows/0/digest/sample', medium: 'netBody' });
-  assert.ok(JSON.stringify(decl).includes(fp(IDS[0])), '声明式入口同样继承作用域（wrapper 层的 sessionMap 向下生效）');
+  assert.ok(JSON.stringify(decl).includes(fpk(IDS[0])), '声明式入口同样继承作用域（wrapper 层的 sessionMap 向下生效）');
   assert.ok(!JSON.stringify(decl).includes('"' + IDS[0] + '"'), '声明式入口深层 id 键零明文');
 });
 
@@ -369,13 +375,13 @@ test('复核锁㉒：键代理的幂等性——同一内存文档二次 pass �
   eng.redactDoc(doc, 'evidence/net-ws.ndjson', { userDataKeys: true, fallbackMedium: 'netBody' });
   const first = JSON.stringify((doc.rows as Array<{ payload: { text: string } }>)[0].payload.text);
   const logAfterFirst = eng.log().length;
-  assert.ok(first.includes(fp(S1)) && first.includes(fp(S2)), '首轮：两个键各自代理');
+  assert.ok(first.includes(fpk(S1)) && first.includes(fpk(S2)), '首轮：两个键各自代理');
   eng.redactDoc(doc, 'evidence/net-ws.ndjson', { userDataKeys: true, fallbackMedium: 'netBody' });
   const second = JSON.stringify((doc.rows as Array<{ payload: { text: string } }>)[0].payload.text);
   assert.equal(second, first, '二次 pass 键名逐字节稳定（无代理的代理）');
   assert.equal(eng.log().length, logAfterFirst, '二次 pass 不产生新台账（幂等护栏生效）');
   // 显式反例：代理形态字符串不得被当作「不透明键」再次改写
-  assert.ok(!/sha256:[0-9a-f]{8}":\{"sha256:/.test(second), '不存在嵌套双哈希形态');
+  assert.ok(!/sha256:[0-9a-f]{16}":\{"sha256:/.test(second), '不存在嵌套双哈希形态');
   // 声明式入口同样幂等
   const decl: Node = { sessionMap: { [S1]: { sid: 3 } } };
   const eng2 = createRedactionEngine(loadRedactionRules({ env: {} }));
@@ -405,7 +411,7 @@ test('复核锁㉓：第二轮复审 4 类**名字位**穿透全覆盖（URL 参
   eng.redactDoc(urls, 'pages.json');
   const urlsOut = JSON.stringify(urls);
   assert.ok(!urlsOut.includes(S) && !urlsOut.includes(PHONE), 'URL 参数名（整键/内嵌/编码三态）与 paramKeys[] 零明文：' + urlsOut.slice(0, 200));
-  assert.ok(urlsOut.includes(fp(S)) && urlsOut.includes(fp(PHONE)), 'URL 参数名代理在位');
+  assert.ok(urlsOut.includes(fpk(S)) && urlsOut.includes(fpk(PHONE)), 'URL 参数名代理在位');
 
   // ② HTTP 头名 = 秘密（不透明串 / 手机号形态）
   const hdrs: Node = { rows: [{ headers: { [S]: 'v', [PHONE]: 'v2', 'user-agent': 'demo' } }] };
@@ -424,7 +430,7 @@ test('复核锁㉓：第二轮复审 4 类**名字位**穿透全覆盖（URL 参
   eng.redactDoc(names, 'evidence/actions.ndjson', { userDataKeys: true, fallbackMedium: 'netBody' });
   const namesOut = JSON.stringify(names);
   assert.ok(!namesOut.includes(S), '名字位（字段名/form/multipart/HTML 属性）零明文：' + namesOut.slice(0, 220));
-  assert.ok(namesOut.includes(fp(S)), '名字位代理在位');
+  assert.ok(namesOut.includes(fpk(S)), '名字位代理在位');
 
   // ④ 过度改写守卫：名字位判定不得误伤安全名位（对照）
   const safe: Node = { rows: [
@@ -453,7 +459,7 @@ test('复核锁㉔：分段判据的**独立**证据——整键因含 CJK 不�
   eng.redactDoc(doc, 'pages.json');
   const out = JSON.stringify(doc);
   assert.ok(!out.includes(SEG), '内嵌片段秘密不得明文（分段判据）：' + out);
-  assert.ok(out.includes(fp(whole)), '整键按指纹代理替换（整键语义，非仅片段替换）');
+  assert.ok(out.includes(fpk(whole)), '整键按指纹代理替换（整键语义，非仅片段替换）');
   // 对照：纯安全的分段名字位（含 CJK）不被误改
   const safe: Node = { rows: [{ url: 'https://f.local/api?' + encodeURIComponent(prefix + '[cache][base]') + '=1' }] };
   createRedactionEngine(loadRedactionRules({ env: {} })).redactDoc(safe, 'pages.json');
@@ -474,7 +480,7 @@ test('复核锁㉕：第三轮复审 BLOCK-A–E 全覆盖（头名 provenance /
     const log = eng.log();
     assert.equal(log.length, 1, '头名命中须入台账');
     assert.ok(!log[0].where.includes(S3), 'where 不得含原头名（修复前泄原键）：' + log[0].where);
-    assert.match(log[0].where, /headers\/sha256:[0-9a-f]{8}$/, 'where 用脱敏后头名段');
+    assert.match(log[0].where, /headers\/sha256:[0-9a-f]{16}$/, 'where 用脱敏后头名段（键位 surrogate = 16 hex，ADR-0005 §3.2）');
     assert.equal(log[0].valueFp, fp(S3), 'valueFp = 原头名指纹');
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ac-dynA-'));
     fs.mkdirSync(path.join(dir, 'evidence'), { recursive: true });
@@ -489,7 +495,7 @@ test('复核锁㉕：第三轮复审 BLOCK-A–E 全覆盖（头名 provenance /
     eng.redactDoc(doc, 'evidence/network.ndjson', { userDataKeys: true });
     const out = String((doc.rows as Array<{ url: string }>)[0].url);
     assert.ok(!out.includes(S3), `分隔符 ${sep}：参数名零明文（${out}）`);
-    assert.ok(out.includes(sep) && out.includes(fp(S3)), `分隔符 ${sep}：分隔符与代理并存（${out}）`);
+    assert.ok(out.includes(sep) && out.includes(fpk(S3)), `分隔符 ${sep}：分隔符与代理并存（${out}）`);
   }
 
   // ③ BLOCK-C：对象路径**分段扩面**（CJK / 空格 / 连字符前缀）
@@ -524,15 +530,24 @@ test('复核锁㉕：第三轮复审 BLOCK-A–E 全覆盖（头名 provenance /
   }
 
   // ⑤ BLOCK-E：头名代理碰撞 **fail closed**（修复前静默合并、丢一个头的值）
+  //
+  // 【ADR-0005 §3.2 更新】改用 **16 hex** surrogate 后，历史碰撞对不再碰撞——
+  // 本断言据实改写为「两段证据」：
+  //   (a) 8 hex 下该对**确实**碰撞（这就是延长 surrogate 的**理由**，保留为原因断言）；
+  //   (b) 16 hex 下该对**不再**碰撞（延长生效的**直接证据**）；
+  //   (c) 人为构造 16 hex 层面的碰撞 → 仍必须 fail closed（检测机制未被长度改动削弱）。
   {
     const a = 'K00000061514', b = 'K00000064653';   // 真实 sha256-8 碰撞对
-    assert.equal(fp(a), fp(b), '前提：该对确为同代理');
+    assert.equal(fp(a), fp(b), '(a) 前提：该对在 8 hex 下确为同代理（延长 surrogate 的理由）');
+    assert.notEqual(fpk(a), fpk(b), '(b) 16 hex 下不再碰撞（ADR-0005 §3.2 延长生效）');
+
+    // (c) 构造 16 hex 层面的碰撞：植入「B 的键名恰好等于 A 的 16 hex 代理名」→ 必须抛错
     const eng = createRedactionEngine(loadRedactionRules({ env: {} }));
-    const doc: Node = { rows: [{ headers: { [a]: 'vA', [b]: 'vB' } }] };
+    const doc: Node = { rows: [{ headers: { [a]: 'vA', [fpk(a)]: 'vB' } }] };
     assert.throws(() => eng.redactDoc(doc, 'evidence/network.ndjson', { userDataKeys: true, headerKeys: true }),
-      (err: Error) => !String(err.message).includes(a) && !String(err.message).includes(b),
+      (err: Error) => !String(err.message).includes(a),
       '头名碰撞必须 fail closed 且错误信息不含原键');
-    assert.deepEqual(Object.keys((doc.rows as Array<{ headers: Record<string, string> }>)[0].headers).sort(), [a, b].sort(), '抛错后头集合不变（无静默合并/丢值）');
+    assert.deepEqual(Object.keys((doc.rows as Array<{ headers: Record<string, string> }>)[0].headers).sort(), [a, fpk(a)].sort(), '抛错后头集合不变（无静默合并/丢值）');
   }
 });
 
@@ -552,7 +567,7 @@ test('复核锁㉖：第四轮复审 BLOCK-A–D 全覆盖（name 位无 value �
     eng.redactDoc(doc, 'evidence/structs/s.json', { userDataKeys: true, fallbackMedium: 'struct' });
     const out = JSON.stringify(doc);
     assert.ok(!out.includes(S4), '无 value 兄弟的 name 位零明文（修复前明文）');
-    assert.ok(out.includes(fp(S4)), '不透明名 → 指纹代理');
+    assert.ok(out.includes(fpk(S4)), '不透明名 → 指纹代理');
     assert.ok(out.includes('139****2222'), '名字是值位语义：手机号按值形态规则 mask（保持既有契约）');
   }
   // ② BLOCK-B：`pages[].urlPattern.queryKeys[]`——**真实形态是 `string[]`**（`page-classify.ts`
@@ -564,7 +579,7 @@ test('复核锁㉖：第四轮复审 BLOCK-A–D 全覆盖（name 位无 value �
     eng.redactDoc(doc, 'pages.json');
     const out = JSON.stringify(doc);
     assert.ok(!out.includes(S4) && !out.includes(PH4), 'queryKeys[]（真实 string[] 形态）零明文：' + out.slice(0, 180));
-    assert.ok(out.includes(fp('data[sessionMap][' + S4 + ']')), 'queryKeys[] 整键 → 指纹代理');
+    assert.ok(out.includes(fpk('data[sessionMap][' + S4 + ']')), 'queryKeys[] 整键 → 指纹代理');
     assert.ok(out.includes('"page"'), '安全 queryKey 逐字保留');
   }
   // ③ BLOCK-C：URL fragment 名字位（此前 `(#.*)?` 显式丢弃）
@@ -631,7 +646,7 @@ test('复核锁㉗：第五轮复审 BLOCK-A–F 全覆盖（七清单名字位 
     eng.redactDoc(doc, 'coverage.json');
     const out = JSON.stringify(doc);
     assert.ok(!out.includes(S5), '七清单名字位零明文（修复前明文）：' + out.slice(0, 220));
-    assert.ok(out.includes(fp(S5)), '不透明名 → 指纹代理');
+    assert.ok(out.includes(fpk(S5)), '不透明名 → 指纹代理');
     assert.ok(out.includes('呼叫 139****2222'), 'action 通道内的手机号仍按值形态 mask（既有契约）');
     assert.ok(out.includes('"登录"'), '安全名逐字保留');
     assert.ok((eng.stats().byMedium.action ?? 0) > 0, 'action 通道记账不被名字白名单劫持');
@@ -808,14 +823,14 @@ test('复核锁㉙：第七轮复审 BLOCK-A–C 全覆盖（按 token 让路 / 
 test('碰撞安全：同对象内不同原键同代理（含与既有兄弟键名碰撞）→ fail closed，不静默覆盖', () => {
   const eng = createRedactionEngine(loadRedactionRules({ env: {} }));
   // 构造：植入「已有键恰好等于 S1 的代理名」+ S1 本身 → 重命名将撞击既有键 → 必须抛错
-  const planted = { sessionMap: { [S1]: { sid: 1 }, [fp(S1)]: { sid: 2 } } };
+  const planted = { sessionMap: { [S1]: { sid: 1 }, [fpk(S1)]: { sid: 2 } } };
   assert.throws(() => eng.redactUserDataKeys(planted, { file: 'evidence/body-digests.ndjson', pointer: '/rows/0/digest/sample', medium: 'netBody' }),
     (err: Error) => {
       assert.ok(!String(err.message).includes(S1), '碰撞错误信息不得包含原键');
       return true;
     }, 'redacted-key collision 必须 fail closed');
   // 计划-应用两段式：抛错时对象必须逐字节不变（无「后写覆盖前写」的半完成状态）
-  assert.deepEqual(Object.keys(planted.sessionMap).sort(), [S1, fp(S1)].sort(), '碰撞抛错后对象结构不变');
+  assert.deepEqual(Object.keys(planted.sessionMap).sort(), [S1, fpk(S1)].sort(), '碰撞抛错后对象结构不变');
 });
 
 test('编码变体与裸 key 头（同轮收口）：单引号 / 无引号键 / canonical 百分号编码 / headers.key 零明文', () => {

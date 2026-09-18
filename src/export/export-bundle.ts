@@ -58,6 +58,51 @@ function sanitizeHostPaths(text: string): string {
   return text.split(root).join(''); // 命中即剔除绝对路径前缀
 }
 
+/**
+ * **B 类权威脱敏 URL 的读取**（ADR-0005 §2.3 / HITL 指令第九节）。
+ *
+ * 背景（S0 plaintext escape）：`manifest.json` 是原样复制的 A 类元数据文件，其
+ * `targetUrl` 存的是**采集期原值**（可能含 query secret 与可识别内网 URL 信息）。
+ * 出包时把它整份拷进 `bundle/` → raw target URL 明文进入外发包，而 `analysis/`
+ * 侧早有正式代理/脱敏后的等价表示（`index.overview.targetUrl` 由 `redactDoc` pass 处理）。
+ *
+ * 修法：**复用 B 类已有的 authoritative redacted/proxied 表示**，不在 exportBundle
+ * 再造第三套 URL redaction（否则同一值两处口径，必然漂移）。
+ */
+function authoritativeTargetUrl(bundleDir: string): string | null {
+  const idx = path.join(bundleDir, 'analysis', 'index.json');
+  try {
+    const doc = JSON.parse(fs.readFileSync(idx, 'utf8')) as { overview?: { targetUrl?: unknown } };
+    const u = doc?.overview?.targetUrl;
+    return typeof u === 'string' && u ? u : null;
+  } catch {
+    return null; // index 不可读/无该字段：保守不动 manifest（宁缺勿造）
+  }
+}
+
+/**
+ * manifest 副本的**外发面清洗**（additive）：
+ *  ① 去掉宿主绝对路径（既有防御）；
+ *  ② 把 `targetUrl` 替换为 B 类 authoritative 脱敏表示——它是 raw 原值的**等价物**，
+ *     保留「本档案采的是哪个站点」这一页面理解所需语义，但不含 query secret / 内网标识明文。
+ * 其余字段一律原样（manifest 其余内容不含 B 类用户数据面）。
+ */
+function sanitizeManifestForBundle(bundleDir: string, raw: string): string {
+  let out = sanitizeHostPaths(raw);
+  const redactedUrl = authoritativeTargetUrl(bundleDir);
+  if (redactedUrl === null) return out;
+  try {
+    const m = JSON.parse(out) as Record<string, unknown>;
+    if ('targetUrl' in m) {
+      m.targetUrl = redactedUrl;
+      out = JSON.stringify(m, null, 1);
+    }
+  } catch {
+    /* parse 失败（异常 manifest）：保留纯文本清洗结果，不造更坏形态 */
+  }
+  return out;
+}
+
 export function exportBundle(runDir: string): ExportResult {
   const analysisDir = path.join(runDir, 'analysis');
   if (!fs.existsSync(path.join(analysisDir, 'index.json'))) {
@@ -70,11 +115,11 @@ export function exportBundle(runDir: string): ExportResult {
   // analysis/ 整目录复制（B 类自包含副本）
   copyDir(analysisDir, path.join(bundleDir, 'analysis'));
 
-  // manifest 副本（清洗宿主绝对路径后写入）
+  // manifest 副本（清洗宿主绝对路径 + targetUrl 换 B 类权威脱敏表示后写入）
   const manifestSrc = path.join(runDir, 'manifest.json');
   if (fs.existsSync(manifestSrc)) {
     const raw = fs.readFileSync(manifestSrc, 'utf8');
-    fs.writeFileSync(path.join(bundleDir, 'manifest.json'), sanitizeHostPaths(raw), 'utf8');
+    fs.writeFileSync(path.join(bundleDir, 'manifest.json'), sanitizeManifestForBundle(bundleDir, raw), 'utf8');
   }
 
   const files: string[] = [];

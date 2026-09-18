@@ -1,6 +1,6 @@
 {
-  "v": 1,
-  "profile": "export-time-redaction/default-v1",
+  "v": 2,
+  "profile": "export-time-redaction/default-v2",
   "note": "内置默认脱敏规则库（工单 10 定案，export-time：整理期对 B 类全部敏感字段按四档动作处理）。action 四档：drop=删值/删块；placeholder=类型占位符；hash=sha256 前 8 位（同值同指纹，跨介质可关联）；mask=类型保留掩码。keyRules 按 target 分层：headerKey（HTTP 头名）/ paramKey（URL query 名）/ jsonKey（body/storage/结构/操作 JSON 键名）/ storageKey（LocalStorage/SessionStorage 键名），数组顺序即优先级（首个命中生效）；valueRules 为自由文本值形态兜底；mediums 开关控制每条规则适用的介质。本库由整理期（export-time redaction）装载；capture-time（采集期）高危秘密阻断引擎为 src/capture/suppress.ts（独立实现，冻结不改），本库以 KR00 与其统一秘密键词表建立同源登记（装载时只读导入核验）——两套引擎调用时机与介质面不同、不复用实现（ADR-0002）。",
   "meta": {
     "source": "工单 10 Answer（HITL 拍板）+ 原型 prototypes/10-redaction-scope/rules-draft.json 逐条吸收",
@@ -10,7 +10,8 @@
    "KR11/KR12/KR13 介质补 struct/action/html（票 16 独立审查后修复，2026-09-17）：凭证/会话/接口密钥类键名规则原型仅登记 netBody/netUrl/storage；工单 10 介质矩阵明写 action 事件流「input.value / submit.fields：具名键名规则」、且 Q1 拍板「凭证类→hash」为不限介质的字段类策略。缺 struct/action 会使证据包内容副本（submit.fields 具名凭证键、struct 具名控件值）明文穿透。按工单本体（权威顺序高于原型草案）补齐；console 不补（工单 10 明写 console 仅值形态兜底、自由文本无键名）",
    "KR03 补 x-app-key（票 15 补复核 NOTE N2，2026-09-17）：头名 `x-app-key` 既不被原 KR03 固定清单也不被 KR04 词根（token|secret|credential|signature|session）命中，属真实缺口（实测明文穿透）→ 纳入 KR03 模式；方向与工单 10 矩阵 netHeader 行「键名规则（KR01–KR05）」一致，登记于此以补全 deviations",
    "KR03 补裸 `key` 头名（dynamic-key 安全轮，2026-09-17）：对抗探针实测 `headers:{key:\"<高熵不透明串>\"}` 明文穿透（KR01–KR05 均不覆盖字面 key；capture 侧词表因防误伤自由文本而刻意不含裸 key，但 HTTP 头名空间下裸 key 是真实凭证头形态、且头名判定是文件级固定清单而非自由文本，无词表误伤面）→ 以 `^(key)$` 锚定纳入 KR03。四档动作与其余模式无变化。",
-   "dynamic-key 安全轮（2026-09-17）：新增「user-data 动态/映射键」重写能力（引擎 `redactUserDataKeys` + 串内 JSON 递归内的键重写；判据 = 键名命中值形态规则，或父容器键名命中 jsonKey 键名规则）——命中键改写为 `sha256:<fp8>` 指纹代理（复用 KR00 同族指纹体系，非新算法）；同对象代理碰撞 fail closed（不静默合并）；schema 结构键与安全键不受影响（作用域仅限解析自字符串的 user-data 对象 + 声明式入口）。"
+   "dynamic-key 安全轮（2026-09-17）：新增「user-data 动态/映射键」重写能力（引擎 `redactUserDataKeys` + 串内 JSON 递归内的键重写；判据 = 键名命中值形态规则，或父容器键名命中 jsonKey 键名规则）——命中键改写为 `sha256:<fp8>` 指纹代理（复用 KR00 同族指纹体系，非新算法）；同对象代理碰撞 fail closed（不静默合并）；schema 结构键与安全键不受影响（作用域仅限解析自字符串的 user-data 对象 + 声明式入口）。",
+   "声明式脱敏边界（v2 迁移，2026-09-18，ADR-0005）：新增 `roles` / `fieldPolicies` / `archiveGeneratedDigestPaths` / `dynamicMapScopes` 四个声明面，安全决策入口从「值/键字符串形态」改为「medium + schema/path + field role」（见新增顶层段 `declarativeBoundary` 的 note 与 docs/adr/0005-declarative-redaction-boundary.md）。keyRules/valueRules 全部保留但角色降级为 secondary scanner（defense-in-depth，不再承担放行职责）。v 由 1 升为 2，属 additive 追记：旧字段语义与顺序不变，新字段为新增声明面。"
   ],
     "captureEngineEquivalence": {
       "relation": "same-source-registered",
@@ -56,5 +57,78 @@
     "html": { "enabled": true, "note": "页面 HTML（V1 默认不落盘，仅 --also-dom 对比开关时存在）" },
     "screenshot": { "enabled": false, "note": "截图：不做自动脱敏/模糊——外传前人工复核清单（工单 10 用户裁定）" },
     "video": { "enabled": false, "note": "视频：同截图——外传前人工复核清单（工单 10 用户裁定）" }
+  },
+  "declarativeBoundary": {
+    "note": "声明式脱敏边界（ADR-0005，2026-09-18）。**这是安全决策的唯一权威入口**：一个位置是否处理、执行哪个动作，由 location（medium + schema/path）+ field role 决定；keyRules/valueRules 降级为 secondary scanner（defense-in-depth：发现意外秘密、对 USER_TEXT 等位置附加保护），**不得**再决定『一个已声明为 sensitive 的字段是否需要处理』。实证：password=\"abc\" 完全不像 opaque token，仍必须处理。",
+    "failClosed": {
+      "policy": "unclassified",
+      "behavior": "进入 B 类但未登记 policy 的用户数据面 → 产出未决项（analysis/redaction/unresolved.json）并把 manifest.redaction.status 置为 fail-closed；**不得静默默认视为 safe**。导出侧据此可阻断外发。",
+      "note": "有意的摩擦：新增 B 类字段须同步登记 policy，否则测试 FAIL（见 ADR-0005 §4 判据 ⑤/⑥）。"
+    },
+    "roles": {
+      "STRUCTURAL": { "action": "keep", "note": "schema 固定结构键（七清单骨架、v/kind/runId/seq/ts 等）：逐字保留，绝不参与代理" },
+      "USER_SAFE": { "action": "keep", "note": "已允许外发的业务信息：按声明保留（仍过 secondary scanner）" },
+      "USER_SENSITIVE": { "action": "declared", "note": "无条件执行本位置声明的 drop/placeholder/hash/mask——与值长相无关" },
+      "USER_DYNAMIC_MAP": { "action": "proxy-key", "note": "map key 本身属用户数据：键一律执行确定性代理（不再调用 isOpaqueKey）；value 按声明策略处理" },
+      "USER_TEXT": { "action": "keep", "note": "正式允许的业务文本（自由散文）：保留，secondary scanner 作附加保护" },
+      "UNCLASSIFIED": { "action": "fail-closed", "note": "未声明 policy 的用户数据：不得静默 pass-through" }
+    },
+    "structuralKeys": {
+      "note": "STRUCTURAL 的最小固定清单（对象键名层）。这些键在任何介质中一律保留，动态键代理不得作用于它们。",
+      "keys": [
+        "v", "kind", "schema", "runId", "mode", "generatedAt", "rawCompletedAt", "generatedAtBasis",
+        "seq", "ts", "for", "forSeq", "dir", "truncated", "range", "note", "status", "updatedAt",
+        "startedAt", "endedAt", "reason", "sealed", "repaired", "degraded",
+        "evidence", "evidencePack", "selfContained", "selfContainedNote",
+        "produced", "required", "rows", "kinds", "seqRange", "media", "seqIndex", "entry"
+      ]
+    },
+    "dynamicMapScopes": {
+      "note": "显式声明哪些位置是 dynamic map（键 = 用户数据）。**不是『遍历所有 object key 全部重写』**——必须由 schema/path/role 区分 structural object 与 dynamic map。`wholeSubtree:true` 表示该位置下整个子树属用户数据键域。",
+      "scopes": [
+        { "id": "DM01", "path": "evidence/body-digests.ndjson#/rows/*/digest/sample", "wholeSubtree": true, "note": "网络 body 内容副本（解析自 JSON 字符串的用户载荷）：整个子树键域属用户数据" },
+        { "id": "DM02", "path": "evidence/*.ndjson#/rows/*/payload", "wholeSubtree": true, "note": "WS / downloads 等按需介质的载荷副本" },
+        { "id": "DM03", "path": "**#/submit/fields", "wholeSubtree": true, "note": "表单提交字段（操作事件流 submit.fields，name 决定 value 规则的 pair-aware 位置）" },
+        { "id": "DM04", "path": "**#/storage/*", "wholeSubtree": true, "note": "LocalStorage / SessionStorage 键空间" },
+        { "id": "DM05", "path": "**#/headers", "wholeSubtree": false, "keyRole": "USER_DYNAMIC_MAP", "note": "HTTP 头名本身是用户数据键（可能有秘密作头名）；值按 headerKey 规则" },
+        { "id": "DM06", "path": "evidence/*.ndjson#/rows/*/payload/text", "wholeSubtree": true, "note": "DM02 载荷的**文本内容副本**：WS 帧 payload.text 常为 JSON（或截断/多层序列化 JSON），JSON 感知递归在其解析结果上判定键位——该子树属 DM02 声明的同一用户数据键域，故须显式登记（有限枚举内追补，非新形态扩张）" },
+        { "id": "DM07", "path": "evidence/body-digests.ndjson#/rows/*/digest/sampleText", "wholeSubtree": true, "note": "DM01 内容副本**不可解析为 JSON 时分流的纯文本载荷**（digest.sampleText）；键位判定在其内嵌 key=value 形态上生效" }
+      ]
+    },
+    "fieldPolicies": {
+      "note": "正式 B 类用户数据 field/path → 唯一 role 映射（ADR-0005 §4 判据 ①）。数组顺序即优先级，首个命中生效（与 keyRules 同约定）。selector 支持三种形态：`key`（键名精确匹配，任意介质）/ `key:<medium>`（键名 + 介质限定）/ `path:<前缀>`（指针前缀匹配）。",
+      "policies": [
+        { "id": "FP01", "selector": "key:name", "role": "USER_DYNAMIC_MAP", "medium": "struct", "action": "proxy-key", "note": "结构树控件名：名位本身可能是秘密（不透明串）" },
+        { "id": "FP02", "selector": "key:name", "role": "USER_DYNAMIC_MAP", "medium": "action", "action": "proxy-key", "note": "操作事件流 target.name（无 value 兄弟也须处理）" },
+        { "id": "FP03", "selector": "key:actionName", "role": "USER_SENSITIVE", "action": "hash", "note": "correlation.actionName：操作名可能是秘密" },
+        { "id": "FP04", "selector": "key:value", "role": "USER_SENSITIVE", "action": "pair-aware", "note": "pair-aware：value 的动作由兄弟 name 决定" },
+        { "id": "FP05", "selector": "key:targetUrl", "role": "USER_SENSITIVE", "action": "url-channel", "note": "会话/清单目标 URL：走 URL 通道（query 参数名 + 值形态 + 嵌套 URL）" },
+        { "id": "FP06", "selector": "key:url", "role": "USER_SENSITIVE", "action": "url-channel", "note": "网络/页面 URL" },
+        { "id": "FP07", "selector": "key:repUrl", "role": "USER_SENSITIVE", "action": "url-channel", "note": "资源代表 URL" },
+        { "id": "FP08", "selector": "key:queryKeys", "role": "USER_DYNAMIC_MAP", "action": "proxy-key", "note": "urlPattern.queryKeys[]：数组元素是 URL query 参数名（真实形态为 string[]）" },
+        { "id": "FP09", "selector": "key:paramKeys", "role": "USER_DYNAMIC_MAP", "action": "proxy-key", "note": "paramKeys[].key：以值形态存放的 query 参数名" },
+        { "id": "FP10", "selector": "key:names", "role": "USER_DYNAMIC_MAP", "action": "proxy-key", "note": "reportView.*.names[]：名位数组" },
+        { "id": "FP11", "selector": "key:userDataKeys", "role": "USER_DYNAMIC_MAP", "wholeSubtree": true, "action": "proxy-key", "note": "声明式入口 redactUserDataKeys 作用域" },
+        { "id": "FP12", "selector": "key:password", "role": "USER_SENSITIVE", "action": "placeholder", "value": "<password>", "note": "密码字段：即使值形如 \"abc\" 也须处理（ADR-0005 §2.4 实证）" },
+        { "id": "FP13", "selector": "key:path", "role": "USER_SENSITIVE", "action": "opaque-scrub", "note": "路径/指针类字段（后缀判据 PATH_LIKE_KEY_RE）：内容副本上下文全文本启用" }
+      ]
+    },
+    "archiveGeneratedDigestPaths": {
+      "note": "摘要类排除**按 provenance，不按字段名字面**（ADR-0005 §2.3）。排除只作用于归档系统自身生成、且此处明确声明的 archive-generated digest metadata。`archive.metadata.sha256` 可保留；`userPayload.sha256` 必须按该位置声明的 policy 处理。",
+      "paths": [
+        { "selector": "key:sha256:<archive-meta>", "note": "归档自身摘要（verify:archive 自校验值），改写会破坏可达性检查 → 保留" },
+        { "selector": "key:etag:<archive-meta>", "note": "归档自校验 etag" },
+        { "selector": "key:md5:<archive-meta>", "note": "归档自校验 md5" }
+      ],
+      "requireValueForm": "纯 hex（≥16）：字段名与值形态**双条件**同时满足才保留，任一不满足照常走 policy"
+    },
+    "surrogate": {
+      "note": "Dynamic key surrogate 要求（ADR-0005 §3.2）。已有 sha256-8 真实 collision 实证（K00000061514 / K00000064653 → 同一 8 hex surrogate），故延长 surrogate 至 16 hex 并保留碰撞检测。",
+      "prefix": "sha256:",
+      "hexLength": 16,
+      "collisionDetection": "required",
+      "collisionBehavior": "fail-closed",
+      "noOverwrite": "后值绝不覆盖前值（碰撞即抛错，不静默合并）"
+    }
   }
 }
