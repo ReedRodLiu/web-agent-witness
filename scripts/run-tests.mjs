@@ -11,7 +11,8 @@
  *   不重试至绿、不吞错强制 exit 0**，而是改**测试执行拓扑**。
  *
  * 编排（两条独立车道，gate 要求两者同时 PASS）：
- *   ① unit 车道：36 个文件（不含 float-ui），`--test-concurrency=8`。
+ *   ① unit 车道：除 headful 文件外的全部测试文件（不含 float-ui），`--test-concurrency=8`。
+ *      文件数由 readdirSync 动态枚举（不写死，避免新增测试后汇总行与实际不符）。
  *      8 = 实测稳定值（默认 16 会过载；12 个文件会拉起真实 Chromium）。
  *   ② headful 车道：`float-ui.test.js` 单独跑，`--test-concurrency=1`。
  *      与任何其它 headful 任务**不并发**，从拓扑上消除 IPC 过载。
@@ -66,7 +67,7 @@ const unitOk = runLane('unit 车道', unit, UNIT_CONCURRENCY);
 const headfulOk = runLane('headful 串行车道', headful, HEADFUL_CONCURRENCY);
 
 console.log('\n========== T17 测试门禁 ==========');
-console.log(`unit 车道（36 文件 / concurrency=${UNIT_CONCURRENCY}）: ${unitOk ? 'PASS' : 'FAIL'}`);
+console.log(`unit 车道（${unit.length} 文件 / concurrency=${UNIT_CONCURRENCY}）: ${unitOk ? 'PASS' : 'FAIL'}`);
 console.log(`headful 串行车道（float-ui / concurrency=${HEADFUL_CONCURRENCY}）: ${headfulOk ? 'PASS' : 'FAIL'}`);
 console.log(`总计: ${unitOk && headfulOk ? 'PASS' : 'FAIL'}`);
 console.log('==================================');
