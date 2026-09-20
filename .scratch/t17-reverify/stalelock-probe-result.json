@@ -1,0 +1,62 @@
+{
+ "S1": {
+  "label": "构造后",
+  "lockExists": true,
+  "lockContent": "1208",
+  "timelineShards": [],
+  "rows": 0,
+  "firstKind": null,
+  "lastKind": null,
+  "hasSnapshotsJson": true,
+  "manifestExists": true,
+  "captureStatus": "running",
+  "dirEntries": [
+   "manifest.json",
+   "raw"
+  ]
+ },
+ "S2": {
+  "label": "正常启动后",
+  "lockExists": false,
+  "lockContent": null,
+  "timelineShards": [],
+  "rows": 0,
+  "firstKind": null,
+  "lastKind": null,
+  "hasSnapshotsJson": true,
+  "manifestExists": true,
+  "captureStatus": "crash-recovered",
+  "captureNote": "启动扫描：该 run 在写出任何时间线行之前即退出（无 meta.session / 无 seal），无可恢复内容；已清理残留活动锁。",
+  "dirEntries": [
+   "manifest.json",
+   "raw"
+  ]
+ },
+ "S3": {
+  "label": "二次扫描后",
+  "lockExists": false,
+  "lockContent": null,
+  "timelineShards": [],
+  "rows": 0,
+  "firstKind": null,
+  "lastKind": null,
+  "hasSnapshotsJson": true,
+  "manifestExists": true,
+  "captureStatus": "crash-recovered",
+  "captureNote": "启动扫描：该 run 在写出任何时间线行之前即退出（无 meta.session / 无 seal），无可恢复内容；已清理残留活动锁。",
+  "dirEntries": [
+   "manifest.json",
+   "raw"
+  ]
+ },
+ "lockCleanedByStartup": true,
+ "manifestCorrected": true,
+ "startupCompleted": true,
+ "idempotent": true,
+ "secondScanRunIds": [],
+ "newRunDirs": [
+  "run-2026-09-20T140339-50fa"
+ ],
+ "startupScanLine": "",
+ "verdict": "CASE_A"
+}
