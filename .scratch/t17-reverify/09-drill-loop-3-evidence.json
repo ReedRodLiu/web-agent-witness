@@ -1,0 +1,523 @@
+{
+ "summary": {
+  "killMethod": "taskkill /F /T /PID <真实 Windows PID>（Windows 下 kill -9 等价物：进程无清理机会）",
+  "realKillObservedTornTail": false,
+  "realKillNote": "appendFileSync 对中小行是单次写系统调用；taskkill 落在两次 append 之间时尾行是完整行。与工单21 原型 e4a 观测一致（真实强杀未产生半截行），故撕裂尾行改用 Part B 显式构造用例验证。",
+  "bootRaceNote": "Part C：靶场故意不结束文档响应 → goto 挂起 → 启动窗口内由 stdin-enter 入口触发同路 requestFinalize（float-stop / context-close / stdin-enter 共用同一门禁；drill 无 GUI 句柄，不冒充「关窗」）。验证首行恒为 meta.session 且启动期截断被如实标注。",
+  "inlineRowMb": 16,
+  "killDelayMs": 1500,
+  "bootRaceTriggerMs": 1500,
+  "knownLimitation": "「强杀点落在已产生多张快照与结构文件的中后段」依赖票 05/06（未实现）→ 本票只验证「杀点落在中后段（多行、已滚片）」与「analysis 非空档」；待 05/06 落地后复核，不得声称已验证。"
+ },
+ "partA_realKill": {
+  "pid": 13604,
+  "kill": {
+   "method": "taskkill /F /T /PID 13604",
+   "ok": true,
+   "output": "�ɹ�: ����ֹ PID 13604 (���� PID 64908 �ӽ���)�Ľ��̡�\r\n",
+   "error": ""
+  },
+  "runDir": "C:\\Users\\lyx37\\AppData\\Local\\Temp\\ac-crash-drill\\real-kill",
+  "beforeRepair": {
+   "shards": [
+    {
+     "file": "raw/timeline.ndjson",
+     "bytes": 117441527
+    },
+    {
+     "file": "raw/timeline-000001.ndjson",
+     "bytes": 117441536
+    },
+    {
+     "file": "raw/timeline-000002.ndjson",
+     "bytes": 117441541
+    },
+    {
+     "file": "raw/timeline-000003.ndjson",
+     "bytes": 33554726
+    }
+   ],
+   "totalBytes": 385879330,
+   "rows": 23,
+   "badJsonRows": 0,
+   "lastShard": "raw/timeline-000003.ndjson",
+   "lastShardBytes": 33554726,
+   "completeRegion": {
+    "bytes": 33554726,
+    "sha256": "f4c1ac1761731d2bbcddd1c7ef3f983ec72ec6d936e72d393ed4e36b98792aba"
+   },
+   "tornTail": {
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   "lastRowKind": "action.click"
+  },
+  "afterRepair": {
+   "postSummary": {
+    "rows": 24,
+    "badJsonRows": 0
+   },
+   "repair": {
+    "path": "scanAndRepairAll（生产入口）",
+    "scanSummary": {
+     "scannedRepaired": [
+      "real-kill"
+     ],
+     "targetFound": true,
+     "sealedBeforeScan": false
+    },
+    "sealed": true,
+    "repairedSeal": true,
+    "badJsonRows": 0,
+    "sealReason": "seal-repaired-crash",
+    "tornTailFileRel": null,
+    "degradeCodes": [
+     "session.seal-repaired"
+    ]
+   },
+   "tornTail": null,
+   "tornTailByteExact": false,
+   "completeRegionIntact": true,
+   "halfLineRemoved": true,
+   "integrity": {
+    "runId": "real-kill",
+    "schema": "docs/schema-v0.1.md §2.14（崩溃恢复）",
+    "repairedAt": 1789900392143,
+    "sealed": true,
+    "repairedSeal": true,
+    "sealReason": "seal-repaired-crash",
+    "badJsonRows": 0,
+    "degradeCodes": [
+     "session.seal-repaired"
+    ],
+    "note": "已补写 seal-repaired-crash（非采集进程原笔）；撕裂尾行已隔离（时间线内以 meta.integrity 行留痕）。"
+   },
+   "integrityRow": null,
+   "sealRow": {
+    "v": 1,
+    "seq": 24,
+    "kind": "meta.seal",
+    "reason": "seal-repaired-crash",
+    "count": 24,
+    "repaired": true,
+    "repairedBy": "crash-safety-net",
+    "note": "补写，非采集进程原笔（崩溃恢复）：采集进程未正常收尾，启动时由崩溃安全网补封口。"
+   },
+   "manifestAfter": {
+    "captureStatus": "crash-recovered",
+    "sealReason": "seal-repaired-crash",
+    "sealRepaired": true,
+    "degrade": [
+     "session.seal-repaired"
+    ]
+   },
+   "organize": {
+    "result": {
+     "indexFile": "C:\\Users\\lyx37\\AppData\\Local\\Temp\\ac-crash-drill\\real-kill\\analysis\\index.json",
+     "pagesFile": "C:\\Users\\lyx37\\AppData\\Local\\Temp\\ac-crash-drill\\real-kill\\analysis\\pages.json",
+     "snapshotsFile": "C:\\Users\\lyx37\\AppData\\Local\\Temp\\ac-crash-drill\\real-kill\\analysis\\snapshots.json",
+     "flowsFile": "C:\\Users\\lyx37\\AppData\\Local\\Temp\\ac-crash-drill\\real-kill\\analysis\\flows.json",
+     "endpointsFile": "C:\\Users\\lyx37\\AppData\\Local\\Temp\\ac-crash-drill\\real-kill\\analysis\\endpoints.json",
+     "correlationFile": "C:\\Users\\lyx37\\AppData\\Local\\Temp\\ac-crash-drill\\real-kill\\analysis\\correlation.json",
+     "coverageFile": "C:\\Users\\lyx37\\AppData\\Local\\Temp\\ac-crash-drill\\real-kill\\analysis\\coverage.json",
+     "rawCompletedAt": 1789900389110,
+     "timelineRows": 24,
+     "badJsonRows": 0,
+     "degraded": true,
+     "identTh": 0.92,
+     "identities": 0,
+     "groups": 0,
+     "slimmed": 0,
+     "flows": {
+      "segments": 0,
+      "steps": 0,
+      "resultUnobserved": 0
+     },
+     "endpoints": 0,
+     "wsConnections": 0,
+     "attributedRequests": 0,
+     "coverage": {
+      "discovered": 0,
+      "interacted": 0,
+      "discoveredOnly": 0,
+      "unmatched": 23,
+      "collectorUiExcluded": 0,
+      "pageLevelSubmits": 0,
+      "runs": 1
+     },
+     "redaction": {
+      "processed": 0,
+      "fingerprint": "sha256:172e13e4",
+      "overrideApplied": false
+     },
+     "evidence": {
+      "entries": 23,
+      "textFiles": [
+       "evidence/actions.ndjson",
+       "evidence/network.ndjson",
+       "evidence/page-states.ndjson"
+      ],
+      "visualFiles": 0,
+      "videoSegments": 0,
+      "totalBytes": 7654,
+      "softCapBytes": 52428800,
+      "withinCap": true,
+      "sizeWarning": null,
+      "media": {
+       "actions.ndjson": {
+        "produced": true,
+        "rows": 23
+       },
+       "network.ndjson": {
+        "produced": true,
+        "rows": 0
+       },
+       "page-states.ndjson": {
+        "produced": true,
+        "rows": 0
+       },
+       "structs/": {
+        "produced": false,
+        "files": 0
+       },
+       "screenshots/": {
+        "produced": false,
+        "files": 0
+       },
+       "body-digests.ndjson": {
+        "produced": false,
+        "rows": 0
+       },
+       "net-ws.ndjson": {
+        "produced": false,
+        "rows": 0
+       },
+       "downloads.ndjson": {
+        "produced": false,
+        "rows": 0
+       }
+      },
+      "doubleWrite": {
+       "arrays": 0,
+       "refs": 0,
+       "packs": 0,
+       "capped": 0
+      }
+     }
+    },
+    "indexFileWritten": true,
+    "analysisNonEmpty": true,
+    "overviewDegraded": true,
+    "overviewSeal": {
+     "sealed": true,
+     "reason": "seal-repaired-crash",
+     "repaired": true,
+     "note": "时间线由崩溃安全网补写封口（reason=seal-repaired-crash，非采集进程原笔）；原始完整性记录见 A 类元数据目录（内网留存、不外发）"
+    },
+    "overviewIntegrity": {
+     "repairedAt": 1789900392143,
+     "badJsonRows": 0,
+     "tornTail": null,
+     "repairedSeal": true,
+     "timelineSeq": null,
+     "degradeCodes": [
+      "session.seal-repaired"
+     ]
+    },
+    "timelineRows": 24,
+    "rawUnchanged": true
+   }
+  }
+ },
+ "partB_syntheticTornTail": {
+  "syntheticCase": true,
+  "runDir": "C:\\Users\\lyx37\\AppData\\Local\\Temp\\ac-crash-drill\\synthetic-torn",
+  "halfLine": "{\"v\":1,\"seq\":13,\"kind\":\"action.click\",\"ts\":1788416000013,\"page\":{\"url\":\"https://crash-drill.local/p1\",\"ti",
+  "beforeRepair": {
+   "shards": [
+    {
+     "file": "raw/timeline-000001.ndjson",
+     "bytes": 1734
+    }
+   ],
+   "totalBytes": 1734,
+   "rows": 12,
+   "badJsonRows": 1,
+   "lastShard": "raw/timeline-000001.ndjson",
+   "lastShardBytes": 1734,
+   "completeRegion": {
+    "bytes": 1629,
+    "sha256": "f1ef49f245b16e4edaaa375b79c958eb0ddc1e27dedf6f348915798192106785"
+   },
+   "tornTail": {
+    "bytes": 105,
+    "sha256": "d568f0eb8ce6b63b3a50e73d7f9f79fe2e1cfee15e9b0e6fcbb02e4b931e52a0"
+   },
+   "lastRowKind": "action.nav"
+  },
+  "afterRepair": {
+   "postSummary": {
+    "rows": 14,
+    "badJsonRows": 0
+   },
+   "repair": {
+    "path": "repairRun",
+    "scanSummary": null,
+    "sealed": true,
+    "repairedSeal": true,
+    "badJsonRows": 0,
+    "sealReason": "seal-repaired-crash",
+    "tornTailFileRel": "meta/torn-tail-000001.bin",
+    "degradeCodes": [
+     "session.seal-repaired",
+     "session.crash-recovered"
+    ]
+   },
+   "tornTail": {
+    "fileRel": "meta/torn-tail-000001.bin",
+    "bytes": 105,
+    "sha256": "d568f0eb8ce6b63b3a50e73d7f9f79fe2e1cfee15e9b0e6fcbb02e4b931e52a0",
+    "originalShard": "timeline-000001.ndjson"
+   },
+   "tornTailByteExact": true,
+   "completeRegionIntact": true,
+   "halfLineRemoved": true,
+   "integrity": {
+    "runId": "synthetic-torn",
+    "schema": "docs/schema-v0.1.md §2.14（崩溃恢复）",
+    "repairedAt": 1789900397740,
+    "sealed": true,
+    "repairedSeal": true,
+    "sealReason": "seal-repaired-crash",
+    "integritySeq": 13,
+    "badJsonRows": 0,
+    "degradeCodes": [
+     "session.seal-repaired",
+     "session.crash-recovered"
+    ],
+    "note": "已补写 seal-repaired-crash（非采集进程原笔）；撕裂尾行已隔离（时间线内以 meta.integrity 行留痕）。",
+    "tornTail": {
+     "fileRel": "meta/torn-tail-000001.bin",
+     "quarantineBase": "raw",
+     "bytes": 105,
+     "originalShard": "timeline-000001.ndjson"
+    }
+   },
+   "integrityRow": {
+    "seq": 13,
+    "kind": "meta.integrity",
+    "issue": "torn-tail-line",
+    "tornBytes": 105,
+    "quarantine": "meta/torn-tail-000001.bin"
+   },
+   "sealRow": {
+    "v": 1,
+    "seq": 14,
+    "kind": "meta.seal",
+    "reason": "seal-repaired-crash",
+    "count": 14,
+    "repaired": true,
+    "repairedBy": "crash-safety-net",
+    "note": "补写，非采集进程原笔（崩溃恢复）：采集进程未正常收尾，启动时由崩溃安全网补封口。"
+   },
+   "manifestAfter": {
+    "captureStatus": "crash-recovered",
+    "sealReason": "seal-repaired-crash",
+    "sealRepaired": true,
+    "degrade": [
+     "session.seal-repaired",
+     "session.crash-recovered"
+    ]
+   },
+   "organize": {
+    "result": {
+     "indexFile": "C:\\Users\\lyx37\\AppData\\Local\\Temp\\ac-crash-drill\\synthetic-torn\\analysis\\index.json",
+     "pagesFile": "C:\\Users\\lyx37\\AppData\\Local\\Temp\\ac-crash-drill\\synthetic-torn\\analysis\\pages.json",
+     "snapshotsFile": "C:\\Users\\lyx37\\AppData\\Local\\Temp\\ac-crash-drill\\synthetic-torn\\analysis\\snapshots.json",
+     "flowsFile": "C:\\Users\\lyx37\\AppData\\Local\\Temp\\ac-crash-drill\\synthetic-torn\\analysis\\flows.json",
+     "endpointsFile": "C:\\Users\\lyx37\\AppData\\Local\\Temp\\ac-crash-drill\\synthetic-torn\\analysis\\endpoints.json",
+     "correlationFile": "C:\\Users\\lyx37\\AppData\\Local\\Temp\\ac-crash-drill\\synthetic-torn\\analysis\\correlation.json",
+     "coverageFile": "C:\\Users\\lyx37\\AppData\\Local\\Temp\\ac-crash-drill\\synthetic-torn\\analysis\\coverage.json",
+     "rawCompletedAt": 1788416000012,
+     "timelineRows": 14,
+     "badJsonRows": 0,
+     "degraded": true,
+     "identTh": 0.92,
+     "identities": 0,
+     "groups": 0,
+     "slimmed": 0,
+     "flows": {
+      "segments": 0,
+      "steps": 0,
+      "resultUnobserved": 0
+     },
+     "endpoints": 0,
+     "wsConnections": 0,
+     "attributedRequests": 0,
+     "coverage": {
+      "discovered": 0,
+      "interacted": 0,
+      "discoveredOnly": 0,
+      "unmatched": 8,
+      "collectorUiExcluded": 0,
+      "pageLevelSubmits": 0,
+      "runs": 1
+     },
+     "redaction": {
+      "processed": 0,
+      "fingerprint": "sha256:172e13e4",
+      "overrideApplied": false
+     },
+     "evidence": {
+      "entries": 11,
+      "textFiles": [
+       "evidence/actions.ndjson",
+       "evidence/network.ndjson",
+       "evidence/page-states.ndjson"
+      ],
+      "visualFiles": 0,
+      "videoSegments": 0,
+      "totalBytes": 6867,
+      "softCapBytes": 52428800,
+      "withinCap": true,
+      "sizeWarning": null,
+      "media": {
+       "actions.ndjson": {
+        "produced": true,
+        "rows": 11
+       },
+       "network.ndjson": {
+        "produced": true,
+        "rows": 0
+       },
+       "page-states.ndjson": {
+        "produced": true,
+        "rows": 0
+       },
+       "structs/": {
+        "produced": false,
+        "files": 0
+       },
+       "screenshots/": {
+        "produced": false,
+        "files": 0
+       },
+       "body-digests.ndjson": {
+        "produced": false,
+        "rows": 0
+       },
+       "net-ws.ndjson": {
+        "produced": false,
+        "rows": 0
+       },
+       "downloads.ndjson": {
+        "produced": false,
+        "rows": 0
+       }
+      },
+      "doubleWrite": {
+       "arrays": 0,
+       "refs": 0,
+       "packs": 0,
+       "capped": 0
+      }
+     }
+    },
+    "indexFileWritten": true,
+    "analysisNonEmpty": true,
+    "overviewDegraded": true,
+    "overviewSeal": {
+     "sealed": true,
+     "reason": "seal-repaired-crash",
+     "repaired": true,
+     "note": "时间线由崩溃安全网补写封口（reason=seal-repaired-crash，非采集进程原笔）；原始完整性记录见 A 类元数据目录（内网留存、不外发）"
+    },
+    "overviewIntegrity": {
+     "repairedAt": 1789900397740,
+     "badJsonRows": 0,
+     "tornTail": "meta/torn-tail-000001.bin",
+     "repairedSeal": true,
+     "timelineSeq": 13,
+     "degradeCodes": [
+      "session.seal-repaired",
+      "session.crash-recovered"
+     ]
+    },
+    "timelineRows": 14,
+    "rawUnchanged": true
+   }
+  }
+ },
+ "partC_bootRace": {
+  "syntheticTarget": true,
+  "entryPoint": "stdin-enter（与关窗 context-close 同路 requestFinalize；非真实关窗，如实标注）",
+  "runDir": "C:\\Users\\lyx37\\AppData\\Local\\Temp\\ac-crash-drill\\boot-race",
+  "url": "http://127.0.0.1:13460/slow",
+  "triggers": {
+   "stdoutNewline": true,
+   "atMs": 1501,
+   "exitCode": null,
+   "timedOut": true
+  },
+  "observed": {
+   "rows": 0,
+   "badJsonRows": 0,
+   "firstRowKind": null,
+   "lastRowKind": null,
+   "sessionClock": null,
+   "sealDegraded": null,
+   "sealNote": null,
+   "seqContinuous": false,
+   "lockLeftBehind": true
+  },
+  "organize": {
+   "error": "找不到时间线：C:\\Users\\lyx37\\AppData\\Local\\Temp\\ac-crash-drill\\boot-race\\raw\\timeline-*.ndjson（raw 未采集或 run 目录不完整）",
+   "degraded": null,
+   "sealDegraded": null
+  },
+  "outputTail": ""
+ },
+ "checks": {
+  "A 强杀成功（taskkill /F /T 真进程）": true,
+  "A 生产入口 scanAndRepairAll 识别并补封口该 run": true,
+  "A 杀点在中后段：已落盘多行": true,
+  "A 杀点在中后段：已滚动多分片": true,
+  "A 强杀后全部完整行可解析（badJsonRows=0）": true,
+  "A 修复前未封口（末行非 meta.seal）": true,
+  "A 修复后全部行可解析（badJsonRows=0）": true,
+  "A 启动补封口 reason=seal-repaired-crash 且 repaired=true": true,
+  "A seal 标注「非采集进程原笔」": true,
+  "A seal.count 与总行数自洽": true,
+  "A manifest capture.status 纠正为 crash-recovered": true,
+  "A manifest sealReason 纠正": true,
+  "A degrade[] 含 session.seal-repaired": true,
+  "A analysis 非空档（A10）": true,
+  "A organize 对 raw 只读": true,
+  "A 若观测到撕裂尾行则字节级隔离成立": true,
+  "B 修复前 badJsonRows>0（FAIL 路径真实）": true,
+  "B 修复前末行非 meta.seal（未封口）": true,
+  "B 修复后 badJsonRows=0": true,
+  "B 撕裂尾行原样隔离（sha256 相等）": true,
+  "B 完整区逐字节未动（只砍掉半截行）": true,
+  "B 半截行已从原分片移除": true,
+  "B integrity 如实标注撕裂尾行（相对 raw/ 路径）": true,
+  "B integrity 不含宿主绝对路径": true,
+  "B 补写 seal 且标注「非采集进程原笔」": true,
+  "B seal.count 与总行数自洽": true,
+  "B 时间线内 meta.integrity 留痕（quarantine 为相对 raw/ 路径）": true,
+  "B manifest 纠正为 crash-recovered + sealReason": true,
+  "B degrade[] 含两码（seal-repaired + crash-recovered）": true,
+  "B analysis 非空档且如实降级": true,
+  "B analysis 暴露 integrity 与补写封口": true,
+  "B organize 对 raw 只读": true,
+  "C 启动窗口内结束：子进程正常收尾（exit=0）": false,
+  "C 结束信号确在启动窗口内（meta.session.clock 缺席 → 首步校准被抢先）": true,
+  "C 首行仍恒为 meta.session（D2 核心：不出现「首行=meta.seal」的坏档）": false,
+  "C 末行 meta.seal（收尾完整）": false,
+  "C seq 自 1 连续": false,
+  "C 全行可解析（badJsonRows=0）": true,
+  "C 启动期截断被如实标注（seal.degraded=true + note）": false,
+  "C 正常收尾删锁，无残留活动锁": false,
+  "C 降级标注传导到 organize（B 类入口如实降级）": false
+ }
+}

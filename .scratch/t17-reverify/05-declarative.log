@@ -1,0 +1,88 @@
+TAP version 13
+# Subtest: 判据①：fieldPolicies 每条都能映射到**恰好一个** role（无重复 id、无空 role、role 在六类之内）
+ok 1 - 判据①：fieldPolicies 每条都能映射到**恰好一个** role（无重复 id、无空 role、role 在六类之内）
+  ---
+  duration_ms: 2.3077
+  type: 'test'
+  ...
+# Subtest: 判据①（解析侧）：resolvePolicy 对已声明位置返回该声明，且 policyId 非空
+ok 2 - 判据①（解析侧）：resolvePolicy 对已声明位置返回该声明，且 policyId 非空
+  ---
+  duration_ms: 1.6378
+  type: 'test'
+  ...
+# Subtest: 判据②：structural fields 明确映射到 STRUCTURAL（最高优先，任何介质皆保留）
+ok 3 - 判据②：structural fields 明确映射到 STRUCTURAL（最高优先，任何介质皆保留）
+  ---
+  duration_ms: 1.1301
+  type: 'test'
+  ...
+# Subtest: 判据②（结构键在 dynamic-map 作用域内**不被代理**）—— 过度改写守卫
+ok 4 - 判据②（结构键在 dynamic-map 作用域内**不被代理**）—— 过度改写守卫
+  ---
+  duration_ms: 6.6392
+  type: 'test'
+  ...
+# Subtest: 判据③：dynamic-map fields 明确映射到 USER_DYNAMIC_MAP（作用域清单非空、路径合法）
+ok 5 - 判据③：dynamic-map fields 明确映射到 USER_DYNAMIC_MAP（作用域清单非空、路径合法）
+  ---
+  duration_ms: 1.2478
+  type: 'test'
+  ...
+# Subtest: 判据③（端到端）：声明式作用域内的键位一律代理 —— 短键/无信号键也被处理（第九轮 BLOCK 1a 关闭）
+ok 6 - 判据③（端到端）：声明式作用域内的键位一律代理 —— 短键/无信号键也被处理（第九轮 BLOCK 1a 关闭）
+  ---
+  duration_ms: 44.102
+  type: 'test'
+  ...
+# Subtest: 判据④：resolvePolicy 对未声明位置返回 UNCLASSIFIED + fail-closed（不得静默视为 safe）
+ok 7 - 判据④：resolvePolicy 对未声明位置返回 UNCLASSIFIED + fail-closed（不得静默视为 safe）
+  ---
+  duration_ms: 0.9131
+  type: 'test'
+  ...
+# Subtest: 判据④：failClosed 策略已在 manifest 中显式声明行为（可观测，非口头承诺）
+ok 8 - 判据④：failClosed 策略已在 manifest 中显式声明行为（可观测，非口头承诺）
+  ---
+  duration_ms: 0.9522
+  type: 'test'
+  ...
+# Subtest: 判据⑤：新增 B 类字段但未登记 policy 时测试必须 FAIL（机制：完备性断言）
+ok 9 - 判据⑤：新增 B 类字段但未登记 policy 时测试必须 FAIL（机制：完备性断言）
+  ---
+  duration_ms: 1.5006
+  type: 'test'
+  ...
+# Subtest: 判据⑥：删除任意关键 policy 后对应 fixture 必须 FAIL 或 export fail closed
+ok 10 - 判据⑥：删除任意关键 policy 后对应 fixture 必须 FAIL 或 export fail closed
+  ---
+  duration_ms: 1.3526
+  type: 'test'
+  ...
+# Subtest: surrogate：16 hex + 碰撞检测 fail closed + 不静默合并（8 hex 真实 collision 的对策）
+ok 11 - surrogate：16 hex + 碰撞检测 fail closed + 不静默合并（8 hex 真实 collision 的对策）
+  ---
+  duration_ms: 0.9966
+  type: 'test'
+  ...
+# Subtest: surrogate：不同原键不得静默映射成同一 property key（构造碰撞 → 抛错且对象不变）
+ok 12 - surrogate：不同原键不得静默映射成同一 property key（构造碰撞 → 抛错且对象不变）
+  ---
+  duration_ms: 1.3371
+  type: 'test'
+  ...
+# Subtest: S0 修复：manifest.json\#targetUrl 不得以 raw 明文进入 bundle（B 类零明文扫描 0 hit）
+ok 13 - S0 修复：manifest.json\#targetUrl 不得以 raw 明文进入 bundle（B 类零明文扫描 0 hit）
+  ---
+  duration_ms: 58.9507
+  type: 'test'
+  ...
+1..13
+# tests 13
+# suites 0
+# pass 13
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 373.5955

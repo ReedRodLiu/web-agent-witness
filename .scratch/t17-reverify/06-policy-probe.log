@@ -1,0 +1,43 @@
+扫描 run 数: 40233 | 现行 schema: 195
+枚举到的（归一化指针, key）位置数: 457
+
+=== 面分类（provenance 反证）===
+静态文档字典（index.json#vocabulary，源码常量，已证无插值）: 61
+结构脚手架位置（容器/计数/枚举/key 为程序值）: 375
+用户数据面位置（承载用户派生值）: 21
+
+=== F1：正式 B 类用户数据面未登记 policy（须为 0）===
+数量: 0
+
+=== F2：同一位置命中 >1 policy（须为 0）===
+数量: 0
+
+=== F3：STRUCTURAL vs USER_* 角色冲突（须为 0）===
+数量: 0
+
+=== 用户数据面明细（供人工复核，判断分类是否合理）===
+  /overview/targetUrl                        key=targetUrl        → USER_SENSITIVE/url-channel/FP05  例:"\"http://127.0.0.1:11940/login\""
+  /overview/firstNav/url                     key=url              → USER_SENSITIVE/url-channel/FP06  例:"\"http://127.0.0.1:11940/login\""
+  /pages/*/title                             key=title            → USER_TEXT/keep/FP14  例:"\"DEMO 业务平台\""
+  /endpoints/*/endpoint                      key=endpoint         → USER_SENSITIVE/url-channel/FP17  例:"\"GET 127.0.0.1:11940/\""
+  /endpoints/*/triggeredBy/*/action          key=action           → USER_TEXT/keep/FP15  例:"\"submit[form#login-form]\""
+  /endpoints/*/triggeredBy/*/actionName      key=actionName       → USER_SENSITIVE/hash/FP03  例:"\"form#login-form\""
+  /forward/*/actionName                      key=actionName       → USER_SENSITIVE/hash/FP03  例:"\"form#login-form\""
+  /chains/*/actionName                       key=actionName       → USER_SENSITIVE/hash/FP03  例:"\"form#lab-form\""
+  /discovery/*/name                          key=name             → USER_DYNAMIC_MAP/proxy-key/FP01  例:"\"返回首页\""
+  /discovery/*/normPath                      key=normPath         → USER_SENSITIVE/opaque-scrub/FP18  例:"\"a#lab-back\""
+  /discovery/*/href                          key=href             → USER_SENSITIVE/url-channel/FP16  例:"\"http://127.0.0.1:10650/\""
+  /discovery/*/pagePath                      key=pagePath         → USER_SENSITIVE/opaque-scrub/FP20  例:"\"/lab\""
+  /reportView/buttons/clicked/*/pagePath     key=pagePath         → USER_SENSITIVE/opaque-scrub/FP20  例:"\"/lab\""
+  /reportView/links/discoveredNotVisited/*/pagePath key=pagePath         → USER_SENSITIVE/opaque-scrub/FP20  例:"\"/lab\""
+  /reportView/formControls/used/*/pagePath   key=pagePath         → USER_SENSITIVE/opaque-scrub/FP20  例:"\"/lab\""
+  /reportView/unexploredEntries/content/*/pagePath key=pagePath         → USER_SENSITIVE/opaque-scrub/FP20  例:"\"/lab\""
+  /reportView/unexploredEntries/content/*/normPath key=normPath         → USER_SENSITIVE/opaque-scrub/FP18  例:"\"a#lab-back\""
+  /gaps/unattributedEndpoints/*/endpoint     key=endpoint         → USER_SENSITIVE/url-channel/FP17  例:"\"GET 127.0.0.1:10650/login\""
+  /gaps/unmatchedInteractions/*/target/name  key=name             → USER_DYNAMIC_MAP/proxy-key/FP01  例:"\"用户名\""
+  /endpoints/*/paramKeys/*/key               key=key              → USER_DYNAMIC_MAP/proxy-key/FP19  例:"\"format\""
+  /reportView/links/visited/*/pagePath       key=pagePath         → USER_SENSITIVE/opaque-scrub/FP20  例:"\"/about\""
+
+=== 结论 ===
+UNCLASSIFIED production surface = 0 （达标）
+policy conflict = 0 （达标）

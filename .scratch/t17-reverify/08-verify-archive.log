@@ -1,0 +1,29 @@
+PASS=6 FAIL=167 TOTAL=173
+--- PASS 清单 ---
+  run-2026-09-11T150532-88ce
+  run-2026-09-11T150621-abe5
+  run-2026-09-11T151238-96e2
+  run-2026-09-11T151257-c329
+  run-2026-09-11T151753-6cf0
+  run-2026-09-11T172625-11b5
+--- FAIL 前 20 ---
+  _fix2-assert
+  _fix2-oldbundle-fe51
+  _fix22-a5-novideo
+  _fix22-prefix-analysis
+  _fix22-prefix-bundle
+  _fix22-r1test
+  _fix22-selftest
+  _fix3-neg
+  _r4-independent
+  _r4-review
+  _review-pack
+  probe-ambiguity-1789294847306
+  probe-ambiguity-1789295099601
+  probe-boot-race
+  run-2026-09-05T01-17-33-1196
+  run-2026-09-05T01-22-31-20ff
+  run-2026-09-05T01-56-31-c438
+  run-2026-09-05T02-31-34-8a88
+  run-2026-09-05T02-49-53-a8de
+  run-2026-09-05T03-29-57-24c1

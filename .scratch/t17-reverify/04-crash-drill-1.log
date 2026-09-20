@@ -1,0 +1,48 @@
+[drill] Part A 真实强杀（taskkill /F /T，单行 16MB，杀点 1500ms）
+[drill][A] pid=59184 kill=ok shards=4 bytes=436211419 rows=26 badJsonRows=0 last=action.click tornTail=0B
+[drill] Part B 构造用例（撕裂尾行，syntheticCase=true）
+[drill][B] 构造 run：完整行=12 badJsonRows=1 last=action.nav 半截尾行=105B
+[drill] Part C 启动窗口竞态（极慢靶场 + 启动窗口内结束，D2）
+[drill] 证据落盘: C:\Users\lyx37\AppData\Local\Temp\ac-crash-drill\evidence.json
+  ✅ A 强杀成功（taskkill /F /T 真进程）
+  ✅ A 生产入口 scanAndRepairAll 识别并补封口该 run
+  ✅ A 杀点在中后段：已落盘多行
+  ✅ A 杀点在中后段：已滚动多分片
+  ✅ A 强杀后全部完整行可解析（badJsonRows=0）
+  ✅ A 修复前未封口（末行非 meta.seal）
+  ✅ A 修复后全部行可解析（badJsonRows=0）
+  ✅ A 启动补封口 reason=seal-repaired-crash 且 repaired=true
+  ✅ A seal 标注「非采集进程原笔」
+  ✅ A seal.count 与总行数自洽
+  ✅ A manifest capture.status 纠正为 crash-recovered
+  ✅ A manifest sealReason 纠正
+  ✅ A degrade[] 含 session.seal-repaired
+  ✅ A analysis 非空档（A10）
+  ✅ A organize 对 raw 只读
+  ✅ A 若观测到撕裂尾行则字节级隔离成立
+  ✅ B 修复前 badJsonRows>0（FAIL 路径真实）
+  ✅ B 修复前末行非 meta.seal（未封口）
+  ✅ B 修复后 badJsonRows=0
+  ✅ B 撕裂尾行原样隔离（sha256 相等）
+  ✅ B 完整区逐字节未动（只砍掉半截行）
+  ✅ B 半截行已从原分片移除
+  ✅ B integrity 如实标注撕裂尾行（相对 raw/ 路径）
+  ✅ B integrity 不含宿主绝对路径
+  ✅ B 补写 seal 且标注「非采集进程原笔」
+  ✅ B seal.count 与总行数自洽
+  ✅ B 时间线内 meta.integrity 留痕（quarantine 为相对 raw/ 路径）
+  ✅ B manifest 纠正为 crash-recovered + sealReason
+  ✅ B degrade[] 含两码（seal-repaired + crash-recovered）
+  ✅ B analysis 非空档且如实降级
+  ✅ B analysis 暴露 integrity 与补写封口
+  ✅ B organize 对 raw 只读
+  ❌ C 启动窗口内结束：子进程正常收尾（exit=0）
+  ✅ C 结束信号确在启动窗口内（meta.session.clock 缺席 → 首步校准被抢先）
+  ❌ C 首行仍恒为 meta.session（D2 核心：不出现「首行=meta.seal」的坏档）
+  ❌ C 末行 meta.seal（收尾完整）
+  ❌ C seq 自 1 连续
+  ✅ C 全行可解析（badJsonRows=0）
+  ❌ C 启动期截断被如实标注（seal.degraded=true + note）
+  ❌ C 正常收尾删锁，无残留活动锁
+  ❌ C 降级标注传导到 organize（B 类入口如实降级）
+[drill] 结论：FAIL → C 启动窗口内结束：子进程正常收尾（exit=0） / C 首行仍恒为 meta.session（D2 核心：不出现「首行=meta.seal」的坏档） / C 末行 meta.seal（收尾完整） / C seq 自 1 连续 / C 启动期截断被如实标注（seal.degraded=true + note） / C 正常收尾删锁，无残留活动锁 / C 降级标注传导到 organize（B 类入口如实降级）

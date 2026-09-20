@@ -1,0 +1,11 @@
+typecheck EXIT=0 -> .scratch/t17-reverify/01-typecheck.log
+build EXIT=0 -> .scratch/t17-reverify/02-build.log
+npm test run1 EXIT=0 -> .scratch/t17-reverify/03-npmtest-run1.log
+npm test run2 EXIT=0 -> .scratch/t17-reverify/03-npmtest-run2.log
+npm test run3 EXIT=0 -> .scratch/t17-reverify/03-npmtest-run3.log
+crash-drill 1 EXIT=1 -> .scratch/t17-reverify/04-crash-drill-1.log
+crash-drill 2 EXIT=0 -> .scratch/t17-reverify/04-crash-drill-2.log
+declarative EXIT=0 -> .scratch/t17-reverify/05-declarative.log
+policy-probe EXIT=0 -> .scratch/t17-reverify/06-policy-probe.log
+dm-probe EXIT=0 -> .scratch/t17-reverify/07-dm-probe.log
+verify-archive EXIT=0 -> .scratch/t17-reverify/08-verify-archive.log

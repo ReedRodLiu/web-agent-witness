@@ -1,0 +1,7 @@
+digest.sample       : {"sessionMap":{"sha256:73e2bfb75f87084b":{"sid":1}}}
+digest.keys[]       : ["sessionMap","sessionMap.sha256:73e2bfb75f87084b","sessionMap.sha256:73e2bfb75f87084b.sid"]
+
+纯字母键是否被代理   : ✅ 是（DM 作用域生效）
+明文（原键）是否残留 : ✅ 否（零明文）
+容器键 sessionMap   : ✅ 保留（未过度代理）
+runDir              : C:\Users\lyx37\AppData\Local\Temp\ac-dmprobe-q6IKpH\run-2026-09-20T102203-5a49
