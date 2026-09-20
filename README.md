@@ -6,9 +6,11 @@
 
 ---
 
-## 当前进度（2026-09-18）
+## 当前进度（2026-09-20）
 
-**V1 实现阶段：20 张实现票中 9 张已闭合**（实现 + 独立双轴审核通过）。仓库现有生产代码（`src/` 41 个 TS 文件）、测试（`tests/` 36 个）、本地靶场（`fixture/`）与崩溃演练脚本（`scripts/`）。
+**V1 实现阶段：20 张实现票中 17 张已闭合**（01–17，实现 + 独立双轴审核通过）。仓库现有生产代码（`src/` 41 个 TS 文件）、测试（`tests/` 36 个）、本地靶场（`fixture/`）与崩溃演练脚本（`scripts/`）。
+
+> 权威进度以 [`.scratch/v1-implementation/PROGRESS.md`](./.scratch/v1-implementation/PROGRESS.md) §1 为准。本表 2026-09-20 由主会话按该文件就地更正——此前本段停留在「9 张已闭合 / 未开工 11 票（08、11–20）」的旧快照，与 §1 冲突，已修正。
 
 | 票 | 标题 | 提交 | 审核结论 |
 |---|---|---|---|
@@ -19,10 +21,19 @@
 | 05 | 快照触发、稳定判据与截图；手动保存与备注 | `2a93af9` `76f3eae` | PASS WITH NOTES |
 | 06 | 结构序列化 struct-v0.1（含 legend 释义） | `aa96cb6` | PASS WITH NOTES（盲读 3/3 零实质偏差） |
 | 07 | 视频与长图；体积预算与 degrade[] | `4eccb46` → `40c96df` | BLOCK → 修复 → PASS WITH NOTES |
+| 08 | 结果态快照保护 | `015a801` | PASS WITH NOTES |
 | 09 | Console 与 Storage 通道 | `76af73b` → `1cb72ec` | BLOCK → 修复 → **PASS** |
 | 10 | 下载行为记录 | `b76334a` | PASS WITH NOTES |
+| 11 | capture-time 高危秘密源头阻断 | `106cc09` | PASS WITH NOTES（硬探针 Outcome A） |
+| 12 | 整理骨架与 M1/M2（身份分组瘦身 + 页面归类） | `41c83d6` | PASS WITH NOTES |
+| 13 | M3 流程与结果态判据（含 23 反证） | `ac6bd5d` → `62d48b3` | PASS WITH NOTES |
+| 14 | M4 接口整理与关联模型（08 双向归因） | `1580c64` → `56d548a` | PASS WITH NOTES |
+| 15 | B 类脱敏（export-time redaction） | `c9c106a`（+ 2026-09-17 补干净复核） | PASS WITH NOTES |
+| 16 | 证据包与 evidence 双写 | `38ed555` + `26fd19f` → `a28d982` | BLOCK ×5 → 修复 → PASS WITH NOTES |
+| 17 | 覆盖报告与补漏合并 | `cb95e58` → `6fbcffd` | PASS WITH NOTES（12/12 bullet 全映射；9 组变异＝6 杀 + 3 真空，3 处真空已补锁） |
 
-**未开工 11 票**：08（结果态快照保护）、11–20。**前沿**=08 / 11（均无阻塞）；**收敛点**=19（`verify:v1` 机器核验总入口）、20（端到端验收 + 人工核验）。
+**未开工 3 票**：**18**（外发包装配与一键体验）、19（验收 harness `verify:v1`）、20（V1 端到端验收与人工核验）。
+**前沿** = **18**（依赖 02✓ 07✓ 09✓ 10✓ 11✓ 16✓ 17✓，均已闭合）；**收敛点** = 19（机器核验总入口）、20（端到端验收 + 人工核验）。
 
 **当前门禁全绿**：
 
@@ -30,12 +41,12 @@
 |---|---|---|
 | 类型检查 | `npm run typecheck` | PASS |
 | 全量测试 | `npm test`（双车道编排） | **PASS ×3 连续，零漂移**（unit **409/409** · headful **5/5**） |
-| 崩溃安全网实测 | `node scripts/crash-drill.js` | Part A/B **确定性全绿**（32 项，含真实 `taskkill`）；**Part C 为已登记环境 flake**（实测 2/18 ≈ 11%） |
+| 崩溃安全网实测 | `node scripts/crash-drill.js` | Part A/B **确定性全绿**（32 项，含真实 `taskkill`）；**Part C 为已登记的可靠性残余 `STARTUP/PRE-SESSION HANG`**（实测 2/18 ≈ 11%） |
 | 档案核验 | `npm run verify:archive -- <runDir>` | PASS 6/6 |
 
 > `npm test` 自 2026-09-18 起改由 `scripts/run-tests.mjs` 编排：**unit 车道**（36 文件 / `--test-concurrency=8`）+ **headful 串行车道**（`float-ui.test.js` / `--test-concurrency=1`），两者必须同时 PASS 才算总 Gate PASS。此前「401–404 随机漂移」已消除。
 > `crash-drill` 含真实浏览器与真实强杀，**须单独跑**（与全量测试并发时，其宿主负载会打挂 `video-budget` 的低余量断言，见 P1）。
-> `crash-drill` 的 **Part C（启动窗口竞态）是本仓库早已登记的环境 flake**（见 `PROGRESS.md` §3.1 残余表），口径 = **「首次失败先重跑确认，勿当缺陷」**。2026-09-20 T17 复核轮首次量化：**18 次调用 16 PASS / 2 FAIL（11.1%）**，失败全在 Part C；**Part A/B 32 项崩溃安全断言 18/18 全绿**，故崩溃安全性质不受影响。
+> `crash-drill` 的 **Part C（启动窗口竞态）是已登记的独立可靠性残余 `STARTUP/PRE-SESSION HANG`**（见 `PROGRESS.md` §3.1 残余表），**不是**普通 test flaky。首次量化（2026-09-20）：**18 次调用 16 PASS / 2 FAIL（11.1%）**，失败全在 Part C；**Part A/B 32 项崩溃安全断言 18/18 全绿**，故崩溃安全性质不受影响。**其 stale-lock 后果已实测为 `CASE A · recoverable`**（产品自身会清锁、纠正 manifest 并继续正常采集，无需人工干预）。**挂起根因半边 `NO EXISTING OWNER`**；**恢复半边 owner = 票 02**（`repair.ts` + `crash-safety.test.ts` ⑦c 永久回归）。**该残余不阻塞 Ticket 17。**
 
 详细进度、已修缺陷、未消除隐患与逐票去向见 [`.scratch/v1-implementation/PROGRESS.md`](./.scratch/v1-implementation/PROGRESS.md)。
 T17 最终收口报告见 [`.scratch/v1-implementation/T17-FINAL-CLOSURE.md`](./.scratch/v1-implementation/T17-FINAL-CLOSURE.md)（**`T17 RELEASE GATE = PASS`**）；**2026-09-20 独立复核实测**见 [`.scratch/v1-implementation/T17-REVERIFY-2026-09-20.md`](./.scratch/v1-implementation/T17-REVERIFY-2026-09-20.md)（八类门禁重新实测全 PASS、R0 = 0）。
