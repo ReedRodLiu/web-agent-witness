@@ -30,14 +30,15 @@
 |---|---|---|
 | 类型检查 | `npm run typecheck` | PASS |
 | 全量测试 | `npm test`（双车道编排） | **PASS ×3 连续，零漂移**（unit **409/409** · headful **5/5**） |
-| 崩溃安全网实测 | `node scripts/crash-drill.js` | ALL PASS ×2 连续（含真实 `taskkill`） |
+| 崩溃安全网实测 | `node scripts/crash-drill.js` | Part A/B **确定性全绿**（32 项，含真实 `taskkill`）；**Part C 为已登记环境 flake**（实测 2/18 ≈ 11%） |
 | 档案核验 | `npm run verify:archive -- <runDir>` | PASS 6/6 |
 
 > `npm test` 自 2026-09-18 起改由 `scripts/run-tests.mjs` 编排：**unit 车道**（36 文件 / `--test-concurrency=8`）+ **headful 串行车道**（`float-ui.test.js` / `--test-concurrency=1`），两者必须同时 PASS 才算总 Gate PASS。此前「401–404 随机漂移」已消除。
 > `crash-drill` 含真实浏览器与真实强杀，**须单独跑**（与全量测试并发时，其宿主负载会打挂 `video-budget` 的低余量断言，见 P1）。
+> `crash-drill` 的 **Part C（启动窗口竞态）是本仓库早已登记的环境 flake**（见 `PROGRESS.md` §3.1 残余表），口径 = **「首次失败先重跑确认，勿当缺陷」**。2026-09-20 T17 复核轮首次量化：**18 次调用 16 PASS / 2 FAIL（11.1%）**，失败全在 Part C；**Part A/B 32 项崩溃安全断言 18/18 全绿**，故崩溃安全性质不受影响。
 
 详细进度、已修缺陷、未消除隐患与逐票去向见 [`.scratch/v1-implementation/PROGRESS.md`](./.scratch/v1-implementation/PROGRESS.md)。
-T17 最终收口报告见 [`.scratch/v1-implementation/T17-FINAL-CLOSURE.md`](./.scratch/v1-implementation/T17-FINAL-CLOSURE.md)（**`T17 RELEASE GATE = PASS`**）。
+T17 最终收口报告见 [`.scratch/v1-implementation/T17-FINAL-CLOSURE.md`](./.scratch/v1-implementation/T17-FINAL-CLOSURE.md)（**`T17 RELEASE GATE = PASS`**）；**2026-09-20 独立复核实测**见 [`.scratch/v1-implementation/T17-REVERIFY-2026-09-20.md`](./.scratch/v1-implementation/T17-REVERIFY-2026-09-20.md)（八类门禁重新实测全 PASS、R0 = 0）。
 **所有工单均未标记 resolved** —— 按既定纪律，HITL 拍板权归用户。
 
 ### ✅ T17 FINAL RELEASE CLOSURE（2026-09-18）——`T17 RELEASE GATE = PASS`
