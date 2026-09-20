@@ -98,6 +98,7 @@ async function main(): Promise<void> {
   console.log('[编排] run 目录：' + runDir);
 
   // ---- [1] 采集 ----
+  const tCaptureStart = Date.now();
   console.log('\n[' + STEP.capture + '/3] 正在启动受控浏览器与采集记录…（结束后用悬浮「结束采集」/ 关窗 / 终端回车）');
   const capArgs = ['--run-dir', runDir, '--url', startUrl];
   if (demoDriver) {
@@ -105,44 +106,68 @@ async function main(): Promise<void> {
     capArgs.push('--demo-stop', demoStop);
   }
   const capExit = await spawnInherit('capture/capture-child.js', capArgs, '采集');
-  console.log('[' + STEP.capture + '/3] 采集结束（原始档案已封存）。退出码=' + capExit);
+  const capMs = Date.now() - tCaptureStart;
+  console.log('[' + STEP.capture + '/3] 采集结束（原始采集数据已封存）。耗时 ' + (capMs / 1000).toFixed(1) + ' 秒，退出码=' + capExit);
   if (capExit !== 0) {
-    console.error('[编排] 采集子进程异常退出（exit=' + capExit + '），原始档案按已落盘内容留存，可单独补救整理。');
+    console.error('[编排] 采集子进程异常退出（exit=' + capExit + '），原始采集数据按已落盘内容留存，可单独补救整理。');
   }
 
   // ---- [2] 整理 ----
+  const tOrgStart = Date.now();
   console.log('\n[' + STEP.organize + '/3] 正在自动整理本次采集结果…');
   const orgExit = await spawnInherit('organize/organize-cli.js', [runDir], '整理');
+  const orgMs = Date.now() - tOrgStart;
   if (orgExit !== 0) {
-    console.error('[编排] 自动整理失败（exit=' + orgExit + '）。原始采集数据已安全保存：');
+    console.error('[编排] 自动整理失败（exit=' + orgExit + '，耗时 ' + (orgMs / 1000).toFixed(1) + ' 秒）。原始采集数据已安全保存：');
     console.error('    ' + path.join(runDir, 'raw'));
     console.error('   补救：npm run organize -- ' + runId);
     if (fixtureClose) try { fixtureClose(); } catch { /* ignore */ }
     openDir(runDir);
     process.exit(1);
   }
-  console.log('[' + STEP.organize + '/3] 整理完成。');
+  console.log('[' + STEP.organize + '/3] 整理完成（耗时 ' + (orgMs / 1000).toFixed(1) + ' 秒）。');
 
   // ---- [3] 出包 ----
+  const tExpStart = Date.now();
   console.log('\n[' + STEP.exportBundle + '/3] 正在生成外发包目录…');
   const expExit = await spawnInherit('export/export-bundle.js', [runDir], '出包');
+  const expMs = Date.now() - tExpStart;
   if (expExit !== 0) {
-    console.error('[编排] 外发包生成失败（exit=' + expExit + '），整理结果（analysis/）已可用：');
+    console.error('[编排] 外发包生成失败（exit=' + expExit + '，耗时 ' + (expMs / 1000).toFixed(1) + ' 秒），整理结果（analysis/）已可用：');
     console.error('    ' + path.join(runDir, 'analysis'));
     if (fixtureClose) try { fixtureClose(); } catch { /* ignore */ }
     openDir(runDir);
     process.exit(1);
   }
-  console.log('[' + STEP.exportBundle + '/3] 出包完成。');
+  console.log('[' + STEP.exportBundle + '/3] 出包完成（耗时 ' + (expMs / 1000).toFixed(1) + ' 秒）。');
 
   // ---- 汇总 ----
   const total = Date.now() - t0;
+  // 出包后 manifest 的 export 段已回写体积 / 降级 / 洁净扫描结果（由出包子进程写入），在此读取并如实展示。
+  let degraded = false;
+  let bundleBytes = 0;
+  let zipBytes = 0;
+  try {
+    const m = JSON.parse(fs.readFileSync(path.join(runDir, 'manifest.json'), 'utf8')) as Record<string, unknown>;
+    const ex = (m.export as Record<string, unknown>) || {};
+    degraded = ex.degraded === true;
+    bundleBytes = (ex.bundleBytes as number) || 0;
+    zipBytes = (ex.zipBytes as number) || 0;
+  } catch { /* 读取失败不阻塞；降级与否照常按捕获值展示 */ }
+
   console.log('\n[' + STEP.done + '/3] 全部完成。');
   console.log('--------------------------------------------------------------');
-  console.log(' 原始档案   : ' + path.join(runDir, 'raw'));
-  console.log(' 整理结果   : ' + path.join(runDir, 'analysis'));
-  console.log(' 外发包目录 : ' + path.join(runDir, 'bundle'));
-  console.log(' 各阶段耗时 : 采集与收尾 ' + ((capExit === 0 ? '成功' : '异常') + '，总计 ') + (total / 1000).toFixed(1) + ' 秒');
+  console.log(' 原始采集数据 : ' + path.join(runDir, 'raw'));
+  console.log(' 归档分析目录 : ' + path.join(runDir, 'analysis'));
+  console.log(' 外发包目录   : ' + path.join(runDir, 'bundle'));
+  console.log(' 外发压缩包   : ' + path.join(runDir, 'bundle.zip'));
+  console.log(' 产物体积     : 外发包 ' + fmtSize(bundleBytes) + '，压缩包 ' + fmtSize(zipBytes));
+  console.log(' 各阶段耗时   : 采集 ' + (capMs / 1000).toFixed(1) + ' 秒 / 整理 ' + (orgMs / 1000).toFixed(1) +
+    ' 秒 / 出包 ' + (expMs / 1000).toFixed(1) + ' 秒 / 总计 ' + (total / 1000).toFixed(1) + ' 秒');
+  if (degraded) {
+    console.log(' 状态         : ⚠ 本次为「降级产物」——采集过程曾中断，包内仅反映已落盘的记录，不代表完整操作过程；');
+    console.log('                如须完整归档，请重新执行采集后再出包。');
+  }
   console.log('--------------------------------------------------------------');
 
   if (fixtureClose) {
@@ -150,6 +175,12 @@ async function main(): Promise<void> {
   }
   // 产出文件夹由出包子进程负责打开（checklist ⑥）；编排进程不再重复打开。
   process.exit(0);
+}
+
+function fmtSize(bytes: number): string {
+  if (bytes >= 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+  if (bytes >= 1024) return (bytes / 1024).toFixed(1) + ' KB';
+  return bytes + ' 字节';
 }
 
 if (require.main === module) {
