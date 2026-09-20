@@ -11,9 +11,9 @@
 
 | 指标 | 值 |
 |---|---|
-| 已闭合票（实现 + 独立审核通过） | **17 / 20**（01–17 全部闭合；票 16 最终验收 PASS WITH NOTES；**票 15 产物在票 16 期间被修改，已补干净复核 PASS WITH NOTES**，见 §1.4） |
-| 未开工票 | 3（18、19、20） |
-| 本地领先 `origin/master` | 收口时点见 git log（票 16 实现 `38ed555` + 七轮修复/收口 `26fd19f`→`d5ae1cd`；推送按用户「按进度推进」口径另行核实） |
+| 已闭合票（实现 + 独立审核通过） | **18 / 20**（01–18 全部闭合；票 16 最终验收 PASS WITH NOTES；**票 15 产物在票 16 期间被修改，已补干净复核 PASS WITH NOTES**，见 §1.4；**票 18 = PASS WITH NON-BLOCKING NOTES**，见 §1.1） |
+| 未开工票 | 2（19、20） |
+| 本地领先 `origin/master` | 见 `git log origin/master..HEAD`（票 18 = `0975875`；推送按用户显式授权口径执行） |
 | 当前门禁 | `npm run typecheck` PASS · `npm test`（**新双车道编排**）**PASS ×3 连续**（unit **409/409** · headful **5/5**，零漂移）· `node scripts/crash-drill.js` **Part A/B 确定性全绿**（32 项；**Part C 为已登记可靠性残余 `STARTUP/PRE-SESSION HANG`**，实测 2/18）· `npm run verify:archive`（README 记载目标 run）**PASS 6/6** · 声明式边界定向集 **42/42 PASS**（2026-09-20 独立复核实测） |
 | T17 Release Gate | **`PASS`**（2026-09-18 首次；2026-09-20 独立复核实测再次 PASS，八类门禁全 PASS、R0 = 0；报告 = `.scratch/v1-implementation/T17-FINAL-CLOSURE.md` + `T17-REVERIFY-2026-09-20.md`，schema CHANGELOG ⑱） |
 
@@ -38,18 +38,19 @@
 | 15 B 类脱敏（export-time redaction） | `c9c106a` | PASS WITH NOTES（波②；独立审查 5 组变异命中；介质矩阵诚实性经逐字段审计核实）。**⚠ 2026-09-17：该票产物在票 16 期间被修改（六次提交），已补干净复核 → PASS WITH NOTES，原 PASS 实质成立，见 §1.4；同日 Contract Recovery 轮独立复审 = `T15 RECOVERY PASS`，见 §1.5** |
 | 16 证据包与 evidence 双写 | `38ed555` + 六轮 `26fd19f`→`a28d982` | PASS WITH NOTES（**五轮 BLOCK → 修复 → 最终验收 PASS WITH NOTES**：11/11 bullet、三条强制接缝实测通过、自建独立解析器零悬空、ADR-0003 三判据满足、`src/capture/**` 零触碰；见 §1.4） |
 | 17 覆盖报告与补漏合并 | `cb95e58` → `6fbcffd` | PASS WITH NOTES（独立审查 12/12 bullet 全映射、5 项「定案 vs 原型」裁定逐句核实为真、9 组变异＝6 杀 + 3 真空；3 处测试真空由 `6fbcffd` 就地补锁并三组变异自证；**B 序先于 16**，见 §1.3） |
+| 18 外发包装配与一键体验 | `0975875` | **PASS WITH NON-BLOCKING NOTES**（独立审查 10/10 bullet 满足；**5 组变异全部真实 FAIL 后字节级复原**；关键否定 = `sanitizeManifestForBundle` **不构成第二套规则源**，只复用 `redactDoc` 经 FP05 产出的权威值；诚实性专项通过 = verify-report 确为 `not-produced` 占位未伪造、含 NUL 二进制内嵌宿主路径仍被捕获、`bundle/` 内无墙上时钟。NOTE N1 文档数字失实**已由主会话当场更正**；N2 `toZipEntryName` 不剥离 `..` 段（当前不可达）登记待收；N3/N4 无需处理。主会话独立复跑：unit **429/429** + headful **5/5** ×3 零漂移、`crash-drill` ALL PASS） |
 
 ### 1.2 未开工票及其依赖
 
 ```
 16 证据包 ← 15✓ 13✓ 14✓ 17✓        （已闭合 `38ed555`+`a28d982`）
 17 覆盖报告 ← 12✓ 13✓              （已闭合 `cb95e58`+`6fbcffd`）
-18 外发包装配 ← 02✓ 07✓ 09✓ 10✓ 11✓ 16✓ 17✓
-19 验收 harness verify:v1 ← 18
+18 外发包装配 ← 02✓ 07✓ 09✓ 10✓ 11✓ 16✓ 17✓   （已闭合 `0975875`）
+19 验收 harness verify:v1 ← 18✓
 20 V1 端到端验收与人工核验 ← 19
 ```
 
-**前沿**：18。**收敛点**：19（机器核验总入口）、20（端到端验收 + 人工核验）。
+**前沿**：**19**。**收敛点**：19（机器核验总入口）、20（端到端验收 + 人工核验）。
 
 ### 1.3 Post-merge closure 与集成 smoke（2026-09-14，票 16/17 开工前门）
 
