@@ -11,10 +11,10 @@
 
 | 指标 | 值 |
 |---|---|
-| 已闭合票（实现 + 独立审核通过） | **18 / 20**（01–18 全部闭合；票 16 最终验收 PASS WITH NOTES；**票 15 产物在票 16 期间被修改，已补干净复核 PASS WITH NOTES**，见 §1.4；**票 18 = PASS WITH NON-BLOCKING NOTES**，见 §1.1） |
-| 未开工票 | 2（19、20） |
-| 本地领先 `origin/master` | 见 `git log origin/master..HEAD`（票 18 = `0975875`；推送按用户显式授权口径执行） |
-| 当前门禁 | `npm run typecheck` PASS · `npm test`（**新双车道编排**）**PASS ×3 连续**（unit **409/409** · headful **5/5**，零漂移）· `node scripts/crash-drill.js` **Part A/B 确定性全绿**（32 项；**Part C 为已登记可靠性残余 `STARTUP/PRE-SESSION HANG`**，实测 2/18）· `npm run verify:archive`（README 记载目标 run）**PASS 6/6** · 声明式边界定向集 **42/42 PASS**（2026-09-20 独立复核实测） |
+| 已闭合票（实现 + 独立审核通过） | **19 / 20**（01–19 全部闭合；票 16 最终验收 PASS WITH NOTES；**票 15 产物在票 16 期间被修改，已补干净复核 PASS WITH NOTES**，见 §1.4；**票 18 / 票 19 = PASS WITH NON-BLOCKING NOTES**，见 §1.1） |
+| 未开工票 | 1（20） |
+| 本地领先 `origin/master` | 见 `git log origin/master..HEAD`（票 18 = `0975875`；票 19 见 §1.1；推送按用户显式授权口径执行） |
+| 当前门禁 | `npm run typecheck` PASS · `npm test`（**双车道编排**）**PASS ×3 连续**（unit **457/457** · headful **5/5**，unit 车道 **43 文件**，零漂移）· `node scripts/crash-drill.js` **Part A/B 确定性全绿**（32 项；**Part C 为已登记可靠性残余 `STARTUP/PRE-SESSION HANG`**，实测 2/18）· `npm run verify:archive`（README 记载目标 run）**PASS 6/6** · 声明式边界定向集 **42/42 PASS** |
 | T17 Release Gate | **`PASS`**（2026-09-18 首次；2026-09-20 独立复核实测再次 PASS，八类门禁全 PASS、R0 = 0；报告 = `.scratch/v1-implementation/T17-FINAL-CLOSURE.md` + `T17-REVERIFY-2026-09-20.md`，schema CHANGELOG ⑱） |
 
 ### 1.1 已闭合票
@@ -39,6 +39,7 @@
 | 16 证据包与 evidence 双写 | `38ed555` + 六轮 `26fd19f`→`a28d982` | PASS WITH NOTES（**五轮 BLOCK → 修复 → 最终验收 PASS WITH NOTES**：11/11 bullet、三条强制接缝实测通过、自建独立解析器零悬空、ADR-0003 三判据满足、`src/capture/**` 零触碰；见 §1.4） |
 | 17 覆盖报告与补漏合并 | `cb95e58` → `6fbcffd` | PASS WITH NOTES（独立审查 12/12 bullet 全映射、5 项「定案 vs 原型」裁定逐句核实为真、9 组变异＝6 杀 + 3 真空；3 处测试真空由 `6fbcffd` 就地补锁并三组变异自证；**B 序先于 16**，见 §1.3） |
 | 18 外发包装配与一键体验 | `0975875` | **PASS WITH NON-BLOCKING NOTES**（独立审查 10/10 bullet 满足；**5 组变异全部真实 FAIL 后字节级复原**；关键否定 = `sanitizeManifestForBundle` **不构成第二套规则源**，只复用 `redactDoc` 经 FP05 产出的权威值；诚实性专项通过 = verify-report 确为 `not-produced` 占位未伪造、含 NUL 二进制内嵌宿主路径仍被捕获、`bundle/` 内无墙上时钟。NOTE N1 文档数字失实**已由主会话当场更正**；N2 `toZipEntryName` 不剥离 `..` 段（当前不可达）登记待收；N3/N4 无需处理。主会话独立复跑：unit **429/429** + headful **5/5** ×3 零漂移、`crash-drill` ALL PASS） |
+| 19 验收 harness（`verify:v1`） | 见 `git log`（本轮） | **PASS WITH NON-BLOCKING NOTES**（独立审查：**11/11 bullet 满足**且每个关键断言经变异实证有真实 FAIL 路径（6 组「改得坏、复原可证」，无真空断言）；冻结约束**零触碰**（`src/capture/**` `git diff` = 0、schema 零改动）；**诚实性实测通过** = `bundle/verify-report.json` 为 `conclusion:null` / `status:machine-facts-only`、report.md **36 个空勾选框 0 预勾选**、`verify:archive --out` **真落盘**（上一轮死穴已修——首轮半成品曾因它引入回归而失败）；防假绿闸门经独立复现确会 FAIL。主会话独立复跑：unit **457/457** + headful **5/5** **×3 零漂移**。**5 项非阻塞 NOTE**：N1 文档数字失实（**已由主会话更正**）· N2 `REDACTED_FORM_RE` 为 `FINGERPRINT_FORM_RE` 的**本地复刻**且有 3 处偏差（`{8,}` / `/i` / 额外掩码形态）——**检测用五值形态 RE 确为 import 复用，满足 ADR-0005 单一规则源**，仅防护栏未同源 · N3 DELIVERABLE 对 `PROGRESS:287` 措辞不准（**实为纯越界，未新增失败语义测试**）· N4 闸门可扩展 · N5 死代码。**另注**：实现者自称首跑见过「unit 车道 FAIL 而真实失败 0」的 `node:test` IPC 抖动，**主会话连跑 3 轮未复现**，如实登记为未复现观察） |
 
 ### 1.2 未开工票及其依赖
 
@@ -46,11 +47,11 @@
 16 证据包 ← 15✓ 13✓ 14✓ 17✓        （已闭合 `38ed555`+`a28d982`）
 17 覆盖报告 ← 12✓ 13✓              （已闭合 `cb95e58`+`6fbcffd`）
 18 外发包装配 ← 02✓ 07✓ 09✓ 10✓ 11✓ 16✓ 17✓   （已闭合 `0975875`）
-19 验收 harness verify:v1 ← 18✓
-20 V1 端到端验收与人工核验 ← 19
+19 验收 harness verify:v1 ← 18✓            （已闭合，见 §1.1）
+20 V1 端到端验收与人工核验 ← 19✓
 ```
 
-**前沿**：**19**。**收敛点**：19（机器核验总入口）、20（端到端验收 + 人工核验）。
+**前沿**：**20**。**收敛点**：20（端到端验收 + 人工核验）。
 
 ### 1.3 Post-merge closure 与集成 smoke（2026-09-14，票 16/17 开工前门）
 
@@ -251,17 +252,20 @@ digest.keys[]  = ["sessionMap","sessionMap.sha256:73e2bfb75f87084b","sessionMap.
 | console「裸随机串」 | 无键名锚定的随机串（`console.log('REALSECRET')`）不被识别为秘密 | **已收口为边界（票 11 `106cc09`）**：工单 13 Answer ② 的高置信值形态**不含**裸随机串（强拦必误伤订单号/UUID/时间戳，票面误伤率约束优先）→ 统一引擎**刻意不拦**，登记为既有边界而非缺口（suppress.ts 头注释 + console.ts + schema 追记 ⑤ 三处如实）。原「票 11 完整规则引擎收口」措辞与实现口径的张力已按独立审查 C4 裁定改写本行 |
 | `suggestedFilenameRedacted` 产出时机 | 票 10 在 **capture 期**产出预览，而 schema/CONTEXT 明写 **organize 期为权威产出点**；原型 `build-evidence.js` 会**优先取 raw 值**，弱掩码可能直达 B 类 | **票 15/16 必须权威覆盖** |
 | 票 05 N1/N2 | 收尾抢占时挂起快照候选**零留痕**（复现 3/3）；`decisions.length === kept+skipped+failed` 不成立（两条 fail 路径未 `this.failed++`） | **审计改判（2026-09-13）**：**05 REOPEN**（先修 owner）；08 在 05 修复版之上实现，完成后 RETEST。N1 精确定位 = `snapshot.ts:346-349`（`page.on('close')` 丢弃 `ps.pending` 且不写决策）；N2 = `:435` / `:453` 两处 `recordDecision` 未配套计数 |
-| `verify:archive --out` | 参数被**静默忽略**（只取首个非 `--` 参数） | 票 19 |
-| 收尾接线缺自动化回归 | `capture-child` 的门序/丢弃计数仅由**手工** `crash-drill` 覆盖，未进 `npm test` | 票 19 |
-| degrade 码双份来源 | `src/timeline/repair.ts` 与 `src/capture/degrade.ts` 各有一份 `session.*` 码字符串 | 票 19（集中化） |
+| `verify:archive --out` | 参数被**静默忽略**（只取首个非 `--` 参数） | **已收口（票 19）**：真正落盘到指定路径，独立审查实测复现 PASS |
+| 收尾接线缺自动化回归 | `capture-child` 的门序/丢弃计数仅由**手工** `crash-drill` 覆盖，未进 `npm test` | **重派（2026-09-21）**：原记「票 19」，但票 19 独立审查判定**该由采集侧吸收**（验收 harness 只校验产物文件系统态，采集内部运行时行为不在其职责内）⇒ 改归 **采集侧（票 02 线）/ 或另开小票**，**残留仍 open，不得视为已处理** |
+| degrade 码双份来源 | `src/timeline/repair.ts` 与 `src/capture/degrade.ts` 各有一份 `session.*` 码字符串 | **重派（2026-09-21）**：属采集侧产品重构，触碰 `src/capture/**`；票 19 未做（不扩面）⇒ 改归**采集侧 / 或另开小票** |
 | 测试探针盲区 | 删掉 `display:none` 剪枝**不会**让测试失败（探针只查带 name 的控件、不查文本块） | **审计已实证（2026-09-13）**：变异注入后结构树确实漏出隐藏区（控件+文本），但测试**仍 13/13 全过**。性质 = **测试缺陷**（生产剪枝本身正确），owner = **票 06 RETEST**（补文本块反向 fixture + 变异自检）→ **已收口（2026-09-13 票 06 测试补强）**：fixture 加纯文本哨兵 `ST-HIDDEN-TEXT-SENTINEL-DO-NOT-LEAK`（`#st-hidden-zone` 内、无控件包裹），判据改整文档字节级泄漏检查 + 阳性对照；**独立复核自跑变异三态**（正常 13/13 → 剪枝失效 11 pass/2 fail 且失败点即新哨兵 → 复原 13/13），PASS WITH NON-BLOCKING NOTES |
 | `path` 唯一性 | `target.path` 对无 id 的多同类兄弟**不保证唯一**，反转后 `querySelector` 可能命中错误元素 | **审计改判（2026-09-13）**：owner = **票 03**（`inject-script.ts pathOf` 不产出 `:nth-of-type(N)`），非票 11 —— 对齐链在消费期才需要消歧，而消歧信息在采集期就未被记录，**11 无法补救**。已实测复现 → **03 REOPEN** |
 | `target.path` 深链未锚定（**独立审核新发现，2026-09-13**） | 链在触及 `id`/`body`/`html` 锚点**之前**已达 `≤5 层` 封顶 → path 不锚定文档根，跨子树同形链仍可能命中同名同类的**另一个**元素（实测：两棵同形深链各含 `span.leaf`，点第二个命中第一个） | **本票不修，如实登记**：属 `≤5 层` 冻结方言的既有边界，修法须动冻结方言（提层数上限 / 引入 `pathTrunc` 式不可回环标注）→ 需 HITL 走 ADR。已登记于 schema CHANGELOG 2026-09-13 追记 ②；票 11 对齐链消费 path 时须把「未锚定」视为可空/待消歧信号 |
 | `void this.fireNow(...)` 无 rejection 处理（**05 独立复核新发现**） | `snapshot.ts` 手动保存 / submit-before 经 `fireNow` 进入 `fireSnapshot`；若 `sink.emit` → `writer.append`（appendFileSync）抛错（时间线 I/O 失败），该次手动保存既无终局留痕，又可能产生 unhandled rejection（复核实测：`decisions=0 / unhandledRejections=1`） | ~~归票 08 收口~~ → **已收口（票 08 `015a801`）**：`fireSnapshot` 内 `sink.emit` try/catch → fail 终局 + 孤儿文件清理；`fireNow` 整体 try/catch + `settled` 守卫兜底。回归：`snapshot-result-protection.test.ts` 残留①/①b（恰一条 fail、无 unhandledRejection、台账对账）；审查变异 M4 证伪成功 |
 | `handleManualSave` 兜底静默返回（**05 独立复核新发现**） | 仅剩的 state 已关闭时（`:433-440`）静默 return；`fireNow` 的 `ps.closed` 早期返回（`:561-565`）同理 → 手动保存可无留痕丢弃 | ~~归票 08 收口~~ → **已收口（票 08 `015a801`）**：两处均改如实记 fail 决策（既有词汇，不新增状态种类）；回归：残留②/②b/②c。`fireNow` 的 `!isActivePage` 早期返回是**17 定案的有意行为**（快照/截图只拍活动页），**非缺陷**，保持未动（removed-lines 核对） |
-| 真实 run 对账断言的敏感面（**05 独立复核新发现**） | ①⑬ 对账断言（`decisions.length === kept+skipped+failed`）本身是**无条件检查**，但若样本 run 的 `failed=0`，则「丢弃 `failed++`」这类变异在该样本上不可观测（聚焦用例仍可捕获，复核实测：变异下聚焦件 10/1 pass-fail、触发件 18/18 未失败） | 归**票 19**（断言强度）：补一条含 `fail` 的真实 run 样本或合成夹具，使对账断言对计数漂移敏感 |
+| 真实 run 对账断言的敏感面（**05 独立复核新发现**） | ①⑬ 对账断言（`decisions.length === kept+skipped+failed`）本身是**无条件检查**，但若样本 run 的 `failed=0`，则「丢弃 `failed++`」这类变异在该样本上不可观测（聚焦用例仍可捕获，复核实测：变异下聚焦件 10/1 pass-fail、触发件 18/18 未失败） | **重派（2026-09-21）**：原记「票 19」，但票 19 独立审查判定属 `snapshot-result-protection` 测试敏感度、**非 verify 职责** ⇒ 改归**采集/快照侧**；**残留仍 open**：补一条含 `fail` 的真实 run 样本或合成夹具，使对账断言对计数漂移敏感 |
 | 票 18 独立审核 NOTE **N2**（2026-09-20，**非阻塞**） | `src/export/bundle-zip.ts` 的 `toZipEntryName` **不剥离 `..` 段**（复核实测 `a/../b.txt` 原样进入 ZIP 条目名）。**当前不可达** —— bundle 内容来自 `analysis/` 副本，不产出含 `..` 的文件名；但一旦上游文件名形态变化即为**路径穿越**面。审核判定 = 非阻塞、建议归一时丢弃 `..` 段 | 归**票 19**（harness/加固）或**下一次触碰 `bundle-zip.ts` 的票**顺带收口；本票按「不扩面」纪律**未改**（改后需新开干净子代理复测） |
 | 票 18 独立审核 NOTE **N1**（2026-09-20，**已收口**） | 文档数字失实：CHANGELOG ⑲ 与 `T18-REPORT.md` 称 `bundle-zip.test.ts`「13 用例」实为 **6**、称 `export-bundle.test.ts`「扩至 13」实为 **3→10**；README 称 `src/` 42 个 TS 实为 **43** | **已由主会话当场更正**并复核：新增用例 = 6+7+7 = **20**，409+20 = **429** 自洽；另查明 `tests/harness.ts` 为脚手架（0 个 `test()`）故未登记**正确**，无「静默不跑」缺口 |
+| 票 19 独立审核 NOTE **N2**（2026-09-21，**非阻塞·待收**） | `src/verify/verify-sensitive.ts` 的「已脱敏形态」防护栏 `REDACTED_FORM_RE` 是 `src/capture/suppress.ts` `FINGERPRINT_FORM_RE` 的**本地复刻**，三处偏差：`{8,}`（更宽松）/ 带 `/i` / 额外含 `<password>`、`138****0000`、`192.168.*.*`。**关键区分**：检测用的五个值形态 RE **确为 `import` 复用**（满足 ADR-0005「不得新建第二套规则源」），仅此防护栏未与生产者同形 | 归**票 20 或下次触碰 `verify-sensitive.ts` 的票**顺带收（改为同源导出）；低风险 |
+| 票 19 独立审核 NOTE **N3**（2026-09-21，**已更正措辞**） | 实现者 DELIVERABLE §2 把 `PROGRESS:287`（抑制器抛错 fail-closed）标为「已覆盖/越界」——独立审查**实测确认本票未新增任何失败语义测试**，措辞不准 | **已由主会话在 `PROGRESS:287` 就地更正为「重派·残留仍 open」**（见上）；DELIVERABLE 属实现者自述文件，留原样并在此登记更正 |
+| 票 19 独立审核 NOTE **N4/N5**（2026-09-21，**无需处理**） | N4 = 防假绿闸门仅检测 `dist/tests/*.test.js` 孤儿、不检测 `dist/src/**`；独立审查判定 **`dist/src` 孤儿本身不产生假绿路径**（不被 run-tests 执行；若被 import 残留会被 `pretest` 的 tsc 拦下）⇒ 非必需，仅建议防御性扩展。N5 = `verify-v1.ts` 的 `evidenceSkipped` 初值 `true` 而 try/catch 均置 `false`，使「SKIP（analysis 缺失）」分支不可达 ⇒ 死代码，非缺陷 | N4 留建议；N5 留原样 |
 | 票 18 独立审核 NOTE **N3/N4**（2026-09-20，**无需处理**） | N3 = `GENERIC_HOST_RE` 负向回顾 `(?<![\w/])` 对 `x:C:\…` 紧贴字母畸形串仍命中（低可达边界，实现者已自行登记）；N4 = 全量核查**未发现真空断言 / 假 N/A 逃逸口 / 只打印不判定** | N3 留原登记；N4 = 正面结论，无需去向 |
 | **`run-tests.mjs` 会跑「过期编译产物」→ 假绿**（2026-09-20 实测发现，**归票 19**） | `scripts/run-tests.mjs` 用 `readdirSync` 扫描 `dist/tests/*.test.js` **枚举车道**，**不看 `package.json` 清单**；而 `tsc` **不清理已删除源文件对应的旧输出**。⇒ 任何「删掉/移走某测试 `.ts`」之后若未手工清理，`dist/` 里那份**旧 `.test.js` 仍会被执行**，于是「已删除的测试」照样参与门禁、且对着**过期编译产物**运行。**实测证据**：移走票 19 半成品的 5 个测试 `.ts` 并 `git restore package.json` 后，`npm test` 仍报 **442/442 PASS**（unit 车道列 **43 个文件**）；查出 `dist/tests/` 残留 5 个 `.test.js` + `dist/src/verify/` 残留 5 个 `.js`，移出并重建后回到真基线 **429/429（38 文件）**。**危险**：这是**假绿**——它会把「测试其实没跑/跑的是旧实现」伪装成通过 | 修法候选（票 19 范围）：① `prebuild` 或 `pretest` 先清理 `dist/`（`tsc` 无 clean）；或 ② 车道枚举改为读 `package.json` 清单并与 `dist/tests` 求交集、**对账不一致即 FAIL**；或 ③ 显式断言「`dist/tests/*.test.js` 的集合 == 登记的测试集合」。**注意 ② 会放弃「新增测试自动进车道」的便利**，需权衡。同上须配变异自证（删测试 `dist/` 不清理时必须 FAIL）|
 | **`STARTUP/PRE-SESSION HANG`（reliability residual）** —— 原登记为「环境 flake」，2026-09-20 提升为独立可靠性残余 | **定义**：`capture-child` 在「已写 `raw/meta/snapshots.json`」之后、「写首行 `raw/timeline.ndjson`（`meta.session`）」之前**挂起**；stdout/stderr **零输出**、无失败自述、**无内部超时**，仅由外部守护终止；遗留 `raw/meta/.capture.lock`。**频次（首次量化）**：`crash-drill` Part C 18 次中 **2 次失败（11.1%）**；两次签名完全一致，**全在 Part C**；**Part A/B 32 项崩溃安全断言 18/18 全绿**（含两次失败 run）⇒ 崩溃安全性质未受影响。**已否证**：单次 `npm test` 前置 · 背靠背重复 · Part A 残留牵连 · 端口撞 Chromium 禁表（本例 13460 不在禁表）。**明确无关**：redaction / policy / 票 15 / 票 16（零接触面）。**根因未定位**（零输出是主要障碍）。证据 = `.scratch/t17-reverify/FAIL-partC-run3.{log,evidence.json}` | **owner mapping（2026-09-20，逐票核 Spec）**：① **恢复半边**（残留锁清理 + manifest 纠偏 + 幂等 + 活锁不碰）→ **票 02（已闭合）**，理由 = `src/timeline/repair.ts:246-300` 实现，`tests/crash-safety.test.ts:479`「⑦c 无时间线的不可恢复 run」**永久回归已覆盖**，且本残余的 stale-lock 探针端到端实测 CASE A 通过。② **挂起根因半边**（启动期无内部超时 / 无失败自述 / 无进程存活守护）→ **`NO EXISTING OWNER`** —— 全 20 票 + `spec.md` 对 `watchdog` / `看门狗` / 启动生命周期 / 异常启动 / 生产加固 / 锁恢复 **均为 0 提及**；票 02 范围为「被强杀**后**的时间线可读性与补封口」，不含进程存活性。**当前不额外开票**（按主会话指示）。**stale-lock impact probe 结论 = CASE A · recoverable startup failure**（未预先删锁，全部为产品自身行为）：锁被正常启动清除 ✅ · manifest 纠偏 `crash-recovered` ✅ · 下一次启动正常完成并产出新 run（四阶段退出码 0）✅ · 二次扫描不再命中（幂等）✅ —— **不升级为 USER-RECOVERY BLOCKER**。探针 = `.scratch/t17-reverify/probe-stalelock.cjs`，结果 = `stalelock-probe-result.json` |
@@ -285,7 +289,7 @@ digest.keys[]  = ["sessionMap","sessionMap.sha256:73e2bfb75f87084b","sessionMap.
 
 | # | NOTE | 去向 |
 |---|---|---|
-| 1 | 抑制器抛错 = 该行/该 blob 不落盘（**fail-closed**，「原值永不落盘」红线在结构上成立、无 fail-open 路径），但异常沿 emit 链上抛可能击穿采集会话、无测试覆盖、无 degrade 码 | **票 19**：补失败语义测试 + 登记口径（如需 degrade 码须走 14 码表语义，不得擅自加码） |
+| 1 | 抑制器抛错 = 该行/该 blob 不落盘（**fail-closed**，「原值永不落盘」红线在结构上成立、无 fail-open 路径），但异常沿 emit 链上抛可能击穿采集会话、无测试覆盖、无 degrade 码 | **重派（2026-09-21）**：原记「票 19」，但票 19 独立审查**实测确认本票未新增任何失败语义测试** ⇒ 改归**采集 / `suppress.ts` 侧**；**残留仍 open**：补失败语义测试 + 登记口径（如需 degrade 码须走 14 码表语义，不得擅自加码） |
 | 2 | `manifest.capture.suppression` 新增 additive 字段当时未做 schema CHANGELOG 追记 | **已补（验收落库）**：schema 追记 2026-09-13 票 11 条 ①②③ |
 | 3 | cookie 值形态与 schema 2026-09-06 追记字面示例 `cookie:sha256:…` 偏差（实现 = 保名 + 裸指纹，与票 09 `storage.cookies` 冻结形态同形） | **HITL 知情**，schema 追记 ③ 已如实登记偏差与理由；不阻塞 |
 | 4 | H4「票 11 完整规则引擎收口」措辞与实现「刻意不拦（依据 13 Answer ②）」的张力 | **已改写** §3.1 H4 行为「边界（刻意不拦）」口径（独立审查 C4 原文对照裁定） |
@@ -458,7 +462,7 @@ T17 RELEASE GATE = PASS
 | H3 | storage password 键漏拦 | **R2** | **已解**：`KR20`（`storageKey` + `hash`，`mediums:[storage]`）+ `KR21` 在册 |
 | H4 | console 裸随机串 | **R1** | policy 已显式、VR01–VR08 仍作用于 console、非静默放行 ⇒ 需知情接受的产品边界 |
 | H5 | `--also-dom` 无 capture-time 阻断 | **R1** | `capture-child.ts:372` 默认**关**；启用须走 10/13 规则并回写 ADR-0002 |
-| **R1-4** | `video-budget` 宿主负载敏感（见 6.4） | **R1** | owner = **票 19** |
+| **R1-4** | `video-budget` 宿主负载敏感（见 6.4） | **R1** | **重派（2026-09-21）**：原 owner「票 19」，但票 19 已闭合且**未处理本项**（按纪律未为提高余量改产品代码或放宽断言）⇒ 改归 **测试 harness 后续票**；**残留仍 open** |
 
 **R0 四类硬条件逐项判定**：B 类面无 policy = 否（`UNCLASSIFIED = 0`）· 可恢复秘密明文逃逸 = 否 · role 冲突致行为不确定 = 否（`conflict = 0`）· fail-closed 不成立 = 否。⇒ **R0 = 0，HITL 不阻塞 T17。未触发 `SPEC ESCALATION REQUIRED`。**
 

@@ -8,7 +8,7 @@
 
 ## 当前进度（2026-09-20）
 
-**V1 实现阶段：20 张实现票中 18 张已闭合**（01–18，实现 + 独立双轴审核通过；18 为 PASS WITH NON-BLOCKING NOTES）。仓库现有生产代码（`src/` **43** 个 TS 文件）、测试（`tests/` **39** 个测试文件 + 1 个脚手架 `harness.ts`）、本地靶场（`fixture/`）与崩溃演练脚本（`scripts/`）。
+**V1 实现阶段：20 张实现票中 19 张已闭合**（01–19；18 / 19 均为 PASS WITH NON-BLOCKING NOTES，**待 HITL 拍板**）。仓库现有生产代码（`src/` **48** 个 TS 文件）、测试（`tests/` **44** 个测试文件 + 1 个脚手架 `harness.ts`）、本地靶场（`fixture/`）与崩溃演练脚本（`scripts/`）。
 
 > 权威进度以 [`.scratch/v1-implementation/PROGRESS.md`](./.scratch/v1-implementation/PROGRESS.md) §1 为准。本表 2026-09-20 由主会话按该文件就地更正——此前本段停留在「9 张已闭合 / 未开工 11 票（08、11–20）」的旧快照，与 §1 冲突，已修正。
 
@@ -41,11 +41,11 @@
 | 门 | 命令 | 结果 |
 |---|---|---|
 | 类型检查 | `npm run typecheck` | PASS |
-| 全量测试 | `npm test`（双车道编排） | **PASS ×3 连续，零漂移**（unit **429/429** · headful **5/5**） |
+| 全量测试 | `npm test`（双车道编排） | **PASS ×3 连续，零漂移**（unit **457/457** · headful **5/5**） |
 | 崩溃安全网实测 | `node scripts/crash-drill.js` | Part A/B **确定性全绿**（32 项，含真实 `taskkill`）；**Part C 为已登记的可靠性残余 `STARTUP/PRE-SESSION HANG`**（实测 2/18 ≈ 11%） |
-| 档案核验 | `npm run verify:archive -- <runDir>` | PASS 6/6 |
+| 档案核验 | `npm run verify:archive -- <runDir>` | PASS 10/10 |
 
-> `npm test` 自 2026-09-18 起改由 `scripts/run-tests.mjs` 编排：**unit 车道**（38 文件 / `--test-concurrency=8`）+ **headful 串行车道**（`float-ui.test.js` / `--test-concurrency=1`），两者必须同时 PASS 才算总 Gate PASS。此前「401–404 随机漂移」已消除。
+> `npm test` 自 2026-09-18 起改由 `scripts/run-tests.mjs` 编排：**unit 车道**（43 文件 / `--test-concurrency=8`）+ **headful 串行车道**（`float-ui.test.js` / `--test-concurrency=1`），两者必须同时 PASS 才算总 Gate PASS。此前「401–404 随机漂移」已消除；**票 19 另加固防「假绿」闸门**：`dist/tests` 中存在、但 `tests/` 无对应源文件的过期编译产物会被判 FAIL，强制先 `npm run build`。
 > `crash-drill` 含真实浏览器与真实强杀，**须单独跑**（与全量测试并发时，其宿主负载会打挂 `video-budget` 的低余量断言，见 P1）。
 > `crash-drill` 的 **Part C（启动窗口竞态）是已登记的独立可靠性残余 `STARTUP/PRE-SESSION HANG`**（见 `PROGRESS.md` §3.1 残余表），**不是**普通 test flaky。首次量化（2026-09-20）：**18 次调用 16 PASS / 2 FAIL（11.1%）**，失败全在 Part C；**Part A/B 32 项崩溃安全断言 18/18 全绿**，故崩溃安全性质不受影响。**其 stale-lock 后果已实测为 `CASE A · recoverable`**（产品自身会清锁、纠正 manifest 并继续正常采集，无需人工干预）。**挂起根因半边 `NO EXISTING OWNER`**；**恢复半边 owner = 票 02**（`repair.ts` + `crash-safety.test.ts` ⑦c 永久回归）。**该残余不阻塞 Ticket 17。**
 
@@ -86,7 +86,7 @@ T17 最终收口报告见 [`.scratch/v1-implementation/T17-FINAL-CLOSURE.md`](./
 
 | 运行 | unit 车道 | headful 车道 | 总计 |
 |---|---|---|---|
-| run1 / run2 / run3 | **429/429** PASS ×3 | **5/5** PASS ×3 | PASS ×3 |
+| run1 / run2 / run3 | **409/409** PASS ×3 | **5/5** PASS ×3 | PASS ×3 |
 
 - 机制 = Node 原生 `--test-concurrency`（**非**重试、**非** skip、**非**放宽断言、**未**改产品代码）。
 - **根因更正**：先前「纯 runner flaky」假说**不完整**。碰撞实验（`crash-drill` × 全量测试并发）显示 `float-ui` 已稳，但暴露出**另一独立问题**——`video-budget` 标准档的 `video.seg.size` 超 `SEG_UPPER_MARGIN`。因果探针证实：同一绝对调度延迟（~832ms）在测试注入的极小 `segMaxBytes=15000`（预算仅 129ms）下被放大，`tickMs=1000` → 最大 **3.59×**（2 段超界），`tickMs=50` → 最大 **1.23×**（0 段超界）；该段 `measuredBytesPerMs` 恒为 116.25（注入种子），**排除码率跳升**。属 `video-budget.ts` 头部**已登记的环境级 flake**，新增残余 **R1-4，owner = Ticket 19**。
@@ -165,10 +165,13 @@ PLAYWRIGHT_DOWNLOAD_HOST=https://npmmirror.com/mirrors/playwright npx playwright
 | `npm run demo` | 自动化演练路径（demo 驱动 + 悬浮「结束采集」），用于无人值守验证 |
 | `npm run fixture` | 单独启动本地最小靶场（登录 + 业务页 + 查询 + 各种实验台） |
 | `npm run capture` / `npm run organize` / `npm run export` | 单独重跑某一步（三者互相独立，可分别补救）；`npm run export -- <run 目录>` 单独出包（整理后跑，崩过/被强杀的 run 也能照常出包并如实标 degraded） |
-| `npm run verify:archive -- <run 目录绝对路径>` | 档案完整性核验（目录结构 / 首行 `meta.session` / seq 单调 / 全行可解析 / 末行 `meta.seal` / manifest 必备字段） |
+| `npm run verify:archive -- <run 目录绝对路径>` | 档案完整性核验（目录结构 / 首行 `meta.session` / seq 单调 / 全行可解析 / 末行 `meta.seal` / manifest 必备字段 / ref 可达 shot-struct-body-video / manifest.params / manifest.degrade[] / B 类无 settled 键；`--out <path>` 落事实汇总 JSON） |
+| `npm run verify:sensitive -- <run 目录绝对路径>` | 双轨零明文扫描（① B 类全量文本过规则快照，原值命中=0；② raw 全量文本扫高危秘密原值，命中=0） |
+| `npm run verify:evidence -- <run 目录绝对路径>` | 外发包自包含断言：把 `analysis/` 拷到无 raw 临时环境，逐条验证七清单 evidence 可达，悬空=0（H 项无 raw 时 SKIP） |
+| `npm run verify:sample -- <run 目录绝对路径>` | 抽样清单导出（T1 截图 / T2 struct / T3 关联链路 / T4 视频连续性 / T5 覆盖未交互），落到 `verification/samples/` |
+| `npm run verify:report -- <run 目录绝对路径>` | 汇总机器事实 + 第十一条人工勾选区，产出 `verification/report.md`；诚实兑现 `bundle/verify-report.json` 占位（只含机器事实，结论留空） |
+| `npm run verify:v1 -- <runId>` | **总入口**：依次跑上述五项并汇总；退出码 = 机器 FAIL 计数（archive/sensitive/evidence） |
 | `node scripts/crash-drill.js` | 崩溃安全网实测（真实强杀 + 撕裂尾行隔离 + 启动补封口），**建议单独跑** |
-
-**已知缺陷（已登记，归票 19 修）**：`verify:archive` 的 `--out` 参数会被静默忽略 —— 请直接传 run 目录的**绝对路径**。
 
 ### 一次最小端到端
 
@@ -194,7 +197,7 @@ npm run demo -- --out <临时目录>
 > **外发包内容（四件套，由 `npm run export` 产出）**：
 > ① `bundle/manifest.json`（run 元数据，已剔除宿主绝对路径与 export 自指段）；
 > ② `bundle/analysis/`（整理结论七清单 + 证据包副本）；
-> ③ `bundle/verify-report.json`（**诚实占位**：`status=not-produced`、`reservedFor=ticket-19-verify-v1`——核验报告由票 19 的 `verify:v1` 产出，本票不伪造）；
+> ③ `bundle/verify-report.json`（票 19 `verify:report` 已**诚实兑现**该槽位：写入机器事实，`status=machine-facts-only`、`conclusion=null`，人工四项判断留待人在 `verification/report.md` 第四节填写；绝不伪造 PASS/分数/结论）；
 > ④ `bundle.zip`（确定性压缩包，便于外发）。
 > 打包前执行**三重保险**（index/evidence 路径归一 + manifest 路径字面量清洗 + 全局洁净扫描：宿主绝对路径 / A 类 raw 路径字面量命中 = 0，命中即中文告警）；出包后回写 `manifest.export`（体积 / 降级 / 洁净 / 每步耗时均可查）。
 
