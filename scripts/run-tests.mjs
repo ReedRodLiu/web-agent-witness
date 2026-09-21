@@ -40,6 +40,20 @@ const all = readdirSync(TESTS_DIR).filter((f) => f.endsWith('.test.js')).sort();
 const headful = all.filter((f) => f === HEADFUL_FILE);
 const unit = all.filter((f) => f !== HEADFUL_FILE);
 
+// === 防「假绿」闸门（P1 · 票 18 登记 → 票 19 修复）===
+// 背景：tsc 不会删除「已删源的旧编译产物」，若测试源被删但 dist/tests/*.test.js 不清，
+// 过期产物仍会被 readdirSync 枚举执行 → 报绿实为跑旧代码（假绿）。
+// 修复：每个 dist 测试必须存在对应源 tests/<name>.test.ts；孤儿 = 过期产物 → 直接 FAIL 闸门，
+// 强制开发者 `npm run build`（或清理 dist）后再测，绝不吞掉过期产物蒙混过关。
+const SRC_TESTS_DIR = 'tests';
+const stale = all.filter((f) => !existsSync(path.join(SRC_TESTS_DIR, f.replace(/\.test\.js$/, '.test.ts'))));
+if (stale.length > 0) {
+  console.error('[测试编排] 发现过期编译产物（测试源已删除但 dist 残留，假绿风险）：');
+  for (const f of stale) console.error('  - ' + path.join(TESTS_DIR, f) + '  （无对应 ' + path.join(SRC_TESTS_DIR, f.replace(/\.test\.js$/, '.test.ts')) + '）');
+  console.error('请先执行 `npm run build` 重新编译（tsc 不删除已删源的旧输出；必要时 rm -rf dist 后重建）。');
+  process.exit(1);
+}
+
 if (headful.length !== 1) {
   console.error(`[测试编排] headful 车道须恰好 1 个文件，实测 ${headful.length}：${headful.join(', ')}`);
   process.exit(1);
