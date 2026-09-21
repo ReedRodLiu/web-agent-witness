@@ -1,0 +1,8 @@
+typecheck EXIT=0
+build EXIT=0
+run1 EXIT=0 | # tests 457 # pass 457 # fail 0 # tests 5 # pass 5 # fail 0  | unit 车道（43 文件 / concurrency=8）: PASS headful 串行车道（float-ui / concurrency=1）: PASS 总计: PASS 
+  失败项: 0
+run2 EXIT=0 | # tests 457 # pass 457 # fail 0 # tests 5 # pass 5 # fail 0  | unit 车道（43 文件 / concurrency=8）: PASS headful 串行车道（float-ui / concurrency=1）: PASS 总计: PASS 
+  失败项: 0
+run3 EXIT=0 | # tests 457 # pass 457 # fail 0 # tests 5 # pass 5 # fail 0  | unit 车道（43 文件 / concurrency=8）: PASS headful 串行车道（float-ui / concurrency=1）: PASS 总计: PASS 
+  失败项: 0
