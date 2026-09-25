@@ -5,7 +5,9 @@
  * 供验收人做四项判断（截图目视 / struct 盲读 / 关联链路抽验 / 覆盖抽验）。
  *   - T1 截图目视：抽 ≥3 张（起始页 / 一个重要态 / 结束前最后一屏），列 shot.ref；
  *   - T2 struct 盲读：抽 3 张 struct.ref（不给截图，盲读用）；
- *   - T3 关联链路：抽 ≥3 条 correlation 候选（含 basis 标注与 evidence seq）；
+ *   - T3 关联链路：抽 ≥3 条**正向**链路候选（含 basis 标注与 evidence seq）；
+ *     阈值单位是「真实链路」（清单 §2.8 / §5 T3），样本口径取自**正向候选** `forward`；
+ *     反向信号源分类（`reverse` 的 `src` 四类）单列于 T3b，**不计入 T3 条数**（仅作交叉核对，信息不丢）；
  *   - T4 视频连续性：机器可测的事实（相邻段间隔 ≤1s 且覆盖 ≥90%），仅出事实、不判结论；
  *   - T5 覆盖抽验：抽 ≥3 项「发现未交互」条目（discovery[].status='discovered-only'）。
  *
@@ -21,12 +23,26 @@ import path from 'path';
 import { repoRoot } from '../paths';
 import { listTimelineShards, readTimelineRowsWithBad } from '../timeline/writer';
 
+/** 一条关联候选的抽样形态。
+ *  `locator` 显式声明 `seq` 取自哪个字段（正向候选生产形态用 `reqSeq`、反向信号源用 `snapSeq`、
+ *  历史/合成形态用裸 `seq`），避免复核人把定位 seq 误读成 `evidence` 的 seq。 */
+export interface CorrelationCandidate {
+  locator: 'seq' | 'reqSeq' | 'snapSeq';
+  seq: number;
+  basis?: string;
+  src?: string;
+  evidenceSeqs: number[];
+}
+
 export interface SampleManifest {
   runId: string;
   thresholds: { T1: number; T2: number; T3: number; T4: { maxGapMs: number; minCoverage: number }; T5: number };
   screenshots: Array<{ seq: number; ref: string; role: 'start' | 'important' | 'last' | 'other' }>;
   structs: Array<{ seq: number; ref: string }>;
-  correlationLinks: Array<{ seq: number; basis?: string; evidenceSeqs: number[] }>;
+  /** **仅正向候选**（T3 计数单位；标题「实际 N 条」= 本数组长度）。 */
+  correlationLinks: CorrelationCandidate[];
+  /** 反向信号源分类（`src`），**不计入 T3 条数**，单列供交叉核对。 */
+  reverseSignals: CorrelationCandidate[];
   discoveredNotInteracted: Array<{ kind: string; name: string; pagePath: string }>;
   videoSegments: Array<{ seg: number; startMs: number; endMs: number; file: string }>;
   videoContinuity: { segmentCount: number; adjacentGapMaxMs: number; coverageRatio: number; meetsT4: boolean } | null;
@@ -52,17 +68,26 @@ function readJsonSafe(p: string): Record<string, unknown> | null {
   }
 }
 
-/** 从 correlation.json 收集「候选链路」条目：带 evidence / basis 的对象都算候选。 */
-function collectCorrelationLinks(doc: Record<string, unknown> | null): Array<{ seq: number; basis?: string; evidenceSeqs: number[] }> {
-  if (!doc) return [];
-  const out: Array<{ seq: number; basis?: string; evidenceSeqs: number[] }> = [];
-  const arrays: unknown[] = [];
-  for (const key of ['links', 'entries', 'correlations']) {
-    if (Array.isArray(doc[key])) arrays.push(...(doc[key] as unknown[]));
+/** 从 correlation.json 收集关联候选，按**正向 / 反向**分开返回。
+ *  键名兼容：生产形态为 `forward`（正向归因，08 Q1）/ `reverse`（反向信号源，08 Q2）；
+ *  另兼容 `links` / `entries` / `correlations`（历史与合成 fixture 形态，视作正向）。
+ *  定位 seq：正向优先取 `reqSeq`（其次裸 `seq`），反向优先取 `snapSeq`（其次裸 `seq`）。 */
+function collectCorrelationCandidates(doc: Record<string, unknown> | null): {
+  forward: CorrelationCandidate[];
+  reverse: CorrelationCandidate[];
+} {
+  if (!doc) return { forward: [], reverse: [] };
+  const forwardRaw: unknown[] = [];
+  const reverseRaw: unknown[] = [];
+  for (const key of ['forward', 'links', 'entries', 'correlations']) {
+    if (Array.isArray(doc[key])) forwardRaw.push(...(doc[key] as unknown[]));
   }
-  if (arrays.length === 0 && Array.isArray(doc)) arrays.push(...(doc as unknown[]));
-  for (const item of arrays) {
-    if (!item || typeof item !== 'object') continue;
+  if (Array.isArray(doc['reverse'])) reverseRaw.push(...(doc['reverse'] as unknown[]));
+  // 兼容顶层裸数组形态（历史/合成）；无明确语义，视作正向。
+  if (forwardRaw.length === 0 && reverseRaw.length === 0 && Array.isArray(doc)) forwardRaw.push(...(doc as unknown[]));
+
+  const toCandidate = (item: unknown, order: ReadonlyArray<'seq' | 'reqSeq' | 'snapSeq'>): CorrelationCandidate | null => {
+    if (!item || typeof item !== 'object') return null;
     const o = item as Record<string, unknown>;
     const ev = o.evidence;
     const evidenceSeqs: number[] = [];
@@ -72,10 +97,37 @@ function collectCorrelationLinks(doc: Record<string, unknown> | null): Array<{ s
         else if (e && typeof e === 'object' && typeof (e as { seq?: unknown }).seq === 'number') evidenceSeqs.push((e as { seq: number }).seq);
       }
     }
-    if (evidenceSeqs.length === 0 && typeof o.seq !== 'number') continue;
-    out.push({ seq: typeof o.seq === 'number' ? o.seq : -1, basis: typeof o.basis === 'string' ? o.basis : undefined, evidenceSeqs });
+    let locator: CorrelationCandidate['locator'] = 'seq';
+    let seq = -1;
+    for (const k of order) {
+      if (typeof o[k] === 'number') {
+        locator = k;
+        seq = o[k] as number;
+        break;
+      }
+    }
+    if (evidenceSeqs.length === 0 && seq < 0) return null;
+    return {
+      locator,
+      seq,
+      basis: typeof o.basis === 'string' ? o.basis : undefined,
+      // 反向条目以 `cls`（single / multi:N / ws / other）表达信号源分类（08 Q2）——如实单列，不冒充 basis。
+      src: typeof o.cls === 'string' ? o.cls : undefined,
+      evidenceSeqs,
+    };
+  };
+
+  const forward: CorrelationCandidate[] = [];
+  for (const item of forwardRaw) {
+    const c = toCandidate(item, ['reqSeq', 'seq', 'snapSeq']);
+    if (c) forward.push(c);
   }
-  return out;
+  const reverse: CorrelationCandidate[] = [];
+  for (const item of reverseRaw) {
+    const c = toCandidate(item, ['snapSeq', 'seq', 'reqSeq']);
+    if (c) reverse.push(c);
+  }
+  return { forward, reverse };
 }
 
 export function buildSampleManifest(runDir: string): SampleManifest {
@@ -152,9 +204,9 @@ export function buildSampleManifest(runDir: string): SampleManifest {
     }
   }
 
-  // T3：关联链路
+  // T3：关联链路（正向候选，计数单位）与反向信号源分类（T3b，不计入 T3）
   const correlation = readJsonSafe(path.join(runDir, 'analysis', 'correlation.json'));
-  const correlationLinks = collectCorrelationLinks(correlation);
+  const { forward: correlationLinks, reverse: reverseSignals } = collectCorrelationCandidates(correlation);
 
   // T5：覆盖「发现未交互」
   const discoveredNotInteracted: SampleManifest['discoveredNotInteracted'] = [];
@@ -163,10 +215,16 @@ export function buildSampleManifest(runDir: string): SampleManifest {
     const disc = (Array.isArray(coverage.discovery) ? coverage.discovery : []) as Array<Record<string, unknown>>;
     for (const d of disc) {
       if (d.status === 'discovered-only') {
-        const names = Array.isArray(d.names) ? (d.names as unknown[]).map(String).join('/') : '';
+        // 生产形态：`name`（字符串）；兼容历史/合成形态 `names`（数组）。
+        const nm =
+          typeof d.name === 'string'
+            ? d.name
+            : Array.isArray(d.names)
+              ? (d.names as unknown[]).map(String).join('/')
+              : '';
         discoveredNotInteracted.push({
           kind: typeof d.kind === 'string' ? d.kind : '',
-          name: names,
+          name: nm,
           pagePath: typeof d.pagePath === 'string' ? d.pagePath : '',
         });
       }
@@ -196,18 +254,25 @@ export function buildSampleManifest(runDir: string): SampleManifest {
     screenshots,
     structs,
     correlationLinks,
+    reverseSignals,
     discoveredNotInteracted,
     videoSegments: videoSegs,
     videoContinuity,
     sampleDir,
   };
 
-  // 落盘：各清单 + 索引
+  // 落盘：各清单 + 索引。correlation 拆成「正向候选 / 反向信号源」两键，两类信息都不丢。
   fs.writeFileSync(path.join(sampleDir, 'screenshots.sample.json'), JSON.stringify(screenshots, null, 1) + '\n', 'utf8');
   fs.writeFileSync(path.join(sampleDir, 'structs.sample.json'), JSON.stringify(structs, null, 1) + '\n', 'utf8');
-  fs.writeFileSync(path.join(sampleDir, 'correlation.sample.json'), JSON.stringify(correlationLinks, null, 1) + '\n', 'utf8');
+  fs.writeFileSync(
+    path.join(sampleDir, 'correlation.sample.json'),
+    JSON.stringify({ forwardLinks: correlationLinks, reverseSignals }, null, 1) + '\n',
+    'utf8',
+  );
   fs.writeFileSync(path.join(sampleDir, 'coverage.sample.json'), JSON.stringify(discoveredNotInteracted, null, 1) + '\n', 'utf8');
   fs.writeFileSync(path.join(sampleDir, 'video.sample.json'), JSON.stringify({ segments: videoSegs, continuity: videoContinuity }, null, 1) + '\n', 'utf8');
+  const renderCandidate = (c: CorrelationCandidate): string =>
+    `- ${c.locator}=${c.seq} basis=${c.basis ?? '—'}${c.src ? ' src=' + c.src : ''} evidence=${JSON.stringify(c.evidenceSeqs)}`;
   const indexMd = [
     '# 抽样清单索引（verify:sample 产出，供人工判断）',
     '',
@@ -219,8 +284,11 @@ export function buildSampleManifest(runDir: string): SampleManifest {
     `## T2 struct 盲读抽样（阈值 ${manifest.thresholds.T2} 张）— 实际 ${structs.length} 张`,
     ...structs.map((s) => `- [seq ${s.seq}] ${s.ref}`),
     '',
-    `## T3 关联链路抽验（阈值 ≥${manifest.thresholds.T3} 条）— 实际 ${correlationLinks.length} 条`,
-    ...correlationLinks.map((c) => `- [seq ${c.seq}] basis=${c.basis ?? '—'} evidence=${JSON.stringify(c.evidenceSeqs)}`),
+    `## T3 关联链路抽验（正向链路；阈值 ≥${manifest.thresholds.T3} 条真实链路，仅正向计）— 实际 ${correlationLinks.length} 条`,
+    ...correlationLinks.map(renderCandidate),
+    '',
+    `## T3b 反向信号源分类（src，供交叉核对，不计入 T3 条数）— 实际 ${reverseSignals.length} 条`,
+    ...reverseSignals.map(renderCandidate),
     '',
     `## T4 视频连续性（机器事实，非结论）— ${videoContinuity ? `段数=${videoContinuity.segmentCount}, 最大相邻间隔=${videoContinuity.adjacentGapMaxMs}ms, 覆盖率=${(videoContinuity.coverageRatio * 100).toFixed(1)}%, 阈值内=${videoContinuity.meetsT4}` : '无视频分段'}`,
     '',
@@ -247,7 +315,8 @@ function main(): void {
   console.log('[verify:sample] run=' + m.runId);
   console.log('  T1 截图抽样=' + m.screenshots.length + '（阈值≥' + m.thresholds.T1 + '）');
   console.log('  T2 struct 抽样=' + m.structs.length + '（阈值 ' + m.thresholds.T2 + '）');
-  console.log('  T3 关联链路=' + m.correlationLinks.length + '（阈值≥' + m.thresholds.T3 + '）');
+  console.log('  T3 关联链路（正向，阈值≥' + m.thresholds.T3 + '）=' + m.correlationLinks.length);
+  console.log('  T3b 反向信号源（不计入 T3）=' + m.reverseSignals.length);
   console.log('  T4 视频连续性=' + (m.videoContinuity ? JSON.stringify(m.videoContinuity) : '无视频'));
   console.log('  T5 发现未交互=' + m.discoveredNotInteracted.length + '（阈值≥' + m.thresholds.T5 + '）');
   console.log('[verify:sample] 清单已落：' + m.sampleDir);

@@ -51,6 +51,12 @@ export class SessionBoot {
   private written = false;
   private preempted = false;
   private dropped = 0;
+  /** 首行门承诺的 resolve（票 20 P-1；见 whenSessionRowWritten）。声明在 gate 之前以保初始化顺序。 */
+  private firstRowResolve: (() => void) | null = null;
+  private firstRowSettled = false;
+  private readonly firstRowGate = new Promise<void>((resolve) => {
+    this.firstRowResolve = resolve;
+  });
 
   constructor(writer: TimelineWriter, opts?: SessionBootOptions) {
     this.writer = writer;
@@ -94,6 +100,27 @@ export class SessionBoot {
   }
 
   /**
+   * 首行门承诺（票 20 P-1 修复，additive）：`meta.session` 已落盘、或 writer 已封口（缓冲被丢弃）后 resolve。
+   *
+   * 用途：让「发出行之后必须拿到该行**真实 seq**」的写入方（快照通道——`snap.mark` 的截图/结构 `ref`
+   * 必须与行一一对应）在启动窗口内等待定序。否则 `emitRow` 返回的「已入缓冲」（行**必写**，只是 seq
+   * 待定）会被误读成「行未落盘」，调用方据此清掉**仍将被引用**的 blob → 时间线留下断链引用。
+   *
+   * 恒可达（不悬挂的论证）：capture-child 的正常路径（首步时钟校准后的 `ensureSessionRow`）与结束路径
+   * （`requestFinalize` 的首行门）**必有一处**调用 `ensureSessionRow`；其三条出口（已写过 / 已封口 /
+   * 写入被拒与成功）全部 settle 本承诺。调用方仍按有界等待使用（见 `SnapshotCapture.awaitSessionRow`）。
+   */
+  async whenSessionRowWritten(): Promise<void> {
+    return this.firstRowGate;
+  }
+
+  private settleFirstRowGate(): void {
+    if (this.firstRowSettled) return;
+    this.firstRowSettled = true;
+    if (this.firstRowResolve) this.firstRowResolve();
+  }
+
+  /**
    * 首行门：保证 `meta.session` 先落盘（幂等）。**调用方必须在 `writer.seal()` 之前先调用本方法。**
    * - 正常流程：`fromFinalize` 省略/false；
    * - 结束信号抢先（`finalizing` 已置位，首步校准可能未完成）：`fromFinalize=true` → 补落首行并标记
@@ -102,7 +129,10 @@ export class SessionBoot {
    *   绝不静默。
    */
   ensureSessionRow(input: TimelineRowInput, opts?: { fromFinalize?: boolean }): SessionRowResult {
-    if (this.written) return { written: true, preempted: false };
+    if (this.written) {
+      this.settleFirstRowGate();
+      return { written: true, preempted: false };
+    }
     if (this.writer.isSealed) {
       this.preempted = true;
       const n = this.buffer.length;
@@ -111,6 +141,7 @@ export class SessionBoot {
       this.warn(
         'writer 已封口：meta.session 无法落盘，首行契约被打破（本 run 为异常档' + (n > 0 ? '；另丢弃缓冲行 ' + n + ' 条' : '') + '）',
       );
+      this.settleFirstRowGate();
       return { written: false, preempted: true };
     }
 
@@ -120,6 +151,7 @@ export class SessionBoot {
       // writer 未封口时 write 返回 null 只会因 kind/ts 非法 —— 同样是首行契约被打破，如实告警。
       this.preempted = true;
       this.warn('meta.session 写入被拒（kind/ts 非法），首行契约被打破');
+      this.settleFirstRowGate();
       return { written: false, preempted: true };
     }
 
@@ -135,6 +167,7 @@ export class SessionBoot {
       this.preempted = true;
       this.warn('启动窗口内收到结束信号：meta.session 于校准快照生成前落盘（clock 可能为 null），本 run 为启动期截断产物');
     }
+    this.settleFirstRowGate();
     return { written: true, preempted };
   }
 }
