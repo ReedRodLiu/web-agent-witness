@@ -534,6 +534,10 @@ async function run(opts: ParsedCli): Promise<void> {
       params: resolvedParams.params.snapshot,
       rawDir,
       runId: path.basename(runDir),
+      // 票 20 P-1 修复（首行门）：启动窗口内（meta.session 尚未落盘）snap.mark 行会被首行门缓冲，
+      // 此时同步 emit 拿不到 seq → 旧实现误判为「行未落盘」并清掉截图/结构文件 → 时间线留下断链引用。
+      // 先等首行门打开再发出，seq 必定可确定（或行确已丢弃）。
+      awaitSessionRow: () => boot.whenSessionRowWritten(),
       // 长图（票 07 additive 接缝）：低频 + 长页面才拍；表内落 snap.mark.longShot。
       longShot: longShotCapture ?? undefined,
       inflight: () => (netCapture ? netCapture.inflightRequests : 0),

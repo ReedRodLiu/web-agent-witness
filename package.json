@@ -22,6 +22,7 @@
     "organize": "node dist/src/organize/organize-cli.js",
     "export": "node dist/src/export/export-bundle.js",
     "verify:archive": "node dist/src/verify/verify-archive.js",
+    "verify:sensitive": "node dist/src/verify/verify-sensitive.js",
     "verify:evidence": "node dist/src/verify/verify-evidence.js",
     "verify:sample": "node dist/src/verify/verify-sample.js",
     "verify:report": "node dist/src/verify/verify-report.js",

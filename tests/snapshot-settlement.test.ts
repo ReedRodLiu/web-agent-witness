@@ -18,10 +18,13 @@ import path from 'path';
 import type { Page } from 'playwright';
 import { FROZEN_PARAMS } from '../src/capture/params';
 import { SnapshotCapture, type SnapshotSink } from '../src/capture/snapshot';
+import { TimelineWriter, readTimelineRows, type TimelineRowInput } from '../src/timeline/writer';
+import { SessionBoot } from '../src/timeline/session-boot';
 
 interface DecisionRec {
   decision: string;
   why: string;
+  ts?: number;
   error?: string;
   skipReason?: string;
 }
@@ -363,5 +366,134 @@ test('N2：recordDecision 是唯一计数出口——手动保存找不到页面
     assert.equal(d.summary.kept + d.summary.skipped + d.summary.failed, d.decisions.length, '台账对账');
   } finally {
     fs.rmSync(h.rawDir, { recursive: true, force: true });
+  }
+});
+
+// ---------------------------------------------------------------- 票20 P-1：首行门缓冲 ≠ 「行未落盘」
+
+/**
+ * 复刻 capture-child 的写入组合（`onRowWritten` 接线 + `emitRowWithSeq`）：
+ * 首行 meta.session 落盘前，SessionBoot 会把行**入缓冲**（行必写，只是 seq 待定）——
+ * 此时同步拿不到 seq，返回 null。
+ */
+function makeBootSink(writer: TimelineWriter): { boot: SessionBoot; emit(input: TimelineRowInput): number | null } {
+  let seqCapture: ((row: { seq: number }) => void) | null = null;
+  const boot = new SessionBoot(writer, {
+    onWarn: () => {},
+    onRowWritten: (_input, row) => {
+      if (seqCapture) seqCapture(row);
+    },
+  });
+  return {
+    boot,
+    emit(input: TimelineRowInput): number | null {
+      let seq: number | null = null;
+      seqCapture = (row) => {
+        seq = row.seq;
+      };
+      try {
+        boot.emitRow(input);
+      } finally {
+        seqCapture = null;
+      }
+      return seq;
+    },
+  };
+}
+
+/** 校验器（**非恒真**）：时间线里每条 snap.mark 引用的文件必须在磁盘上；返回缺失明细（空 = 通过）。 */
+function danglingSnapRefs(rawDir: string): Array<{ seq: number; file: string }> {
+  const out: Array<{ seq: number; file: string }> = [];
+  for (const r of readTimelineRows(rawDir)) {
+    if (r.kind !== 'snap.mark') continue;
+    const refs: string[] = [];
+    const shot = r.shot as { ref?: { file?: string } } | undefined;
+    if (shot?.ref?.file) refs.push(shot.ref.file);
+    const st = r.struct as { ref?: { file?: string } } | undefined;
+    if (st?.ref?.file) refs.push(st.ref.file);
+    for (const f of refs) {
+      if (!fs.existsSync(path.join(rawDir, f))) out.push({ seq: Number(r.seq), file: f });
+    }
+  }
+  return out;
+}
+
+/** 台账自相矛盾计数：决策记 fail「行未落盘」，但同一 why/ts 的 snap.mark 行确实已在时间线里。 */
+function ledgerContradictions(rawDir: string): number {
+  const marks = readTimelineRows(rawDir).filter((r) => r.kind === 'snap.mark');
+  let n = 0;
+  for (const d of readDecisions(rawDir).decisions) {
+    if (d.decision !== 'fail' || !/行未落盘/.test(d.error ?? '')) continue;
+    if (marks.some((m) => m.why === d.why && Math.abs(Number(m.ts) - Number(d.ts)) < 5)) n++;
+  }
+  return n;
+}
+
+/**
+ * 把「snap.mark 在首行 meta.session 落盘之前发出」这一条件确定性地摆出来。
+ * `withGate=true` = 带票 20 P-1 的首行门等待（生产接线）；`false` = 去掉等待（等价修复前行为）。
+ */
+async function runFirstRowRace(withGate: boolean): Promise<string> {
+  const rawDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ac-p1-firstrow-'));
+  const writer = new TimelineWriter(rawDir);
+  const { boot, emit } = makeBootSink(writer);
+  const stub = makePageStub('https://p1.internal/app');
+  stub.setShot(async (o: { path: string }) => {
+    fs.writeFileSync(o.path, Buffer.from('P1-PNG'));
+  });
+  const cap = new SnapshotCapture(
+    { emit } as SnapshotSink,
+    {
+      params: FROZEN_PARAMS.snapshot,
+      rawDir,
+      structEnabled: false, // 本用例只核「截图 ref ↔ 磁盘文件」；结构 ref 走同一条清理分支
+      ...(withGate ? { awaitSessionRow: () => boot.whenSessionRowWritten() } : {}),
+    },
+  );
+  cap.wire(stub.page);
+  // ① 首行尚未落盘：此刻发出的 snap.mark 会被 SessionBoot 入缓冲（且其引用文件已经写在磁盘上）
+  cap.submitBefore({ page: { url: 'https://p1.internal/app' } });
+  await wait(30);
+  // ② 首行门：写 meta.session（并按到达序补写缓冲行）
+  boot.ensureSessionRow({ kind: 'meta.session', ts: Date.now(), page: { url: 'https://p1.internal/app' } });
+  await wait(80);
+  cap.flush();
+  writer.seal('p1-test');
+  return rawDir;
+}
+
+test('票20 P-1 正向：首行门缓冲期的 snap.mark 必须与其引用文件一一对应（行在、图也在）', async () => {
+  const rawDir = await runFirstRowRace(true);
+  try {
+    const rows = readTimelineRows(rawDir);
+    assert.equal(rows[0]?.kind, 'meta.session', '首行恒为 meta.session（F2 不被打破）');
+    assert.equal(rows.filter((r) => r.kind === 'snap.mark').length, 1, '缓冲行必须最终补写落盘');
+    assert.equal(
+      danglingSnapRefs(rawDir).length,
+      0,
+      '不得出现「引用行已落盘、目标文件已被清理」的断链引用：' + JSON.stringify(danglingSnapRefs(rawDir)),
+    );
+    assert.equal(ledgerContradictions(rawDir), 0, '台账与时间线不得互相矛盾');
+    assert.equal(readDecisions(rawDir).summary.kept, 1, '该快照应记 keep（不应因误判被记 fail）');
+  } finally {
+    fs.rmSync(rawDir, { recursive: true, force: true });
+  }
+});
+
+test('票20 P-1 反向 fixture：去掉首行门等待时校验器必须真实 FAIL（证明校验非恒真）', async () => {
+  const rawDir = await runFirstRowRace(false);
+  try {
+    assert.equal(readTimelineRows(rawDir).filter((r) => r.kind === 'snap.mark').length, 1, '缓冲行照样落盘');
+    assert.ok(
+      danglingSnapRefs(rawDir).length > 0,
+      '无首行门等待时必须复现断链引用（否则校验器恒真）',
+    );
+    assert.ok(ledgerContradictions(rawDir) > 0, '无首行门等待时台账必须与时间线矛盾（记「行未落盘」而行在）');
+    const d = readDecisions(rawDir);
+    assert.equal(d.summary.kept, 0, '无首行门等待时该快照被误记为 fail');
+    assert.equal(d.summary.failed, 1, '误判终局应计入 failed');
+    assert.match(d.decisions[0].error ?? '', /行未落盘/, '台账须如实写原因（正是这句话与时间线矛盾）');
+  } finally {
+    fs.rmSync(rawDir, { recursive: true, force: true });
   }
 });

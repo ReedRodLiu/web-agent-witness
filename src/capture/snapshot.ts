@@ -115,6 +115,11 @@ export const POLL_MS = 300;
 export const NET_WAIT_CAP_MS = 2000;
 /** 视口截图提醒阈值 5MB（18 定案：提醒不丢，仍落盘）。 */
 export const VIEWPORT_OVERSIZE_BYTES = 5 * 1024 * 1024;
+/**
+ * 首行门等待上限（票 20 P-1，实现细节非冻结值）：wait 超过它即按既有逻辑继续（有界等待）。
+ * 实测真实站点（冷 profile）启动窗口约 1.5–11s；20s 留足余量，同时保证候选终局不被无限期挂住。
+ */
+export const FIRST_ROW_GATE_WAIT_CAP_MS = 20_000;
 
 /** 结构护栏冻结默认值的键值视图（判断「本 run 是否有护栏覆盖」用；冻结值本身不得改）。 */
 function frozenStructLimits(): Record<string, number> {
@@ -223,6 +228,17 @@ export interface SnapshotOptions {
    * 与 `onSnapshotKept` 的差别：本接缝的产物要**写进本行**（`snap.mark.longShot`），故在落行前调用。
    */
   longShot?: LongShotProvider;
+  /**
+   * 首行门等待（票 20 P-1 修复，additive）：在**发出** `snap.mark` 行之前等待首行 `meta.session` 落盘，
+   * 使该行的 seq 在发出时即可确定。缺省 `undefined` = 不等待（行为与既有实现完全一致）。
+   *
+   * 为什么必须有：`SessionBoot.emitRow` 在首行落盘前把行**入缓冲**（行必写，只是 seq 待定），而
+   * `SnapshotSink.emit` 只能同步返回——不等的话缓冲行拿到 null，会被误判为「行未落盘」，从而清掉
+   * **仍将被引用**的截图/结构文件，时间线于是留下指向已清理文件的断链引用（票 20 P-1）。等待本身
+   * 有界（`FIRST_ROW_GATE_WAIT_CAP_MS`）：超时按原逻辑继续，最坏退化为既有行为（行被丢弃 → 清理 → fail，
+   * 档案仍自洽，不会产生断链引用），绝不无限期挂住本候选的终局。
+   */
+  awaitSessionRow?: () => Promise<void>;
 }
 
 interface PendingCandidate {
@@ -355,6 +371,8 @@ export class SnapshotCapture {
     | ((ctx: { page: Page; snapshotId: string; snapSeq: number; url: string; title: string }) => void | Promise<void>)
     | null;
   private readonly longShot: LongShotProvider | null;
+  /** 首行门等待（票 20 P-1）：非 null 时在发出 snap.mark 行前等待 meta.session 落盘定序。 */
+  private readonly awaitSessionRow: (() => Promise<void>) | null;
   private longShots = 0;
   private longShotChunks = 0;
   private longShotBytes = 0;
@@ -405,6 +423,7 @@ export class SnapshotCapture {
     this.onLog = opts.onLog ?? (() => {});
     this.onSnapshotKept = opts.onSnapshotKept ?? null;
     this.longShot = opts.longShot ?? null;
+    this.awaitSessionRow = opts.awaitSessionRow ?? null;
     fs.mkdirSync(this.shotsDir, { recursive: true });
     fs.mkdirSync(this.metaDir, { recursive: true });
     if (this.structEnabled) fs.mkdirSync(this.structDir, { recursive: true });
@@ -765,6 +784,18 @@ export class SnapshotCapture {
   }
 
   /**
+   * 有界等待（票 20 P-1）：`p` 结算即清掉计时器（避免长会话里堆积无用定时器）；超时按既有逻辑继续。
+   */
+  private async waitBounded(p: Promise<void>, capMs: number): Promise<void> {
+    let timer: NodeJS.Timeout | null = null;
+    try {
+      await Promise.race([p, new Promise<void>((r) => { timer = setTimeout(r, capMs); })]);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  /**
    * 稳定判据轮询（06 Q2）：双静默窗口 + longtask + 网络在途 + readyState，MAX_WAIT_MS 硬上限兜底。
    */
   private async settleLoop(page: Page, ps: PageState, cand: PendingCandidate): Promise<void> {
@@ -1113,6 +1144,17 @@ export class SnapshotCapture {
     // 票 08 additive 行字段：submit 到达序标注。仅 **kept 的结果态**快照携带（见文件头第 6 条口径）：
     // submit-before / manual-save 是前置态/用户主动态，不带（23 定案显式排除 submit-before）。
     if (resultState && cand.submitSeq != null) row.bySubmitSeq = cand.submitSeq;
+
+    // 票 20 P-1 修复（首行门）：snap.mark 行若在 meta.session 落盘前发出，会被 SessionBoot 缓冲——
+    // 此时 emit 同步拿不到 seq，会被误判为「行未落盘」而清掉**仍将被引用**的截图/结构文件（断链引用）。
+    // 先等首行门打开（正常路径恒已打开，等待立即结算），再发出，seq 必定可确定或行确已丢弃。
+    if (this.awaitSessionRow) {
+      try {
+        await this.waitBounded(this.awaitSessionRow(), FIRST_ROW_GATE_WAIT_CAP_MS);
+      } catch {
+        /* 等待异常不阻塞发行为：按既有「行未落盘」口径处理 */
+      }
+    }
 
     // 落行（票 08 残留收口：sink.emit 抛错——时间线 I/O 失败等——与「行未落盘」同口径处理，
     // 不再逃逸为 unhandled rejection）。
