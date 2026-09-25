@@ -6,9 +6,9 @@
 
 ---
 
-## 当前进度（2026-09-20）
+## 当前进度（2026-09-21）
 
-**V1 实现阶段：20 张实现票中 19 张已闭合**（01–19；18 / 19 均为 PASS WITH NON-BLOCKING NOTES，**待 HITL 拍板**）。仓库现有生产代码（`src/` **48** 个 TS 文件）、测试（`tests/` **44** 个测试文件 + 1 个脚手架 `harness.ts`）、本地靶场（`fixture/`）与崩溃演练脚本（`scripts/`）。
+**V1 实现阶段：20 张实现票中 19 张已闭合**（01–19；18 / 19 均为 PASS WITH NON-BLOCKING NOTES，**待 HITL 拍板**）。仓库现有生产代码（`src/` **48** 个 TS 文件）、测试（`tests/` **45** 个测试文件 + 1 个脚手架 `harness.ts`）、本地靶场（`fixture/`）与崩溃演练脚本（`scripts/`）。
 
 > 权威进度以 [`.scratch/v1-implementation/PROGRESS.md`](./.scratch/v1-implementation/PROGRESS.md) §1 为准。本表 2026-09-20 由主会话按该文件就地更正——此前本段停留在「9 张已闭合 / 未开工 11 票（08、11–20）」的旧快照，与 §1 冲突，已修正。
 
@@ -32,9 +32,10 @@
 | 16 | 证据包与 evidence 双写 | `38ed555` + `26fd19f` → `a28d982` | BLOCK ×5 → 修复 → PASS WITH NOTES |
 | 17 | 覆盖报告与补漏合并 | `cb95e58` → `6fbcffd` | PASS WITH NOTES（12/12 bullet 全映射；9 组变异＝6 杀 + 3 真空，3 处真空已补锁） |
 | 18 | 外发包装配与一键体验 | `0975875` | **PASS WITH NON-BLOCKING NOTES**（10/10 bullet；独立审查 5 组变异全部真实 FAIL 后字节级复原） |
+| 19 | 验收 harness `verify:v1` | `0775188` | **PASS WITH NON-BLOCKING NOTES**（11/11 bullet；6 组变异全部真实 FAIL 后字节级复原；unit 429 → **457**） |
 
-**未开工 2 票**：19（验收 harness `verify:v1`）、20（V1 端到端验收与人工核验）。
-**前沿** = **19**（机器核验总入口，承接票 18 的 verify-report 槽位）；**收敛点** = 20（端到端验收 + 人工核验）。
+**未开工 1 票**：20（V1 端到端验收与人工核验）。
+**前沿** = **20**（需本人参与：一次真人操作 run + 四项人工判断，**子代理不得代跑**）；**收敛点** = 20。
 
 **当前门禁全绿**：
 
