@@ -1,0 +1,14 @@
+[采集] fetch collector 回退通道已就绪（回退端点端口 3949）
+[采集]   video.seg#1 开始录制（1280×720 q80）→ blobs/video/seg-00001.webm
+[采集] meta.session 已写，runId=run-fixpost2-09
+[probe] target=https://www.saucedemo.com/
+[probe] 实际落地 url=https://www.saucedemo.com/
+[probe] 页面 title=Swag Labs
+[采集] 收到结束信号：stdin-enter，正在收尾…
+[采集]   #13 snap.mark why=after-response sim=- wait=923ms shot=snap-00001-v.png [结果态] struct=blobs/struct/snap-00001.json nodes=0
+[采集]   video.seg#1 落盘 blobs/video/seg-00001.webm（13054 字节 / 1839ms）
+[采集] 共捕获 18 条事件 → D:\development\网页采集\.scratch\t20-review-4\out\fixpost2-09\run-fixpost2-09\raw\timeline.ndjson（传输层：binding=4 / fallback=0）
+[采集] [档位] standard：视频=true / 长图=true / body 会话配额=209715200 字节
+[采集] [网络] {"request":3,"response":1,"failed":0,"bodies":2,"wsOpen":0,"wsFrame":0,"wsClose":0,"sseMsg":0,"bodiesBytes":2858,"sessionQuotaHit":false,"metaBytes":3601,"metaQuotaHit":false,"noRequestFinished":0,"expectedDownload":0,"requestCookieRows":0,"bodyReadFailures":0,"tCdpUnmatched":0,"cdpAttachFailures":0,"cdpOffsetMedianMs":1790324294706.0151,"cdpOffsetSamples":13,"pages":[{"pageId":"p0","url":"https://www.saucedemo.com/"}],"limits":{"maxBodyBytes":10485760,"reliableBodyBytes":5242880,"sessionBodyQuotaBytes":209715200,"bodyReadTimeoutMs":30000,"sessionMetaQuotaBytes":52428800},"whitelist":["xhr","fetch","document","eventsource"],"bodyWhitelist":["xhr","fetch","eventsource"]}
+[采集] [下载] {"records":0,"started":0,"finished":0,"canceled":0,"failed":0,"interrupted":0,"bySourceType":{},"saved":{"full":0,"sample":0,"none":0},"savedBytes":0,"fullSaveSkippedByQuota":0,"suspectedWithoutEvent":0,"listeners":{"page":0,"context":0,"duplicates":0},"limitations":["「另存为」系统对话框无法捕获：Playwright 自动接管下载（不弹系统对话框）；若用户浏览器设置为「每次都询问保存位置」，该下载不会派发 download 事件 —— 采集器以「响应带 Content-Disposition 但无 download 事件」的可疑下载记录如实暴露，绝不假装已捕获。","下载样本来自本地靶场（真实 Chromium + 真实 Playwright 下载通道），非真实公网业务站点；真实站点登录态下载 / 超大文件写盘失败未取证。"],"policy":{"whitelistMaxBytes":5242880,"sessionQuotaBytes":52428800,"largeThresholdBytes":52428800,"sampleBytes":1048576,"textWhitelist":["csv","json","xml"],"magicBytesLen":16,"textHeadSampleBytes":256}}
+[采集] 采集子进程结束。

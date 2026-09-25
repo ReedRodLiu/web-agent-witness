@@ -1,0 +1,14 @@
+{
+ "forwardLinks": [],
+ "reverseSignals": [
+  {
+   "locator": "snapSeq",
+   "seq": 13,
+   "src": "single",
+   "evidenceSeqs": [
+    13,
+    5
+   ]
+  }
+ ]
+}

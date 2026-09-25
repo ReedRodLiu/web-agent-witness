@@ -1,0 +1,2 @@
+deleted=200 ms=174 rate=1149.43 dir/s
+remain=63838

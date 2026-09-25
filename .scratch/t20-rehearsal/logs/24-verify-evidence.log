@@ -1,0 +1,24 @@
+
+> intranet-web-capture@0.1.0 verify:evidence
+> node dist/src/verify/verify-evidence.js D:/development/网页采集/.scratch/t20-rehearsal/out2/run-2026-09-25T142908-c6bd
+
+[verify:evidence] run=run-2026-09-25T142908-c6bd
+  源 analysis/ = D:\development\网页采集\.scratch\t20-rehearsal\out2\run-2026-09-25T142908-c6bd\analysis
+  无 raw 临时副本 = C:\Users\lyx37\AppData\Local\Temp\ac-evidence-no-raw-HhIAzJ（H 项因无 rawTimeline 而 SKIP）
+  [PASS] A.selfContained-true  index.selfContained=true
+  [PASS] A.entries-evidence  entries.evidence="evidence/index.json"
+  [PASS] A.evidence-decl  evidence.index="evidence/index.json"
+  [PASS] A.evidence-index-exists  evidence/index.json
+  [PASS] A.evidence-selfContained  evidence/index.json.selfContained=true
+  [PASS] B.double-write-reachable  包引用总数=121（防真空：应 > 0），悬空=0
+  [PASS] B2.timeline-seq-refs-reachable  数字 seq 引用总数=169（防真空：应 > 0），解析不到=0
+  [PASS] B3.action-kinds-covered  动作种类/计数不符=0
+  [PASS] C.page-state-anchors  锚点缺失=0
+  [PASS] D.review-checklist-covers  screenshots/ 共 3 个，清单未覆盖=0
+  [PASS] D2.video-checklist-covers  视频段清单未覆盖=0
+  [PASS] E.no-raw-pointers  实指 raw 路径命中=0，宿主绝对路径命中=0
+  [PASS] G.redaction-completeness  JWT/Bearer/会话参数原值形态命中=0
+  [PASS] F.seq-index-consistent  不一致=0
+  [SKIP] H.raw-kind-coverage  未提供 raw/timeline.ndjson（opts.rawTimeline）——本次未验证 raw→包 kind 覆盖（1 参数即启用）
+  悬空引用数 = 0（PASS）
+[verify:evidence] 结论：PASS（七清单证据在包内可达，悬空=0）

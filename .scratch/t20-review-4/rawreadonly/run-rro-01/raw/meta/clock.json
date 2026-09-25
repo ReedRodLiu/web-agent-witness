@@ -1,0 +1,21 @@
+{
+ "schema": "docs/schema-v0.1.md §3（页面级时钟校准样本，权威校准记录）",
+ "pages": [
+  {
+   "pageId": "https://www.saucedemo.com/",
+   "timeOrigin": 1790377000295,
+   "syncedAt": 1790377001814,
+   "nodeNow": 1790377001814,
+   "perfNow": 1519.3999999985099,
+   "offsetSamples": [
+    5.89990234375,
+    -0.39990234375
+   ]
+  }
+ ],
+ "summary": {
+  "sampleCount": 1,
+  "offsetMedianMs": 5.89990234375,
+  "note": "epoch = page.timeOrigin + perfNow；offset = nodeNow - (timeOrigin+perfNow)。用于修正历史行 ts，而非重采。"
+ }
+}

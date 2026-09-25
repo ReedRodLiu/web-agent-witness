@@ -1,0 +1,4 @@
+{"seq":2,"ts":1790377000203,"kind":"action.page-open","page":{"url":"about:blank"}}
+{"seq":4,"ts":1790377000648,"kind":"action.nav","page":{"url":"https://www.saucedemo.com/"}}
+{"seq":11,"ts":1790377001820,"kind":"action.nav","page":{"url":"https://www.saucedemo.com/"}}
+{"seq":12,"ts":1790377001809,"kind":"action.route","page":{"url":"https://www.saucedemo.com/","title":"Swag Labs"},"frameDepth":0}

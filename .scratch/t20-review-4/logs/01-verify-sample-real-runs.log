@@ -1,0 +1,44 @@
+############ out/run-2026-09-25T142730-a8a7
+> node dist/src/verify/verify-sample.js D:/development/网页采集/.scratch/t20-rehearsal/out/run-2026-09-25T142730-a8a7
+
+[verify:sample] run=run-2026-09-25T142730-a8a7
+  T1 截图抽样=0（阈值≥3）
+  T2 struct 抽样=0（阈值 3）
+  T3 关联链路（正向，阈值≥3）=6
+  T3b 反向信号源（不计入 T3）=0
+  T4 视频连续性={"segmentCount":1,"adjacentGapMaxMs":0,"coverageRatio":1,"meetsT4":true}
+  T5 发现未交互=0（阈值≥3）
+[verify:sample] 清单已落：D:\development\网页采集\.scratch\t20-rehearsal\out\run-2026-09-25T142730-a8a7\verification\samples
+############ out2/run-2026-09-25T142908-c6bd
+> node dist/src/verify/verify-sample.js D:/development/网页采集/.scratch/t20-rehearsal/out2/run-2026-09-25T142908-c6bd
+
+[verify:sample] run=run-2026-09-25T142908-c6bd
+  T1 截图抽样=2（阈值≥3）
+  T2 struct 抽样=2（阈值 3）
+  T3 关联链路（正向，阈值≥3）=6
+  T3b 反向信号源（不计入 T3）=1
+  T4 视频连续性={"segmentCount":1,"adjacentGapMaxMs":0,"coverageRatio":1,"meetsT4":true}
+  T5 发现未交互=1（阈值≥3）
+[verify:sample] 清单已落：D:\development\网页采集\.scratch\t20-rehearsal\out2\run-2026-09-25T142908-c6bd\verification\samples
+############ out3/run-2026-09-25T145433-0273
+> node dist/src/verify/verify-sample.js D:/development/网页采集/.scratch/t20-rehearsal/out3/run-2026-09-25T145433-0273
+
+[verify:sample] run=run-2026-09-25T145433-0273
+  T1 截图抽样=2（阈值≥3）
+  T2 struct 抽样=2（阈值 3）
+  T3 关联链路（正向，阈值≥3）=0
+  T3b 反向信号源（不计入 T3）=2
+  T4 视频连续性={"segmentCount":1,"adjacentGapMaxMs":0,"coverageRatio":1,"meetsT4":true}
+  T5 发现未交互=3（阈值≥3）
+[verify:sample] 清单已落：D:\development\网页采集\.scratch\t20-rehearsal\out3\run-2026-09-25T145433-0273\verification\samples
+############ rawreadonly/run-rro-01
+> node dist/src/verify/verify-sample.js D:/development/网页采集/.scratch/t20-review-4/rawreadonly/run-rro-01
+
+[verify:sample] run=run-rro-01
+  T1 截图抽样=1（阈值≥3）
+  T2 struct 抽样=1（阈值 3）
+  T3 关联链路（正向，阈值≥3）=0
+  T3b 反向信号源（不计入 T3）=1
+  T4 视频连续性={"segmentCount":1,"adjacentGapMaxMs":0,"coverageRatio":1,"meetsT4":true}
+  T5 发现未交互=0（阈值≥3）
+[verify:sample] 清单已落：D:\development\网页采集\.scratch\t20-review-4\rawreadonly\run-rro-01\verification\samples

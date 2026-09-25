@@ -1,0 +1,6 @@
+[采集] fetch collector 回退通道已就绪（回退端点端口 1069）
+[采集]   video.seg#1 开始录制（1280×720 q80）→ blobs/video/seg-00001.webm
+[采集] 启动失败：page.goto: Timeout 30000ms exceeded.
+Call log:
+[2m  - navigating to "https://www.saucedemo.com/", waiting until "domcontentloaded"[22m
+

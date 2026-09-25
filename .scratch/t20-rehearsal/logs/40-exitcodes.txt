@@ -1,0 +1,3 @@
+typecheck EXIT=0
+build EXIT=0
+npmtest EXIT=1

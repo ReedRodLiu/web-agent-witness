@@ -1,0 +1,4 @@
+[verify:sensitive] run=run-2026-09-25T142908-c6bd
+  ① B 类文本介质：扫 16 文件，原始值命中=0（PASS）
+  ② raw 全量字节：扫 8 文件，原始值命中=0（PASS）
+[verify:sensitive] 结论：PASS（两项命中均为 0）

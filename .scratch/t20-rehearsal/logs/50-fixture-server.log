@@ -1,0 +1,22 @@
+
+> intranet-web-capture@0.1.0 fixture
+> node fixture/server.js
+
+本地最小靶场已启动：
+  主站：http://127.0.0.1:9873
+  登录：http://127.0.0.1:9873/login
+  实验台：http://127.0.0.1:9873/lab
+  框架页：http://127.0.0.1:9873/frame-lab
+  CSP 页：http://127.0.0.1:9873/csp-lab
+  宿主样式泄漏页：http://127.0.0.1:9873/host-css
+  网络实验台：http://127.0.0.1:9873/net-lab（WS 端点 ws://…/ws，SSE 端点 /sse，大 body /net-big?kb=N）
+  快照实验台：http://127.0.0.1:9873/snap-lab（四触发 / 语义开合 / 去重限流 / 手动保存）
+  Console 实验台：http://127.0.0.1:9873/console-lab?log=400&info=200&debug=150&warn=20&error=10
+  Storage 实验台：http://127.0.0.1:9873/storage-lab（LocalStorage/SessionStorage/Cookie 取样面）
+  下载实验台：http://127.0.0.1:9873/dl-lab（四类来源 / 三档大小 / 取消中断驱动面）
+  长渲染形态页：http://127.0.0.1:9873/render-skeleton / http://127.0.0.1:9873/render-longlist / http://127.0.0.1:9873/render-chunked
+  超长页面（长图分块靶场）：http://127.0.0.1:9873/long-lab（≥16384px，供长图分块补拍）
+  普通长页面（长图触发面靶场）：http://127.0.0.1:9873/long-normal（> 视口且 < 16384px，供「普通页面也补长图」）
+  结构序列化形态页：http://127.0.0.1:9873/struct-form / http://127.0.0.1:9873/struct-table / http://127.0.0.1:9873/struct-frame / http://127.0.0.1:9873/struct-text
+  跨域副站：http://127.0.0.1:9872
+按 Ctrl+C 退出。

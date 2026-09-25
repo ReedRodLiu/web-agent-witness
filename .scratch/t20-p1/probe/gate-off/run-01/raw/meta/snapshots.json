@@ -1,0 +1,52 @@
+{
+ "schema": "docs/schema-v0.1.md §2（snap.mark 决策留痕；验收清单 §2.10 检查对象 raw/meta/snapshots.json）",
+ "runId": "probe",
+ "purpose": "快照 keep / skip 决策逐条留痕——被去重（dup）与被限流（min-interval）不得静默跳过；票 08 起含结果态保护（after-response / no-change 门 / same-value / result-merge / result-cap）与值指纹维度（valueFp / valueChanged / vSim）",
+ "params": {
+  "QUIET_SIG_MS": 800,
+  "QUIET_ANY_MS": 300,
+  "MIN_INTERVAL_MS": 2000,
+  "MAX_WAIT_MS": 8000,
+  "SUBMIT_GRACE_MS": 5000,
+  "RESULT_MIN_GAP_MS": 1000,
+  "RESULT_CAP_PER_MIN": 15
+ },
+ "simThreshold": 0.92,
+ "decisions": [
+  {
+   "ts": 1790353113576,
+   "page": "https://probe.local/app",
+   "why": "submit-before",
+   "important": 1,
+   "decision": "fail",
+   "error": "snap.mark 行未落盘（写入被收尾抢先），截图已清理"
+  }
+ ],
+ "struct": {
+  "enabled": true,
+  "alsoDom": false,
+  "written": 0,
+  "writtenBytes": 0,
+  "failed": 0,
+  "budgetHit": 0,
+  "frames": 0,
+  "domWritten": 0,
+  "dir": "raw/blobs/struct/",
+  "limitOverrides": {}
+ },
+ "longShot": {
+  "enabled": false,
+  "shots": 0,
+  "chunks": 0,
+  "bytes": 0,
+  "oversize": 0,
+  "dir": "raw/blobs/shot/"
+ },
+ "summary": {
+  "kept": 0,
+  "skipped": 0,
+  "failed": 1,
+  "skipReasons": {},
+  "why": {}
+ }
+}

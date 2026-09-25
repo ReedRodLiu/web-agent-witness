@@ -1,0 +1,64 @@
+{
+ "v": 1,
+ "kind": "b-archive.correlation",
+ "schema": "docs/schema-v0.1.md CHANGELOG 工单09 追记（08 因果关联独立承载：正向归因 basis 三档 url-evidence > window > last-of-many + Δ≤300ms 候选因果 / >300ms 只标时间邻近 + alts 留痕；反向关联窗口 =（前 kept 快照, 本快照]、四分类 single/multi:N/ws/other，manual-save 与 submit-before 不参与；WS 帧级并列无 payload 语义。因果词表只有候选强度分级，无确认级——§7.5 不臆测。字段释义见 index.json vocabulary）",
+ "runId": "run-rro-01",
+ "generatedAt": 1790377004770,
+ "rawCompletedAt": 1790377004770,
+ "params": {
+  "preMs": 150,
+  "preMsSource": "default",
+  "postMs": 1500,
+  "postMsSource": "default",
+  "timeAdjacencyMs": 300,
+  "timeAdjacencyMsSource": "default"
+ },
+ "forward": [],
+ "reverse": [
+  {
+   "snapSeq": 13,
+   "snapshotId": "snap-00001",
+   "why": "after-response",
+   "cls": "single",
+   "candidates": [
+    5
+   ],
+   "wsFrames": 0,
+   "windowStart": 1790377000203,
+   "evidence": [
+    13,
+    5
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#13",
+    "evidence/network.ndjson#5"
+   ],
+   "evidencePackTotal": 2
+  }
+ ],
+ "chains": [],
+ "summary": {
+  "actions": 0,
+  "requests": {
+   "total": 3,
+   "whitelisted": 3,
+   "attributed": 0,
+   "nonWhitelisted": 0,
+   "noActionInWindow": 3,
+   "byBasis": {},
+   "byCausality": {}
+  },
+  "reverse": {
+   "participating": 1,
+   "excluded": 0,
+   "byClass": {
+    "single": 1
+   }
+  },
+  "chains": {
+   "assembled": 0,
+   "complete": 0
+  },
+  "bannedKeyHits": 0
+ }
+}

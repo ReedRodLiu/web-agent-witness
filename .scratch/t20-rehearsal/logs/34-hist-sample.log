@@ -1,0 +1,11 @@
+
+> intranet-web-capture@0.1.0 verify:sample
+> node dist/src/verify/verify-sample.js .scratch/t20-rehearsal/hist/run-2026-09-10T15-44-34-5b96
+
+[verify:sample] run=run-2026-09-10T15-44-34-5b96
+  T1 截图抽样=3（阈值≥3）
+  T2 struct 抽样=3（阈值 3）
+  T3 关联链路=0（阈值≥3）
+  T4 视频连续性={"segmentCount":1,"adjacentGapMaxMs":0,"coverageRatio":1,"meetsT4":true}
+  T5 发现未交互=19（阈值≥3）
+[verify:sample] 清单已落：.scratch\t20-rehearsal\hist\run-2026-09-10T15-44-34-5b96\verification\samples

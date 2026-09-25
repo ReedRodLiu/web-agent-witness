@@ -1,0 +1,7 @@
+target=63838
+elapsed_ms=971
+rate=65744.59 dir/s
+remain_ac=63838
+remain_total_dirs=64741
+remain_non_ac_dirs=903
+freed_MB=-0.1

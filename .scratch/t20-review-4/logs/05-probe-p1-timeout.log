@@ -1,0 +1,14 @@
+[     1ms] rawDir = D:\wb-gate3\ac-p1-timeout-Vlvu0Y
+[     8ms] ① cap.submitBefore()（首行尚未落盘）
+[     9ms]    —— 等 21s，让 waitBounded 的 20s cap 真实耗尽 ——
+[    12ms]   [shot] written snap-00001-v.png
+[ 20014ms]   [boot.emitRow] snap.mark → true (written=false, sealed=false, buffered=1)
+[ 20014ms]   [sink.emit] returned seq=null
+[ 21010ms] ② 首行门（迟到的）ensureSessionRow()
+[ 21035ms]   [boot.ensureSessionRow] → {"written":true,"preempted":false} (bufferedAfter=0)
+[ 21168ms] ③ cap.flush()
+[ 21170ms] ④ writer.seal()
+[ 21234ms] rows = 1:meta.session, 2:snap.mark, 3:meta.seal
+[ 21235ms] snap.mark count = 1 dangling = [{"seq":2,"file":"blobs/shot/snap-00001-v.png"}]
+[ 21235ms] ledger = {"kept":0,"fail":1,"errors":["snap.mark 行未落盘（写入被收尾抢先），截图已清理"]}
+{"RESULT":{"marks":1,"dangling":1,"detail":[{"seq":2,"file":"blobs/shot/snap-00001-v.png"}],"kept":0,"fail":1}}

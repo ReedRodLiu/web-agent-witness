@@ -1,0 +1,68 @@
+TAP version 13
+# Subtest: 票 07 · 标准档：视频分段/连续/可播放 + 轮转配额 + 长图分块 + degrade[]（真实 run）
+not ok 1 - 票 07 · 标准档：视频分段/连续/可播放 + 轮转配额 + 长图分块 + degrade[]（真实 run）
+  ---
+  duration_ms: 17202.8341
+  type: 'test'
+  location: 'D:\\development\\网页采集\\dist\\tests\\video-budget.test.js:624:22'
+  failureType: 'testCodeFailure'
+  error: '视频覆盖会话主体必须 ≥90%，实际 89.14%'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    assertVideoContinuity (D:\development\网页采集\dist\tests\video-budget.test.js:278:22)
+    TestContext.<anonymous> (D:\development\网页采集\dist\tests\video-budget.test.js:647:22)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+  ...
+# Subtest: 票 07 · 轻量档：视频关 / 长图关 / body 50MB + 降级声明（真实 run）
+ok 2 - 票 07 · 轻量档：视频关 / 长图关 / body 50MB + 降级声明（真实 run）
+  ---
+  duration_ms: 14318.2041
+  type: 'test'
+  ...
+# Subtest: 票 07 · video.encoder-fail 注入分支：如实记码且不自动停其它通道（真实 run）
+ok 3 - 票 07 · video.encoder-fail 注入分支：如实记码且不自动停其它通道（真实 run）
+  ---
+  duration_ms: 4659.6907
+  type: 'test'
+  ...
+# [07] 普通页面长图实测：补拍次数=1 页面高=2543px（<16384 → 单张不分块）
+# Subtest: 票 07 · 长图触发面（修复）：普通页面（文档高>视口且 <16384px）也低频补一张 fullPage 长图
+ok 4 - 票 07 · 长图触发面（修复）：普通页面（文档高>视口且 <16384px）也低频补一张 fullPage 长图
+  ---
+  duration_ms: 6751.1327
+  type: 'test'
+  ...
+# [07] net.quota 实测：metaBytes=15247 阈值(注入)=4096 request=10 response=10 action=notify-only
+# Subtest: 票 07 · net.quota（spec §2.12「net 元数据提醒 50MB」）：小阈值走同一代码路径，提醒不强制丢
+ok 5 - 票 07 · net.quota（spec §2.12「net 元数据提醒 50MB」）：小阈值走同一代码路径，提醒不强制丢
+  ---
+  duration_ms: 9570.476
+  type: 'test'
+  ...
+# Subtest: 票 07 · 判据⑨：session.* 两码经崩溃安全网落 degrade[]（真实 repairRun）
+ok 6 - 票 07 · 判据⑨：session.* 两码经崩溃安全网落 degrade[]（真实 repairRun）
+  ---
+  duration_ms: 578.4805
+  type: 'test'
+  ...
+# Subtest: 票 07 · 反向用例：每条断言都必须能 FAIL（构造缺陷产物）
+ok 7 - 票 07 · 反向用例：每条断言都必须能 FAIL（构造缺陷产物）
+  ---
+  duration_ms: 15303.1167
+  type: 'test'
+  ...
+1..7
+# tests 7
+# suites 0
+# pass 6
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 68725.3554

@@ -1,0 +1,70 @@
+{
+ "format": "struct-v0.1",
+ "v": 1,
+ "capturedAt": 1790353227020,
+ "url": "https://probe.local/app",
+ "title": "PROBE",
+ "viewport": {
+  "width": 1280,
+  "height": 720
+ },
+ "guardrails": {
+  "maxNodes": 1200,
+  "maxDepth": 24,
+  "maxName": 80,
+  "maxAttrValue": 120,
+  "maxTextPerNode": 4000,
+  "maxTextTotal": 4000,
+  "maxTableRows": 3,
+  "maxTableCols": 6,
+  "maxListItem": 5,
+  "maxFrames": 8,
+  "visitCap": 6000
+ },
+ "legend": {
+  "format": "语义结构树 struct-v0.1：区域 / 交互控件 / 表格 / 列表 / 文本的树状摘要（语义树单留，原始 DOM 不默认落盘）。完整像素见同一 snap 的截图（snap.mark.shot.ref）。",
+  "v": "顶层 v:1 = struct-v0.1 格式的**主版本号**（与 schema 信封 v 同域，均为 1）；格式变更只 additive，v 不变。",
+  "tree": "根为 body 的语义树。kids 按**文档序**混排文本块 {t} 与元素节点——相邻关系即 kids 数组顺序，顺序本身承载「谁在谁后面 / 同一个容器内」。",
+  "文本块 {t}": "{t:\"…\"} 是该位置的一段可见文本（已折叠连续空白、去首尾空白）；单块最长 maxTextPerNode（4000）字符，超出即截断（不留省略号，截断即事实）；全页文本总预算 maxTextTotal（4000）字符，用尽后其余文本块不再落树。",
+  "ref": "树内短 id（根 e0，其后 e1/e2… 按文档序分配）；与 path / bbox 一起构成三重定位。frames[] 的树各自独立编号（f1/f2…），其节点 ref 亦从各自根重新起编。",
+  "path": "CSS 短路径，**父先子后、`>` 分隔**：段形如 `tag` / `tag#id`（遇 id 即止，id 唯一即唯一定位）/ `tag:nth-of-type(N)`（同父同类兄弟序号）。可直接交给 document.querySelector 回环定位原元素。与 `action.target.path`（子先父后、` < ` 分隔）方向相反，勿混用。",
+  "pathTrunc": "pathTrunc=1 表示向上走到深度上限仍未抵达 body/html/id 锚点（极深 DOM），该 path 带 `…>` 前缀、**不可** querySelector 回环。",
+  "bbox": "[x, y, w, h] 视口坐标（相对所属文档的视口，四舍五入到整数像素）；用于判断空间位置与相邻。root bbox 可能高度为 0（全页浮动 / absolute 布局页面的真实形态），非采集伪影。",
+  "viewport": "拍照时刻页面的视口尺寸（bbox 坐标的基准）；受控浏览器以最大化窗口运行，此处为窗口内尺寸。null = 无法取得（不伪造）。",
+  "capturedAt": "结构树求值时刻（epoch 毫秒）。与同一 snap.mark 行的 ts 同一次快照动作，差值即结构序列化的耗时量级。",
+  "role": "ARIA 语义角色（显式 role 属性优先；否则按 tag / type 做隐式映射补齐，如 header→banner、nav→navigation、a[href]→link、h1–h6→heading）。空 = 无角色。",
+  "name": "可访问名（近似解析）：aria-label > aria-labelledby > img[alt] > label[for] > 包裹 label > button/input[submit] 的 value > placeholder/title > innerText。**截断规则：超 maxName（80）字符即截断**（不留省略号）。",
+  "value": "控件当前值（input / textarea / select 的 value，截断 maxAttrValue=120）。密码类控件在采集侧另有屏蔽（见 capture-time 秘密阻断），本字段不保证含原值。",
+  "options": "select 的可选文本（前 6 项；超出时末项为 \"…共 N 项\" 摘要）。",
+  "level": "heading 节点的标题级别（1–6，由 h1–h6 得到）。",
+  "count": "list（ul/ol）的**项总数**（= 直接子元素数）；kids 只展开前 maxListItem（5）项，其余项的交互控件仍会各自落节点。count > 展开项数即「还有更多未展开」。",
+  "table": "table 节点的采样：rows / cols = **总量**（rows = 表格行总数，**含表头行**，即 `<table>.rows.length`；cols = 首行列数）；header = 表头文本（最多 maxTableCols=6 列）；sample = 表体前 maxTableRows(3) 行 × 前 maxTableCols(6) 列的单元格文本。rows / cols 与 sample 的长度差即「还有更多未展开」。",
+  "table.header=[]": "header 为空数组 = 该表没有 thead / 未识别到表头。此时 sample[0] **可能本身就是第一行数据（含表头文案）**——读档方不要把 sample[0] 无条件当作\"表头\"；有 thead 时表头只出现在 header，sample 从表体首行起。",
+  "list": "列表采样：count=项总数；kids 展开前 5 个 li（role=listitem）；其余项的交互控件仍按自身 path 落节点。",
+  "iframe": "同源 iframe：sameOrigin=1 且 kids 内嵌其文档的语义树。跨域 iframe：crossOrigin=1（页内 contentDocument 读不到属正常），内容由顶层 frames[] 提供，经本节点 frameRef=\"fN\" 关联。frameUrl = iframe 的 src 解析后的绝对 URL；**srcdoc iframe 的 frameUrl 与父页相同**（无独立 URL，属正常）。",
+  "frames": "跨域 frame 的独立语义树数组（由 Playwright page.frames() 枚举采集，每个 frame 一棵树）。元素形如 {ref:\"fN\", url, parentUrl, tree, meta}；与页内 iframe 节点经 frameRef 双向对应。页内读不到跨域内容是浏览器同源策略的正常结果，不是采集失败。",
+  "frameRef": "iframe 节点上的关联字段，取值为 frames[] 元素的 ref（f1/f2…）；据此把页内那个 iframe 占位节点与外部的完整子树接起来。",
+  "canvas": "canvas 无 DOM 语义，降级标注：w / h = 画布像素尺寸；fallback = 1 表示元素内含回退内容（HTML 回退文本或子元素），0 = 无；note 指向同一 snap 的截图。画布型页面（地图 / 纯图表）语义近零为 V1 已接受上限，**截图互补为必需品**。",
+  "svg": "svg 内的文本（图例 / 轴标等）+ 尺寸标注：w / h = 视口尺寸（含边框）；fallback = 1 表示 svg 内含可读文本，0 = 空 svg；text = 内部文本（已折叠空白、去首尾空白，截断 150 字符）；note 指向同一 snap 的截图。",
+  "fallback": "降级回退标注，取值 0 / 1：canvas 指\"元素内是否有回退内容（HTML 回退文本或子元素）\"，svg 指\"是否有可读文本\"。1 = 有回退内容，0 = 无（语义全靠截图）。",
+  "overVisit": "meta.overVisit=1 表示**文档序访问的元素数**触达 visitCap（6000）——极重页面上的兜底护栏（防止单次求值过大/卡死），此时树被提前截断，**与语义节点预算 maxNodes 是两件事**。读档方见 overVisit=1 即知树不完整。",
+  "budgetHit": "meta.budgetHit=1 表示触达**语义预算**（maxNodes 节点数上限 / maxDepth 深度上限）而截断，树不完整；budgetReason 给出首个原因（nodes / depth）。同时由采集侧登记降级码 capture.degrade.struct.budget-hit（manifest.degrade[]）与 snap.mark.struct.budgetHit。",
+  "guardrails": "本次实际生效的护栏数值（与 STRUCT_PARAMS 冻结默认值一致；测试注入时可能更小）。读档方据此判断截断阈值。",
+  "landmarks": "页面地标索引：banner / navigation / main / complementary / contentinfo / search 的 {role, name, path} 清单，用于快速定位主要区域，无需遍历整棵树。",
+  "dialogOpen": "拍照时刻**可见**的弹窗数量（dialog[open] / role=dialog:not([hidden]) 且 rect 有效）。",
+  "meta": "walker 计数：visited（文档序访问的元素数）/ nodes（实际落树节点数）/ textChars（已落树文本字符数）/ hidden（命中不可见判定的元素数）/ budgetHit / budgetReason / overVisit。readonly 事实，不含推断。",
+  "offscreen": "**已知边界（如实声明）**：屏外元素（rect 有效但在视口外）**没有显式标记**，照常落树。V1 未引入 offscreen flag；读档方需用 bbox 自行判断是否在视口内。"
+ },
+ "tree": {
+  "tag": "body",
+  "kids": []
+ },
+ "landmarks": [],
+ "dialogOpen": 0,
+ "frames": [],
+ "meta": {
+  "nodes": 1,
+  "budgetHit": 0,
+  "truncated": false
+ }
+}

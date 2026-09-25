@@ -1,0 +1,53 @@
+{
+ "v": 1,
+ "kind": "b-archive.snapshots",
+ "schema": "docs/schema-v0.1.md CHANGELOG 工单09 追记（跨时间身份分组 + slimmed 瘦身映射；字段释义见 index.json vocabulary）",
+ "runId": "run-rro-01",
+ "generatedAt": 1790377004770,
+ "rawCompletedAt": 1790377004770,
+ "params": {
+  "identTh": 0.92,
+  "identThSource": "default"
+ },
+ "groups": [
+  {
+   "id": "pg-001",
+   "repSeq": 13,
+   "repSnapshotId": "snap-00001",
+   "repUrl": "https://www.saucedemo.com/",
+   "path": "/",
+   "title": "Swag Labs",
+   "dialogOpen": false,
+   "occurrences": 1,
+   "firstTs": 1790377001590,
+   "lastTs": 1790377001590,
+   "evidence": [
+    13
+   ],
+   "members": [
+    {
+     "seq": 13,
+     "ts": 1790377001590,
+     "why": "after-response",
+     "important": false,
+     "simToRep": null,
+     "slimmed": false,
+     "staleContent": 0
+    }
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#13"
+   ],
+   "evidencePackTotal": 1
+  }
+ ],
+ "greyZonePairs": [],
+ "summary": {
+  "snapshots": 1,
+  "groups": 1,
+  "slimmed": 0,
+  "identTh": 0.92,
+  "greyZonePairs": 0,
+  "structMissingSnaps": 0
+ }
+}

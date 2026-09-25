@@ -1,0 +1,5 @@
+
+> intranet-web-capture@0.1.0 verify:v1
+> node dist/src/verify/verify-v1.js run-2026-09-25T142908-c6bd
+
+[verify:v1] 找不到 run：run-2026-09-25T142908-c6bd（可传 runId 或绝对/相对目录）

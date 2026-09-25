@@ -1,0 +1,74 @@
+
+> intranet-web-capture@0.1.0 demo
+> node dist/src/orchestrator/run-session.js --demo fixture/demo-driver.js --demo-stop float --out D:\development\网页采集\.scratch\t20-p1\out\demo-05
+
+==============================================================
+ 网页采集器 · 一键采集与归档（工单01 工程骨架 · 最小端到端闭环）
+==============================================================
+[靶场] 未指定 --url，已默认启动本地最小靶场：http://127.0.0.1:2256
+[靶场] 登录页：http://127.0.0.1:2256/login（采集真实站点请用：npm start --url <站点>）
+[编排] run 目录：D:\development\网页采集\.scratch\t20-p1\out\demo-05\run-2026-09-25T161311-eee8
+
+[1/3] 正在启动受控浏览器与采集记录…（结束后用悬浮「结束采集」/ 关窗 / 终端回车）
+[采集] fetch collector 回退通道已就绪（回退端点端口 2257）
+[采集]   video.seg#1 开始录制（1280×720 q80）→ blobs/video/seg-00001.webm
+[采集] meta.session 已写，runId=run-2026-09-25T161311-eee8
+[driver] ✓ 打开登录页
+[采集] [降级] body.evicted：响应体读取失败（inspector 逐出 / 超时）：response.body: Protocol error (Network.getResponseBody): No resource with given identifier found
+Response body is not available for a response that was navigated away from. Read response.body() before triggering any navigation.
+[driver] ✓ 登录（填表 + 提交）
+[driver] ✓ 点菜单「业务查询」（SPA route）
+[采集]   #34 snap.mark why=submit-before [重要] sim=- wait=0ms shot=snap-00001-v.png struct=blobs/struct/snap-00001.json nodes=7 longShot=1块
+[driver] ✓ 填查询条件并发起查询
+[driver] ✓ 进入采集实验台（跨文档导航）
+[driver] ✓ 点击匿名图标按钮
+[driver] ✓ 区域右键（contextmenu）
+[driver] ✓ 聚焦输入控件（focus）
+[driver] ✓ 键入匿名控件（input，无 name）
+[driver] ✓ 下拉改值（change/select）
+[driver] ✓ 勾选复选框（change/checkbox）
+[driver] ✓ 粘贴到输入框（paste）
+[driver] ✓ 按 Escape（key）
+[采集]   #62 snap.mark why=dropdown-change [重要] sim=- wait=1529ms shot=snap-00002-v.png struct=blobs/struct/snap-00002.json nodes=14
+[driver] ✓ 打开并关闭弹窗（page-open/page-close）
+[driver] ✓ 提交原生表单（submit）
+[driver] ✓ 悬浮控件添加业务备注（action.note）
+[driver] 全通道演练结束：[{"step":"打开登录页","ok":true},{"step":"登录（填表 + 提交）","ok":true},{"step":"点菜单「业务查询」（SPA route）","ok":true},{"step":"填查询条件并发起查询","ok":true},{"step":"进入采集实验台（跨文档导航）","ok":true},{"step":"点击匿名图标按钮","ok":true},{"step":"区域右键（contextmenu）","ok":true},{"step":"聚焦输入控件（focus）","ok":true},{"step":"键入匿名控件（input，无 name）","ok":true},{"step":"下拉改值（change/select）","ok":true},{"step":"勾选复选框（change/checkbox）","ok":true},{"step":"粘贴到输入框（paste）","ok":true},{"step":"按 Escape（key）","ok":true},{"step":"打开并关闭弹窗（page-open/page-close）","ok":true},{"step":"提交原生表单（submit）","ok":true},{"step":"悬浮控件添加业务备注（action.note）","ok":true}]
+[采集] 收到结束信号：float-stop，正在收尾…
+[采集]   video.seg#1 落盘 blobs/video/seg-00001.webm（162619 字节 / 4016ms）
+[采集] 共捕获 80 条事件 → D:\development\网页采集\.scratch\t20-p1\out\demo-05\run-2026-09-25T161311-eee8\raw\timeline.ndjson（传输层：binding=50 / fallback=0）
+[采集] [档位] standard：视频=true / 长图=true / body 会话配额=209715200 字节
+[采集] [网络] {"request":6,"response":6,"failed":0,"bodies":3,"wsOpen":0,"wsFrame":0,"wsClose":0,"sseMsg":0,"bodiesBytes":377,"sessionQuotaHit":false,"metaBytes":9376,"metaQuotaHit":false,"noRequestFinished":0,"expectedDownload":0,"requestCookieRows":0,"bodyReadFailures":1,"tCdpUnmatched":2,"cdpAttachFailures":0,"cdpOffsetMedianMs":1790324295097.918,"cdpOffsetSamples":11,"pages":[{"pageId":"p0","url":"http://127.0.0.1:2256/about"},{"pageId":"p1","url":"http://127.0.0.1:2256/about"}],"limits":{"maxBodyBytes":10485760,"reliableBodyBytes":5242880,"sessionBodyQuotaBytes":209715200,"bodyReadTimeoutMs":30000,"sessionMetaQuotaBytes":52428800},"whitelist":["xhr","fetch","document","eventsource"],"bodyWhitelist":["xhr","fetch","eventsource"]}
+[采集] [下载] {"records":0,"started":0,"finished":0,"canceled":0,"failed":0,"interrupted":0,"bySourceType":{},"saved":{"full":0,"sample":0,"none":0},"savedBytes":0,"fullSaveSkippedByQuota":0,"suspectedWithoutEvent":0,"listeners":{"page":0,"context":0,"duplicates":0},"limitations":["「另存为」系统对话框无法捕获：Playwright 自动接管下载（不弹系统对话框）；若用户浏览器设置为「每次都询问保存位置」，该下载不会派发 download 事件 —— 采集器以「响应带 Content-Disposition 但无 download 事件」的可疑下载记录如实暴露，绝不假装已捕获。","下载样本来自本地靶场（真实 Chromium + 真实 Playwright 下载通道），非真实公网业务站点；真实站点登录态下载 / 超大文件写盘失败未取证。"],"policy":{"whitelistMaxBytes":5242880,"sessionQuotaBytes":52428800,"largeThresholdBytes":52428800,"sampleBytes":1048576,"textWhitelist":["csv","json","xml"],"magicBytesLen":16,"textHeadSampleBytes":256}}
+[采集] 采集子进程结束。
+[1/3] 采集结束（原始采集数据已封存）。耗时 7.9 秒，退出码=0
+
+[2/3] 正在自动整理本次采集结果…
+[整理] 完成：index/pages/snapshots/flows/endpoints/correlation/coverage 七件 + evidence 证据包（65 条 seq 索引 / 6 个文本介质 / 3 个视觉介质，整包 0.13MB，软上限 50MB，自包含同 Pass 脱敏）+ redaction 三件（80 行时间线，2 身份组 / 2 页面身份 / 1 片段 2 步（resultUnobserved 1）/ 6 endpoint 组（正向归因 5 请求）/ 0 WS 连接，slimmed 0，脱敏命中 7，降级=false），耗时 128ms
+[2/3] 整理完成（耗时 0.5 秒）。
+
+[3/3] 正在生成外发包目录…
+【外发】正在整理外发包内容（清洁路径、核验无内网信息外泄）…
+【外发·告警】安全核验发现 8 处疑似内网/本机路径信息：宿主绝对路径 2 处、原始档案路径 6 处。包已照常生成，请人工确认后再外发。
+【外发】外发文件夹已生成：D:\development\网页采集\.scratch\t20-p1\out\demo-05\run-2026-09-25T161311-eee8\bundle
+【外发】外发压缩包已生成：D:\development\网页采集\.scratch\t20-p1\out\demo-05\run-2026-09-25T161311-eee8\bundle.zip（219.7 KB），便于通过其他方式发送。
+【外发·告警】样例：t:\ ； t:\ ； raw/blobs ； raw/blobs ； raw/blobs
+【外发】产物含 22 个文件（说明文档见 analysis/index.json）
+【外发】正在打开产物文件夹…
+--------------------------------------------------------------
+ 可直接打开的说明文档：D:\development\网页采集\.scratch\t20-p1\out\demo-05\run-2026-09-25T161311-eee8\bundle\analysis\index.json
+ 便于外发的压缩包：D:\development\网页采集\.scratch\t20-p1\out\demo-05\run-2026-09-25T161311-eee8\bundle.zip
+--------------------------------------------------------------
+【外发】全部完成，耗时 219 毫秒。
+[3/3] 出包完成（耗时 0.5 秒）。
+
+[4/3] 全部完成。
+--------------------------------------------------------------
+ 原始采集数据 : D:\development\网页采集\.scratch\t20-p1\out\demo-05\run-2026-09-25T161311-eee8\raw
+ 归档分析目录 : D:\development\网页采集\.scratch\t20-p1\out\demo-05\run-2026-09-25T161311-eee8\analysis
+ 外发包目录   : D:\development\网页采集\.scratch\t20-p1\out\demo-05\run-2026-09-25T161311-eee8\bundle
+ 外发压缩包   : D:\development\网页采集\.scratch\t20-p1\out\demo-05\run-2026-09-25T161311-eee8\bundle.zip
+ 产物体积     : 外发包 216.7 KB，压缩包 219.7 KB
+ 各阶段耗时   : 采集 7.9 秒 / 整理 0.5 秒 / 出包 0.5 秒 / 总计 9.0 秒
+--------------------------------------------------------------
+[靶场] 本地靶场已关闭。

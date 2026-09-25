@@ -1,0 +1,38 @@
+################ verify:archive / verify:evidence / verify:sensitive on c6bd
+=== verify:archive ===
+> node dist/src/verify/verify-archive.js D:/development/网页采集/.scratch/t20-rehearsal/out2/run-2026-09-25T142908-c6bd
+
+[verify:archive] run=run-2026-09-25T142908-c6bd
+  ✅ 目录结构 — raw/timeline.ndjson（主文件） + manifest.json + analysis/index.json 齐备
+  ✅ 首行 meta.session — meta.session 含 runId/targetUrl/startedAt/tool
+  ✅ seq 全局单调连续 — seq 自 1 连续至 80，无缺口
+  ✅ 全行可解析 — 时间线全部分片的完整行均可解析（badJsonRows=0）
+  ✅ 末行 meta.seal — 末行 = meta.seal（reason=float-stop）
+  ✅ manifest 必备字段 — runId/startedAt/targetUrl/tool/capture.status 齐备
+  ✅ ref 可达(shot/struct/body/video) — 全部 2 处 blob 引用文件均存在（含 shot/struct/body/video）
+  ✅ manifest.params 存在 — manifest.params 存在（参数集中化落盘，工单 20 定案）
+  ✅ manifest.degrade[] 存在 — manifest.degrade 为数组（1 条登记，工单 18 定案 14 码）
+  ✅ B 类产物无 settled 键 — analysis/ 全部 JSON 未发现 capture-time 候选终局键 "settled"（P1#3 负断言）
+[verify:archive] 结论：PASS
+=== verify:evidence ===
+  [PASS] A.evidence-index-exists  evidence/index.json
+  [PASS] A.evidence-selfContained  evidence/index.json.selfContained=true
+  [PASS] B.double-write-reachable  包引用总数=121（防真空：应 > 0），悬空=0
+  [PASS] B2.timeline-seq-refs-reachable  数字 seq 引用总数=169（防真空：应 > 0），解析不到=0
+  [PASS] B3.action-kinds-covered  动作种类/计数不符=0
+  [PASS] C.page-state-anchors  锚点缺失=0
+  [PASS] D.review-checklist-covers  screenshots/ 共 3 个，清单未覆盖=0
+  [PASS] D2.video-checklist-covers  视频段清单未覆盖=0
+  [PASS] E.no-raw-pointers  实指 raw 路径命中=0，宿主绝对路径命中=0
+  [PASS] G.redaction-completeness  JWT/Bearer/会话参数原值形态命中=0
+  [PASS] F.seq-index-consistent  不一致=0
+  [SKIP] H.raw-kind-coverage  未提供 raw/timeline.ndjson（opts.rawTimeline）——本次未验证 raw→包 kind 覆盖（1 参数即启用）
+  悬空引用数 = 0（PASS）
+[verify:evidence] 结论：PASS（七清单证据在包内可达，悬空=0）
+=== verify:sensitive ===
+> node dist/src/verify/verify-sensitive.js D:/development/网页采集/.scratch/t20-rehearsal/out2/run-2026-09-25T142908-c6bd
+
+[verify:sensitive] run=run-2026-09-25T142908-c6bd
+  ① B 类文本介质：扫 16 文件，原始值命中=0（PASS）
+  ② raw 全量字节：扫 8 文件，原始值命中=0（PASS）
+[verify:sensitive] 结论：PASS（两项命中均为 0）

@@ -1,0 +1,16 @@
+{
+ "segments": [
+  {
+   "seg": 1,
+   "startMs": 1790377000206,
+   "endMs": 1790377002057,
+   "file": "blobs/video/seg-00001.webm"
+  }
+ ],
+ "continuity": {
+  "segmentCount": 1,
+  "adjacentGapMaxMs": 0,
+  "coverageRatio": 1,
+  "meetsT4": true
+ }
+}

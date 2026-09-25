@@ -1,0 +1,8 @@
+### probe-p1-order.cjs gate 3（修复态）
+[   466ms] rows = 1:meta.session, 2:snap.mark, 3:meta.seal
+[   466ms] snap.mark count = 1 dangling = []
+[   466ms] TALLY danglingRuns=0/3 noMarkRuns=0/3
+### probe-p1-order.cjs nogate 3（等价修复前态）
+[   813ms] rows = 1:meta.session, 2:snap.mark, 3:meta.seal
+[   813ms] snap.mark count = 1 dangling = [{"seq":2,"file":"blobs/shot/snap-00001-v.png"}]
+[   813ms] TALLY danglingRuns=3/3 noMarkRuns=0/3

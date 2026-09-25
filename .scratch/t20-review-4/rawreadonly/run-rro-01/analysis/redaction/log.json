@@ -1,0 +1,77 @@
+{
+ "v": 1,
+ "kind": "redaction.log",
+ "schema": "docs/schema-v0.1.md CHANGELOG 工单10 追记（脱敏日志每条 {medium, where, rule, action, valueFp}；与 A 类原文 seq / B 类脱敏值三方对应；不含原值）",
+ "runId": "run-rro-01",
+ "generatedAt": 1790377004770,
+ "rawCompletedAt": 1790377004770,
+ "note": "脱敏日志（export-time redaction log）：where = B 类位置指针（analysis 内相对文件 + JSON Pointer，可程序化回查脱敏后叶子）；valueFp = 原值 sha256 前 8 位指纹（同值同指纹、不含原值、不可逆）；seq = 所属 B 类条目的 evidence 锚（A 类原文时间线行）。三方对应：A 类原文 seq ↔ B 类脱敏值（where 回查）↔ 本日志 where+指纹。",
+ "entries": [
+  {
+   "medium": "netHeader",
+   "where": "evidence/network.ndjson#/rows/1/headers/x-fastly-request-id",
+   "rule": "KEY-OPAQUE",
+   "action": "hash",
+   "valueFp": "sha256:223683e1"
+  },
+  {
+   "medium": "netHeader",
+   "where": "evidence/network.ndjson#/rows/1/headers/x-served-by",
+   "rule": "KEY-OPAQUE",
+   "action": "hash",
+   "valueFp": "sha256:48c469c7"
+  },
+  {
+   "medium": "struct",
+   "where": "evidence/page-states.ndjson#/rows/0/valueFp/fp",
+   "rule": "KEY-OPAQUE",
+   "action": "hash",
+   "valueFp": "sha256:cd372fb8"
+  },
+  {
+   "medium": "netBody",
+   "where": "evidence/body-digests.ndjson#/rows/0/digest/sample/unique_events/0/attributes/guid",
+   "rule": "KEY-OPAQUE",
+   "action": "hash",
+   "valueFp": "sha256:db7df6e0"
+  },
+  {
+   "medium": "netBody",
+   "where": "evidence/body-digests.ndjson#/rows/0/sha256",
+   "rule": "KEY-OPAQUE",
+   "action": "hash",
+   "valueFp": "sha256:89323e20"
+  },
+  {
+   "medium": "netBody",
+   "where": "evidence/body-digests.ndjson#/rows/1/digest/sample/summed_events/0/attributes/guid",
+   "rule": "KEY-OPAQUE",
+   "action": "hash",
+   "valueFp": "sha256:db7df6e0"
+  },
+  {
+   "medium": "netBody",
+   "where": "evidence/body-digests.ndjson#/rows/1/sha256",
+   "rule": "KEY-OPAQUE",
+   "action": "hash",
+   "valueFp": "sha256:661d4f92"
+  }
+ ],
+ "stats": {
+  "total": 7,
+  "byAction": {
+   "drop": 0,
+   "placeholder": 0,
+   "hash": 7,
+   "mask": 0
+  },
+  "byMedium": {
+   "netHeader": 2,
+   "struct": 1,
+   "netBody": 4
+  },
+  "byRule": {
+   "KEY-OPAQUE": 7
+  }
+ }
+}

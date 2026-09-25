@@ -1,0 +1,14 @@
+[     0ms] ############ run 1 withGate=false
+[     2ms] rawDir = D:\wb-gate3\ac-p1-probe-NKeo9O
+[     7ms] ① cap.submitBefore()
+[    10ms]   [shot] written snap-00001-v.png
+[    12ms]   [boot.emitRow] kind=snap.mark → true (written=false, sealed=false, buffered=1)
+[    12ms]   [sink.emit] returned seq=null
+[   241ms] ② boot.ensureSessionRow()
+[   241ms]   [boot.ensureSessionRow] called (bufferedBefore=1)
+[   261ms]   [boot.ensureSessionRow] returned {"written":true,"preempted":false} (bufferedAfter=0)
+[   342ms] ③ cap.flush()
+[   344ms] ④ writer.seal()
+[   349ms] rows = 1:meta.session, 2:snap.mark, 3:meta.seal
+[   349ms] snap.mark count = 1 dangling = [{"seq":2,"file":"blobs/shot/snap-00001-v.png"}]
+[   349ms] TALLY danglingRuns=1/1 noMarkRuns=0/1

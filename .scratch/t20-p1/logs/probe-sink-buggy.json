@@ -1,0 +1,94 @@
+{
+ "TALLY": {
+  "sink": "buggy",
+  "runs": 3,
+  "runsWithDanglingRefs": 3,
+  "totalDanglingRefs": 6,
+  "runsWithSnapMarkRow": 3,
+  "ledgerFailTotal": 3,
+  "ledgerKeptTotal": 0
+ },
+ "results": [
+  {
+   "run": 1,
+   "gateWritten": true,
+   "firstRowSeq": 1,
+   "firstRowKind": "meta.session",
+   "totalRows": 3,
+   "snapMarkRows": 1,
+   "snapMarkSeqs": [
+    2
+   ],
+   "danglingRefs": 2,
+   "danglingDetail": [
+    {
+     "seq": 2,
+     "file": "blobs/shot/snap-00001-v.png"
+    },
+    {
+     "seq": 2,
+     "file": "blobs/struct/snap-00001.json"
+    }
+   ],
+   "ledgerKept": 0,
+   "ledgerFail": 1,
+   "ledgerErrors": [
+    "snap.mark 行未落盘（写入被收尾抢先），截图已清理"
+   ]
+  },
+  {
+   "run": 2,
+   "gateWritten": true,
+   "firstRowSeq": 1,
+   "firstRowKind": "meta.session",
+   "totalRows": 3,
+   "snapMarkRows": 1,
+   "snapMarkSeqs": [
+    2
+   ],
+   "danglingRefs": 2,
+   "danglingDetail": [
+    {
+     "seq": 2,
+     "file": "blobs/shot/snap-00001-v.png"
+    },
+    {
+     "seq": 2,
+     "file": "blobs/struct/snap-00001.json"
+    }
+   ],
+   "ledgerKept": 0,
+   "ledgerFail": 1,
+   "ledgerErrors": [
+    "snap.mark 行未落盘（写入被收尾抢先），截图已清理"
+   ]
+  },
+  {
+   "run": 3,
+   "gateWritten": true,
+   "firstRowSeq": 1,
+   "firstRowKind": "meta.session",
+   "totalRows": 3,
+   "snapMarkRows": 1,
+   "snapMarkSeqs": [
+    2
+   ],
+   "danglingRefs": 2,
+   "danglingDetail": [
+    {
+     "seq": 2,
+     "file": "blobs/shot/snap-00001-v.png"
+    },
+    {
+     "seq": 2,
+     "file": "blobs/struct/snap-00001.json"
+    }
+   ],
+   "ledgerKept": 0,
+   "ledgerFail": 1,
+   "ledgerErrors": [
+    "snap.mark 行未落盘（写入被收尾抢先），截图已清理"
+   ]
+  }
+ ]
+}

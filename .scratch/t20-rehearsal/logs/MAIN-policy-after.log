@@ -1,0 +1,191 @@
+TAP version 13
+# Subtest: §1 盘查可执行：能扫到现行 schema 的 run，且三类面均非空（否则判据是真空的）
+ok 1 - §1 盘查可执行：能扫到现行 schema 的 run，且三类面均非空（否则判据是真空的）
+  ---
+  duration_ms: 2322.9236
+  type: 'test'
+  ...
+# Subtest: §2-F1：正式 B 类**用户数据面**全部解析到已声明 policy（UNCLASSIFIED production surface = 0）
+not ok 2 - §2-F1：正式 B 类**用户数据面**全部解析到已声明 policy（UNCLASSIFIED production surface = 0）
+  ---
+  duration_ms: 2263.3601
+  type: 'test'
+  location: 'D:\\development\\网页采集\\dist\\tests\\policy-completeness.test.js:205:22'
+  failureType: 'testCodeFailure'
+  error: |-
+    以下正式生产面未登记 policy（应为 0）：
+      /evidence/size/warning  key=warning  例=null
+      /overview/integrity/tornTail  key=tornTail  例="meta/torn-tail-000001.bin"
+      /flows/*/steps/*/stepLabel  key=stepLabel  例=null
+      /ws/*/src  key=src  例="ws"
+      /summary/dialogOverlays/*/dialog  key=dialog  例="pg-005"
+      /reportView/gapFill/keySemantics  key=keySemantics  例="跨 run 匹配键 = 页面 URL path + 控件归一路径（站点级 rollup）；同键多页面身份保留全部 pageId 证据；合并在本报告视图层完成，各 run 原始档案独立保留、不物理合并（工单 11 Q3）"
+      /runs/*/gapFillFor  key=gapFillFor  例="run-2026-09-25T170906-6397"
+    + actual - expected
+    
+    + [
+    +   {
+    +     key: 'warning',
+    +     policyId: null,
+    +     ptr: '/evidence/size/warning',
+    +     role: 'UNCLASSIFIED',
+    +     sample: 'null'
+    +   },
+    +   {
+    +     key: 'tornTail',
+    +     policyId: null,
+    +     ptr: '/overview/integrity/tornTail',
+    +     role: 'UNCLASSIFIED',
+    +     sample: '"meta/torn-tail-000001.bin"'
+    +   },
+    +   {
+    +     key: 'stepLabel',
+    +     policyId: null,
+    +     ptr: '/flows/*/steps/*/stepLabel',
+    +     role: 'UNCLASSIFIED',
+    +     sample: 'null'
+    +   },
+    +   {
+    +     key: 'src',
+    +     policyId: null,
+    +     ptr: '/ws/*/src',
+    +     role: 'UNCLASSIFIED',
+    +     sample: '"ws"'
+    +   },
+    +   {
+    +     key: 'dialog',
+    +     policyId: null,
+    +     ptr: '/summary/dialogOverlays/*/dialog',
+    +     role: 'UNCLASSIFIED',
+    +     sample: '"pg-005"'
+    +   },
+    +   {
+    +     key: 'keySemantics',
+    +     policyId: null,
+    +     ptr: '/reportView/gapFill/keySemantics',
+    +     role: 'UNCLASSIFIED',
+    +     sample: '"跨 run 匹配键 = 页面 URL path + 控件归一路径（站点级 rollup）；同键多页面身份保留全部 pageId 证据；合并在本报告视图层完成，各 run 原始档案独立保留、不物理合并（工单 11 Q3）"'
+    +   },
+    +   {
+    +     key: 'gapFillFor',
+    +     policyId: null,
+    +     ptr: '/runs/*/gapFillFor',
+    +     role: 'UNCLASSIFIED',
+    +     sample: '"run-2026-09-25T170906-6397"'
+    +   }
+    + ]
+    - []
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+  actual:
+    0:
+      ptr: '/evidence/size/warning'
+      key: 'warning'
+      sample: 'null'
+      role: 'UNCLASSIFIED'
+      policyId: ~
+    1:
+      ptr: '/overview/integrity/tornTail'
+      key: 'tornTail'
+      sample: '"meta/torn-tail-000001.bin"'
+      role: 'UNCLASSIFIED'
+      policyId: ~
+    2:
+      ptr: '/flows/*/steps/*/stepLabel'
+      key: 'stepLabel'
+      sample: 'null'
+      role: 'UNCLASSIFIED'
+      policyId: ~
+    3:
+      ptr: '/ws/*/src'
+      key: 'src'
+      sample: '"ws"'
+      role: 'UNCLASSIFIED'
+      policyId: ~
+    4:
+      ptr: '/summary/dialogOverlays/*/dialog'
+      key: 'dialog'
+      sample: '"pg-005"'
+      role: 'UNCLASSIFIED'
+      policyId: ~
+    5:
+      ptr: '/reportView/gapFill/keySemantics'
+      key: 'keySemantics'
+      sample: '"跨 run 匹配键 = 页面 URL path + 控件归一路径（站点级 rollup）；同键多页面身份保留全部 pageId 证据；合并在本报告视图层完成，各 run 原始档案独立保留、不物理合并（工单 11 Q3）"'
+      role: 'UNCLASSIFIED'
+      policyId: ~
+    6:
+      ptr: '/runs/*/gapFillFor'
+      key: 'gapFillFor'
+      sample: '"run-2026-09-25T170906-6397"'
+      role: 'UNCLASSIFIED'
+      policyId: ~
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (D:\development\网页采集\dist\tests\policy-completeness.test.js:214:22)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+  ...
+# Subtest: §2-F1（非真空反证）：确实存在需要声明的用户数据面 —— 去掉一条 policy 后必须立刻报缺口
+ok 3 - §2-F1（非真空反证）：确实存在需要声明的用户数据面 —— 去掉一条 policy 后必须立刻报缺口
+  ---
+  duration_ms: 2314.285
+  type: 'test'
+  ...
+# Subtest: §2-F2：同一位置不得命中 >1 policy（policy conflict = 0）
+ok 4 - §2-F2：同一位置不得命中 >1 policy（policy conflict = 0）
+  ---
+  duration_ms: 2409.3858
+  type: 'test'
+  ...
+# Subtest: §2-F3：不得出现 STRUCTURAL 与 USER_* 的角色冲突（同一位置两套语义 = 安全行为不确定）
+ok 5 - §2-F3：不得出现 STRUCTURAL 与 USER_* 的角色冲突（同一位置两套语义 = 安全行为不确定）
+  ---
+  duration_ms: 2304.0974
+  type: 'test'
+  ...
+# Subtest: §2-F4：新增未登记 B 类字段 → 由 F1 兜住（机制证明：注入一个新字段位置必被 F1 捕获）
+ok 6 - §2-F4：新增未登记 B 类字段 → 由 F1 兜住（机制证明：注入一个新字段位置必被 F1 捕获）
+  ---
+  duration_ms: 1.8265
+  type: 'test'
+  ...
+# Subtest: §3 vocabulary 是源码常量（无插值、无变量引用）——否则不能免除逐键 policy
+ok 7 - §3 vocabulary 是源码常量（无插值、无变量引用）——否则不能免除逐键 policy
+  ---
+  duration_ms: 3.0223
+  type: 'test'
+  ...
+# Subtest: §4 fieldPolicies 声明面完整可枚举：id 唯一、selector 形态合法、role/action 齐备
+ok 8 - §4 fieldPolicies 声明面完整可枚举：id 唯一、selector 形态合法、role/action 齐备
+  ---
+  duration_ms: 1.4694
+  type: 'test'
+  ...
+# Subtest: §5 fail-closed fixture：**测试夹具**允许构造 UNCLASSIFIED 位置，且必须 fail closed 而非静默 pass
+ok 9 - §5 fail-closed fixture：**测试夹具**允许构造 UNCLASSIFIED 位置，且必须 fail closed 而非静默 pass
+  ---
+  duration_ms: 1.6009
+  type: 'test'
+  ...
+# Subtest: §5 fail-closed 不得静默 pass：未声明位置在用户数据作用域内也不得被当作 safe
+ok 10 - §5 fail-closed 不得静默 pass：未声明位置在用户数据作用域内也不得被当作 safe
+  ---
+  duration_ms: 1.3659
+  type: 'test'
+  ...
+1..10
+# tests 10
+# suites 0
+# pass 9
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 11920.8071

@@ -1,0 +1,42 @@
+################ §2-F1 口径②（仓库外干净 TEMP=D:/wb-gate4，未跑夹具测试）
+ok 1 - §1 盘查可执行：能扫到现行 schema 的 run，且三类面均非空（否则判据是真空的）
+ok 2 - §2-F1：正式 B 类**用户数据面**全部解析到已声明 policy（UNCLASSIFIED production surface = 0）
+ok 3 - §2-F1（非真空反证）：确实存在需要声明的用户数据面 —— 去掉一条 policy 后必须立刻报缺口
+ok 4 - §2-F2：同一位置不得命中 >1 policy（policy conflict = 0）
+ok 5 - §2-F3：不得出现 STRUCTURAL 与 USER_* 的角色冲突（同一位置两套语义 = 安全行为不确定）
+ok 6 - §2-F4：新增未登记 B 类字段 → 由 F1 兜住（机制证明：注入一个新字段位置必被 F1 捕获）
+ok 7 - §3 vocabulary 是源码常量（无插值、无变量引用）——否则不能免除逐键 policy
+ok 8 - §4 fieldPolicies 声明面完整可枚举：id 唯一、selector 形态合法、role/action 齐备
+ok 9 - §5 fail-closed fixture：**测试夹具**允许构造 UNCLASSIFIED 位置，且必须 fail closed 而非静默 pass
+ok 10 - §5 fail-closed 不得静默 pass：未声明位置在用户数据作用域内也不得被当作 safe
+# tests 10
+# pass 10
+# fail 0
+
+real	0m3.193s
+user	0m0.093s
+sys	0m0.483s
+
+################ §2-F1 口径①（TEMP=D:/wb-gate5，先跑夹具测试 organize-m5-coverage-merge）
+--- 夹具测试结果 ---
+# tests 5
+# pass 5
+# fail 0
+--- TEMP 顶层条目数 ---
+20
+--- 随后 policy-completeness ---
+ok 1 - §1 盘查可执行：能扫到现行 schema 的 run，且三类面均非空（否则判据是真空的）
+not ok 2 - §2-F1：正式 B 类**用户数据面**全部解析到已声明 policy（UNCLASSIFIED production surface = 0）
+ok 3 - §2-F1（非真空反证）：确实存在需要声明的用户数据面 —— 去掉一条 policy 后必须立刻报缺口
+ok 4 - §2-F2：同一位置不得命中 >1 policy（policy conflict = 0）
+ok 5 - §2-F3：不得出现 STRUCTURAL 与 USER_* 的角色冲突（同一位置两套语义 = 安全行为不确定）
+ok 6 - §2-F4：新增未登记 B 类字段 → 由 F1 兜住（机制证明：注入一个新字段位置必被 F1 捕获）
+ok 7 - §3 vocabulary 是源码常量（无插值、无变量引用）——否则不能免除逐键 policy
+ok 8 - §4 fieldPolicies 声明面完整可枚举：id 唯一、selector 形态合法、role/action 齐备
+ok 9 - §5 fail-closed fixture：**测试夹具**允许构造 UNCLASSIFIED 位置，且必须 fail closed 而非静默 pass
+ok 10 - §5 fail-closed 不得静默 pass：未声明位置在用户数据作用域内也不得被当作 safe
+# tests 10
+# pass 9
+# fail 1
+--- 非回归：门禁/夹具/policy 相对基线 diff ---
+(以上为空即未改)

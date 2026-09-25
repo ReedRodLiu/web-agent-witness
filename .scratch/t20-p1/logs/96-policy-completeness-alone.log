@@ -1,0 +1,23 @@
+TAP version 13
+# Subtest: dist\\tests\\policy-completeness.test.js
+not ok 1 - dist\\tests\\policy-completeness.test.js
+  ---
+  duration_ms: 150080.856
+  type: 'test'
+  location: 'D:\\development\\网页采集\\dist\\tests\\policy-completeness.test.js:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 143
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 0
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 150087.0965
+EXIT=124

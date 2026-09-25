@@ -1,0 +1,12 @@
+[verify:sensitive] run=run-2026-09-10T15-44-34-5b96
+  ① B 类文本介质：扫 7 文件，原始值命中=0（PASS）
+  ② raw 全量字节：扫 17 文件，原始值命中=8（FAIL）
+     - timeline.ndjson :: secret-key-value(token) @21887 样本=token=jwt%3Asha256%3A868…(len=41)
+     - timeline.ndjson :: secret-key-value(token) @22527 样本=token=jwt%3Asha256%3A868…(len=41)
+     - timeline.ndjson :: secret-key-value(token) @22780 样本=token=jwt%3Asha256%3A868…(len=41)
+     - timeline.ndjson :: secret-key-value(token) @23261 样本=token=jwt%3Asha256%3A868…(len=41)
+     - timeline.ndjson :: secret-key-value(token) @23865 样本=token=jwt%3Asha256%3A868…(len=41)
+     - timeline.ndjson :: secret-key-value(token) @24505 样本=token=jwt%3Asha256%3A868…(len=41)
+     - timeline.ndjson :: secret-key-value(token) @24758 样本=token=jwt%3Asha256%3A868…(len=41)
+     - timeline.ndjson :: secret-key-value(token) @25239 样本=token=jwt%3Asha256%3A868…(len=41)
+[verify:sensitive] 结论：FAIL（存在原始秘密值逃逸）

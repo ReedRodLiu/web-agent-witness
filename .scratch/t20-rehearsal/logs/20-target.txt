@@ -1,0 +1,18 @@
+RUN_DIR=D:/development/网页采集/.scratch/t20-rehearsal/out2/run-2026-09-25T142908-c6bd
+verify:archive(abs) EXIT=0
+verify:sensitive(npm) EXIT=1
+verify-sensitive(direct) EXIT=0
+verify:evidence EXIT=0
+verify:sample EXIT=0
+verify:report EXIT=0
+verify:v1(runId-only) EXIT=2
+verify:v1(dir) EXIT=0
+verify:v1(relpath) EXIT=0
+hist archive(abs) EXIT=1
+hist archive(runId-only) EXIT=1
+hist 副本已建
+hist sensitive EXIT=1
+hist evidence EXIT=1
+hist sample EXIT=0
+verify:v1(runId-only, 默认 out/) EXIT=0
+verify:v1(公开站 run) EXIT=1

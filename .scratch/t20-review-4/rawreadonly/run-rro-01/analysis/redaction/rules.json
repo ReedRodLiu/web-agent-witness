@@ -1,0 +1,377 @@
+{
+ "v": 1,
+ "kind": "redaction.rules-snapshot",
+ "schema": "docs/schema-v0.1.md CHANGELOG 工单10 追记（run 规则快照必落盘——B 类自包含、可复现：离开代码库也能知道本档案按什么规则脱敏）",
+ "runId": "run-rro-01",
+ "generatedAt": 1790377004770,
+ "rawCompletedAt": 1790377004770,
+ "profile": "export-time-redaction/default-v2",
+ "source": {
+  "builtin": "config/default-rules.json",
+  "overridesFile": null,
+  "overrideApplied": false
+ },
+ "captureEngineEquivalence": {
+  "relation": "same-source-registered",
+  "engine": "src/capture/suppress.ts（capture-time secret suppression，ADR-0002；与 export-time 严格分离，仅词表同源登记，不共享实现）",
+  "ruleId": "KR00",
+  "captureSecretKeyWordlist": "(password|passwd|pwd|token|refresh_?token|sessionid|session|sid|auth|authorization|jwt|ticket|credential|secret|api_?key|access_?key|client_?secret|signature|sign|sig|private_?key)",
+  "manifestSuppressionRulesFingerprint": null,
+  "note": "同源登记：默认库 KR00 的 pattern 与 capture-time 引擎统一秘密键词表（SECRET_KEY_RE_SOURCE）逐字相同（装载时只读导入核验）；capture-time 在写盘前阻断高危秘密（原值永不落盘，指纹形态见 manifest.capture.suppression），export-time 在整理期对 B 类剩余敏感字段按四档动作处理——两词表同源、两引擎不得混用。"
+ },
+ "rules": {
+  "keyRules": [
+   {
+    "id": "KR01",
+    "target": "headerKey",
+    "pattern": "^(authorization|proxy-authorization)$",
+    "action": "hash",
+    "mediums": [
+     "netHeader"
+    ],
+    "note": "请求凭证头：保留『同一凭证跨哪些请求出现』的关联语义，真实值不可恢复"
+   },
+   {
+    "id": "KR02",
+    "target": "headerKey",
+    "pattern": "^(cookie|set-cookie)$",
+    "action": "hash",
+    "mediums": [
+     "netHeader"
+    ],
+    "note": "会话 Cookie：逐值 hash（一值一指纹），保留会话流转语义"
+   },
+   {
+    "id": "KR03",
+    "target": "headerKey",
+    "pattern": "^(key)$|x-?api-?key|api-?key|x-?app-?key|x-?auth-?token|x-?access-?token|x-?csrf-?token|x-?xsrf-?token|x-amz-security-token",
+    "action": "hash",
+    "mediums": [
+     "netHeader"
+    ],
+    "note": "行业常见 API/token 头（HAR sanitizer 先例清单；x-app-key 为票 16 复审 BLOCK 后补入；裸 `key` 头名为 dynamic-key 安全轮补入，见 meta.deviations）"
+   },
+   {
+    "id": "KR04",
+    "target": "headerKey",
+    "pattern": "token|secret|credential|signature|session",
+    "action": "hash",
+    "mediums": [
+     "netHeader"
+    ],
+    "note": "模式匹配兜底：头名含 token/secret/credential/signature/session 词根即命中（行业双层：固定清单+模式）"
+   },
+   {
+    "id": "KR05",
+    "target": "headerKey",
+    "pattern": "^(x-forwarded-for|x-real-ip|x-originating-ip)$",
+    "action": "mask",
+    "mask": "intranetIp",
+    "mediums": [
+     "netHeader"
+    ],
+    "note": "IP 类头：网段保留掩码，拓扑语义保留"
+   },
+   {
+    "id": "KR10",
+    "target": "jsonKey",
+    "pattern": "^(password|passwd|pwd|password_confirm)$",
+    "action": "placeholder",
+    "value": "<password>",
+    "mediums": [
+     "netBody",
+     "struct",
+     "action",
+     "storage"
+    ],
+    "note": "密码字段：capture 期已掩码，B 类幂等兜底（服务器响应回显场景）；键保留——表单结构理解需要知道有此字段"
+   },
+   {
+    "id": "KR11",
+    "target": "jsonKey",
+    "pattern": "token|secret|credential|signature|^sign$|appsecret|secret_?key",
+    "action": "hash",
+    "mediums": [
+     "netBody",
+     "netUrl",
+     "storage",
+     "struct",
+     "action",
+     "html"
+    ],
+    "note": "凭证/签名类键（含下载鉴权 token/signature）：hash 保关联（struct/action/html 介质为票 16 修复补齐，见 meta.deviations）"
+   },
+   {
+    "id": "KR12",
+    "target": "jsonKey",
+    "pattern": "session|jsessionid|phpsessid|aspsessionid|^sid$|^ssid$",
+    "action": "hash",
+    "mediums": [
+     "netBody",
+     "netUrl",
+     "storage",
+     "struct",
+     "action",
+     "html"
+    ],
+    "note": "会话标识键（struct/action/html 介质为票 16 修复补齐，见 meta.deviations）"
+   },
+   {
+    "id": "KR13",
+    "target": "jsonKey",
+    "pattern": "^(api_?key|access_?key|app_?key|client_?id|client_?secret)$",
+    "action": "hash",
+    "mediums": [
+     "netBody",
+     "netUrl",
+     "storage",
+     "struct",
+     "action",
+     "html"
+    ],
+    "note": "接口密钥键（struct/action/html 介质为票 16 修复补齐，见 meta.deviations）"
+   },
+   {
+    "id": "KR14",
+    "target": "jsonKey",
+    "pattern": "^(idcard|id_card|identity|idnumber|id_number)$",
+    "action": "placeholder",
+    "value": "<idcard>",
+    "mediums": [
+     "netBody",
+     "netUrl",
+     "struct",
+     "action",
+     "storage"
+    ],
+    "note": "证件号键：占位符——业务上只需知道『此处是证件号』，关联价值低、泄露危害高（netUrl 介质为票 15 V1 偏差补齐，见 meta.deviations）"
+   },
+   {
+    "id": "KR15",
+    "target": "jsonKey",
+    "pattern": "^(username|user_?name|account|login_?name|nickname|realname|real_?name)$",
+    "action": "mask",
+    "mask": "name",
+    "mediums": [
+     "netBody",
+     "struct",
+     "action",
+     "storage"
+    ],
+    "note": "用户名/姓名键：类型保留掩码（首尾保留，张*丰）"
+   },
+   {
+    "id": "KR20",
+    "target": "storageKey",
+    "pattern": "token|session|auth|jwt|ticket|credential|secret|key",
+    "action": "hash",
+    "mediums": [
+     "storage"
+    ],
+    "note": "浏览器存储键名兜底（LS/SS 是凭证高危介质；storage 键名空间小、值高危，词根从宽，用户可配置收窄）"
+   },
+   {
+    "id": "KR21",
+    "target": "storageKey",
+    "pattern": "phone|mobile|email|idcard|address|realname",
+    "action": "mask",
+    "mask": "name",
+    "mediums": [
+     "storage"
+    ],
+    "note": "浏览器存储身份键（掩码类型按值形态自适应：手机号键自动用手机号掩码）"
+   },
+   {
+    "id": "KR00",
+    "target": "jsonKey",
+    "pattern": "(password|passwd|pwd|token|refresh_?token|sessionid|session|sid|auth|authorization|jwt|ticket|credential|secret|api_?key|access_?key|client_?secret|signature|sign|sig|private_?key)",
+    "wholeKey": true,
+    "action": "hash",
+    "mediums": [
+     "netHeader",
+     "netUrl",
+     "netBody",
+     "struct",
+     "action",
+     "console",
+     "storage",
+     "html"
+    ],
+    "note": "凭证类键名兜底 = capture-time 引擎统一秘密键词表同源登记（SECRET_KEY_RE_SOURCE 逐字同源，wholeKey 边界语义与 capture 引擎一致）：具体类目规则（KR10–KR21）优先，词表内未被具体规则覆盖的键（authorization/jwt/auth/sig/sid/private_key 等）由本规则 hash 兜底"
+   }
+  ],
+  "valueRules": [
+   {
+    "id": "VR01",
+    "pattern": "(?<!\\d)1[3-9]\\d{9}(?!\\d)",
+    "action": "mask",
+    "mask": "phone",
+    "mediums": [
+     "netBody",
+     "netUrl",
+     "netHeader",
+     "struct",
+     "action",
+     "console",
+     "storage",
+     "html"
+    ],
+    "note": "中国大陆手机号：前3后4保留（138****0000）"
+   },
+   {
+    "id": "VR02",
+    "pattern": "(?<!\\d)\\d{17}[\\dXx](?!\\d)",
+    "action": "placeholder",
+    "value": "<idcard>",
+    "mediums": [
+     "netBody",
+     "netUrl",
+     "struct",
+     "action",
+     "console",
+     "storage",
+     "html"
+    ],
+    "note": "18 位身份证号形态（netUrl 介质为票 15 V1 偏差补齐，见 meta.deviations）"
+   },
+   {
+    "id": "VR03",
+    "pattern": "[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}",
+    "action": "mask",
+    "mask": "email",
+    "mediums": [
+     "netBody",
+     "netUrl",
+     "struct",
+     "action",
+     "console",
+     "storage",
+     "html"
+    ],
+    "note": "邮箱：首字符***@域名保留"
+   },
+   {
+    "id": "VR04",
+    "pattern": "\\b(?:(?:10|172\\.(?:1[6-9]|2\\d|3[01])|192\\.168)\\.\\d{1,3}\\.\\d{1,3})\\b",
+    "action": "mask",
+    "mask": "intranetIp",
+    "mediums": [
+     "netBody",
+     "netUrl",
+     "netHeader",
+     "struct",
+     "action",
+     "console",
+     "storage",
+     "html"
+    ],
+    "note": "内网 IPv4（RFC1918 三段）：保留前两段网段（192.168.*.*），拓扑语义保留"
+   },
+   {
+    "id": "VR05",
+    "pattern": "eyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{5,}",
+    "action": "hash",
+    "mediums": [
+     "netBody",
+     "netUrl",
+     "netHeader",
+     "struct",
+     "action",
+     "console",
+     "storage",
+     "html"
+    ],
+    "note": "JWT 形态（三段式）"
+   },
+   {
+    "id": "VR06",
+    "pattern": "Bearer\\s+[A-Za-z0-9._-]{16,}",
+    "action": "hash",
+    "mediums": [
+     "netHeader",
+     "netBody",
+     "struct",
+     "action",
+     "console"
+    ],
+    "note": "Bearer 凭证形态"
+   },
+   {
+    "id": "VR07",
+    "pattern": "-----BEGIN [A-Z ]*PRIVATE KEY-----[\\s\\S]*?-----END [A-Z ]*PRIVATE KEY-----",
+    "action": "drop",
+    "mediums": [
+     "netBody",
+     "struct",
+     "console",
+     "storage"
+    ],
+    "note": "私钥块：出现即删，零保留价值"
+   },
+   {
+    "id": "VR08",
+    "pattern": "\\b((?:access|auth|csrf|refresh|session)[_-]?token|api[_-]?key|session[_-]?id|signature|sig|token)\\s*=\\s*[\"']?([A-Za-z0-9._~-]{8,})[\"']?",
+    "action": "hash",
+    "hashGroup": 2,
+    "template": "$1=$FP",
+    "mediums": [
+     "netBody",
+     "netUrl",
+     "struct",
+     "action",
+     "console",
+     "storage",
+     "html"
+    ],
+    "note": "自由文本内嵌 key=value 形态（URL 内嵌参数、日志/代码片段）：键保留、值 hash（演示 T8/T9 揭示的缺口）"
+   }
+  ],
+  "mediums": {
+   "netHeader": {
+    "enabled": true,
+    "note": "网络记录：请求/响应头（timeline net.* 行）"
+   },
+   "netUrl": {
+    "enabled": true,
+    "note": "网络记录：URL（query 参数值键名规则+值形态兜底；主机/路径段值形态兜底）"
+   },
+   "netBody": {
+    "enabled": true,
+    "note": "网络记录：body 文本（02 白名单，10MB 配额）"
+   },
+   "struct": {
+    "enabled": true,
+    "note": "07 语义结构树节点文本与标题（B 类页面/身份标题按本通道）"
+   },
+   "action": {
+    "enabled": true,
+    "note": "操作事件流（action.input.value / submit.fields / 操作可见名，01 定案）"
+   },
+   "console": {
+    "enabled": true,
+    "note": "Console 文本（16 定案）"
+   },
+   "storage": {
+    "enabled": true,
+    "note": "LocalStorage / SessionStorage 键值"
+   },
+   "html": {
+    "enabled": true,
+    "note": "页面 HTML（V1 默认不落盘，仅 --also-dom 对比开关时存在）"
+   },
+   "screenshot": {
+    "enabled": false,
+    "note": "截图：不做自动脱敏/模糊——外传前人工复核清单（工单 10 用户裁定）"
+   },
+   "video": {
+    "enabled": false,
+    "note": "视频：同截图——外传前人工复核清单（工单 10 用户裁定）"
+   }
+  }
+ },
+ "rulesFingerprint": "sha256:172e13e4",
+ "ruleCounts": {
+  "keyRules": 14,
+  "valueRules": 8
+ }
+}

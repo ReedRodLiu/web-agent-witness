@@ -1,0 +1,16 @@
+
+> intranet-web-capture@0.1.0 verify:archive
+> node dist/src/verify/verify-archive.js D:/development/网页采集/.scratch/t20-rehearsal/out3/run-2026-09-25T145433-0273
+
+[verify:archive] run=run-2026-09-25T145433-0273
+  ✅ 目录结构 — raw/timeline.ndjson（主文件） + manifest.json + analysis/index.json 齐备
+  ✅ 首行 meta.session — meta.session 含 runId/targetUrl/startedAt/tool
+  ✅ seq 全局单调连续 — seq 自 1 连续至 25，无缺口
+  ✅ 全行可解析 — 时间线全部分片的完整行均可解析（badJsonRows=0）
+  ✅ 末行 meta.seal — 末行 = meta.seal（reason=stdin-enter）
+  ✅ manifest 必备字段 — runId/startedAt/targetUrl/tool/capture.status 齐备
+  ❌ ref 可达(shot/struct/body/video) — 有 2 处 ref 断链：shot:blobs/shot/snap-00001-v.png / struct:blobs/struct/snap-00001.json
+  ✅ manifest.params 存在 — manifest.params 存在（参数集中化落盘，工单 20 定案）
+  ✅ manifest.degrade[] 存在 — manifest.degrade 为数组（0 条登记，工单 18 定案 14 码）
+  ✅ B 类产物无 settled 键 — analysis/ 全部 JSON 未发现 capture-time 候选终局键 "settled"（P1#3 负断言）
+[verify:archive] 结论：FAIL

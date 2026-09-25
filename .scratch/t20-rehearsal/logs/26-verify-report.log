@@ -1,0 +1,6 @@
+
+> intranet-web-capture@0.1.0 verify:report
+> node dist/src/verify/verify-report.js D:/development/网页采集/.scratch/t20-rehearsal/out2/run-2026-09-25T142908-c6bd
+
+[verify:report] 报告已写：D:\development\网页采集\.scratch\t20-rehearsal\out2\run-2026-09-25T142908-c6bd\verification\report.md
+[verify:report] bundle/verify-report.json 已诚实兑现（只含机器事实，conclusion=null）

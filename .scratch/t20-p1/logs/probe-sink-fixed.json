@@ -1,0 +1,61 @@
+{
+ "TALLY": {
+  "sink": "fixed",
+  "runs": 3,
+  "runsWithDanglingRefs": 0,
+  "totalDanglingRefs": 0,
+  "runsWithSnapMarkRow": 3,
+  "ledgerFailTotal": 0,
+  "ledgerKeptTotal": 3
+ },
+ "results": [
+  {
+   "run": 1,
+   "gateWritten": true,
+   "firstRowSeq": 1,
+   "firstRowKind": "meta.session",
+   "totalRows": 3,
+   "snapMarkRows": 1,
+   "snapMarkSeqs": [
+    2
+   ],
+   "danglingRefs": 0,
+   "danglingDetail": [],
+   "ledgerKept": 1,
+   "ledgerFail": 0,
+   "ledgerErrors": []
+  },
+  {
+   "run": 2,
+   "gateWritten": true,
+   "firstRowSeq": 1,
+   "firstRowKind": "meta.session",
+   "totalRows": 3,
+   "snapMarkRows": 1,
+   "snapMarkSeqs": [
+    2
+   ],
+   "danglingRefs": 0,
+   "danglingDetail": [],
+   "ledgerKept": 1,
+   "ledgerFail": 0,
+   "ledgerErrors": []
+  },
+  {
+   "run": 3,
+   "gateWritten": true,
+   "firstRowSeq": 1,
+   "firstRowKind": "meta.session",
+   "totalRows": 3,
+   "snapMarkRows": 1,
+   "snapMarkSeqs": [
+    2
+   ],
+   "danglingRefs": 0,
+   "danglingDetail": [],
+   "ledgerKept": 1,
+   "ledgerFail": 0,
+   "ledgerErrors": []
+  }
+ ]
+}

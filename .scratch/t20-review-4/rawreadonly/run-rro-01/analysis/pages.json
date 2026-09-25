@@ -1,0 +1,59 @@
+{
+ "v": 1,
+ "kind": "b-archive.pages",
+ "schema": "docs/schema-v0.1.md CHANGELOG 工单09 追记（页面身份与四类归类；字段释义见 index.json vocabulary）",
+ "runId": "run-rro-01",
+ "generatedAt": 1790377004770,
+ "rawCompletedAt": 1790377004770,
+ "pages": [
+  {
+   "id": "pg-001",
+   "category": "unclassified",
+   "homeCandidate": true,
+   "homeBy": [
+    "first-content-page"
+   ],
+   "repSnapSeq": 13,
+   "repUrl": "https://www.saucedemo.com/",
+   "path": "/",
+   "title": "Swag Labs",
+   "urlPattern": {
+    "host": "www.saucedemo.com",
+    "path": "/",
+    "queryKeys": []
+   },
+   "occurrences": 1,
+   "returns": 0,
+   "overlayOn": [],
+   "inSources": [],
+   "outTargets": [],
+   "evidence": [
+    13
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#13"
+   ],
+   "evidencePackTotal": 1
+  }
+ ],
+ "summary": {
+  "identities": 1,
+  "byCategory": {
+   "unclassified": 1
+  },
+  "home": "pg-001",
+  "homeCandidates": [],
+  "homeCriteria": {
+   "firstContentPageId": "pg-001",
+   "maxReturnsId": "pg-001",
+   "maxReturns": 0
+  },
+  "firstContentEvidence": [
+   2,
+   13
+  ],
+  "forwardEdges": [],
+  "returnEdges": [],
+  "dialogOverlays": []
+ }
+}

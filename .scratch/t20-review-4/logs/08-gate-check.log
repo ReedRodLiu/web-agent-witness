@@ -1,0 +1,17 @@
+################ 声明式边界定向集（全新干净 TEMP=D:/wb-gate8，未跑任何夹具测试）
+# tests 42
+# pass 42
+# fail 0
+################ 动态映射生产探针（同一 TEMP）
+digest.sample       : {"sessionMap":{"sha256:73e2bfb75f87084b":{"sid":1}}}
+digest.keys[]       : ["sessionMap","sessionMap.sha256:73e2bfb75f87084b","sessionMap.sha256:73e2bfb75f87084b.sid"]
+
+纯字母键是否被代理   : ✅ 是（DM 作用域生效）
+明文（原键）是否残留 : ✅ 否（零明文）
+容器键 sessionMap   : ✅ 保留（未过度代理）
+runDir              : D:\wb-gate8\ac-dmprobe-OTccuP\run-2026-09-25T231335-9b79
+################ 【旁证】同一 TEMP 再跑一次 42 集（已被上一步自身夹具写脏）
+not ok 15 - §2-F1：正式 B 类**用户数据面**全部解析到已声明 policy（UNCLASSIFIED production surface = 0）
+# tests 42
+# pass 41
+# fail 1

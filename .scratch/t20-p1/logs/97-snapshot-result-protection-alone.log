@@ -1,0 +1,165 @@
+TAP version 13
+# Subtest: 票08 冻结值零改动：结果态三参数精确入表，既有四参数原值不变
+ok 1 - 票08 冻结值零改动：结果态三参数精确入表，既有四参数原值不变
+  ---
+  duration_ms: 0.6801
+  type: 'test'
+  ...
+# Subtest: 票08 结果态触发白名单：xhr/fetch/document 三型（document 型提交纳入；eventsource 不在触发面）
+ok 2 - 票08 结果态触发白名单：xhr/fetch/document 三型（document 型提交纳入；eventsource 不在触发面）
+  ---
+  duration_ms: 0.4313
+  type: 'test'
+  ...
+# Subtest: 票08 值指纹纯函数：同值同指纹、任何值变化即指纹变化、vSim 与 changedCount 可观察
+ok 3 - 票08 值指纹纯函数：同值同指纹、任何值变化即指纹变化、vSim 与 changedCount 可观察
+  ---
+  duration_ms: 0.5185
+  type: 'test'
+  ...
+# Subtest: 残留①：sink.emit 抛错（写盘 I/O 失败）→ manual-save 恰好一条 fail 终局，无 unhandledRejection
+ok 4 - 残留①：sink.emit 抛错（写盘 I/O 失败）→ manual-save 恰好一条 fail 终局，无 unhandledRejection
+  ---
+  duration_ms: 6027.7594
+  type: 'test'
+  ...
+# Subtest: 残留①b：sink.emit 抛错 → submit-before 同样恰好一条 fail 终局
+ok 5 - 残留①b：sink.emit 抛错 → submit-before 同样恰好一条 fail 终局
+  ---
+  duration_ms: 446.8714
+  type: 'test'
+  ...
+# Subtest: 残留②：页面已关闭时手动保存 → fail 决策留痕（不再静默丢弃）
+ok 6 - 残留②：页面已关闭时手动保存 → fail 决策留痕（不再静默丢弃）
+  ---
+  duration_ms: 319.4736
+  type: 'test'
+  ...
+# Subtest: 残留②b：单页兜底遇到「唯一页面已关闭」→ fail 决策留痕（原 :433-440 静默 return）
+ok 7 - 残留②b：单页兜底遇到「唯一页面已关闭」→ fail 决策留痕（原 :433-440 静默 return）
+  ---
+  duration_ms: 314.9565
+  type: 'test'
+  ...
+# Subtest: 残留②c：submit-before 遇页面已关闭 → fail 决策留痕（同一 fireNow 早期返回）
+ok 8 - 残留②c：submit-before 遇页面已关闭 → fail 决策留痕（同一 fireNow 早期返回）
+  ---
+  duration_ms: 305.5163
+  type: 'test'
+  ...
+# Subtest: 票08 C机制：submit 宽限内的 generic 候选不被 min-interval 压制（对照组：无 submit → 被压制）
+ok 9 - 票08 C机制：submit 宽限内的 generic 候选不被 min-interval 压制（对照组：无 submit → 被压制）
+  ---
+  duration_ms: 890.9583
+  type: 'test'
+  ...
+# Subtest: 票08 D1：结构 sim=1.0 但值变化 → bypass dup 照常 keep；值未变 → 照常 dup skip；决策留痕带 valueFp/valueChanged/vSim
+ok 10 - 票08 D1：结构 sim=1.0 但值变化 → bypass dup 照常 keep；值未变 → 照常 dup skip；决策留痕带 valueFp/valueChanged/vSim
+  ---
+  duration_ms: 584.2852
+  type: 'test'
+  ...
+# Subtest: 票08 B路径：after-response 无变化 → skip no-change（不拍）；有变化 → 照常建快照
+ok 11 - 票08 B路径：after-response 无变化 → skip no-change（不拍）；有变化 → 照常建快照
+  ---
+  duration_ms: 679.4016
+  type: 'test'
+  ...
+# Subtest: 票08 same-value：与上一次 kept 结果态同值 → 合并（值与上次 kept 不同 → 06/旁路放行后由三件套压制）
+ok 12 - 票08 same-value：与上一次 kept 结果态同值 → 合并（值与上次 kept 不同 → 06/旁路放行后由三件套压制）
+  ---
+  duration_ms: 570.9073
+  type: 'test'
+  ...
+# Subtest: 票08 result-merge：与上一次 kept 结果态间隔 < RESULT_MIN_GAP_MS → 合并
+ok 13 - 票08 result-merge：与上一次 kept 结果态间隔 < RESULT_MIN_GAP_MS → 合并
+  ---
+  duration_ms: 487.2582
+  type: 'test'
+  ...
+# Subtest: 票08 result-cap：60s 内 kept 结果态达上限 → 其后结果态被压制；非结果态与 important 不受影响
+ok 14 - 票08 result-cap：60s 内 kept 结果态达上限 → 其后结果态被压制；非结果态与 important 不受影响
+  ---
+  duration_ms: 798.5965
+  type: 'test'
+  ...
+# Subtest: 票08 bySubmitSeq：结果态行携带最近 submit 的 seq；submit-before/宽限外行不带
+ok 15 - 票08 bySubmitSeq：结果态行携带最近 submit 的 seq；submit-before/宽限外行不带
+  ---
+  duration_ms: 656.0776
+  type: 'test'
+  ...
+# Subtest: 票08 snapshotId 口径：行内 id 与 shot 文件名严格同源；fail 路径消耗的编号不复用、无 ±1 错位
+ok 16 - 票08 snapshotId 口径：行内 id 与 shot 文件名严格同源；fail 路径消耗的编号不复用、无 ±1 错位
+  ---
+  duration_ms: 398.2127
+  type: 'test'
+  ...
+# Subtest: 票08 snapshotId 口径：行未落盘（写盘异常 fail）→ 编号被消耗但不复用，后续 kept 严格递增
+ok 17 - 票08 snapshotId 口径：行未落盘（写盘异常 fail）→ 编号被消耗但不复用，后续 kept 严格递增
+  ---
+  duration_ms: 641.259
+  type: 'test'
+  ...
+# [票08] snap 决策汇总：{"kept":51,"skipped":32,"failed":0,"skipReasons":{"min-interval":2,"dup":7,"no-change":2,"result-cap":21},"why":{"nav":3,"submit-before":34,"after-response":14}}
+# [票08] after-response 行数：14
+#   [⑨-1] 路径 A：结果态行携带 bySubmitSeq=18，valueFp.changed=4
+# Subtest: 票08 集成：document 型提交 / 无变化轮询 / 连续刷新风暴——结果态不丢且被 cap 有效压制
+    # Subtest: ⑨-0 时间线基线不回退（首行/末行/seq 单调）+ 台账对账（05 语义不回退）
+    ok 1 - ⑨-0 时间线基线不回退（首行/末行/seq 单调）+ 台账对账（05 语义不回退）
+      ---
+      duration_ms: 0.4789
+      type: 'test'
+      ...
+    # Subtest: ⑨-1 document 型提交：结果态被拍到且可复核（bySubmitSeq 锚点 / submit-before 承载，22 carry-over 收口）
+    ok 2 - ⑨-1 document 型提交：结果态被拍到且可复核（bySubmitSeq 锚点 / submit-before 承载，22 carry-over 收口）
+      ---
+      duration_ms: 1.5443
+      type: 'test'
+      ...
+    # Subtest: ⑨-2 无变化轮询：after-response 候选被 no-change 前置门拦下（不拍、留痕）
+    ok 3 - ⑨-2 无变化轮询：after-response 候选被 no-change 前置门拦下（不拍、留痕）
+      ---
+      duration_ms: 0.1763
+      type: 'test'
+      ...
+    # Subtest: ⑨-3 连续刷新风暴：结果态不丢（值变化结果被拍到）且值指纹旁路真实生效
+    ok 4 - ⑨-3 连续刷新风暴：结果态不丢（值变化结果被拍到）且值指纹旁路真实生效
+      ---
+      duration_ms: 0.3293
+      type: 'test'
+      ...
+    # Subtest: ⑨-4 连续刷新风暴：同一分钟内 kept 结果态 ≤ RESULT_CAP_PER_MIN=15（冻结值）且 cap 真实绑定
+    ok 5 - ⑨-4 连续刷新风暴：同一分钟内 kept 结果态 ≤ RESULT_CAP_PER_MIN=15（冻结值）且 cap 真实绑定
+      ---
+      duration_ms: 0.1938
+      type: 'test'
+      ...
+    # Subtest: ⑨-5 additive 总验证：06 既有决策路径零漂移（min-interval 照常、dup 留痕、决策带值指纹维度）
+    ok 6 - ⑨-5 additive 总验证：06 既有决策路径零漂移（min-interval 照常、dup 留痕、决策带值指纹维度）
+      ---
+      duration_ms: 0.4284
+      type: 'test'
+      ...
+    # Subtest: ⑨-6 snapshotId 与落盘文件编号口径统一（shot + struct 严格同源，无孤儿文件、无复用）
+    ok 7 - ⑨-6 snapshotId 与落盘文件编号口径统一（shot + struct 严格同源，无孤儿文件、无复用）
+      ---
+      duration_ms: 111.2223
+      type: 'test'
+      ...
+    1..7
+ok 18 - 票08 集成：document 型提交 / 无变化轮询 / 连续刷新风暴——结果态不丢且被 cap 有效压制
+  ---
+  duration_ms: 86066.6201
+  type: 'test'
+  ...
+1..18
+# tests 25
+# suites 0
+# pass 25
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 99636.5717
+EXIT=0

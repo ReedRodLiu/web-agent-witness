@@ -1,0 +1,24 @@
+[drill] Part A 真实强杀（taskkill /F /T，单行 16MB，杀点 1500ms）
+[drill][A] pid=47628 kill=fallback shards=3 bytes=251660426 rows=15 badJsonRows=0 last=action.click tornTail=0B
+node:fs:440
+    return binding.readFileUtf8(path, stringToFlags(options.flag));
+                   ^
+
+Error: ENOENT: no such file or directory, open 'D:\wb-gate3\ac-crash-drill\real-kill\raw\timeline-000001.ndjson'
+    at Object.readFileSync (node:fs:440:20)
+    at Object.wrappedReadFileSync [as readFileSync] (C:\Users\lyx37\AppData\Local\Programs\WorkBuddy\resources\app.asar.unpacked\cli\vendor\shim\node-brokered-fs-shim.cjs:623:12)
+    at readTimelineRowsWithBad (D:\development\网页采集\dist\src\timeline\writer.js:91:35)
+    at readTimelineRows (D:\development\网页采集\dist\src\timeline\writer.js:84:12)
+    at isRunSealed (D:\development\网页采集\dist\src\timeline\writer.js:107:18)
+    at TimelineWriter.reopen (D:\development\网页采集\dist\src\timeline\writer.js:175:20)
+    at maybeWriteRepairSeal (D:\development\网页采集\dist\src\timeline\repair.js:150:44)
+    at repairRun (D:\development\网页采集\dist\src\timeline\repair.js:291:22)
+    at scanAndRepairAll (D:\development\网页采集\dist\src\timeline\repair.js:413:24)
+    at afterRepairFacts (D:\development\网页采集\scripts\crash-drill.js:110:21) {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\wb-gate3\\ac-crash-drill\\real-kill\\raw\\timeline-000001.ndjson'
+}
+
+Node.js v22.22.2

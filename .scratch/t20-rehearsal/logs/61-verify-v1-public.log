@@ -1,0 +1,14 @@
+
+> intranet-web-capture@0.1.0 verify:v1
+> node dist/src/verify/verify-v1.js D:/development/网页采集/.scratch/t20-rehearsal/out3/run-2026-09-25T145433-0273
+
+===== V1 验收 harness（verify:v1）=====
+run=run-2026-09-25T145433-0273
+  verify:archive    : FAIL
+  verify:sensitive  : PASS
+  verify:evidence   : PASS
+  verify:sample     : 清单已落 D:\development\网页采集\.scratch\t20-rehearsal\out3\run-2026-09-25T145433-0273\verification\samples
+  verify:report     : D:\development\网页采集\.scratch\t20-rehearsal\out3\run-2026-09-25T145433-0273\verification\report.md
+  机器 FAIL 计数 = 1（archive/sensitive/evidence）
+  → 人工四项判断（目视/盲读/链路/覆盖）须由人在 report.md 第四节填写，脚本不代答。
+===== 机器侧存在 FAIL，见上文与 report.md =====

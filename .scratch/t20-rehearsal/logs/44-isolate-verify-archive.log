@@ -1,0 +1,115 @@
+TAP version 13
+# Subtest: 完整 run 目录：verifyArchive 十项全过、pass=true
+ok 1 - 完整 run 目录：verifyArchive 十项全过、pass=true
+  ---
+  duration_ms: 25.458
+  type: 'test'
+  ...
+# Subtest: 缺 analysis/index.json：目录结构检查失败 → pass=false
+ok 2 - 缺 analysis/index.json：目录结构检查失败 → pass=false
+  ---
+  duration_ms: 18.4137
+  type: 'test'
+  ...
+# Subtest: 首行不是 meta.session：首行检查失败
+ok 3 - 首行不是 meta.session：首行检查失败
+  ---
+  duration_ms: 20.0732
+  type: 'test'
+  ...
+# Subtest: seq 非全局单调连续：seq 检查失败
+ok 4 - seq 非全局单调连续：seq 检查失败
+  ---
+  duration_ms: 19.5013
+  type: 'test'
+  ...
+# Subtest: manifest 缺 capture.status：manifest 检查失败
+ok 5 - manifest 缺 capture.status：manifest 检查失败
+  ---
+  duration_ms: 21.0504
+  type: 'test'
+  ...
+# Subtest: 票02 加固：撕裂尾行未隔离（存在无法解析的行）→ 全行可解析检查 FAIL，pass=false
+ok 6 - 票02 加固：撕裂尾行未隔离（存在无法解析的行）→ 全行可解析检查 FAIL，pass=false
+  ---
+  duration_ms: 22.567
+  type: 'test'
+  ...
+# Subtest: 票02 加固：末行非 meta.seal（未封口）→ 末行检查 FAIL，pass=false
+ok 7 - 票02 加固：末行非 meta.seal（未封口）→ 末行检查 FAIL，pass=false
+  ---
+  duration_ms: 19.49
+  type: 'test'
+  ...
+# Subtest: 票02 加固：崩溃安全网补封口的 run 仍 PASS，并在 detail 点名「非采集进程原笔」
+ok 8 - 票02 加固：崩溃安全网补封口的 run 仍 PASS，并在 detail 点名「非采集进程原笔」
+  ---
+  duration_ms: 19.2264
+  type: 'test'
+  ...
+# Subtest: 票19 增强（P1\#3）：analysis/ 产物出现 "settled" 键 → 负断言 FAIL
+ok 9 - 票19 增强（P1\#3）：analysis/ 产物出现 "settled" 键 → 负断言 FAIL
+  ---
+  duration_ms: 20.9859
+  type: 'test'
+  ...
+# Subtest: 票19 增强：struct blob 文件缺失 → ref 可达检查 FAIL（真实 FAIL 路径）
+ok 10 - 票19 增强：struct blob 文件缺失 → ref 可达检查 FAIL（真实 FAIL 路径）
+  ---
+  duration_ms: 288.1866
+  type: 'test'
+  ...
+# Subtest: 票19 增强：shot blob 文件缺失 → ref 可达检查 FAIL
+ok 11 - 票19 增强：shot blob 文件缺失 → ref 可达检查 FAIL
+  ---
+  duration_ms: 89.2864
+  type: 'test'
+  ...
+# Subtest: 票19 增强：net.body ref 断链 → ref 可达检查 FAIL
+ok 12 - 票19 增强：net.body ref 断链 → ref 可达检查 FAIL
+  ---
+  duration_ms: 14.4602
+  type: 'test'
+  ...
+# Subtest: 票19 增强：manifest 缺 params → manifest.params 检查 FAIL
+ok 13 - 票19 增强：manifest 缺 params → manifest.params 检查 FAIL
+  ---
+  duration_ms: 19.3761
+  type: 'test'
+  ...
+# Subtest: 票19 增强：manifest 缺 degrade[] → manifest.degrade[] 检查 FAIL
+ok 14 - 票19 增强：manifest 缺 degrade[] → manifest.degrade[] 检查 FAIL
+  ---
+  duration_ms: 19.2353
+  type: 'test'
+  ...
+# Subtest: 票19 增强（P1\#1）：--out 把事实汇总写到指定路径，不再静默忽略
+not ok 15 - 票19 增强（P1\#1）：--out 把事实汇总写到指定路径，不再静默忽略
+  ---
+  duration_ms: 16.1226
+  type: 'test'
+  location: 'D:\\development\\网页采集\\dist\\tests\\verify-archive.test.js:181:22'
+  failureType: 'testCodeFailure'
+  error: 'spawnSync C:\\Users\\lyx37\\.workbuddy\\binaries\\node\\versions\\22.22.2-3\\node.exe EBUSY'
+  code: 'EBUSY'
+  stack: |-
+    Object.spawnSync (node:internal/child_process:1120:20)
+    spawnSync (node:child_process:902:24)
+    execFileSync (node:child_process:945:15)
+    TestContext.<anonymous> (D:\development\网页采集\dist\tests\verify-archive.test.js:186:5)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+1..15
+# tests 15
+# suites 0
+# pass 14
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1010.8125

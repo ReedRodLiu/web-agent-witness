@@ -1,0 +1,1969 @@
+
+> intranet-web-capture@0.1.0 pretest
+> npm run build
+
+
+> intranet-web-capture@0.1.0 build
+> tsc -p tsconfig.json
+
+
+> intranet-web-capture@0.1.0 test
+> node scripts/run-tests.mjs
+
+
+=== [unit 车道] 43 个文件，concurrency=8 ===
+TAP version 13
+# [kinds] action.click × 16 样例={"fromFrame":"http://127.0.0.1:9036/lab","kind":"action.click","ts":1790349554628,"tPerf":827.6999999992549,"page":{"url":"http://127.0.0.1:9036/lab","title":"capture-lab"},"frameDepth":0,"target":{"tag":"button","path":"button\#named-btn","name":"查询"}}
+# [kinds] action.contextmenu × 1 样例={"fromFrame":"http://127.0.0.1:9036/lab","kind":"action.contextmenu","ts":1790349554742,"tPerf":942.3999999985099,"page":{"url":"http://127.0.0.1:9036/lab","title":"capture-lab"},"frameDepth":0,"target":{"tag":"div","path":"div\#ctx-zone.ctx-zone"},"ctxText":"区域右键（批量操作）"}
+# [kinds] action.input × 4 样例={"fromFrame":"http://127.0.0.1:9036/lab","kind":"action.input","ts":1790349554864,"tPerf":1064.2999999970198,"page":{"url":"http://127.0.0.1:9036/lab","title":"capture-lab"},"frameDepth":0,"target":{"tag":"textarea","ctrlType":"textarea","path":"textarea\#anonymousCode.editor","value":"DEMO 匿名控件自动记录"}}
+# [kinds] action.change × 2 样例={"fromFrame":"http://127.0.0.1:9036/lab","kind":"action.change","ts":1790349555159,"tPerf":1359.5,"page":{"url":"http://127.0.0.1:9036/lab","title":"capture-lab"},"frameDepth":0,"target":{"tag":"select","ctrlType":"select","name":"sel","path":"select\#sel","value":"乙"}}
+# [kinds] action.submit × 1 样例={"fromFrame":"http://127.0.0.1:9036/lab","kind":"action.submit","ts":1790349556158,"tPerf":2357.699999999255,"page":{"url":"http://127.0.0.1:9036/lab","title":"capture-lab"},"frameDepth":0,"target":{"tag":"FORM","action":"http://127.0.0.1:9036/other","path":"form\#f"},"fields":[{"name":"order","type":"text","value":"DEMO1001"},{"name":"secret","type":"password","value":"<password>"}]}
+# [kinds] action.focus × 6 样例={"fromFrame":"http://127.0.0.1:9036/lab","kind":"action.focus","ts":1790349554795,"tPerf":995.1999999992549,"page":{"url":"http://127.0.0.1:9036/lab","title":"capture-lab"},"frameDepth":0,"target":{"tag":"input","ctrlType":"text","name":"关键字","path":"input\#kw"}}
+# [kinds] action.key × 3 样例={"fromFrame":"http://127.0.0.1:9036/lab","kind":"action.key","ts":1790349555481,"tPerf":1680.8999999985099,"page":{"url":"http://127.0.0.1:9036/lab","title":"capture-lab"},"frameDepth":0,"key":"Ctrl+V"}
+# [kinds] action.paste × 1 样例={"fromFrame":"http://127.0.0.1:9036/lab","kind":"action.paste","ts":1790349555483,"tPerf":1683.199999999255,"page":{"url":"http://127.0.0.1:9036/lab","title":"capture-lab"},"frameDepth":0,"valueLen":0,"target":{"tag":"input","ctrlType":"text","name":"关键字","path":"input\#kw"}}
+# [kinds] action.route × 1 样例={"fromFrame":"http://127.0.0.1:9036/other2","kind":"action.route","ts":1790349556244,"tPerf":72.5,"page":{"url":"http://127.0.0.1:9036/other2","title":"other"},"frameDepth":0}
+# [kinds] action.note × 1 样例={"fromFrame":"http://127.0.0.1:9036/other3","kind":"action.note","ts":1790349556441,"tPerf":166.80000000074506,"page":{"url":"http://127.0.0.1:9036/other3","title":"other"},"frameDepth":0,"note":"DEMO 业务备注：核对订单 DEMO2026"}
+# Subtest: 票03 操作捕获全通道：真实浏览器实测（页内 9 类 + note + 降噪 + 截断 + 匿名 path + 跨域 frame）
+    # Subtest: ① 页内 9 类 action.* + action.note 全量落线（逐 kind 打印行数与样例）
+    ok 1 - ① 页内 9 类 action.* + action.note 全量落线（逐 kind 打印行数与样例）
+      ---
+      duration_ms: 1.549
+      type: 'test'
+      ...
+    # Subtest: ② target 携带 tag/path（可用者含 name/href），并带 ts 与 page{url,title}
+    ok 2 - ② target 携带 tag/path（可用者含 name/href），并带 ts 与 page{url,title}
+      ---
+      duration_ms: 1.1443
+      type: 'test'
+      ...
+    # Subtest: ③ 降噪：isTrusted 判定 / 空值不落 / 修饰键处理 / paste 只记 valueLen
+    ok 3 - ③ 降噪：isTrusted 判定 / 空值不落 / 修饰键处理 / paste 只记 valueLen
+      ---
+      duration_ms: 0.4394
+      type: 'test'
+      ...
+    # Subtest: ④ action.input 值 4000 截断；密码类不落原值；action.submit 字段掩码
+    ok 4 - ④ action.input 值 4000 截断；密码类不落原值；action.submit 字段掩码
+      ---
+      duration_ms: 0.6615
+      type: 'test'
+      ...
+    # Subtest: ⑤ 匿名控件以 target.path 补录，且可定位回原元素（含倒序还原反向对照）
+    ok 5 - ⑤ 匿名控件以 target.path 补录，且可定位回原元素（含倒序还原反向对照）
+      ---
+      duration_ms: 88.329
+      type: 'test'
+      ...
+    # Subtest: ⑤b 兄弟探针：第二个同名同类兄弟的 target.path 定位回被点元素（含剥序号反向对照）
+    ok 6 - ⑤b 兄弟探针：第二个同名同类兄弟的 target.path 定位回被点元素（含剥序号反向对照）
+      ---
+      duration_ms: 409.3747
+      type: 'test'
+      ...
+    # Subtest: ⑧ 全 frame 注入：同源与**跨域** iframe 内点击都进流（frameDepth=1）
+    ok 7 - ⑧ 全 frame 注入：同源与**跨域** iframe 内点击都进流（frameDepth=1）
+      ---
+      duration_ms: 0.4668
+      type: 'test'
+      ...
+    # Subtest: ⑪ 采集器悬浮控件自身不进操作事件流；备注以 action.note 落线
+    ok 8 - ⑪ 采集器悬浮控件自身不进操作事件流；备注以 action.note 落线
+      ---
+      duration_ms: 0.4868
+      type: 'test'
+      ...
+    1..8
+ok 1 - 票03 操作捕获全通道：真实浏览器实测（页内 9 类 + note + 降噪 + 截断 + 匿名 path + 跨域 frame）
+  ---
+  duration_ms: 10161.4414
+  type: 'test'
+  ...
+# Subtest: 票03 paste：valueLen 忠实等于剪贴板文本长度（不落内容）——受控剪贴板桩
+ok 2 - 票03 paste：valueLen 忠实等于剪贴板文本长度（不落内容）——受控剪贴板桩
+  ---
+  duration_ms: 7347.6553
+  type: 'test'
+  ...
+# Subtest: 票11 探针：未锚定 target.path 跨子树同形——真实采集 + archive-only 消费器五用例
+    # Subtest: 前提实测：跨子树两点击的 target.path 逐字节相同；单独消费 path 必然误命中
+    ok 1 - 前提实测：跨子树两点击的 target.path 逐字节相同；单独消费 path 必然误命中
+      ---
+      duration_ms: 1.6653
+      type: 'test'
+      ...
+    # Subtest: 用例①：id 锚定的简单唯一 target——path 直接唯一命中（结构链含 \#id 对位）
+    ok 2 - 用例①：id 锚定的简单唯一 target——path 直接唯一命中（结构链含 \#id 对位）
+      ---
+      duration_ms: 1.7473
+      type: 'test'
+      ...
+    # Subtest: 用例②：同父同类兄弟 :nth-of-type——链对位的 nth 硬约束消歧（03 修复消费）
+    ok 3 - 用例②：同父同类兄弟 :nth-of-type——链对位的 nth 硬约束消歧（03 修复消费）
+      ---
+      duration_ms: 2.1877
+      type: 'test'
+      ...
+    # Subtest: 用例③（探针主场景）：≤5 层未锚定、不同子树同形——靠 name+链对位选出正确目标
+    ok 4 - 用例③（探针主场景）：≤5 层未锚定、不同子树同形——靠 name+链对位选出正确目标
+      ---
+      duration_ms: 1.4081
+      type: 'test'
+      ...
+    # Subtest: 用例④：证据轻微变化（点击后按钮文本改变）——不得误关联，输出正确目标或 unresolved
+    ok 5 - 用例④：证据轻微变化（点击后按钮文本改变）——不得误关联，输出正确目标或 unresolved
+      ---
+      duration_ms: 1.2214
+      type: 'test'
+      ...
+    # Subtest: 用例⑤：证据不足（镜像匿名子树孪生对）——显式 unresolved，绝不强行猜测
+    ok 6 - 用例⑤：证据不足（镜像匿名子树孪生对）——显式 unresolved，绝不强行猜测
+      ---
+      duration_ms: 1.1551
+      type: 'test'
+      ...
+    # Subtest: 用例⑥（附加正向）：同名孪生但祖先上下文可区分——ctxText↔struct 最近具名祖先消歧
+    ok 7 - 用例⑥（附加正向）：同名孪生但祖先上下文可区分——ctxText↔struct 最近具名祖先消歧
+      ---
+      duration_ms: 1.085
+      type: 'test'
+      ...
+    # Subtest: 消费器纪律复核：档案里不存在的字段不被消费；解析输出可从档案字段逐项复现
+    ok 8 - 消费器纪律复核：档案里不存在的字段不被消费；解析输出可从档案字段逐项复现
+      ---
+      duration_ms: 1.0131
+      type: 'test'
+      ...
+    1..8
+ok 3 - 票11 探针：未锚定 target.path 跨子树同形——真实采集 + archive-only 消费器五用例
+  ---
+  duration_ms: 26880.1119
+  type: 'test'
+  ...
+# Subtest: B2 installBindingChannel：成功时 ok=true 且 onRecords 收到记录
+ok 4 - B2 installBindingChannel：成功时 ok=true 且 onRecords 收到记录
+  ---
+  duration_ms: 1.1233
+  type: 'test'
+  ...
+# Subtest: B2 installBindingChannel：exposeBinding 抛错时 ok=false、不抛出、不回调
+ok 5 - B2 installBindingChannel：exposeBinding 抛错时 ok=false、不抛出、不回调
+  ---
+  duration_ms: 0.33
+  type: 'test'
+  ...
+# Subtest: 描述性提及 raw/ 不误判（中文叙述里的「（raw/）」命中 0）
+ok 6 - 描述性提及 raw/ 不误判（中文叙述里的「（raw/）」命中 0）
+  ---
+  duration_ms: 0.908
+  type: 'test'
+  ...
+# Subtest: 真实 raw 引用 raw/<ASCII段> 应被识别（正反斜杠）
+ok 7 - 真实 raw 引用 raw/<ASCII段> 应被识别（正反斜杠）
+  ---
+  duration_ms: 0.2732
+  type: 'test'
+  ...
+# Subtest: 宿主绝对路径（盘符）应被识别
+ok 8 - 宿主绝对路径（盘符）应被识别
+  ---
+  duration_ms: 0.1843
+  type: 'test'
+  ...
+# Subtest: UNIX 宿主路径 /Users/ 与 /home/ 应被识别
+ok 9 - UNIX 宿主路径 /Users/ 与 /home/ 应被识别
+  ---
+  duration_ms: 0.114
+  type: 'test'
+  ...
+# Subtest: cleanHostPaths 剔除已知根（三重保险清洗）
+ok 10 - cleanHostPaths 剔除已知根（三重保险清洗）
+  ---
+  duration_ms: 0.3376
+  type: 'test'
+  ...
+# Subtest: scanBundleDir 对干净目录返回 total 0
+ok 11 - scanBundleDir 对干净目录返回 total 0
+  ---
+  duration_ms: 626.1424
+  type: 'test'
+  ...
+# Subtest: scanBundleDir 捕获目录内嵌入的宿主绝对路径并采样
+ok 12 - scanBundleDir 捕获目录内嵌入的宿主绝对路径并采样
+  ---
+  duration_ms: 248.3435
+  type: 'test'
+  ...
+# Subtest: buildZip 确定性：相同输入两次产出字节完全一致
+ok 13 - buildZip 确定性：相同输入两次产出字节完全一致
+  ---
+  duration_ms: 13.4192
+  type: 'test'
+  ...
+# Subtest: buildZip 确定性：Map 插入顺序不影响字节（按条目名排序）
+ok 14 - buildZip 确定性：Map 插入顺序不影响字节（按条目名排序）
+  ---
+  duration_ms: 0.4862
+  type: 'test'
+  ...
+# Subtest: buildZip 固定 DOS 时间戳：不含当前墙上时间（1980-01-01）
+ok 15 - buildZip 固定 DOS 时间戳：不含当前墙上时间（1980-01-01）
+  ---
+  duration_ms: 0.2742
+  type: 'test'
+  ...
+# Subtest: buildZip EOCD 条目数与输入一致
+ok 16 - buildZip EOCD 条目数与输入一致
+  ---
+  duration_ms: 0.2008
+  type: 'test'
+  ...
+# Subtest: writeBundleZip 落盘后字节可复现且与 buildZip 一致
+ok 17 - writeBundleZip 落盘后字节可复现且与 buildZip 一致
+  ---
+  duration_ms: 986.6142
+  type: 'test'
+  ...
+# Subtest: crc32 对已知串与空串符合 IEEE 802.3
+ok 18 - crc32 对已知串与空串符合 IEEE 802.3
+  ---
+  duration_ms: 0.2394
+  type: 'test'
+  ...
+# [e2e 全通道逐 kind]
+#   action.click × 11 样例={"v":1,"seq":12,"kind":"action.click","ts":1790349555095,"recv":1790349555101,"page":{"url":"http://127.0.0.1:9031/login","title":"DEMO 业务平台 · 登录"},"tPerf":337.80000000074506,"frameDepth":0,"target":{"tag":"button","path":"button\#btn-login"
+#   action.contextmenu × 1 样例={"v":1,"seq":44,"kind":"action.contextmenu","ts":1790349555890,"recv":1790349555891,"page":{"url":"http://127.0.0.1:9031/lab","title":"DEMO 业务平台 · 采集实验台"},"tPerf":216.39999999850988,"frameDepth":0,"target":{"tag":"div","path":"div\#lab-ctx.c
+#   action.input × 7 样例={"v":1,"seq":9,"kind":"action.input","ts":1790349555050,"recv":1790349555052,"page":{"url":"http://127.0.0.1:9031/login","title":"DEMO 业务平台 · 登录"},"tPerf":292.6000000014901,"frameDepth":0,"target":{"tag":"input","ctrlType":"text","name":"用户
+#   action.change × 2 样例={"v":1,"seq":51,"kind":"action.change","ts":1790349556001,"recv":1790349556002,"page":{"url":"http://127.0.0.1:9031/lab","title":"DEMO 业务平台 · 采集实验台"},"tPerf":327.5,"frameDepth":0,"target":{"tag":"select","ctrlType":"select","name":"状态","pat
+#   action.submit × 2 样例={"v":1,"seq":13,"kind":"action.submit","ts":1790349555096,"recv":1790349555114,"page":{"url":"http://127.0.0.1:9031/login","title":"DEMO 业务平台 · 登录"},"tPerf":338.6000000014901,"frameDepth":0,"target":{"tag":"FORM","action":"http://127.0.0.1:
+#   action.focus × 11 样例={"v":1,"seq":8,"kind":"action.focus","ts":1790349555029,"recv":1790349555030,"page":{"url":"http://127.0.0.1:9031/login","title":"DEMO 业务平台 · 登录"},"tPerf":271.1000000014901,"frameDepth":0,"target":{"tag":"input","ctrlType":"text","name":"用户
+#   action.key × 2 样例={"v":1,"seq":57,"kind":"action.key","ts":1790349556380,"recv":1790349556380,"page":{"url":"http://127.0.0.1:9031/lab","title":"DEMO 业务平台 · 采集实验台"},"tPerf":705.8000000007451,"frameDepth":0,"key":"Ctrl+V"}
+#   action.paste × 1 样例={"v":1,"seq":58,"kind":"action.paste","ts":1790349556398,"recv":1790349556399,"page":{"url":"http://127.0.0.1:9031/lab","title":"DEMO 业务平台 · 采集实验台"},"tPerf":724.3999999985099,"frameDepth":0,"valueLen":20,"target":{"tag":"input","ctrlType":"
+#   action.nav × 5 样例={"v":1,"seq":4,"kind":"action.nav","ts":1790349554846,"recv":1790349554959,"page":{"url":"http://127.0.0.1:9031/login","title":""}}
+#   action.route × 1 样例={"v":1,"seq":24,"kind":"action.route","ts":1790349555309,"recv":1790349555329,"page":{"url":"http://127.0.0.1:9031/query","title":"DEMO 业务平台"},"tPerf":201.30000000074506,"frameDepth":0}
+#   action.page-open × 2 样例={"v":1,"seq":2,"kind":"action.page-open","ts":1790349554654,"recv":1790349554940,"page":{"url":"about:blank","title":""}}
+#   action.page-close × 1 样例={"v":1,"seq":65,"kind":"action.page-close","ts":1790349557797,"recv":1790349557797,"page":{"url":"(closed)","title":""}}
+#   action.note × 1 样例={"v":1,"seq":79,"kind":"action.note","ts":1790349559167,"recv":1790349559179,"page":{"url":"http://127.0.0.1:9031/about","title":"DEMO 业务平台"},"tPerf":846.8000000007451,"frameDepth":0,"note":"这是一条 DEMO 业务备注：核对订单 DEMO2026"}
+# [e2e 传输层] {"binding":51,"fallback":0,"bindingStatus":"ok"}；事件总数=86
+# Subtest: 票03 端到端：真实 run 的 timeline 落齐 12 类 action.* + action.note（含 nav/page-open/page-close）
+ok 19 - 票03 端到端：真实 run 的 timeline 落齐 12 类 action.* + action.note（含 nav/page-open/page-close）
+  ---
+  duration_ms: 14993.5699
+  type: 'test'
+  ...
+# Subtest: 票11 三层①高危头名：authorization 落 bearer:/jwt: 形态标签，x-api-key/cookie 逐对保名指纹
+ok 20 - 票11 三层①高危头名：authorization 落 bearer:/jwt: 形态标签，x-api-key/cookie 逐对保名指纹
+  ---
+  duration_ms: 2.1397
+  type: 'test'
+  ...
+# Subtest: 票11 三层②高置信值形态：JWT/Bearer/AKIA/私钥块/key=value（票 09 五式逐字吸收）+ 裸随机串刻意不拦
+ok 21 - 票11 三层②高置信值形态：JWT/Bearer/AKIA/私钥块/key=value（票 09 五式逐字吸收）+ 裸随机串刻意不拦
+  ---
+  duration_ms: 1.0798
+  type: 'test'
+  ...
+# Subtest: 票11 三层③键名靶向：URL query（键名 + 值形态兜底）、storage/JSON 键（KR10 语义）、形似键放行
+ok 22 - 票11 三层③键名靶向：URL query（键名 + 值形态兜底）、storage/JSON 键（KR10 语义）、形似键放行
+  ---
+  duration_ms: 2.567
+  type: 'test'
+  ...
+# Subtest: 票11 JSON 感知：键名靶向原位替换（保留文档形态）；未命中字节不变；非 JSON 走值形态
+ok 23 - 票11 JSON 感知：键名靶向原位替换（保留文档形态）；未命中字节不变；非 JSON 走值形态
+  ---
+  duration_ms: 1.1045
+  type: 'test'
+  ...
+# Subtest: 票11 body 128KB cap：超限跳过全量扫描；已知高危 MIME 仍扫；二进制/视觉介质跳过
+ok 24 - 票11 body 128KB cap：超限跳过全量扫描；已知高危 MIME 仍扫；二进制/视觉介质跳过
+  ---
+  duration_ms: 10.42
+  type: 'test'
+  ...
+# Subtest: 票11 行级接缝：net.request 头+请求侧 Cookie / net.response 头 / WS·SSE 载荷 / action 值 / 下载采样 / 路由 URL
+ok 25 - 票11 行级接缝：net.request 头+请求侧 Cookie / net.response 头 / WS·SSE 载荷 / action 值 / 下载采样 / 路由 URL
+  ---
+  duration_ms: 1.2489
+  type: 'test'
+  ...
+# Subtest: 票11 用户覆盖注入口：extraSecretKeyPattern / extraHighRiskHeaders 生效且规则指纹变化
+ok 26 - 票11 用户覆盖注入口：extraSecretKeyPattern / extraHighRiskHeaders 生效且规则指纹变化
+  ---
+  duration_ms: 0.9436
+  type: 'test'
+  ...
+# Subtest: 票11 集成：/secret-lab 全通道采集 → raw 全量字节零明文 + 反证不过度拦截 + 同值同指纹
+    # Subtest: 判据A（硬断言）：raw 全量字节扫描高危秘密原值命中 = 0（timeline + blobs/ 全部文件）
+    ok 1 - 判据A（硬断言）：raw 全量字节扫描高危秘密原值命中 = 0（timeline + blobs/ 全部文件）
+      ---
+      duration_ms: 18.2574
+      type: 'test'
+      ...
+    # Subtest: 反向 fixture：把秘密原值注入伪造档案后同一扫描必须命中（判据非恒真）
+    ok 2 - 反向 fixture：把秘密原值注入伪造档案后同一扫描必须命中（判据非恒真）
+      ---
+      duration_ms: 525.2861
+      type: 'test'
+      ...
+    # Subtest: 判据B（反证不过度拦截）：业务字段 / 形似值 / 裸随机串在 raw 中仍然存在
+    ok 3 - 判据B（反证不过度拦截）：业务字段 / 形似值 / 裸随机串在 raw 中仍然存在
+      ---
+      duration_ms: 15.0292
+      type: 'test'
+      ...
+    # Subtest: 判据C（同值同指纹）：同一 JWT 在头/URL/body/Console/Storage/输入值六介质同一 8-hex 指纹
+    ok 4 - 判据C（同值同指纹）：同一 JWT 在头/URL/body/Console/Storage/输入值六介质同一 8-hex 指纹
+      ---
+      duration_ms: 5.5134
+      type: 'test'
+      ...
+    # Subtest: 判据D（请求侧 Cookie 补捕获）：net.request 行带 requestCookies（指纹形态，与 storage.cookies 同指纹）
+    ok 5 - 判据D（请求侧 Cookie 补捕获）：net.request 行带 requestCookies（指纹形态，与 storage.cookies 同指纹）
+      ---
+      duration_ms: 1.6191
+      type: 'test'
+      ...
+    # Subtest: 判据E（body 128KB cap）：text/plain 超限跳过并计数；application/json 高危 MIME 超限仍扫
+    ok 6 - 判据E（body 128KB cap）：text/plain 超限跳过并计数；application/json 高危 MIME 超限仍扫
+      ---
+      duration_ms: 1.4355
+      type: 'test'
+      ...
+    # Subtest: 判据F（通道落点抽查）：请求头 bearer 标签 / 响应体键名靶向 / POST 请求体 / Console / Storage
+    ok 7 - 判据F（通道落点抽查）：请求头 bearer 标签 / 响应体键名靶向 / POST 请求体 / Console / Storage
+      ---
+      duration_ms: 1.4909
+      type: 'test'
+      ...
+    # Subtest: 判据G（规则快照摘要落 manifest）：capture.suppression 登记规则指纹 / 覆盖状态 / 冻结 cap
+    ok 8 - 判据G（规则快照摘要落 manifest）：capture.suppression 登记规则指纹 / 覆盖状态 / 冻结 cap
+      ---
+      duration_ms: 0.264
+      type: 'test'
+      ...
+    1..8
+ok 27 - 票11 集成：/secret-lab 全通道采集 → raw 全量字节零明文 + 反证不过度拦截 + 同值同指纹
+  ---
+  duration_ms: 14651.2334
+  type: 'test'
+  ...
+# [传输层] 主通道 binding 到达=3；回退 collector 到达=0
+# Subtest: 票03 传输层：CDP binding 优先（collector 收 0 条）
+ok 28 - 票03 传输层：CDP binding 优先（collector 收 0 条）
+  ---
+  duration_ms: 9953.5025
+  type: 'test'
+  ...
+# [传输层] 回退 collector 到达=3（点击 1 条，badPayloads=0）
+# Subtest: 票03 传输层回退：无 binding 时 fetch collector 接管，事件仍到达且无坏包
+ok 29 - 票03 传输层回退：无 binding 时 fetch collector 接管，事件仍到达且无坏包
+  ---
+  duration_ms: 6523.2372
+  type: 'test'
+  ...
+# [票09 console] console.entry 共 39 条；tier={"sampled":7,"always":32}
+# [票09 console] manifest.capture.console={"entries":39,"byLevel":{"log":7,"warn":20,"error":12},"always":32,"sampled":7,"droppedSampled":749,"droppedBySeal":0,"writtenBytes":14238,"quotaBytes":4096,"quotaHit":true,"collectorNoise":0,"pageErrors":1,"entryMaxBytes":4096,"depth":3,"channel":"page.on(console)+pageerror"}
+#   console.entry 样例：{"v":1,"seq":13,"kind":"console.entry","ts":1790349556563,"recv":1790349556563,"page":{"url":"http://127.0.0.1:9042/console-lab","title":""},"level":"warn","text":"DEMO_STORM_WARN_0","argsPreview":["DEMO_STORM_WARN_0"],"url":"http://127.0.0.1:9042/console-lab","location":{"line":22,"col":41},"tier":"always","origin":"page","originReason":"page"}
+#   反向 fixture ✓ console.entry 缺 location → FAIL：location 缺失
+#   反向 fixture ✓ location.line 非数字也非 null → FAIL：location.line 非数字也非 null：x
+#   单通道源码面：未发现 Runtime/Log 双开；存在 page.on(console) 主通道
+#   反向 fixture ✓ 源码出现 Runtime.enable（CDP 双开） → FAIL：源码出现被禁用的 CDP 双开痕迹：cdp.send('Runtime.enable')
+#   反向 fixture ✓ 同一业务日志出现 2 条（模拟双通道） → FAIL：「DEMO_STORM_WARN_0」出现 2 条（≠1）：疑似通道双开或丢失
+#   全留级别：DEMO_STORM_WARN_ 计 20 条（= 页面发出数，全留）；DEMO_STORM_ERROR_ 计 10 条（= 页面发出数，全留）
+#   pageerror：{"v":1,"seq":44,"kind":"console.entry","ts":1790349556617,"recv":1790349556617,"page":{"url":"http://127.0.0.1:9042/console-lab","title":""},"level":"error","text":"DEMO_CONSOLE_UNCAUGHT","argsPreview":[],"url":"http://127.0.0.1:9042/console-lab","location":{"
+#   反向 fixture ✓ 20 条 warn 被删除 → FAIL：DEMO_STORM_WARN_ 计 0 条 ≠ 期望 20（全留级别被丢弃或重复）
+#   单条上限：39 条 console.entry 整行均 ≤ 4096 字节
+#   序列化深度：全部参数容器深度 ≤ 3 且存在深层截断标记「…」
+#   超长样例：{"seq":7,"bytes":2330,"truncated":true,"textLen":1982}
+#   深层样例 argsPreview：["DEMO_CONSOLE_DEEP",{"a":{"b":{"c":"…"}}}]
+#   反向 fixture ✓ console.entry 整行塞 8KB → FAIL：\#888888 整行 8358 字节 > 4096
+#   反向 fixture ✓ argsPreview 嵌套 5 层 → FAIL：\#888889 argsPreview[0] 容器深度 5 > 3
+#   配额实证：console.quota 已记码（action=drop-sampled），采样丢弃 749 条，生效配额 4096 字节
+#   配额触顶后 error/warn：DEMO_STORM_WARN_ 计 20 条（= 页面发出数，全留）；DEMO_STORM_ERROR_ 计 10 条（= 页面发出数，全留）
+#   反向 fixture ✓ manifest 抹掉 console.quota 降级码 → FAIL：manifest.degrade[] 缺失 console.quota（配额越界必须记码）
+#   反向 fixture ✓ quotaHit=false（配额未生效） → FAIL：droppedSampled 未 >0：配额未真正生效
+#   本 run 工具噪声行数（配额触顶前/后被采样丢弃）：0
+# Subtest: 票09 Console 通道：单通道 / 分级配额 / 4KB / 深度 ≤3 / 工具噪声辨识
+    # Subtest: ① console.entry 五字段齐备 + 样例打印
+    ok 1 - ① console.entry 五字段齐备 + 样例打印
+      ---
+      duration_ms: 2.7116
+      type: 'test'
+      ...
+    # Subtest: ② 单通道纪律：源码无 CDP Runtime/Log 双开；页内标记不重复
+    ok 2 - ② 单通道纪律：源码无 CDP Runtime/Log 双开；页内标记不重复
+      ---
+      duration_ms: 5.8642
+      type: 'test'
+      ...
+    # Subtest: ③ 分级档位：error/warn 全留（实测计数）
+    ok 3 - ③ 分级档位：error/warn 全留（实测计数）
+      ---
+      duration_ms: 0.5121
+      type: 'test'
+      ...
+    # Subtest: ④ 单条 ≤4KB 截断；参数序列化深度 ≤3
+    ok 4 - ④ 单条 ≤4KB 截断；参数序列化深度 ≤3
+      ---
+      duration_ms: 2.4917
+      type: 'test'
+      ...
+    # Subtest: ⑩ 话痨长会话：console.quota 真触发 + 采样丢弃不静默 + error/warn 仍全留
+    ok 5 - ⑩ 话痨长会话：console.quota 真触发 + 采样丢弃不静默 + error/warn 仍全留
+      ---
+      duration_ms: 0.5217
+      type: 'test'
+      ...
+    # Subtest: ⑨ 采集器自身 console 噪声字段齐备（本 run 配额触顶，正向辨识在 storage run 取证）
+    ok 6 - ⑨ 采集器自身 console 噪声字段齐备（本 run 配额触顶，正向辨识在 storage run 取证）
+      ---
+      duration_ms: 0.7326
+      type: 'test'
+      ...
+    # Subtest: 不变量回退防护：首行 meta.session / 末行 meta.seal / seq 单调 / 既有 kind 仍在
+    ok 7 - 不变量回退防护：首行 meta.session / 末行 meta.seal / seq 单调 / 既有 kind 仍在
+      ---
+      duration_ms: 2.7239
+      type: 'test'
+      ...
+    1..7
+ok 30 - 票09 Console 通道：单通道 / 分级配额 / 4KB / 深度 ≤3 / 工具噪声辨识
+  ---
+  duration_ms: 10646.4419
+  type: 'test'
+  ...
+#   password= 落盘形态："password=<password>" | argsPreview=["password=<password>"]
+#   反向 fixture ✓ password 明文落盘（BLOCK-1 缺口形态） → FAIL：raw/timeline.ndjson 命中秘密原值：TOPSECRET_VA…
+#   Bearer 落盘形态："Authorization: Bearer sha256:3908a066"
+#   token= 落盘形态："token=sha256:3908a066"
+#   反向 fixture ✓ Bearer/JWT 明文落盘（BLOCK-1 缺口形态） → FAIL：raw/timeline.ndjson 命中秘密原值：eyJhbGciOiJI…
+#   对象形态落盘：[{"password":"<password>","user":"alice"}]
+#   反向 fixture ✓ 对象形态 password 明文落盘 → FAIL：raw/timeline.ndjson 命中秘密原值：OBJSECRET_VA…
+#   业务日志逐字保留：DEMO_BIZ_LOG 用户下单成功 orderNo=DEMO20260910 amount=125800.00 region=华东
+#   反向 fixture ✓ 业务日志被误伤（text 含 <password>） → FAIL：业务日志 text 含 <password>（应逐字保留，未被抑制）
+# Subtest: 票09 Console 通道：capture-time 秘密值形态抑制（BLOCK-1 修复）密码/Bearer 零明文 + 不过度拦截
+    # Subtest: BLOCK-1 修复：password= 明文不落盘（text 与 argsPreview 两处）
+    ok 1 - BLOCK-1 修复：password= 明文不落盘（text 与 argsPreview 两处）
+      ---
+      duration_ms: 0.9164
+      type: 'test'
+      ...
+    # Subtest: BLOCK-1 修复：Bearer / JWT 明文不落盘（text 与 argsPreview 两处）
+    ok 2 - BLOCK-1 修复：Bearer / JWT 明文不落盘（text 与 argsPreview 两处）
+      ---
+      duration_ms: 0.5207
+      type: 'test'
+      ...
+    # Subtest: 对象形态秘密键最小兜底：argsPreview 的 password 值落 <password>
+    ok 3 - 对象形态秘密键最小兜底：argsPreview 的 password 值落 <password>
+      ---
+      duration_ms: 0.3373
+      type: 'test'
+      ...
+    # Subtest: 反证不过度拦截：普通业务日志逐字保留
+    ok 4 - 反证不过度拦截：普通业务日志逐字保留
+      ---
+      duration_ms: 0.1922
+      type: 'test'
+      ...
+    1..4
+ok 31 - 票09 Console 通道：capture-time 秘密值形态抑制（BLOCK-1 修复）密码/Bearer 零明文 + 不过度拦截
+  ---
+  duration_ms: 7395.977
+  type: 'test'
+  ...
+# [票09 storage] storage.snapshot 1 行；storage.cookies 1 行
+# [票09 storage] manifest.capture.storage={"snapshots":1,"entries":8,"secretEntries":4,"byArea":{"local":6,"session":2},"cookieRows":1,"cookies":3,"httpOnlyCookies":1,"mergedFromBothSources":3,"networkOnlyCookies":0,"cdpFailures":0,"channel":"snapshot-time evaluate + cdp:Network.getCookies"}
+#   随快照采：for=snap-00001 / snapSeq=\#8（随快照采，时点回指成立）
+#   storage.snapshot 样例：{"v":1,"seq":9,"kind":"storage.snapshot","ts":1790349573291,"recv":1790349573291,"page":{"url":"http://127.0.0.1:5134/storage-lab","title":"DEMO 业务平台 · 存储实验台"},"for":"snap-00001","snapSeq":8,"url":"http://127.0.0.1:5134/storage-lab","areas":{"local":{"count":6,"bytes":120111},"session":{"count":2,"bytes":35}},"entries":[{"area":"local","key":"tenant","valueType":"string","valueLen":13},{"area":"local","key":"business_cache","valueType":"string","valueLen":119999},{"area":"local","key":"password","valueType":"string","valueLen":21,"secret":true,"valueForm":"<password>"},{"area":"local","key":"feature_flags","valueType":"string","valueLen":30},{"area":"local","key":"access_token","valueType":"
+#   反向 fixture ✓ storage 行找不到对应 snap.mark → FAIL：for=snap-99999 找不到对应 snap.mark
+#   反向 fixture ✓ entry 缺 valueLen → FAIL：entry(tenant) 缺 valueLen
+#   反向 fixture ✓ 非秘密键 business_cache 落了值 → FAIL：非秘密键 business_cache 落了值字段（违反「非秘密键不落值」）
+#   非秘密键样例：{"area":"local","key":"business_cache","valueType":"string","valueLen":119999}
+#   秘密键样例：[{"key":"password","valueForm":"<password>"},{"key":"access_token","valueForm":"sha256:50783878"},{"key":"refresh_token","valueForm":"sha256:97b27d51"},{"key":"session_id","valueForm":"sha256:b7f1c2ec"}]
+#   反向 fixture ✓ access_token 落明文（valueForm 非指纹） → FAIL：秘密键 access_token 的 valueForm 形态非法：DEMO_TOKEN_9f8e7d6c5b4a3f21
+#   KR10：password 键落 <password> 占位符（KR10 已修）
+#   零明文：raw/timeline.ndjson 对 4 个秘密原值命中 0
+#   Cookie 值形态：storage 通道行 对 3 个秘密原值命中 0
+#   反向 fixture ✓ password 原值明文落盘（KR10 缺口形态） → FAIL：raw/timeline.ndjson 命中秘密原值：DEMO_STORAGE…
+#   反向 fixture ✓ password 键未被识别为秘密键 → FAIL：password 键未被识别为秘密键（KR10 缺口回归）
+#   反向 fixture ✓ password 键未落 <password> 占位符 → FAIL：password 键 valueForm 不是 <password>：sha256:deadbeef
+#   Cookie 形态：3 个 Cookie：8 字段齐备且 value 全为 sha256:前8 指纹
+#   HttpOnly：1 个 HttpOnly Cookie 被采到：sid
+#   storage.cookies 样例：{"v":1,"seq":10,"kind":"storage.cookies","ts":1790349573296,"recv":1790349573296,"page":{"url":"http://127.0.0.1:5134/storage-lab","title":"DEMO 业务平台 · 存储实验台"},"for":"snap-00001","snapSeq":8,"cookies":[{"name":"theme","value":"sha256:39822fbe","domain":"127.0.0.1","path":"/","httpOnly":false,"secure":false,"sameSite":null,"expires":-1,"sources":["cdp","network"]},{"name":"sid","value":"sha256:c9edda39","domain":"127.0.0.1","path":"/","httpOnly":true,"secure":false,"sameSite":null,"expires":-1,"sources":["cdp","network"]},{"name":"csrf","value":"sha256:cc904db3","domain":"127.0.0.1","path":"/","httpOnly":false,"secure":false,"sameSite":"Lax","expires":-1,"sources":["cdp","network"]}],"dedup":{"cdp":3,"network":3,"mergedFromBothSources":3,"cdpOnly":0,"networkOnly":0,"uniqueRows":3},"channel"
+#   反向 fixture ✓ Cookie value 落明文 → FAIL：cookie theme 的 value 不是指纹：DEMO_SESSION_SID_abc123
+#   反向 fixture ✓ HttpOnly 全 false → FAIL：未采到任何 httpOnly=true 的 Cookie（HttpOnly 通道未生效）
+#   去重实证：3 条身份唯一；3 条同时来自 cdp+network（已合并）
+#   双来源条目：[{"name":"theme","sources":["cdp","network"]},{"name":"sid","sources":["cdp","network"]},{"name":"csrf","sources":["cdp","network"]}]
+#   反向 fixture ✓ 同一 Cookie 出现两行（未合并） → FAIL：行内出现重复 Cookie 身份：4 条 / 去重后 3（重复来源未合并）
+#   反向 fixture ✓ 双来源未合并（sources 全 cdp） → FAIL：没有 sources 同时含 cdp 与 network 的条目（双来源未合并）
+#   单通道复核：「DEMO_CONSOLE_ONCE」恰好 1 条（page.on 单通道，未双开）
+#   反向 fixture ✓ 业务日志出现第 2 条（模拟通道双开） → FAIL：「DEMO_CONSOLE_ONCE」出现 2 条（≠1）：疑似通道双开或丢失
+#   工具噪声辨识：2 条工具噪声以 origin=collector 可辨识；业务行 origin=page
+#   collector 噪声样例：{"seq":5,"level":"log","origin":"collector","reason":"text-prefix:[ac-float]","text":"[ac-float] 悬浮控件已就绪 @ http://127.0.0.1:5134/storage-lab"}
+#   冻结值守护：未注入时：配额 2097152 字节（1–2MB 带内）/ 单条 4096 / 深度 3 与冻结值一致
+#   反向 fixture ✓ 工具噪声标记被抹掉 → FAIL：没有任何 origin=collector 的行（工具噪声不可辨识）
+#   反向 fixture ✓ 默认配额改成 4MB（越出 1–2MB 冻结带宽） → FAIL：未注入时会话配额 4194304 不在冻结带宽 1–2MB
+#   manifest.capture.storage：{"snapshots":1,"entries":8,"secretEntries":4,"byArea":{"local":6,"session":2},"cookieRows":1,"cookies":3,"httpOnlyCookies":1,"mergedFromBothSources":3,"networkOnlyCookies":0,"cdpFailures":0,"channel":"snapshot-time evaluate + cdp:Network.getCookies"}
+#   纯函数补充单测全部通过（秘密键形态 / 合并去重 / Set-Cookie / 序列化截断）
+#   值形态抑制纯函数单测全部通过（密码/Bearer/AKIA/私钥块/key=value + 不过度拦截 + 幂等）
+# Subtest: 票09 Storage 通道：随快照采 / 非秘密键不落值 / 秘密键指纹（KR10）/ CDP Cookie / 双来源去重
+    # Subtest: ⑤ storage.snapshot 随快照采（for/snapSeq 回指 snap.mark）+ 逐键 {key,valueType,valueLen}
+    ok 1 - ⑤ storage.snapshot 随快照采（for/snapSeq 回指 snap.mark）+ 逐键 {key,valueType,valueLen}
+      ---
+      duration_ms: 0.9009
+      type: 'test'
+      ...
+    # Subtest: ⑥ 非秘密键不落值（逐键实测）；秘密键落指纹/占位符
+    ok 2 - ⑥ 非秘密键不落值（逐键实测）；秘密键落指纹/占位符
+      ---
+      duration_ms: 1.1495
+      type: 'test'
+      ...
+    # Subtest: ⑥ KR10：password 键漏拦已修 + 秘密原值零明文（可 FAIL）
+    ok 3 - ⑥ KR10：password 键漏拦已修 + 秘密原值零明文（可 FAIL）
+      ---
+      duration_ms: 1.7627
+      type: 'test'
+      ...
+    # Subtest: ⑦ storage.cookies 经 CDP Network.getCookies：8 字段 + HttpOnly 被采到
+    ok 4 - ⑦ storage.cookies 经 CDP Network.getCookies：8 字段 + HttpOnly 被采到
+      ---
+      duration_ms: 0.7199
+      type: 'test'
+      ...
+    # Subtest: ⑧ 双来源合并去重：同一 Cookie 只有一行（实测 sources 含 cdp+network）
+    ok 5 - ⑧ 双来源合并去重：同一 Cookie 只有一行（实测 sources 含 cdp+network）
+      ---
+      duration_ms: 0.6135
+      type: 'test'
+      ...
+    # Subtest: ② 单通道复核（本 run 未注入配额）：点击触发的业务日志恰好 1 条
+    ok 6 - ② 单通道复核（本 run 未注入配额）：点击触发的业务日志恰好 1 条
+      ---
+      duration_ms: 0.2738
+      type: 'test'
+      ...
+    # Subtest: ⑨ 采集器自身 console 噪声可辨识，不污染业务判断
+    ok 7 - ⑨ 采集器自身 console 噪声可辨识，不污染业务判断
+      ---
+      duration_ms: 0.518
+      type: 'test'
+      ...
+    # Subtest: 不变量回退防护 + manifest 通道/统计
+    ok 8 - 不变量回退防护 + manifest 通道/统计
+      ---
+      duration_ms: 1.7622
+      type: 'test'
+      ...
+    1..8
+ok 32 - 票09 Storage 通道：随快照采 / 非秘密键不落值 / 秘密键指纹（KR10）/ CDP Cookie / 双来源去重
+  ---
+  duration_ms: 9687.3501
+  type: 'test'
+  ...
+# Subtest: 票09 纯函数补充：秘密键形态 / 双来源合并 / Set-Cookie 解析 / 序列化与截断
+ok 33 - 票09 纯函数补充：秘密键形态 / 双来源合并 / Set-Cookie 解析 / 序列化与截断
+  ---
+  duration_ms: 4.8468
+  type: 'test'
+  ...
+# Subtest: 票09 纯函数：console 值形态抑制（JWT/Bearer/AKIA/私钥块/key=value + 不过度拦截 + 幂等）
+ok 34 - 票09 纯函数：console 值形态抑制（JWT/Bearer/AKIA/私钥块/key=value + 不过度拦截 + 幂等）
+  ---
+  duration_ms: 1.6417
+  type: 'test'
+  ...
+# Subtest: ① 滚动分片：超阈值滚动续号，seq 跨片连续不重置（冻结值 128MB，阈值可注入）
+ok 35 - ① 滚动分片：超阈值滚动续号，seq 跨片连续不重置（冻结值 128MB，阈值可注入）
+  ---
+  duration_ms: 644.1483
+  type: 'test'
+  ...
+# Subtest: ① 反向：seq 跳号的 run 必须被判失败（校验器非恒真）
+ok 36 - ① 反向：seq 跳号的 run 必须被判失败（校验器非恒真）
+  ---
+  duration_ms: 7.7857
+  type: 'test'
+  ...
+# Subtest: ② 大负载外置 blobs/，行内只留 ref（file/sha256/size），时间线不出现 MB 级行
+ok 37 - ② 大负载外置 blobs/，行内只留 ref（file/sha256/size），时间线不出现 MB 级行
+  ---
+  duration_ms: 22.2299
+  type: 'test'
+  ...
+# Subtest: ② 反向：内联 2MB 负载的行必须被判「出现 MB 级行」失败
+ok 38 - ② 反向：内联 2MB 负载的行必须被判「出现 MB 级行」失败
+  ---
+  duration_ms: 30.1265
+  type: 'test'
+  ...
+# Subtest: ③ 信封 v/seq/kind/ts/recv/page 齐备；ts 裸 epoch 毫秒；tCDP/tPerf 平铺不塞进 ts
+ok 39 - ③ 信封 v/seq/kind/ts/recv/page 齐备；ts 裸 epoch 毫秒；tCDP/tPerf 平铺不塞进 ts
+  ---
+  duration_ms: 34.2107
+  type: 'test'
+  ...
+# Subtest: ③ 反向：ts 为对象 {epochMs} 而非裸数字必须被判失败（违反 F3/F6）
+ok 40 - ③ 反向：ts 为对象 {epochMs} 而非裸数字必须被判失败（违反 F3/F6）
+  ---
+  duration_ms: 0.2789
+  type: 'test'
+  ...
+# Subtest: ③ 首行必须是 meta.session 且 seq=1（F2 冻结）——启动窗口内的 page-open/nav 不得抢在它前面
+ok 41 - ③ 首行必须是 meta.session 且 seq=1（F2 冻结）——启动窗口内的 page-open/nav 不得抢在它前面
+  ---
+  duration_ms: 42.3661
+  type: 'test'
+  ...
+# Subtest: ③ 反向：首行为 action.page-open 的 run 必须被判失败（首行契约非恒真）
+ok 42 - ③ 反向：首行为 action.page-open 的 run 必须被判失败（首行契约非恒真）
+  ---
+  duration_ms: 19.6269
+  type: 'test'
+  ...
+# Subtest: ④ 页面 timeOrigin 校准：meta.session 内嵌精简快照 + raw/meta/clock.json 落盘
+ok 43 - ④ 页面 timeOrigin 校准：meta.session 内嵌精简快照 + raw/meta/clock.json 落盘
+  ---
+  duration_ms: 25.8046
+  type: 'test'
+  ...
+# Subtest: ④ 反向：meta.session 无 clock 且 clock.json 缺失必须被判失败
+ok 44 - ④ 反向：meta.session 无 clock 且 clock.json 缺失必须被判失败
+  ---
+  duration_ms: 33.9292
+  type: 'test'
+  ...
+# Subtest: ⑤ 纪律：writer 强制 ts 为必填数字，缺 ts（只用 recv）的行被拒绝——recv 不得替代事件时钟
+ok 45 - ⑤ 纪律：writer 强制 ts 为必填数字，缺 ts（只用 recv）的行被拒绝——recv 不得替代事件时钟
+  ---
+  duration_ms: 14.1411
+  type: 'test'
+  ...
+# Subtest: ⑤ 反向：构造「只有 recv、无 ts」的关联判据必须失败
+ok 46 - ⑤ 反向：构造「只有 recv、无 ts」的关联判据必须失败
+  ---
+  duration_ms: 0.2982
+  type: 'test'
+  ...
+# Subtest: ⑥ 强杀后：完整行全部可解析（badJsonRows=0），撕裂尾行原样隔离至独立字节文件
+ok 47 - ⑥ 强杀后：完整行全部可解析（badJsonRows=0），撕裂尾行原样隔离至独立字节文件
+  ---
+  duration_ms: 56.7654
+  type: 'test'
+  ...
+# Subtest: ⑥ 反向：撕裂尾行未被隔离（无 integrity / bin）必须判失败
+ok 48 - ⑥ 反向：撕裂尾行未被隔离（无 integrity / bin）必须判失败
+  ---
+  duration_ms: 16.5389
+  type: 'test'
+  ...
+# Subtest: ⑦ 补写 reason=seal-repaired-crash 且标注「非采集进程原笔」；manifest 纠正不与降级矛盾
+ok 49 - ⑦ 补写 reason=seal-repaired-crash 且标注「非采集进程原笔」；manifest 纠正不与降级矛盾
+  ---
+  duration_ms: 96.547
+  type: 'test'
+  ...
+# Subtest: ⑦ 反向/幂等：已正常封口的 run 不得二次补写「repaired」seal
+ok 50 - ⑦ 反向/幂等：已正常封口的 run 不得二次补写「repaired」seal
+  ---
+  duration_ms: 43.2911
+  type: 'test'
+  ...
+# Subtest: ⑦ 反向：健康 run 经 repairRun 后 manifest 被改写必须判 FAIL（守住「不碰别人写的封口字段」）
+ok 51 - ⑦ 反向：健康 run 经 repairRun 后 manifest 被改写必须判 FAIL（守住「不碰别人写的封口字段」）
+  ---
+  duration_ms: 55.4164
+  type: 'test'
+  ...
+# Subtest: ⑦ 补写 seal 的 count 与总行数自洽；integrity.json 不携带宿主绝对路径
+ok 52 - ⑦ 补写 seal 的 count 与总行数自洽；integrity.json 不携带宿主绝对路径
+  ---
+  duration_ms: 105.8931
+  type: 'test'
+  ...
+# Subtest: ⑦b 启动扫描：只对「本工具中断」的未封口 run 补封口；不碰未监管历史 run / 活锁中的 run
+ok 53 - ⑦b 启动扫描：只对「本工具中断」的未封口 run 补封口；不碰未监管历史 run / 活锁中的 run
+  ---
+  duration_ms: 114.5907
+  type: 'test'
+  ...
+# Subtest: ⑦c 无时间线的不可恢复 run：清理残留死锁 + 不虚报补封口数 + manifest 纠偏；活锁 run 一律不碰
+ok 54 - ⑦c 无时间线的不可恢复 run：清理残留死锁 + 不虚报补封口数 + manifest 纠偏；活锁 run 一律不碰
+  ---
+  duration_ms: 2923.0616
+  type: 'test'
+  ...
+# Subtest: ⑦d quarantine / tornTail.fileRel 显式声明基准 = raw（时间线内行 + integrity.json 双落点）
+ok 55 - ⑦d quarantine / tornTail.fileRel 显式声明基准 = raw（时间线内行 + integrity.json 双落点）
+  ---
+  duration_ms: 101.5733
+  type: 'test'
+  ...
+# Subtest: ⑧ repair→organize：产出非空 analysis，如实标注降级；且对 raw 保持只读
+ok 56 - ⑧ repair→organize：产出非空 analysis，如实标注降级；且对 raw 保持只读
+  ---
+  duration_ms: 617.4107
+  type: 'test'
+  ...
+# Subtest: ⑧ 反向：未修复的崩溃 run（有撕裂尾行、无 seal）经 organize 仍产出 analysis 但如实 degraded
+ok 57 - ⑧ 反向：未修复的崩溃 run（有撕裂尾行、无 seal）经 organize 仍产出 analysis 但如实 degraded
+  ---
+  duration_ms: 89.344
+  type: 'test'
+  ...
+# Subtest: ⑧ 反向：integrity.json 自身被写坏时，organize 不得整链失败，且必须如实标注不可读
+ok 58 - ⑧ 反向：integrity.json 自身被写坏时，organize 不得整链失败，且必须如实标注不可读
+  ---
+  duration_ms: 279.3273
+  type: 'test'
+  ...
+# Subtest: ⑨ A10（现状可做部分）：崩溃→repair→organize 一次核验内复现 PASS，analysis 非空档
+ok 59 - ⑨ A10（现状可做部分）：崩溃→repair→organize 一次核验内复现 PASS，analysis 非空档
+  ---
+  duration_ms: 107.6722
+  type: 'test'
+  ...
+# Subtest: 判据①：fieldPolicies 每条都能映射到**恰好一个** role（无重复 id、无空 role、role 在六类之内）
+ok 60 - 判据①：fieldPolicies 每条都能映射到**恰好一个** role（无重复 id、无空 role、role 在六类之内）
+  ---
+  duration_ms: 4.9192
+  type: 'test'
+  ...
+# Subtest: 判据①（解析侧）：resolvePolicy 对已声明位置返回该声明，且 policyId 非空
+ok 61 - 判据①（解析侧）：resolvePolicy 对已声明位置返回该声明，且 policyId 非空
+  ---
+  duration_ms: 1.885
+  type: 'test'
+  ...
+# Subtest: 判据②：structural fields 明确映射到 STRUCTURAL（最高优先，任何介质皆保留）
+ok 62 - 判据②：structural fields 明确映射到 STRUCTURAL（最高优先，任何介质皆保留）
+  ---
+  duration_ms: 1.5368
+  type: 'test'
+  ...
+# Subtest: 判据②（结构键在 dynamic-map 作用域内**不被代理**）—— 过度改写守卫
+ok 63 - 判据②（结构键在 dynamic-map 作用域内**不被代理**）—— 过度改写守卫
+  ---
+  duration_ms: 11.4773
+  type: 'test'
+  ...
+# Subtest: 判据③：dynamic-map fields 明确映射到 USER_DYNAMIC_MAP（作用域清单非空、路径合法）
+ok 64 - 判据③：dynamic-map fields 明确映射到 USER_DYNAMIC_MAP（作用域清单非空、路径合法）
+  ---
+  duration_ms: 1.7735
+  type: 'test'
+  ...
+# Subtest: 判据③（端到端）：声明式作用域内的键位一律代理 —— 短键/无信号键也被处理（第九轮 BLOCK 1a 关闭）
+ok 65 - 判据③（端到端）：声明式作用域内的键位一律代理 —— 短键/无信号键也被处理（第九轮 BLOCK 1a 关闭）
+  ---
+  duration_ms: 383
+  type: 'test'
+  ...
+# Subtest: 判据④：resolvePolicy 对未声明位置返回 UNCLASSIFIED + fail-closed（不得静默视为 safe）
+ok 66 - 判据④：resolvePolicy 对未声明位置返回 UNCLASSIFIED + fail-closed（不得静默视为 safe）
+  ---
+  duration_ms: 1.7379
+  type: 'test'
+  ...
+# Subtest: 判据④：failClosed 策略已在 manifest 中显式声明行为（可观测，非口头承诺）
+ok 67 - 判据④：failClosed 策略已在 manifest 中显式声明行为（可观测，非口头承诺）
+  ---
+  duration_ms: 1.5615
+  type: 'test'
+  ...
+# Subtest: 判据⑤：新增 B 类字段但未登记 policy 时测试必须 FAIL（机制：完备性断言）
+ok 68 - 判据⑤：新增 B 类字段但未登记 policy 时测试必须 FAIL（机制：完备性断言）
+  ---
+  duration_ms: 2.3383
+  type: 'test'
+  ...
+# Subtest: 判据⑥：删除任意关键 policy 后对应 fixture 必须 FAIL 或 export fail closed
+ok 69 - 判据⑥：删除任意关键 policy 后对应 fixture 必须 FAIL 或 export fail closed
+  ---
+  duration_ms: 1.6942
+  type: 'test'
+  ...
+# Subtest: surrogate：16 hex + 碰撞检测 fail closed + 不静默合并（8 hex 真实 collision 的对策）
+ok 70 - surrogate：16 hex + 碰撞检测 fail closed + 不静默合并（8 hex 真实 collision 的对策）
+  ---
+  duration_ms: 1.2768
+  type: 'test'
+  ...
+# Subtest: surrogate：不同原键不得静默映射成同一 property key（构造碰撞 → 抛错且对象不变）
+ok 71 - surrogate：不同原键不得静默映射成同一 property key（构造碰撞 → 抛错且对象不变）
+  ---
+  duration_ms: 1.8965
+  type: 'test'
+  ...
+# Subtest: S0 修复：manifest.json\#targetUrl 不得以 raw 明文进入 bundle（B 类零明文扫描 0 hit）
+ok 72 - S0 修复：manifest.json\#targetUrl 不得以 raw 明文进入 bundle（B 类零明文扫描 0 hit）
+  ---
+  duration_ms: 387.5358
+  type: 'test'
+  ...
+# [download.record 样例（started/finished）] [{"v":1,"seq":16,"kind":"download.record","ts":1790349557584,"recv":1790349557585,"page":{"url":"http://127.0.0.1:8433/dl-lab","title":""},"state":"started","downloadId":"dl-00001","url":"http://127.0.0.1:8433/dl/csv","suggestedFilename":"demo-orders.csv","suggestedFilenameRedacted":"demo-orders.csv","sourceType":"content-disposition","ext":"csv","triggerSeq":12,"requestSeq":13,"requestResourceType":"document","contentDisposition":"attachment; filename=\\"demo-orders.csv\\"","size":null,"sha256":null,"magicBytes":null,"textHeadSample":null,"savedPath":null,"error":null,"stage":null},{"v":1,"seq":17,"kind":"download.record","ts":1790349557976,"recv":1790349557976,"page":{"url":"http://127.0.0.1:8433/dl-lab","title":""},"state":"finished","downloadId":"dl-00001","url":"http://127.0.0.1:8433/dl/csv","suggestedFilename":"demo-orders.csv","suggestedFilenameRedacted":"demo-orders.csv","sourceType":"content-disposition","ext":"csv","triggerSeq":12,"requestSeq":13,"requestResourceType":"document","contentDisposition":"attachment; filename=\\"demo-orders.csv\\"","size":263,"sha256":"d44ed5139817172b6751edc3c2a9cb7f8751126f70b8606e48f91576e9ab8b2d","magicBytes":"6e6f2c6974656d2c726567696f6e0a44","textHeadSample":"no,item,region\\nDEMO0100001,DEMO_ITEM_1,华东\\nDEMO0100002,DEMO_ITEM_2,华东\\nDEMO0100003,DEMO_ITEM_3,华东\\nDEMO0100004,DEMO_ITEM_4,华东\\nDEMO0100005,DEMO_ITEM_5,华东\\nDEMO0100006,DEMO_ITEM_6,华东\\nDEMO0100007,DEMO_ITEM_7,华东\\nDEMO0100008,DEMO_ITEM_8,","savedPath":"blobs/download-d44ed513.csv","error":null,"stage":null,"follows":16,"savePolicy":"full","saveReason":"扩展名 \\"csv\\" 属文本白名单且体积 263 ≤ 5MB：完整落盘","truncated":false,"sampleBytes":null}]
+# [download.record 样例（终态）] [{"v":1,"seq":72,"kind":"download.record","ts":1790349564736,"recv":1790349564736,"page":{"url":"http://127.0.0.1:8433/dl-lab","title":""},"state":"canceled","downloadId":"dl-00010","url":"http://127.0.0.1:8433/dl/big?mb=8&slow=1","suggestedFilename":"demo-big.csv","suggestedFilenameRedacted":"demo-big.csv","sourceType":"content-disposition","ext":"csv","triggerSeq":67,"requestSeq":68,"requestResourceType":"document","contentDisposition":"attachment; filename=\\"demo-big.csv\\"","size":null,"sha256":null,"magicBytes":null,"textHeadSample":null,"savedPath":null,"error":"canceled","stage":"browser","follows":71,"detail":"浏览器报告下载被取消（用户取消 / 服务端中断被 Chromium 归为 canceled）"},{"v":1,"seq":78,"kind":"download.record","ts":1790349567099,"recv":1790349567099,"page":{"url":"http://127.0.0.1:8433/dl-lab","title":""},"state":"failed","downloadId":"dl-suspected-00011","url":"http://127.0.0.1:8433/dl/csv","suggestedFilename":null,"suggestedFilenameRedacted":null,"sourceType":"content-disposition","ext":null,"triggerSeq":73,"requestSeq":74,"requestResourceType":"document","contentDisposition":"attachment; filename=\\"demo-orders.csv\\"","size":null,"sha256":null,"magicBytes":null,"textHeadSample":null,"savedPath":null,"error":"no-download-event","stage":"browser","suspected":true,"detail":"响应带 Content-Disposition 但未派发 download 事件（浏览器拦截 sandbox 下载 / 「另存为」对话框无法捕获）——如实记录可疑下载，不假装已捕获"},{"v":1,"seq":84,"kind":"download.record","ts":1790349568185,"recv":1790349568185,"page":{"url":"http://127.0.0.1:8433/dl-lab","title":""},"state":"interrupted","downloadId":"dl-00012","url":"http://127.0.0.1:8433/dl/big?mb=8&slow=1","suggestedFilename":"demo-big.csv","suggestedFilenameRedacted":"demo-big.csv","sourceType":"content-disposition","ext":"csv","triggerSeq":79,"requestSeq":80,"requestResourceType":"document","contentDisposition":"attachment; filename=\\"demo-big.csv\\"","size":null,"sha256":null,"magicBytes":null,"textHeadSample":null,"savedPath":null,"error":"capture-ended-before-download-completed","stage":"browser","follows":83,"detail":"采集收尾时该下载仍在进行（浏览器下载未完成）——如实记为 interrupted，不伪装成 finished"}]
+# [配对样例] [{"id":"dl-00001","state":"started","url":"http://127.0.0.1:8433/dl/csv","triggerSeq":12,"requestSeq":13},{"id":"dl-00001","state":"finished","url":"http://127.0.0.1:8433/dl/csv","triggerSeq":12,"requestSeq":13},{"id":"dl-00002","state":"started","url":"http://127.0.0.1:8433/dl/json","triggerSeq":18,"requestSeq":19},{"id":"dl-00002","state":"finished","url":"http://127.0.0.1:8433/dl/json","triggerSeq":18,"requestSeq":19}]
+# [blob 下载样例] {"v":1,"seq":59,"kind":"download.record","ts":1790349562325,"recv":1790349562325,"page":{"url":"http://127.0.0.1:8433/dl-lab","title":""},"state":"started","downloadId":"dl-00008","url":"blob:http://127.0.0.1:8433/7e1357f2-acc7-45b1-be2d-0f1b3abacd28","suggestedFilename":"DEMO_blob_export.csv","suggestedFilenameRedacted":"DEMO_blob_export.csv","sourceType":"a-download-blob","ext":"csv","triggerSeq":58,"requestSeq":null,"requestResourceType":null,"contentDisposition":null,"size":null,"sha256":null,"magicBytes":null,"textHeadSample":null,"savedPath":null,"error":null,"stage":null}
+# [固有限制声明] ["「另存为」系统对话框无法捕获：Playwright 自动接管下载（不弹系统对话框）；若用户浏览器设置为「每次都询问保存位置」，该下载不会派发 download 事件 —— 采集器以「响应带 Content-Disposition 但无 download 事件」的可疑下载记录如实暴露，绝不假装已捕获。","下载样本来自本地靶场（真实 Chromium + 真实 Playwright 下载通道），非真实公网业务站点；真实站点登录态下载 / 超大文件写盘失败未取证。"]
+# [监听挂载实证] {"page":11,"context":11,"duplicates":11}
+# [策略样例] [{"id":"dl-00004","ext":"png","size":2056,"policy":"none","magicBytes":"89504e470d0a1a0a4141414141414141","head":"","savedPath":null,"truncated":false,"sha256":"1665436486a52ea9…"},{"id":"dl-00001","ext":"csv","size":263,"policy":"full","magicBytes":"6e6f2c6974656d2c726567696f6e0a44","head":"no,item,region\\nDEMO01000","savedPath":"blobs/download-d44ed513.csv","truncated":false,"sha256":"d44ed5139817172b…"},{"id":"dl-00009","ext":"csv","size":54525952,"policy":"sample","magicBytes":"6e6f2c6974656d2c726567696f6e0a44","head":"no,item,region\\nDEMO07000","savedPath":"blobs/download-4861ce41.csv","truncated":true,"sha256":"844ace3ce364d41c…"}]
+# Subtest: 票10 判据①②：download.record 行齐备必记字段，state 承载 5 态生命周期
+ok 73 - 票10 判据①②：download.record 行齐备必记字段，state 承载 5 态生命周期
+  ---
+  duration_ms: 14767.0729
+  type: 'test'
+  ...
+# Subtest: 票10 反向 fixture①②：抽掉必记字段 / 非法 state 后同一判据必须 FAIL
+ok 74 - 票10 反向 fixture①②：抽掉必记字段 / 非法 state 后同一判据必须 FAIL
+  ---
+  duration_ms: 0.4964
+  type: 'test'
+  ...
+# Subtest: 票10 判据③：triggerSeq 回指最近 action.*（到达序非因果）；requestSeq 与 net.request 配对；blob 为 null
+ok 75 - 票10 判据③：triggerSeq 回指最近 action.*（到达序非因果）；requestSeq 与 net.request 配对；blob 为 null
+  ---
+  duration_ms: 0.7742
+  type: 'test'
+  ...
+# Subtest: 票10 反向 fixture③：把 requestSeq 指向非请求行 / 给 blob 填 requestSeq 后判据必须 FAIL
+ok 76 - 票10 反向 fixture③：把 requestSeq 指向非请求行 / 给 blob 填 requestSeq 后判据必须 FAIL
+  ---
+  duration_ms: 0.3609
+  type: 'test'
+  ...
+# Subtest: 票10 判据④：page/context 的 on(download) 双挂去重；「另存为」固有限制被如实记录
+ok 77 - 票10 判据④：page/context 的 on(download) 双挂去重；「另存为」固有限制被如实记录
+  ---
+  duration_ms: 0.8058
+  type: 'test'
+  ...
+# Subtest: 票10 反向 fixture④：拿掉「另存为」限制声明后同一判据必须 FAIL
+ok 78 - 票10 反向 fixture④：拿掉「另存为」限制声明后同一判据必须 FAIL
+  ---
+  duration_ms: 0.3607
+  type: 'test'
+  ...
+# Subtest: 票10 判据⑤：默认校验和+嗅探（不存完整文件）/ ≤5MB 白名单完整落盘 / ≥50MB 采样截断 ≤1MB
+ok 79 - 票10 判据⑤：默认校验和+嗅探（不存完整文件）/ ≤5MB 白名单完整落盘 / ≥50MB 采样截断 ≤1MB
+  ---
+  duration_ms: 1.4395
+  type: 'test'
+  ...
+# [会话聚合回落样例] [{"id":"dl-00002","size":342,"policy":"none","reason":"会话已落盘 263 + 本次 342 超会话聚合上限 400（默认冻结值 50MB）：本次不落完整文件（如实记原因，不静默）"}]
+# [鉴权参数阻断样例] {"url":"http://127.0.0.1:8433/dl/token?token=sha256%3A70f17cb8&signature=sha256%3A77c37a1b","指纹":"sha256:70f17cb8"}
+# [零明文扫描] RUN_DIR=C:\\Users\\lyx37\\AppData\\Local\\Temp\\ac-dl-main-1790349555557-f300 hits=0
+# [内容落点] run 根文件=["manifest.json","raw"]；raw/blobs 内命中 marker=true
+# [反向命中] ["analysis\\\\evidence\\\\leak.csv"]
+# [下载请求形态样例] {"seq":14,"kind":"net.response","url":"http://127.0.0.1:8433/dl/csv","status":200,"noRequestFinished":true,"expectedDownload":true}
+# [ERR_ABORTED 样例] [{"seq":15,"url":"http://127.0.0.1:8433/dl/csv","errorText":"net::ERR_ABORTED","expectedDownload":true,"hadResponse":true},{"seq":21,"url":"http://127.0.0.1:8433/dl/json","errorText":"net::ERR_ABORTED","expectedDownload":true,"hadResponse":true}]
+# [失败态样例] {"canceled":{"v":1,"seq":72,"kind":"download.record","ts":1790349564736,"recv":1790349564736,"page":{"url":"http://127.0.0.1:8433/dl-lab","title":""},"state":"canceled","downloadId":"dl-00010","url":"http://127.0.0.1:8433/dl/big?mb=8&slow=1","suggestedFilename":"demo-big.csv","suggestedFilenameRedacted":"demo-big.csv","sourceType":"content-disposition","ext":"csv","triggerSeq":67,"requestSeq":68,"requestResourceType":"document","contentDisposition":"attachment; filename=\\"demo-big.csv\\"","size":null,"sha256":null,"magicBytes":null,"textHeadSample":null,"savedPath":null,"error":"canceled","stage":"browser","follows":71,"detail":"浏览器报告下载被取消（用户取消 / 服务端中断被 Chromium 归为 canceled）"},"interrupted":{"v":1,"seq":84,"kind":"download.record","ts":1790349568185,"recv":1790349568185,"page":{"url":"http://127.0.0.1:8433/dl-lab","title":""},"state":"interrupted","downloadId":"dl-00012","url":"http://127.0.0.1:8433/dl/big?mb=8&slow=1","suggestedFilename":"demo-big.csv","suggestedFilenameRedacted":"demo-big.csv","sourceType":"content-disposition","ext":"csv","triggerSeq":79,"requestSeq":80,"requestResourceType":"document","contentDisposition":"attachment; filename=\\"demo-big.csv\\"","size":null,"sha256":null,"magicBytes":null,"textHeadSample":null,"savedPath":null,"error":"capture-ended-before-download-completed","stage":"browser","follows":83,"detail":"采集收尾时该下载仍在进行（浏览器下载未完成）——如实记为 interrupted，不伪装成 finished"},"suspected":{"v":1,"seq":78,"kind":"download.record","ts":1790349567099,"recv":1790349567099,"page":{"url":"http://127.0.0.1:8433/dl-lab","title":""},"state":"failed","downloadId":"dl-suspected-00011","url":"http://127.0.0.1:8433/dl/csv","suggestedFilename":null,"suggestedFilenameRedacted":null,"sourceType":"content-disposition","ext":null,"triggerSeq":73,"requestSeq":74,"requestResourceType":"document","contentDisposition":"attachment; filename=\\"demo-orders.csv\\"","size":null,"sha256":null,"magicBytes":null,"textHeadSample":null,"savedPath":null,"error":"no-download-event","stage":"browser","suspected":true,"detail":"响应带 Content-Disposition 但未派发 download 事件（浏览器拦截 sandbox 下载 / 「另存为」对话框无法捕获）——如实记录可疑下载，不假装已捕获"}}
+# Subtest: 票10 判据⑤（会话聚合）：注入小阈值后超限文件如实回落「不落完整文件」并写明原因
+ok 80 - 票10 判据⑤（会话聚合）：注入小阈值后超限文件如实回落「不落完整文件」并写明原因
+  ---
+  duration_ms: 6088.0945
+  type: 'test'
+  ...
+# Subtest: 票10 反向 fixture⑤：把采样件的 truncated 抹掉 / 把 ≥50MB 行标成 full 后判据必须 FAIL
+ok 81 - 票10 反向 fixture⑤：把采样件的 truncated 抹掉 / 把 ≥50MB 行标成 full 后判据必须 FAIL
+  ---
+  duration_ms: 0.8073
+  type: 'test'
+  ...
+# Subtest: 票10 判据⑥：下载 URL 鉴权参数经 capture-time 阻断，raw 全量字节零明文
+ok 82 - 票10 判据⑥：下载 URL 鉴权参数经 capture-time 阻断，raw 全量字节零明文
+  ---
+  duration_ms: 26.2424
+  type: 'test'
+  ...
+# Subtest: 票10 反向 fixture⑥：把 token 原值写进归档后同一扫描必须命中（判据非恒真）
+ok 83 - 票10 反向 fixture⑥：把 token 原值写进归档后同一扫描必须命中（判据非恒真）
+  ---
+  duration_ms: 32.1981
+  type: 'test'
+  ...
+# Subtest: 票10 判据⑦：下载文件内容只落 raw/blobs/，不进 analysis/ 或 run 根（外发只留元数据的前提）
+ok 84 - 票10 判据⑦：下载文件内容只落 raw/blobs/，不进 analysis/ 或 run 根（外发只留元数据的前提）
+  ---
+  duration_ms: 49.2266
+  type: 'test'
+  ...
+# Subtest: 票10 反向 fixture⑦：把下载内容塞到 raw/ 之外后同一判据必须 FAIL
+ok 85 - 票10 反向 fixture⑦：把下载内容塞到 raw/ 之外后同一判据必须 FAIL
+  ---
+  duration_ms: 68.2392
+  type: 'test'
+  ...
+# Subtest: 票10 判据⑧：下载请求「有 net.request + net.response、无 requestfinished」且未被误报为网络异常
+ok 86 - 票10 判据⑧：下载请求「有 net.request + net.response、无 requestfinished」且未被误报为网络异常
+  ---
+  duration_ms: 0.9921
+  type: 'test'
+  ...
+# Subtest: 票10 判据⑨：已配对下载的 ERR_ABORTED 带 expectedDownload 语义标注，不再当普通失败
+ok 87 - 票10 判据⑨：已配对下载的 ERR_ABORTED 带 expectedDownload 语义标注，不再当普通失败
+  ---
+  duration_ms: 0.5865
+  type: 'test'
+  ...
+# Subtest: 票10 反向 fixture⑧⑨：抹掉 expectedDownload 标注后两条判据都必须 FAIL
+ok 88 - 票10 反向 fixture⑧⑨：抹掉 expectedDownload 标注后两条判据都必须 FAIL
+  ---
+  duration_ms: 0.5342
+  type: 'test'
+  ...
+# Subtest: 票10 判据⑩：canceled / interrupted / failed(stage=browser|archival) / 浏览器拦截无 download 事件均如实记录
+ok 89 - 票10 判据⑩：canceled / interrupted / failed(stage=browser|archival) / 浏览器拦截无 download 事件均如实记录
+  ---
+  duration_ms: 0.4275
+  type: 'test'
+  ...
+# [注入失败分支样例] archival={"v":1,"seq":17,"kind":"download.record","ts":1790349579562,"recv":1790349579562,"page":{"url":"http://127.0.0.1:9231/dl-lab","title":""},"state":"failed","downloadId":"dl-00001","url":"http://127.0.0.1:9231/dl/csv","suggestedFilename":"demo-orders.csv","suggestedFilenameRedacted":"demo-orders.csv","sourceType":"content-disposition","ext":"csv","triggerSeq":12,"requestSeq":13,"requestResourceType":"document","contentDisposition":"attachment; filename=\\"demo-orders.csv\\"","size":null,"sha256":null,"magicBytes":null,"textHeadSample":null,"savedPath":null,"error":"injected archival failure（测试注入：模拟归档步失败）","stage":"archival","follows":16,"detail":"归档步（sha256 / 魔数 / 文本头 / 落盘）失败——浏览器下载本身可能已成功，如实标注 stage=archival"}
+# browser={"v":1,"seq":17,"kind":"download.record","ts":1790349589194,"recv":1790349589194,"page":{"url":"http://127.0.0.1:3129/dl-lab","title":""},"state":"failed","downloadId":"dl-00001","url":"http://127.0.0.1:3129/dl/csv","suggestedFilename":"demo-orders.csv","suggestedFilenameRedacted":"demo-orders.csv","sourceType":"content-disposition","ext":"csv","triggerSeq":12,"requestSeq":13,"requestResourceType":"document","contentDisposition":"attachment; filename=\\"demo-orders.csv\\"","size":null,"sha256":null,"magicBytes":null,"textHeadSample":null,"savedPath":null,"error":"net::ERR_FAILED","stage":"browser","follows":16,"detail":"浏览器报告下载失败"}
+# Subtest: 票10 判据⑩（注入分支）：failed(stage=archival) 与 failed(stage=browser) 各自如实落 stage
+ok 90 - 票10 判据⑩（注入分支）：failed(stage=archival) 与 failed(stage=browser) 各自如实落 stage
+  ---
+  duration_ms: 16224.4068
+  type: 'test'
+  ...
+# Subtest: 票10 反向 fixture⑩：把 canceled/interrupted/可疑全部抹平后同一判据必须 FAIL
+ok 91 - 票10 反向 fixture⑩：把 canceled/interrupted/可疑全部抹平后同一判据必须 FAIL
+  ---
+  duration_ms: 0.7692
+  type: 'test'
+  ...
+# Subtest: 票10 回归：首行 meta.session / 末行 meta.seal / seq 全局单调 / 信封齐备 不被破坏
+ok 92 - 票10 回归：首行 meta.session / 末行 meta.seal / seq 全局单调 / 信封齐备 不被破坏
+  ---
+  duration_ms: 5.3388
+  type: 'test'
+  ...
+# Subtest: exportBundle 产出自包含 bundle/：analysis 副本 + manifest 副本
+ok 93 - exportBundle 产出自包含 bundle/：analysis 副本 + manifest 副本
+  ---
+  duration_ms: 92.8287
+  type: 'test'
+  ...
+# Subtest: 进包 manifest 文本不得携带宿主绝对路径（repoRoot 被剔除）
+ok 94 - 进包 manifest 文本不得携带宿主绝对路径（repoRoot 被剔除）
+  ---
+  duration_ms: 87.8169
+  type: 'test'
+  ...
+# Subtest: 缺 analysis/index.json 时 exportBundle 抛错（提示先 organize）
+ok 95 - 缺 analysis/index.json 时 exportBundle 抛错（提示先 organize）
+  ---
+  duration_ms: 16.9972
+  type: 'test'
+  ...
+# Subtest: verify-report.json 诚实占位：status=not-produced 且 reservedFor 票 19
+ok 96 - verify-report.json 诚实占位：status=not-produced 且 reservedFor 票 19
+  ---
+  duration_ms: 62.3906
+  type: 'test'
+  ...
+# Subtest: manifest.export 回写体积/降级/洁净/耗时字段
+ok 97 - manifest.export 回写体积/降级/洁净/耗时字段
+  ---
+  duration_ms: 42.4095
+  type: 'test'
+  ...
+# Subtest: 降级 run 照常出包并如实标记 degraded
+ok 98 - 降级 run 照常出包并如实标记 degraded
+  ---
+  duration_ms: 77.4575
+  type: 'test'
+  ...
+# Subtest: 全局洁净扫描：干净 bundle 命中 0
+ok 99 - 全局洁净扫描：干净 bundle 命中 0
+  ---
+  duration_ms: 42.1326
+  type: 'test'
+  ...
+# Subtest: 三重保险反向用例①：analysis 内已知根被清洗（不进包）
+ok 100 - 三重保险反向用例①：analysis 内已知根被清洗（不进包）
+  ---
+  duration_ms: 54.1751
+  type: 'test'
+  ...
+# Subtest: 三重保险反向用例②：未知宿主绝对路径被全局扫描捕获（不阻断出包）
+ok 101 - 三重保险反向用例②：未知宿主绝对路径被全局扫描捕获（不阻断出包）
+  ---
+  duration_ms: 52.6144
+  type: 'test'
+  ...
+# Subtest: 出包确定性：同 run 两次产出的 bundle.zip 字节一致
+ok 102 - 出包确定性：同 run 两次产出的 bundle.zip 字节一致
+  ---
+  duration_ms: 1013.9657
+  type: 'test'
+  ...
+# Subtest: B1 float-stop 兜底入口可区分：点击失败走 float-stop-fallback，不与真实 float-stop 混淆
+ok 103 - B1 float-stop 兜底入口可区分：点击失败走 float-stop-fallback，不与真实 float-stop 混淆
+  ---
+  duration_ms: 14085.0777
+  type: 'test'
+  ...
+# Subtest: 3a 注入脚本：action.click / action.route 真实浏览器实测随行保留 tPerf（F6），且 ts 仍为裸 epoch 毫秒
+ok 104 - 3a 注入脚本：action.click / action.route 真实浏览器实测随行保留 tPerf（F6），且 ts 仍为裸 epoch 毫秒
+  ---
+  duration_ms: 5987.6134
+  type: 'test'
+  ...
+# Subtest: 冻结默认值：10MB / 5MB 可靠 / 200MB 软配额 / 白名单四型 + body 三型
+ok 105 - 冻结默认值：10MB / 5MB 可靠 / 200MB 软配额 / 白名单四型 + body 三型
+  ---
+  duration_ms: 1.4878
+  type: 'test'
+  ...
+# Subtest: body 策略边界：≤可靠上界采集；超可靠上界 → body.evicted；超逐请求上限 → body.cap-10mb
+ok 106 - body 策略边界：≤可靠上界采集；超可靠上界 → body.evicted；超逐请求上限 → body.cap-10mb
+  ---
+  duration_ms: 0.3047
+  type: 'test'
+  ...
+# Subtest: 反向 fixture：把注入阈值设小必须改变判定（证明边界断言非恒真）
+ok 107 - 反向 fixture：把注入阈值设小必须改变判定（证明边界断言非恒真）
+  ---
+  duration_ms: 0.2654
+  type: 'test'
+  ...
+# Subtest: resolveNetLimits：默认即冻结值；合法注入生效；非法注入不破坏默认值
+ok 108 - resolveNetLimits：默认即冻结值；合法注入生效；非法注入不破坏默认值
+  ---
+  duration_ms: 0.3221
+  type: 'test'
+  ...
+# Subtest: 降级码表：14 码冻结；码表外的码被拒绝（反向 fixture）
+ok 109 - 降级码表：14 码冻结；码表外的码被拒绝（反向 fixture）
+  ---
+  duration_ms: 0.9688
+  type: 'test'
+  ...
+# Subtest: 大负载写盘前接缝（ADR-0002 第 3 个拦截点）：blob 内容先改写再哈希落盘
+ok 110 - 大负载写盘前接缝（ADR-0002 第 3 个拦截点）：blob 内容先改写再哈希落盘
+  ---
+  duration_ms: 1145.2792
+  type: 'test'
+  ...
+# [net 白名单覆盖] {"document":{"request":3,"response":3},"fetch":{"request":5,"response":5},"xhr":{"request":1,"response":1},"eventsource":{"request":1,"response":1}}
+# [eventsource 兜底 net.response] {"seq":59,"noRequestFinished":true,"timing":{"start":1790349573637,"requestStart":1790349573637,"responseStart":1790349573762,"responseEnd":null}}
+# [net.response timing 样例] {"url":"http://127.0.0.1:1858/api/net-echo","status":200,"timing":{"start":1790349570895,"requestStart":1790349570896,"responseStart":1790349570896,"responseEnd":1790349570897},"tCDP":{"mono":25275.805299,"wall":1790349570.90321},"sizes":{"requestBody":0,"requestHeaders":506,"responseBody":37,"responseHeaders":170}}
+# [net.failed] 条数=0（本地靶场正常完成请求不产生 failed；若产生则已带 errorText 留痕）
+# [net.body 样例] {"v":1,"seq":15,"kind":"net.body","ts":1790349570922,"recv":1790349570922,"page":{"url":"http://127.0.0.1:1858/net-lab","title":""},"pageId":"p0","for":"r3","forSeq":13,"dir":"response","requestId":"r3","url":"http://127.0.0.1:1858/api/net-echo","resourceType":"fetch","byActionSeq":12,"truncated":false,"encoding":"utf8","size":{"decoded":37,"declared":null},"ref":{"file":"blobs/body-8795ea73.txt",
+# [net.body 请求体样例] {"v":1,"seq":22,"kind":"net.body","ts":1790349571814,"recv":1790349571814,"page":{"url":"http://127.0.0.1:1858/net-lab","title":""},"pageId":"p0","for":"r5","forSeq":21,"dir":"request","requestId":"r5","url":"http://127.0.0.1:1858/api/net-post","resourceType":"fetch","byActionSeq":20,"truncated":fal
+# [byActionSeq 样例] [{"seq":8,"url":"http://127.0.0.1:1858/net-lab","byActionSeq":4},{"seq":13,"url":"http://127.0.0.1:1858/api/net-echo","byActionSeq":12},{"seq":17,"url":"http://127.0.0.1:1858/api/net-echo","byActionSeq":16}]
+# [degrade] [{"code":"body.session-quota","reason":"会话 body 累计 74 > 软配额 50（提醒不强制丢）","action":"notify-only","atSeq":19},{"code":"body.evicted","reason":"响应体：体积 1024 > 可靠读取上界 512（冻结值 5MB；≥10MB 可能被 inspector 逐出）——不读取，如实记降级码","action":"skip-body-read","atSeq":28},{"code":"body.cap-10mb","reason":"响应体：体积 3072 > 逐请求上限 2048（冻结值 10MB）","action":"skip-body-read","atSeq":32}]
+# [net.ws.open] {"v":1,"seq":43,"kind":"net.ws.open","ts":1790349574570,"recv":1790349574572,"page":{"url":"http://127.0.0.1:1858/net-lab","title":""},"pageId":"p0","cdpRequestId":"33856.11","src":"ws","tsSrc":"cdp-mono","tCDP":{"mono":25279.47212,"wall":1790349574.57},"byActionSeq":42,"wsUrl":"ws://127.0.0.1:1858/ws","handshakeStatus":101}
+# [net.ws.frame sent] {"v":1,"seq":44,"kind":"net.ws.frame","ts":1790349574570,"recv":1790349574574,"page":{"url":"http://127.0.0.1:1858/net-lab","title":""},"pageId":"p0","cdpRequestId":"33856.11","wsUrl":"ws://127.0.0.1:1858/ws","direction":"sent","opcode":1,"size":20,"truncated":false,"payload":{"text":"DEMO_WS_CLIENT_HELLO"},"src":"ws","tsSrc":"cdp-mono","tCDP":{"mono":25279.472465,"wall":1790349574.57},"byActionSeq":42}
+# {"v":1,"seq":48,"kind":"net.ws.frame","ts":1790349575176,"recv":1790349575181,"page":{"url":"http://127.0.0.1:1858/net-lab","title":""},"pageId":"p0","cdpRequestId":"33856.11","wsUrl":"ws://127.0.0.1:1858/ws","direction":"sent","opcode":1,"size":19,"truncated":false,"payload":{"text":"DEMO_WS_CLIENT_PING"},"src":"ws","tsSrc":"cdp-mono","tCDP":{"mono":25280.07769,"wall":1790349575.176},"byActionSeq":47}
+# [net.ws.frame received] {"v":1,"seq":45,"kind":"net.ws.frame","ts":1790349574572,"recv":1790349574577,"page":{"url":"http://127.0.0.1:1858/net-lab","title":""},"pageId":"p0","cdpRequestId":"33856.11","wsUrl":"ws://127.0.0.1:1858/ws","direction":"received","opcode":1,"size":25,"truncated":false,"payload":{"text":"echo:DEMO_WS_CLIENT_HELLO"},"src":"ws","tsSrc":"cdp-mono","tCDP":{"mono":25279.473765,"wall":1790349574.572},"byActionSeq":42}
+# {"v":1,"seq":46,"kind":"net.ws.frame","ts":1790349574694,"recv":1790349574694,"page":{"url":"http://127.0.0.1:1858/net-lab","title":""},"pageId":"p0","cdpRequestId":"33856.11","wsUrl":"ws://127.0.0.1:1858/ws","direction":"received","opcode":1,"size":14,"truncated":false,"payload":{"text":"DEMO_WS_PUSH_1"},"src":"ws","tsSrc":"cdp-mono","tCDP":{"mono":25279.596548,"wall":1790349574.694},"byActionSeq":42}
+# [net.ws.close] {"v":1,"seq":51,"kind":"net.ws.close","ts":1790349575820,"recv":1790349575822,"page":{"url":"http://127.0.0.1:1858/net-lab","title":""},"pageId":"p0","cdpRequestId":"33856.11","src":"ws","tsSrc":"cdp-mono","tCDP":{"mono":25280.722113,"wall":1790349575.82},"byActionSeq":50,"wsUrl":"ws://127.0.0.1:1858/ws"}
+# [net.sse.msg] {"v":1,"seq":39,"kind":"net.sse.msg","ts":1790349573763,"recv":1790349573766,"page":{"url":"http://127.0.0.1:1858/net-lab","title":""},"pageId":"p0","cdpRequestId":"33856.10","eventName":"demo-push","eventId":"1","dataLen":14,"dataPreview":"DEMO_SSE_MSG_1","truncated":false,"src":"sse","tsSrc":"cdp-mono","tCDP":{"mono":25278.665105,"wall":1790349573.763},"byActionSeq":37}
+# {"v":1,"seq":40,"kind":"net.sse.msg","ts":1790349573886,"recv":1790349573887,"page":{"url":"http://127.0.0.1:1858/net-lab","title":""},"pageId":"p0","cdpRequestId":"33856.10","eventName":"demo-push","eventId":"2","dataLen":14,"dataPreview":"DEMO_SSE_MSG_2","truncated":false,"src":"sse","tsSrc":"cdp-mono","tCDP":{"mono":25278.787624,"wall":1790349573.886},"byActionSeq":37}
+# {"v":1,"seq":41,"kind":"net.sse.msg","ts":1790349574011,"recv":1790349574011,"page":{"url":"http://127.0.0.1:1858/net-lab","title":""},"pageId":"p0","cdpRequestId":"33856.10","eventName":"demo-push","eventId":"3","dataLen":14,"dataPreview":"DEMO_SSE_MSG_3","truncated":false,"src":"sse","tsSrc":"cdp-mono","tCDP":{"mono":25278.913138,"wall":1790349574.011},"byActionSeq":37}
+# [tCDP 样例] {"kind":"net.request","url":"http://127.0.0.1:1858/net-lab","ts":1790349570664,"tCDP":{"mono":25275.566578,"wall":1790349570.664494},"offsetMedian":1790324295097.9163,"maxDevMs":0.494140625}
+# [样本来源如实标注] 本地靶场（127.0.0.1）+ 真实 Chromium 网络栈；WS/SSE 为真实协议样本，但**非真实公网 WS/SSE 站点**样本；targetUrl=http://127.0.0.1:1858/net-lab；net 统计={"request":10,"response":10,"failed":0,"bodies":4,"wsOpen":1,"wsFrame":5,"wsClose":1,"sseMsg":3,"bodiesBytes":142,"sessionQuotaHit":true,"metaBytes":15229,"metaQuotaHit":false,"noRequestFinished":1,"expectedDownload":0,"requestCookieRows":0,"bodyReadFailures":0,"tCdpUnmatched":6,"cdpAttachFailures":0,"cdpOffsetMedianMs":1790324295097.9163,"cdpOffsetSamples":25,"pages":[{"pageId":"p0","url":"http://127.0.0.1:1858/net-about"}],"limits":{"maxBodyBytes":2048,"reliableBodyBytes":512,"sessionBodyQuotaBytes":50,"bodyReadTimeoutMs":30000,"sessionMetaQuotaBytes":52428800},"whitelist":["xhr","fetch","document","eventsource"],"bodyWhitelist":["xhr","fetch","eventsource"]}
+# Subtest: 票04 判据①：白名单四型（xhr/fetch/document/eventsource）每次交互都有 net.request + net.response
+ok 111 - 票04 判据①：白名单四型（xhr/fetch/document/eventsource）每次交互都有 net.request + net.response
+  ---
+  duration_ms: 10197.1051
+  type: 'test'
+  ...
+# Subtest: 票04 反向 fixture①：白名单覆盖判据必须能 FAIL（缺一类即判不合格）
+ok 112 - 票04 反向 fixture①：白名单覆盖判据必须能 FAIL（缺一类即判不合格）
+  ---
+  duration_ms: 0.6132
+  type: 'test'
+  ...
+# Subtest: 票04 判据②：net.response 含完整 timing{start,requestStart,responseStart,responseEnd}（epoch 毫秒）
+ok 113 - 票04 判据②：net.response 含完整 timing{start,requestStart,responseStart,responseEnd}（epoch 毫秒）
+  ---
+  duration_ms: 0.754
+  type: 'test'
+  ...
+# Subtest: 票04 反向 fixture②：timing 缺字段的 net.response 必须被同一判据判 FAIL
+ok 114 - 票04 反向 fixture②：timing 缺字段的 net.response 必须被同一判据判 FAIL
+  ---
+  duration_ms: 0.2904
+  type: 'test'
+  ...
+# Subtest: 票04 判据③：body 外置 raw/blobs/body/，行内只留 ref{file,sha256,size} 且字节与 sha256 一致
+ok 115 - 票04 判据③：body 外置 raw/blobs/body/，行内只留 ref{file,sha256,size} 且字节与 sha256 一致
+  ---
+  duration_ms: 0.8621
+  type: 'test'
+  ...
+# Subtest: 票04 判据④：net.request 带 byActionSeq 且指向真实存在的 action.* 行（到达序线索，非因果）
+ok 116 - 票04 判据④：net.request 带 byActionSeq 且指向真实存在的 action.* 行（到达序线索，非因果）
+  ---
+  duration_ms: 0.4743
+  type: 'test'
+  ...
+# Subtest: 票04 判据③⑧：10MB / 200MB / 可靠读取边界三条降级各自被真实触发并在 manifest.degrade[] 落码
+ok 117 - 票04 判据③⑧：10MB / 200MB / 可靠读取边界三条降级各自被真实触发并在 manifest.degrade[] 落码
+  ---
+  duration_ms: 0.6366
+  type: 'test'
+  ...
+# Subtest: 票04 反向 fixture③：拿掉截断行后同一「降级码↔留痕」判据必须 FAIL
+ok 118 - 票04 反向 fixture③：拿掉截断行后同一「降级码↔留痕」判据必须 FAIL
+  ---
+  duration_ms: 1.7489
+  type: 'test'
+  ...
+# Subtest: 票04 判据⑤：WS 走 CDP webSocket*，产出 net.ws.open/frame/close，帧级时间戳并列 + src 标注，不做 payload 语义关联
+ok 119 - 票04 判据⑤：WS 走 CDP webSocket*，产出 net.ws.open/frame/close，帧级时间戳并列 + src 标注，不做 payload 语义关联
+  ---
+  duration_ms: 1.0421
+  type: 'test'
+  ...
+# Subtest: 票04 判据⑥：SSE 产出 net.sse.msg 帧级记录（eventName/eventId/data + 帧级时间戳）
+ok 120 - 票04 判据⑥：SSE 产出 net.sse.msg 帧级记录（eventName/eventId/data + 帧级时间戳）
+  ---
+  duration_ms: 0.6712
+  type: 'test'
+  ...
+# Subtest: 票04 判据⑦：请求/响应元数据带 tCDP{mono,wall}，可折算到统一 epoch 主轴
+ok 121 - 票04 判据⑦：请求/响应元数据带 tCDP{mono,wall}，可折算到统一 epoch 主轴
+  ---
+  duration_ms: 0.6329
+  type: 'test'
+  ...
+# Subtest: 票04 反向 fixture⑦：把 tCDP.wall 换成相对刻度后同一折算判据必须 FAIL
+ok 122 - 票04 反向 fixture⑦：把 tCDP.wall 换成相对刻度后同一折算判据必须 FAIL
+  ---
+  duration_ms: 0.203
+  type: 'test'
+  ...
+# Subtest: 票04 判据⑩⑨：如实标注样本来源（本地靶场样本，非真实公网站点）+ 未改动浏览器网络行为
+ok 123 - 票04 判据⑩⑨：如实标注样本来源（本地靶场样本，非真实公网站点）+ 未改动浏览器网络行为
+  ---
+  duration_ms: 1.3685
+  type: 'test'
+  ...
+# Subtest: 票04 交叉核对：manifest 统计与时间线行数一致；首行/末行契约与 seq 单调不被本票破坏
+ok 124 - 票04 交叉核对：manifest 统计与时间线行数一致；首行/末行契约与 seq 单调不被本票破坏
+  ---
+  duration_ms: 1.09
+  type: 'test'
+  ...
+# Subtest: bullet1 必选五类介质齐备 + evidence/index.json（介质表 + 导航 + seqIndex）；按需介质「有则产出、无则如实不产出」
+ok 125 - bullet1 必选五类介质齐备 + evidence/index.json（介质表 + 导航 + seqIndex）；按需介质「有则产出、无则如实不产出」
+  ---
+  duration_ms: 156.316
+  type: 'test'
+  ...
+# Subtest: bullet1b 无按需内容时如实不产出（不伪造 demo 行）；必选介质可空但存在
+ok 126 - bullet1b 无按需内容时如实不产出（不伪造 demo 行）；必选介质可空但存在
+  ---
+  duration_ms: 85.7095
+  type: 'test'
+  ...
+# Subtest: bullet2 evidence 双写：evidence 保留 + evidencePack 新增（pages/flows/endpoints/correlation/snapshots/coverage 全覆盖）
+ok 127 - bullet2 evidence 双写：evidence 保留 + evidencePack 新增（pages/flows/endpoints/correlation/snapshots/coverage 全覆盖）
+  ---
+  duration_ms: 101.605
+  type: 'test'
+  ...
+# Subtest: bullet4 顶层 index.json：selfContained:true + entries.evidence + evidence 声明 + redaction.sourceNote 保留（禁止静默覆盖）
+ok 128 - bullet4 顶层 index.json：selfContained:true + entries.evidence + evidence 声明 + redaction.sourceNote 保留（禁止静默覆盖）
+  ---
+  duration_ms: 96.1264
+  type: 'test'
+  ...
+# Subtest: bullet3/bullet9 断言 A–H 全 PASS（两跳可达、悬空=0）；落位 <runId>/analysis/evidence 并同步进 bundle/analysis/
+ok 129 - bullet3/bullet9 断言 A–H 全 PASS（两跳可达、悬空=0）；落位 <runId>/analysis/evidence 并同步进 bundle/analysis/
+  ---
+  duration_ms: 346.3272
+  type: 'test'
+  ...
+# Subtest: bullet5 证据包全部文本介质过同一 redactDoc pass：原始敏感值零命中 + 六清单 URL 类字段补过 netUrl 通道
+ok 130 - bullet5 证据包全部文本介质过同一 redactDoc pass：原始敏感值零命中 + 六清单 URL 类字段补过 netUrl 通道
+  ---
+  duration_ms: 111.5422
+  type: 'test'
+  ...
+# Subtest: bullet6 证据包内每个视觉引用都能在 redaction/review-checklist.md 定位（含长图与视频时间窗）
+ok 131 - bullet6 证据包内每个视觉引用都能在 redaction/review-checklist.md 定位（含长图与视频时间窗）
+  ---
+  duration_ms: 132.7572
+  type: 'test'
+  ...
+# Subtest: bullet7/bullet11 raw kind → 包内覆盖守卫：契约必发 kind 不缺失、数字 seq 引用全解析、flows/coverage 引用 action.* 种类齐全
+ok 132 - bullet7/bullet11 raw kind → 包内覆盖守卫：契约必发 kind 不缺失、数字 seq 引用全解析、flows/coverage 引用 action.* 种类齐全
+  ---
+  duration_ms: 220.0276
+  type: 'test'
+  ...
+# Subtest: bullet8 整包软上限 50MB：默认 50MB；超限给切裁剪档提示且不静默截断
+ok 133 - bullet8 整包软上限 50MB：默认 50MB；超限给切裁剪档提示且不静默截断
+  ---
+  duration_ms: 264.8205
+  type: 'test'
+  ...
+# Subtest: bullet10 确定性：同 raw 反复整理 analysis/ 全部文件（含 evidence/ 与二进制副本）字节一致；raw 只读（sha）
+ok 134 - bullet10 确定性：同 raw 反复整理 analysis/ 全部文件（含 evidence/ 与二进制副本）字节一致；raw 只读（sha）
+  ---
+  duration_ms: 339.6529
+  type: 'test'
+  ...
+# Subtest: seam1 submit.fields pair-aware：name 决定 value 规则（敏感名/普通名/敏感+敏感/非敏感 pair 四态）
+ok 135 - seam1 submit.fields pair-aware：name 决定 value 规则（敏感名/普通名/敏感+敏感/非敏感 pair 四态）
+  ---
+  duration_ms: 101.6738
+  type: 'test'
+  ...
+# Subtest: seam2 suggestedFilenameRedacted 权威值：organize 期权威掩码覆盖 capture 期预览（不得沿用旧 preview）
+ok 136 - seam2 suggestedFilenameRedacted 权威值：organize 期权威掩码覆盖 capture 期预览（不得沿用旧 preview）
+  ---
+  duration_ms: 121.6442
+  type: 'test'
+  ...
+# Subtest: seam3 rulesFingerprint 同源兑现：证据包声明指纹 === redaction/rules.json.rulesFingerprint === 生效引擎指纹；覆盖文件生效后同步变化
+ok 137 - seam3 rulesFingerprint 同源兑现：证据包声明指纹 === redaction/rules.json.rulesFingerprint === 生效引擎指纹；覆盖文件生效后同步变化
+  ---
+  duration_ms: 448.3962
+  type: 'test'
+  ...
+# Subtest: assertEvidenceReachable 反向用例：删截图 / 坏 seq / raw 路径注入 / 丢 kind / 篡改 seqIndex / 清单缺行 逐条抓到
+ok 138 - assertEvidenceReachable 反向用例：删截图 / 坏 seq / raw 路径注入 / 丢 kind / 篡改 seqIndex / 清单缺行 逐条抓到
+  ---
+  duration_ms: 2311.2271
+  type: 'test'
+  ...
+# Subtest: E 项非误报锁门：struct-v0.1 legend 的 `{t:\\"…\\"}` 文本块示例不得被判为宿主路径
+ok 139 - E 项非误报锁门：struct-v0.1 legend 的 `{t:\\"…\\"}` 文本块示例不得被判为宿主路径
+  ---
+  duration_ms: 164.3478
+  type: 'test'
+  ...
+# Subtest: 审查锁 N1：双写被整体删除时 B/B2 项必须 FAIL（防真空——「悬空=0」不得被零引用满足）
+ok 140 - 审查锁 N1：双写被整体删除时 B/B2 项必须 FAIL（防真空——「悬空=0」不得被零引用满足）
+  ---
+  duration_ms: 437.2653
+  type: 'test'
+  ...
+# Subtest: 审查锁 N2：显式传入不可读的 rawTimeline 时 H 项必须 FAIL（不得静默 SKIP 成整包 PASS）
+ok 141 - 审查锁 N2：显式传入不可读的 rawTimeline 时 H 项必须 FAIL（不得静默 SKIP 成整包 PASS）
+  ---
+  duration_ms: 481.5926
+  type: 'test'
+  ...
+# Subtest: 同类介质泄漏锁：WS 载荷 / 下载样本 / submit 具名凭证键 / struct 具名控件值 均不得明文入包
+ok 142 - 同类介质泄漏锁：WS 载荷 / 下载样本 / submit 具名凭证键 / struct 具名控件值 均不得明文入包
+  ---
+  duration_ms: 280.9526
+  type: 'test'
+  ...
+# Subtest: 复审锁②：截断/内嵌形态——WS 帧超 200B 截断、下载样本 256B 截断、散文内嵌 JSON 均不得明文
+ok 143 - 复审锁②：截断/内嵌形态——WS 帧超 200B 截断、下载样本 256B 截断、散文内嵌 JSON 均不得明文
+  ---
+  duration_ms: 192.5342
+  type: 'test'
+  ...
+# Subtest: 复审锁③：递归/内联命中的 where 指针必须可被 resolveRedactionWhere 解析（三方对应不回断）
+ok 144 - 复审锁③：递归/内联命中的 where 指针必须可被 resolveRedactionWhere 解析（三方对应不回断）
+  ---
+  duration_ms: 220.607
+  type: 'test'
+  ...
+# Subtest: 复审锁④：规则介质面「加」方向守卫——每条键名规则的 mediums 必须落在声明枚举内（不得悄悄多加介质）
+ok 145 - 复审锁④：规则介质面「加」方向守卫——每条键名规则的 mediums 必须落在声明枚举内（不得悄悄多加介质）
+  ---
+  duration_ms: 1.7479
+  type: 'test'
+  ...
+# Subtest: 复审锁⑤：七清单内嵌 JSON 形态的用户文本不得明文（pages / snapshots / coverage 点名；correlation/endpoints 视承载）
+ok 146 - 复审锁⑤：七清单内嵌 JSON 形态的用户文本不得明文（pages / snapshots / coverage 点名；correlation/endpoints 视承载）
+  ---
+  duration_ms: 135.4491
+  type: 'test'
+  ...
+# Subtest: 复审锁⑤b：有归因链时 correlation.actionName / endpoints.action 的内嵌形态同样必须脱敏
+ok 147 - 复审锁⑤b：有归因链时 correlation.actionName / endpoints.action 的内嵌形态同样必须脱敏
+  ---
+  duration_ms: 135.785
+  type: 'test'
+  ...
+# Subtest: 复审锁⑥：内联扫描误伤守卫——非敏感键名与其相邻文本必须逐字节不变
+ok 148 - 复审锁⑥：内联扫描误伤守卫——非敏感键名与其相邻文本必须逐字节不变
+  ---
+  duration_ms: 6.6177
+  type: 'test'
+  ...
+# Subtest: 复审锁⑦：值以孤立反斜杠收尾（截断切断转义序列）仍须完成脱敏
+ok 149 - 复审锁⑦：值以孤立反斜杠收尾（截断切断转义序列）仍须完成脱敏
+  ---
+  duration_ms: 3.1688
+  type: 'test'
+  ...
+# Subtest: 复审锁⑧：键名规则介质面黄金快照（同时锁「加」「减」两方向）
+ok 150 - 复审锁⑧：键名规则介质面黄金快照（同时锁「加」「减」两方向）
+  ---
+  duration_ms: 1.7367
+  type: 'test'
+  ...
+# Subtest: 复审锁⑨：多层序列化 JSON 任意嵌套深度零明文（obj-wrapper / bare re-encode / 非-{ 前缀 / 截断 四支）
+ok 151 - 复审锁⑨：多层序列化 JSON 任意嵌套深度零明文（obj-wrapper / bare re-encode / 非-{ 前缀 / 截断 四支）
+  ---
+  duration_ms: 23.2023
+  type: 'test'
+  ...
+# Subtest: 复审锁⑩：多重嵌套下的误伤守卫——非敏感键与零命中文本逐字节不变
+ok 152 - 复审锁⑩：多重嵌套下的误伤守卫——非敏感键与零命中文本逐字节不变
+  ---
+  duration_ms: 12.2114
+  type: 'test'
+  ...
+# Subtest: 复核锁⑪：KR03 须覆盖 x-app-key（补复核 N1——该头名原无任何回归锁）
+ok 153 - 复核锁⑪：KR03 须覆盖 x-app-key（补复核 N1——该头名原无任何回归锁）
+  ---
+  duration_ms: 3.013
+  type: 'test'
+  ...
+# Subtest: 复核锁⑫：转义键名与数组内字符串 JSON 均不得明文（补复核 N3）
+ok 154 - 复核锁⑫：转义键名与数组内字符串 JSON 均不得明文（补复核 N3）
+  ---
+  duration_ms: 3.929
+  type: 'test'
+  ...
+# Subtest: 复核锁⑬：空/纯空白敏感值不得产出无意义指纹（补复核 N4）
+ok 155 - 复核锁⑬：空/纯空白敏感值不得产出无意义指纹（补复核 N4）
+  ---
+  duration_ms: 1.4718
+  type: 'test'
+  ...
+# Subtest: 复核锁⑭：page-states 省略原因须如实区分（不得把 blob 缺失/信封不识标成裁剪档）
+ok 156 - 复核锁⑭：page-states 省略原因须如实区分（不得把 blob 缺失/信封不识标成裁剪档）
+  ---
+  duration_ms: 263.8035
+  type: 'test'
+  ...
+# Subtest: 复核锁⑮：longShot 省略原因须独立判定（不得沿用视口图 map 误标裁剪档）
+ok 157 - 复核锁⑮：longShot 省略原因须独立判定（不得沿用视口图 map 误标裁剪档）
+  ---
+  duration_ms: 220.1137
+  type: 'test'
+  ...
+# Subtest: 复核锁⑯：pair-aware 路由的空值同样不得产出无意义指纹
+ok 158 - 复核锁⑯：pair-aware 路由的空值同样不得产出无意义指纹
+  ---
+  duration_ms: 2.3194
+  type: 'test'
+  ...
+# Subtest: 复核锁⑰：longShot 支内优先级与空 chunks 的 reason 语义固定
+ok 159 - 复核锁⑰：longShot 支内优先级与空 chunks 的 reason 语义固定
+  ---
+  duration_ms: 132.5167
+  type: 'test'
+  ...
+# Subtest: 复核锁⑱：内容副本命中按 netBody 通道归属（fallbackMedium 接线独立回归锁）
+ok 160 - 复核锁⑱：内容副本命中按 netBody 通道归属（fallbackMedium 接线独立回归锁）
+  ---
+  duration_ms: 190.4015
+  type: 'test'
+  ...
+# Subtest: M1：IDENT_TH=0.92 归组——结构近似的同 URL 快照并为一个身份，非代表成员瘦身并保留 seq 证据
+ok 161 - M1：IDENT_TH=0.92 归组——结构近似的同 URL 快照并为一个身份，非代表成员瘦身并保留 seq 证据
+  ---
+  duration_ms: 118.0347
+  type: 'test'
+  ...
+# Subtest: M1 反向：分组独立于 URL——同 URL 不同结构拆为不同身份（URL 不是身份键）
+ok 162 - M1 反向：分组独立于 URL——同 URL 不同结构拆为不同身份（URL 不是身份键）
+  ---
+  duration_ms: 65.8969
+  type: 'test'
+  ...
+# Subtest: M1：dialogOpen 异态硬隔离（sim=0）——同构树因弹窗开合不同拆分，且归类为 dialog-state
+ok 163 - M1：dialogOpen 异态硬隔离（sim=0）——同构树因弹窗开合不同拆分，且归类为 dialog-state
+  ---
+  duration_ms: 65.8824
+  type: 'test'
+  ...
+# Subtest: M1 三重保护①：important 快照可归组但永不 slim
+ok 164 - M1 三重保护①：important 快照可归组但永不 slim
+  ---
+  duration_ms: 67.7067
+  type: 'test'
+  ...
+# Subtest: M1 三重保护②：staleContent 注记——struct 内容 URL path 与触发 page.url path 不一致时如实标注
+ok 165 - M1 三重保护②：staleContent 注记——struct 内容 URL path 与触发 page.url path 不一致时如实标注
+  ---
+  duration_ms: 56.3234
+  type: 'test'
+  ...
+# Subtest: M1 灰区：sim ∈ [IDENT_TH-0.02, IDENT_TH) 拒归留痕（greyZonePairs）
+ok 166 - M1 灰区：sim ∈ [IDENT_TH-0.02, IDENT_TH) 拒归留痕（greyZonePairs）
+  ---
+  duration_ms: 61.6366
+  type: 'test'
+  ...
+# Subtest: M1 保守边界：struct 缺失 / ref 为 null / 文件不可读 → 自成一组并如实标注，不整链失败
+ok 167 - M1 保守边界：struct 缺失 / ref 为 null / 文件不可读 → 自成一组并如实标注，不整链失败
+  ---
+  duration_ms: 55.9933
+  type: 'test'
+  ...
+# Subtest: M2：四类判据 + 前进/回归边区分 + 弹窗 overlay + home 双判据一致定案，转移边带 evidence
+ok 168 - M2：四类判据 + 前进/回归边区分 + 弹窗 overlay + home 双判据一致定案，转移边带 evidence
+  ---
+  duration_ms: 78.8196
+  type: 'test'
+  ...
+# Subtest: M2：home 双判据分歧 → homeCandidates 并列不硬选
+ok 169 - M2：home 双判据分歧 → homeCandidates 并列不硬选
+  ---
+  duration_ms: 76.0865
+  type: 'test'
+  ...
+# Subtest: 字节级幂等：同 raw 两轮整理，pages/snapshots/index 三件全部字节一致；raw 与 blobs 只读
+ok 170 - 字节级幂等：同 raw 两轮整理，pages/snapshots/index 三件全部字节一致；raw 与 blobs 只读
+  ---
+  duration_ms: 113.6669
+  type: 'test'
+  ...
+# Subtest: degraded：坏行 + 未封口 run 仍可整理，M1/M2 照常产出并如实降级
+ok 171 - degraded：坏行 + 未封口 run 仍可整理，M1/M2 照常产出并如实降级
+  ---
+  duration_ms: 56.8445
+  type: 'test'
+  ...
+# Subtest: 零快照 run：M1/M2 产出空清单（不假装、不报错），entries 指针仍真实
+ok 172 - 零快照 run：M1/M2 产出空清单（不假装、不报错），entries 指针仍真实
+  ---
+  duration_ms: 89.1293
+  type: 'test'
+  ...
+# Subtest: 消费口径反向回归：整理层不以 target.path / URL 为身份键——同形深链 + 同 URL 异构不得错误合并
+ok 173 - 消费口径反向回归：整理层不以 target.path / URL 为身份键——同形深链 + 同 URL 异构不得错误合并
+  ---
+  duration_ms: 241.3871
+  type: 'test'
+  ...
+# Subtest: IDENT_TH 经 config/params.json 纪律生效：可覆盖、非法值回落冻结 0.92
+ok 174 - IDENT_TH 经 config/params.json 纪律生效：可覆盖、非法值回落冻结 0.92
+  ---
+  duration_ms: 285.2185
+  type: 'test'
+  ...
+# Subtest: index.json：entries.pages / entries.snapshots / entries.flows / entries.endpoints / entries.correlation 为真实指向，coverage 维持未生成；vocabulary 自包含
+ok 175 - index.json：entries.pages / entries.snapshots / entries.flows / entries.endpoints / entries.correlation 为真实指向，coverage 维持未生成；vocabulary 自包含
+  ---
+  duration_ms: 84.2604
+  type: 'test'
+  ...
+# Subtest: M3 切片：page-open 边界与 gap>FLOW_GAP_MS 边界各自成段；同片段同身份连续快照合并为一步
+ok 176 - M3 切片：page-open 边界与 gap>FLOW_GAP_MS 边界各自成段；同片段同身份连续快照合并为一步
+  ---
+  duration_ms: 298.2014
+  type: 'test'
+  ...
+# Subtest: M3 步 = 身份变化：同片段内身份变化即新步；回归步标 returnTo/returnToSeq，返回 home 标 return-home
+ok 177 - M3 步 = 身份变化：同片段内身份变化即新步；回归步标 returnTo/returnToSeq，返回 home 标 return-home
+  ---
+  duration_ms: 174.7458
+  type: 'test'
+  ...
+# Subtest: M3 enterVia：步首拍前 10s 窗内最近 nav/route 行判定 nav/route 并带 enterViaSeq；窗外如实 interaction
+ok 178 - M3 enterVia：步首拍前 10s 窗内最近 nav/route 行判定 nav/route 并带 enterViaSeq；窗外如实 interaction
+  ---
+  duration_ms: 310.8154
+  type: 'test'
+  ...
+# Subtest: 动作归属修复：登录页动作归登录步、不串到下一步；步 evidence 收齐动作/快照/enterVia 行 seq
+ok 179 - 动作归属修复：登录页动作归登录步、不串到下一步；步 evidence 收齐动作/快照/enterVia 行 seq
+  ---
+  duration_ms: 182.1195
+  type: 'test'
+  ...
+# Subtest: 动作归属修复：起始步首拍之前的动作按段头 60s 回看收录（page-open 锚之内），不丢起始步动作
+ok 180 - 动作归属修复：起始步首拍之前的动作按段头 60s 回看收录（page-open 锚之内），不丢起始步动作
+  ---
+  duration_ms: 123.5544
+  type: 'test'
+  ...
+# Subtest: 动作归属反向：60s 是段头回看上限——61s 前的动作不收录；STEP_ACTION_BACK_MS 经参数纪律可覆盖
+ok 181 - 动作归属反向：60s 是段头回看上限——61s 前的动作不收录；STEP_ACTION_BACK_MS 经参数纪律可覆盖
+  ---
+  duration_ms: 293.663
+  type: 'test'
+  ...
+# Subtest: 动作归属反向：page-open 是段头回看锚——上一页面的动作不得越过 page-open 被新片段首步回看收录
+ok 182 - 动作归属反向：page-open 是段头回看锚——上一页面的动作不得越过 page-open 被新片段首步回看收录
+  ---
+  duration_ms: 149.2242
+  type: 'test'
+  ...
+# Subtest: resultUnobserved 冻结判据：提交后第一个 kept 快照身份未变 → 如实报 1；真漏拍（无任何证据字段）不假装链路完整
+ok 183 - resultUnobserved 冻结判据：提交后第一个 kept 快照身份未变 → 如实报 1；真漏拍（无任何证据字段）不假装链路完整
+  ---
+  duration_ms: 142.0365
+  type: 'test'
+  ...
+# Subtest: 23 主证据：结果态行 bySubmitSeq === 本 submit.seq → 误报清零并附 resultEvidence（via=result-anchor）
+ok 184 - 23 主证据：结果态行 bySubmitSeq === 本 submit.seq → 误报清零并附 resultEvidence（via=result-anchor）
+  ---
+  duration_ms: 133.6036
+  type: 'test'
+  ...
+# Subtest: 23 主证据：锚点延迟到达也认（无窗全段搜索）；bySubmitSeq 指向他处不得凭空虚清
+ok 185 - 23 主证据：锚点延迟到达也认（无窗全段搜索）；bySubmitSeq 指向他处不得凭空虚清
+  ---
+  duration_ms: 202.1365
+  type: 'test'
+  ...
+# Subtest: 23 辅证据（合成 fixture 固化，spec §8 末条）：dom-change/after-response + valueFp.changed>0 无锚点 → via=value-fp 清零
+ok 186 - 23 辅证据（合成 fixture 固化，spec §8 末条）：dom-change/after-response + valueFp.changed>0 无锚点 → via=value-fp 清零
+  ---
+  duration_ms: 126.2374
+  type: 'test'
+  ...
+# Subtest: 23 辅证据边界：上界 = 下一 submit.ts、显式排除 submit-before 残差——上一提交不被下一轮证据误清
+ok 187 - 23 辅证据边界：上界 = 下一 submit.ts、显式排除 submit-before 残差——上一提交不被下一轮证据误清
+  ---
+  duration_ms: 79.0654
+  type: 'test'
+  ...
+# Subtest: 23 反证门禁反向（审查 N1）：链路完整未标 1 的步不被越门评估——可命中锚点在位也不得附 resultEvidence
+ok 188 - 23 反证门禁反向（审查 N1）：链路完整未标 1 的步不被越门评估——可命中锚点在位也不得附 resultEvidence
+  ---
+  duration_ms: 77.2633
+  type: 'test'
+  ...
+# Subtest: 老数据降级：无证据字段时与冻结版行为一致——配对 twin 证明差异仅 resultUnobserved/resultEvidence 两字段
+ok 189 - 老数据降级：无证据字段时与冻结版行为一致——配对 twin 证明差异仅 resultUnobserved/resultEvidence 两字段
+  ---
+  duration_ms: 146.2094
+  type: 'test'
+  ...
+# Subtest: 字节级幂等：同 raw 两轮整理，flows.json 与 index/pages/snapshots 全部字节一致；raw 与 blobs 只读
+ok 190 - 字节级幂等：同 raw 两轮整理，flows.json 与 index/pages/snapshots 全部字节一致；raw 与 blobs 只读
+  ---
+  duration_ms: 189.033
+  type: 'test'
+  ...
+# Subtest: index.json 接线：entries.flows 改真实指向、summary.flows additive 统计块、vocabulary 增补 flows 释义
+ok 191 - index.json 接线：entries.flows 改真实指向、summary.flows additive 统计块、vocabulary 增补 flows 释义
+  ---
+  duration_ms: 65.5889
+  type: 'test'
+  ...
+# Subtest: 零快照 run：flows.json 照常产出空清单（不假装、不报错），entries 指针仍真实
+ok 192 - 零快照 run：flows.json 照常产出空清单（不假装、不报错），entries 指针仍真实
+  ---
+  duration_ms: 57.4602
+  type: 'test'
+  ...
+# Subtest: M1/M2 零回归锁门：接入 M3 后同一 raw 的身份分组 / slimmed / 页面归类与票 12 语义逐值一致
+ok 193 - M1/M2 零回归锁门：接入 M3 后同一 raw 的身份分组 / slimmed / 页面归类与票 12 语义逐值一致
+  ---
+  duration_ms: 84.0501
+  type: 'test'
+  ...
+# Subtest: M4 分组：path 归一三规则 {n}/{uuid}/{hash} 生效，同类请求收敛为一组并带 evidence seq
+ok 194 - M4 分组：path 归一三规则 {n}/{uuid}/{hash} 生效，同类请求收敛为一组并带 evidence seq
+  ---
+  duration_ms: 76.4765
+  type: 'test'
+  ...
+# Subtest: M4 分组：method 与 host 参与组键——同 path 不同 method / 不同 host 不并组
+ok 195 - M4 分组：method 与 host 参与组键——同 path 不同 method / 不同 host 不并组
+  ---
+  duration_ms: 50.6774
+  type: 'test'
+  ...
+# Subtest: M4 请求/响应计数与状态分布只出事实（statusDist 按 status 分类，无 status 记 unknown）
+ok 196 - M4 请求/响应计数与状态分布只出事实（statusDist 按 status 分类，无 status 记 unknown）
+  ---
+  duration_ms: 70.0489
+  type: 'test'
+  ...
+# Subtest: M4 参数形状 = query 键名频次；响应/查询值一律不展开进 B 类（值不展开反向用例）
+ok 197 - M4 参数形状 = query 键名频次；响应/查询值一律不展开进 B 类（值不展开反向用例）
+  ---
+  duration_ms: 61.2982
+  type: 'test'
+  ...
+# Subtest: M4 正向归因 basis 三档：url-evidence（submit.action / click.href 同路）> window > last-of-many（alts 留痕）
+ok 198 - M4 正向归因 basis 三档：url-evidence（submit.action / click.href 同路）> window > last-of-many（alts 留痕）
+  ---
+  duration_ms: 66.1654
+  type: 'test'
+  ...
+# Subtest: M4 正向归因：多候选取最近（last-of-many + alts 留痕）；Δ 边界 300ms 两侧各一例；窗外不归因
+ok 199 - M4 正向归因：多候选取最近（last-of-many + alts 留痕）；Δ 边界 300ms 两侧各一例；窗外不归因
+  ---
+  duration_ms: 64.969
+  type: 'test'
+  ...
+# Subtest: M4 正向归因白名单 = xhr/fetch/document：eventsource 等其余资源类型只留时间线并列、不归因
+ok 200 - M4 正向归因白名单 = xhr/fetch/document：eventsource 等其余资源类型只留时间线并列、不归因
+  ---
+  duration_ms: 98.1159
+  type: 'test'
+  ...
+# Subtest: M4 反向关联四分类：single / multi:N（列全部候选不选主）/ ws / other；manual-save 与 submit-before 不参与
+ok 201 - M4 反向关联四分类：single / multi:N（列全部候选不选主）/ ws / other；manual-save 与 submit-before 不参与
+  ---
+  duration_ms: 61.3983
+  type: 'test'
+  ...
+# Subtest: M4 WS：帧级计数并列（opens/sent/received/closes）+ src 标注；不做 payload 语义关联
+ok 202 - M4 WS：帧级计数并列（opens/sent/received/closes）+ src 标注；不做 payload 语义关联
+  ---
+  duration_ms: 52.6089
+  type: 'test'
+  ...
+# Subtest: M4 全链：反向唯一响应 ↔ 其请求 ↔ 正向归因动作 三环齐 → chain；任一环缺失不组装
+ok 203 - M4 全链：反向唯一响应 ↔ 其请求 ↔ 正向归因动作 三环齐 → chain；任一环缺失不组装
+  ---
+  duration_ms: 57.0572
+  type: 'test'
+  ...
+# Subtest: M4 词表：因果字段取值全在候选分级集合内；B 类产物字节级不含「已确认」；不混写 byActionSeq
+ok 204 - M4 词表：因果字段取值全在候选分级集合内；B 类产物字节级不含「已确认」；不混写 byActionSeq
+  ---
+  duration_ms: 54.5448
+  type: 'test'
+  ...
+# Subtest: M4 键黑名单自检：产出物零命中（bannedKeyHits=0）；自检器对黑名单键真实可 FAIL
+ok 205 - M4 键黑名单自检：产出物零命中（bannedKeyHits=0）；自检器对黑名单键真实可 FAIL
+  ---
+  duration_ms: 124.9273
+  type: 'test'
+  ...
+# Subtest: index.json：entries.endpoints/correlation 改真实指向；summary.endpoints/correlation additive 统计块
+ok 206 - index.json：entries.endpoints/correlation 改真实指向；summary.endpoints/correlation additive 统计块
+  ---
+  duration_ms: 60.6552
+  type: 'test'
+  ...
+# Subtest: M4 确定性：同一 raw 反复整理 endpoints/correlation/index 字节一致；raw 全目录只读
+ok 207 - M4 确定性：同一 raw 反复整理 endpoints/correlation/index 字节一致；raw 全目录只读
+  ---
+  duration_ms: 110.0514
+  type: 'test'
+  ...
+# Subtest: M5 补漏合并：runs[] 会话链（base/gap-fill + gapFillFor）+ 五类转移 + promoted-by-gap-fill 非空
+ok 208 - M5 补漏合并：runs[] 会话链（base/gap-fill + gapFillFor）+ 五类转移 + promoted-by-gap-fill 非空
+  ---
+  duration_ms: 352.5234
+  type: 'test'
+  ...
+# Subtest: M5 补漏合并：合并视图是累计态——delta 的七类视图反映合并后状态（发现未点击不再含已晋升项）
+ok 209 - M5 补漏合并：合并视图是累计态——delta 的七类视图反映合并后状态（发现未点击不再含已晋升项）
+  ---
+  duration_ms: 314.9628
+  type: 'test'
+  ...
+# Subtest: M5 补漏合并：原始档案不物理合并——base run 的 analysis 字节不变
+ok 210 - M5 补漏合并：原始档案不物理合并——base run 的 analysis 字节不变
+  ---
+  duration_ms: 290.5169
+  type: 'test'
+  ...
+# Subtest: M5 补漏合并：同 URL 多页面身份跨 run 不因键碰撞丢条目（站点级 rollup 保留全部 pageId 证据）
+ok 211 - M5 补漏合并：同 URL 多页面身份跨 run 不因键碰撞丢条目（站点级 rollup 保留全部 pageId 证据）
+  ---
+  duration_ms: 165.2538
+  type: 'test'
+  ...
+# Subtest: M5 补漏合并：base run 无 coverage.json 时如实失败（不静默产出半份合并报告）
+ok 212 - M5 补漏合并：base run 无 coverage.json 时如实失败（不静默产出半份合并报告）
+  ---
+  duration_ms: 53.0222
+  type: 'test'
+  ...
+# Subtest: M5 coverage：discovery[] 元素级条目齐全（kind/zone/name/path/href/pageId/status/seenInSnaps/interactions）
+ok 213 - M5 coverage：discovery[] 元素级条目齐全（kind/zone/name/path/href/pageId/status/seenInSnaps/interactions）
+  ---
+  duration_ms: 214.9501
+  type: 'test'
+  ...
+# Subtest: M5 coverage：name 不进匹配键——徽标可访问名随状态变化，同一路径跨快照合并为一条
+ok 214 - M5 coverage：name 不进匹配键——徽标可访问名随状态变化，同一路径跨快照合并为一条
+  ---
+  duration_ms: 190.0391
+  type: 'test'
+  ...
+# Subtest: M5 coverage：01/07 路径方言归一（反转 → :nth(N) → id 段去 class）后 exact-path 对齐
+ok 215 - M5 coverage：01/07 路径方言归一（反转 → :nth(N) → id 段去 class）后 exact-path 对齐
+  ---
+  duration_ms: 112.387
+  type: 'test'
+  ...
+# Subtest: M5 五级链② ancestor-path：点在链接内部文字（h3）上，归到包住它的链接（最近交互祖先）
+ok 216 - M5 五级链② ancestor-path：点在链接内部文字（h3）上，归到包住它的链接（最近交互祖先）
+  ---
+  duration_ms: 77.5432
+  type: 'test'
+  ...
+# Subtest: M5 五级链③ name 精确：path 漂移时按可访问名命中（页面身份内）
+ok 217 - M5 五级链③ name 精确：path 漂移时按可访问名命中（页面身份内）
+  ---
+  duration_ms: 87.9559
+  type: 'test'
+  ...
+# Subtest: M5 五级链④ 末段 id 感知宽松：两侧末段都带 \#id 必须同 id（宁缺勿错配），tag 相同不带 id 才等价
+ok 218 - M5 五级链④ 末段 id 感知宽松：两侧末段都带 \#id 必须同 id（宁缺勿错配），tag 相同不带 id 才等价
+  ---
+  duration_ms: 75.1771
+  type: 'test'
+  ...
+# Subtest: M5 五级链⑤ 跨页兜底：动作归属的页面里没有该控件时，按 path+name 全局找，how 如实标注 cross-page
+ok 219 - M5 五级链⑤ 跨页兜底：动作归属的页面里没有该控件时，按 path+name 全局找，how 如实标注 cross-page
+  ---
+  duration_ms: 137.8783
+  type: 'test'
+  ...
+# Subtest: M5 gaps：未命中如实进 gaps 并带原因码（快照盲区 / 区域点击），不强行归属
+ok 220 - M5 gaps：未命中如实进 gaps 并带原因码（快照盲区 / 区域点击），不强行归属
+  ---
+  duration_ms: 65.7858
+  type: 'test'
+  ...
+# Subtest: M5 误报修复①：实际点过的控件不得出现在「出现未点击」（与 clicked 自相矛盾 = FAIL）
+ok 221 - M5 误报修复①：实际点过的控件不得出现在「出现未点击」（与 clicked 自相矛盾 = FAIL）
+  ---
+  duration_ms: 89.1079
+  type: 'test'
+  ...
+# Subtest: M5 误报修复②：dialogsOpened 只引用 dialogOpen 身份组，不误列页面元素
+ok 222 - M5 误报修复②：dialogsOpened 只引用 dialogOpen 身份组，不误列页面元素
+  ---
+  duration_ms: 194.9871
+  type: 'test'
+  ...
+# Subtest: M5 误报修复③：div 型菜单 / Tab 被识别——menus / links 不再空壳
+ok 223 - M5 误报修复③：div 型菜单 / Tab 被识别——menus / links 不再空壳
+  ---
+  duration_ms: 142.2071
+  type: 'test'
+  ...
+# Subtest: M5 可见性：hover/点击展开（menu-open 快照）= 发现非交互；折叠（无快照）不发现
+ok 224 - M5 可见性：hover/点击展开（menu-open 快照）= 发现非交互；折叠（无快照）不发现
+  ---
+  duration_ms: 173.6788
+  type: 'test'
+  ...
+# Subtest: M5 staleContent：内容滞后快照不参与发现扫描（防重复计数），并如实计数
+ok 225 - M5 staleContent：内容滞后快照不参与发现扫描（防重复计数），并如实计数
+  ---
+  duration_ms: 68.2133
+  type: 'test'
+  ...
+# Subtest: M5 悬浮控件：采集器自身 UI（\#ac-float / 结束采集 / 手动保存 / 添加备注）一律排除出发现名单
+ok 226 - M5 悬浮控件：采集器自身 UI（\#ac-float / 结束采集 / 手动保存 / 添加备注）一律排除出发现名单
+  ---
+  duration_ms: 60.777
+  type: 'test'
+  ...
+# Subtest: M5 reportView 七类齐备：pagesVisited 引用 pages.json、dialogsOpened 引用身份组、unexploredEntries 按 zone 分区
+ok 227 - M5 reportView 七类齐备：pagesVisited 引用 pages.json、dialogsOpened 引用身份组、unexploredEntries 按 zone 分区
+  ---
+  duration_ms: 70.2336
+  type: 'test'
+  ...
+# Subtest: M5 knownBlindSpots：非空且明确声明「DOM 里不存在的功能发现不了」（不假装穷尽）
+ok 228 - M5 knownBlindSpots：非空且明确声明「DOM 里不存在的功能发现不了」（不假装穷尽）
+  ---
+  duration_ms: 57.1493
+  type: 'test'
+  ...
+# Subtest: M5 脱敏：含秘密形态 name 的 discovery 条目在 coverage.json 中被脱敏（positive+negative）
+ok 229 - M5 脱敏：含秘密形态 name 的 discovery 条目在 coverage.json 中被脱敏（positive+negative）
+  ---
+  duration_ms: 84.6774
+  type: 'test'
+  ...
+# Subtest: M5 vocabulary：index.json 增补覆盖报告释义键（B 类字段释义自包含）
+ok 230 - M5 vocabulary：index.json 增补覆盖报告释义键（B 类字段释义自包含）
+  ---
+  duration_ms: 75.3439
+  type: 'test'
+  ...
+# Subtest: M5 确定性：同一 raw 反复整理 coverage.json 字节一致；raw 全目录只读
+ok 231 - M5 确定性：同一 raw 反复整理 coverage.json 字节一致；raw 全目录只读
+  ---
+  duration_ms: 249.6575
+  type: 'test'
+  ...
+# Subtest: M5 审查锁 M7：name 候选与宽松候选并存时按工单 11 Answer 权威级序命中 name（不得提前到宽松）
+ok 232 - M5 审查锁 M7：name 候选与宽松候选并存时按工单 11 Answer 权威级序命中 name（不得提前到宽松）
+  ---
+  duration_ms: 188.4327
+  type: 'test'
+  ...
+# Subtest: M5 审查锁 M8：:nth-of-type(N)→:nth(N) 归一半区——跨写法 exact-path 命中，同写法不同数字不得 exact
+ok 233 - M5 审查锁 M8：:nth-of-type(N)→:nth(N) 归一半区——跨写法 exact-path 命中，同写法不同数字不得 exact
+  ---
+  duration_ms: 135.1443
+  type: 'test'
+  ...
+# Subtest: M5 审查锁 M9：交互行页面归属——ts 守卫（不认领晚于动作的快照）+ page.url 同页优先
+ok 234 - M5 审查锁 M9：交互行页面归属——ts 守卫（不认领晚于动作的快照）+ page.url 同页优先
+  ---
+  duration_ms: 243.3722
+  type: 'test'
+  ...
+# Subtest: 票15 规则快照必落盘：rules.json 含 fingerprint / 介质开关 / capture 引擎同源登记
+ok 235 - 票15 规则快照必落盘：rules.json 含 fingerprint / 介质开关 / capture 引擎同源登记
+  ---
+  duration_ms: 173.2892
+  type: 'test'
+  ...
+# Subtest: 票15 四档动作各一例 + mask 保留类型形状（138****0000 / 192.168.*.* / 邮箱首字***/张*丰）
+ok 236 - 票15 四档动作各一例 + mask 保留类型形状（138****0000 / 192.168.*.* / 邮箱首字***/张*丰）
+  ---
+  duration_ms: 121.672
+  type: 'test'
+  ...
+# Subtest: 票15 介质矩阵：endpoint 主机（netUrl）/ 操作可见名（action）/ 标题（struct）各通道自动脱敏
+ok 237 - 票15 介质矩阵：endpoint 主机（netUrl）/ 操作可见名（action）/ 标题（struct）各通道自动脱敏
+  ---
+  duration_ms: 103.9103
+  type: 'test'
+  ...
+# Subtest: 票15 B 类零明文扫描：analysis/ 全部文件按规则快照扫描原始敏感值命中 = 0（正向对照证明可 FAIL）
+ok 238 - 票15 B 类零明文扫描：analysis/ 全部文件按规则快照扫描原始敏感值命中 = 0（正向对照证明可 FAIL）
+  ---
+  duration_ms: 188.8879
+  type: 'test'
+  ...
+# Subtest: 票15 脱敏日志三方对应：where 可解析回脱敏值 + seq 指向 A 类行 + 日志不含原值
+ok 239 - 票15 脱敏日志三方对应：where 可解析回脱敏值 + seq 指向 A 类行 + 日志不含原值
+  ---
+  duration_ms: 341.0995
+  type: 'test'
+  ...
+# Subtest: 票15 index.json.redaction 真实声明：{profile, rulesFile, log, mediaCoverage{textAuto[],manualReview[]}, stats} + sourceNote 诚实标注
+ok 240 - 票15 index.json.redaction 真实声明：{profile, rulesFile, log, mediaCoverage{textAuto[],manualReview[]}, stats} + sourceNote 诚实标注
+  ---
+  duration_ms: 223.468
+  type: 'test'
+  ...
+# Subtest: 票15 review-checklist 两态：命中态列出 ref + 命中上下文（时间线行 seq）；无命中态如实说明（不假装「无敏感」）
+ok 241 - 票15 review-checklist 两态：命中态列出 ref + 命中上下文（时间线行 seq）；无命中态如实说明（不假装「无敏感」）
+  ---
+  duration_ms: 331.1719
+  type: 'test'
+  ...
+# Subtest: 票15 用户覆盖文件生效：fingerprint 变化 + 覆盖规则在 B 类命中（规则级 merge）
+ok 242 - 票15 用户覆盖文件生效：fingerprint 变化 + 覆盖规则在 B 类命中（规则级 merge）
+  ---
+  duration_ms: 191.4754
+  type: 'test'
+  ...
+# Subtest: 票15 suggestedFilenameRedacted：organize 期权威掩码产出能力（键名/值形态过 10 规则 + 占位符文件名安全化）
+ok 243 - 票15 suggestedFilenameRedacted：organize 期权威掩码产出能力（键名/值形态过 10 规则 + 占位符文件名安全化）
+  ---
+  duration_ms: 440.3608
+  type: 'test'
+  ...
+# Subtest: 票15 幂等与只读：同 raw 反复整理 analysis/ 全部文件（含 redaction 三件）字节一致；raw 与 manifest 不动
+ok 244 - 票15 幂等与只读：同 raw 反复整理 analysis/ 全部文件（含 redaction 三件）字节一致；raw 与 manifest 不动
+  ---
+  duration_ms: 443.1072
+  type: 'test'
+  ...
+# Subtest: 票15 术语纪律与规则装载：profile/注释严格 export-time；装载确定性（同输入同指纹）
+ok 245 - 票15 术语纪律与规则装载：profile/注释严格 export-time；装载确定性（同输入同指纹）
+  ---
+  duration_ms: 3.245
+  type: 'test'
+  ...
+# Subtest: 端口锁：review-checklist.md 的 ref 须相对 raw/（无 raw/ 前缀字面量）
+ok 246 - 端口锁：review-checklist.md 的 ref 须相对 raw/（无 raw/ 前缀字面量）
+  ---
+  duration_ms: 507.9933
+  type: 'test'
+  ...
+# Subtest: 端口锁边界：relToRaw 只剥 raw/ 前缀，非前缀子串不得误剥
+ok 247 - 端口锁边界：relToRaw 只剥 raw/ 前缀，非前缀子串不得误剥
+  ---
+  duration_ms: 301.2768
+  type: 'test'
+  ...
+# Subtest: 票15 缺陷最小 fixture（票16 暴露形态）：具名 pair 四态 / 串内 JSON / 截断 / 多层 / 头名靶层 / 副本通道——零明文 + 日志可回查 + 幂等
+ok 248 - 票15 缺陷最小 fixture（票16 暴露形态）：具名 pair 四态 / 串内 JSON / 截断 / 多层 / 头名靶层 / 副本通道——零明文 + 日志可回查 + 幂等
+  ---
+  duration_ms: 20.9567
+  type: 'test'
+  ...
+# Subtest: 整理产出 analysis/index.json：概览 / 统计 / entries 指针 / 词汇表 / 脱敏声明
+ok 249 - 整理产出 analysis/index.json：概览 / 统计 / entries 指针 / 词汇表 / 脱敏声明
+  ---
+  duration_ms: 99.0474
+  type: 'test'
+  ...
+# Subtest: 确定性整理：generatedAt/rawCompletedAt 由 raw 推导，同 raw 重跑字节一致，raw 保持只读
+ok 250 - 确定性整理：generatedAt/rawCompletedAt 由 raw 推导，同 raw 重跑字节一致，raw 保持只读
+  ---
+  duration_ms: 178.1349
+  type: 'test'
+  ...
+# Subtest: 未封口 raw 仍可整理，且如实标注降级（不假装链路完整）
+ok 251 - 未封口 raw 仍可整理，且如实标注降级（不假装链路完整）
+  ---
+  duration_ms: 135.8621
+  type: 'test'
+  ...
+# Subtest: raw 缺失时整理失败且不产出 index.json
+ok 252 - raw 缺失时整理失败且不产出 index.json
+  ---
+  duration_ms: 6.7053
+  type: 'test'
+  ...
+#   覆盖后 source 实测：{"MAX_WAIT_MS":"override","QUIET_SIG_MS":"default","全局":"mixed"}
+# Subtest: 判据⑩ 参数集中化：config/params.json 落盘、14 参数等于冻结值、source=default
+ok 253 - 判据⑩ 参数集中化：config/params.json 落盘、14 参数等于冻结值、source=default
+  ---
+  duration_ms: 5.2244
+  type: 'test'
+  ...
+# Subtest: 判据⑩ source=override 判定真实可 FAIL：改一个参数必须被标 override（而非恒 default）
+ok 254 - 判据⑩ source=override 判定真实可 FAIL：改一个参数必须被标 override（而非恒 default）
+  ---
+  duration_ms: 3.3341
+  type: 'test'
+  ...
+# Subtest: 判据⑩ 环境变量 AC_PARAMS_JSON 是合法覆盖入口（分组合并）
+ok 255 - 判据⑩ 环境变量 AC_PARAMS_JSON 是合法覆盖入口（分组合并）
+  ---
+  duration_ms: 1.3565
+  type: 'test'
+  ...
+# Subtest: 判据⑩ 非法覆盖值（字符串 / 0 / 负数 / NaN / 坏 JSON）一律忽略，冻结语义不变
+ok 256 - 判据⑩ 非法覆盖值（字符串 / 0 / 负数 / NaN / 坏 JSON）一律忽略，冻结语义不变
+  ---
+  duration_ms: 1.5998
+  type: 'test'
+  ...
+# Subtest: 判据⑩ 配置文件缺失 → 回落内置冻结值（fileLoaded=false，值仍等于冻结值）
+ok 257 - 判据⑩ 配置文件缺失 → 回落内置冻结值（fileLoaded=false，值仍等于冻结值）
+  ---
+  duration_ms: 0.4268
+  type: 'test'
+  ...
+# Subtest: 判据⑩ manifest.params 落盘形态：schemaVersion + 分组生效值 + 逐参数 source + 相对路径
+ok 258 - 判据⑩ manifest.params 落盘形态：schemaVersion + 分组生效值 + 逐参数 source + 相对路径
+  ---
+  duration_ms: 1.3151
+  type: 'test'
+  ...
+# Subtest: 结构指纹相似度：同构 = 1 / 相异 = 0 / 空 = null（去重数学的独立期望值）
+ok 259 - 结构指纹相似度：同构 = 1 / 相异 = 0 / 空 = null（去重数学的独立期望值）
+  ---
+  duration_ms: 0.5443
+  type: 'test'
+  ...
+# Subtest: 路由四分类：path 重要 / query 记录 / hash 不触发 / same 丢弃（含跨源）
+ok 260 - 路由四分类：path 重要 / query 记录 / hash 不触发 / same 丢弃（含跨源）
+  ---
+  duration_ms: 0.5403
+  type: 'test'
+  ...

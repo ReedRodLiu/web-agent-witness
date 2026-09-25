@@ -1,0 +1,54 @@
+
+> intranet-web-capture@0.1.0 start
+> node dist/src/orchestrator/run-session.js --url https://www.saucedemo.com/ --demo .scratch/t20-rehearsal/pubcheck/driver-noop.js --demo-stop enter --out .scratch/t20-rehearsal/out3
+
+==============================================================
+ 网页采集器 · 一键采集与归档（工单01 工程骨架 · 最小端到端闭环）
+==============================================================
+[编排] run 目录：D:\development\网页采集\.scratch\t20-rehearsal\out3\run-2026-09-25T145433-0273
+
+[1/3] 正在启动受控浏览器与采集记录…（结束后用悬浮「结束采集」/ 关窗 / 终端回车）
+[采集] fetch collector 回退通道已就绪（回退端点端口 9966）
+[采集]   video.seg#1 开始录制（1280×720 q80）→ blobs/video/seg-00001.webm
+[采集] meta.session 已写，runId=run-2026-09-25T145433-0273
+[采集]   #19 snap.mark why=nav sim=- wait=2184ms shot=snap-00002-v.png struct=blobs/struct/snap-00002.json nodes=7
+[probe] target=https://www.saucedemo.com/
+[probe] 实际落地 url=https://www.saucedemo.com/
+[probe] 页面 title=Swag Labs
+[采集] 收到结束信号：stdin-enter，正在收尾…
+[采集]   video.seg#1 落盘 blobs/video/seg-00001.webm（132490 字节 / 12268ms）
+[采集] 共捕获 25 条事件 → D:\development\网页采集\.scratch\t20-rehearsal\out3\run-2026-09-25T145433-0273\raw\timeline.ndjson（传输层：binding=5 / fallback=0）
+[采集] [档位] standard：视频=true / 长图=true / body 会话配额=209715200 字节
+[采集] [网络] {"request":3,"response":3,"failed":0,"bodies":4,"wsOpen":0,"wsFrame":0,"wsClose":0,"sseMsg":0,"bodiesBytes":2964,"sessionQuotaHit":false,"metaBytes":5527,"metaQuotaHit":false,"noRequestFinished":0,"expectedDownload":0,"requestCookieRows":0,"bodyReadFailures":0,"tCdpUnmatched":0,"cdpAttachFailures":0,"cdpOffsetMedianMs":1790324295097.9001,"cdpOffsetSamples":13,"pages":[{"pageId":"p0","url":"https://www.saucedemo.com/"}],"limits":{"maxBodyBytes":10485760,"reliableBodyBytes":5242880,"sessionBodyQuotaBytes":209715200,"bodyReadTimeoutMs":30000,"sessionMetaQuotaBytes":52428800},"whitelist":["xhr","fetch","document","eventsource"],"bodyWhitelist":["xhr","fetch","eventsource"]}
+[采集] [下载] {"records":0,"started":0,"finished":0,"canceled":0,"failed":0,"interrupted":0,"bySourceType":{},"saved":{"full":0,"sample":0,"none":0},"savedBytes":0,"fullSaveSkippedByQuota":0,"suspectedWithoutEvent":0,"listeners":{"page":0,"context":0,"duplicates":0},"limitations":["「另存为」系统对话框无法捕获：Playwright 自动接管下载（不弹系统对话框）；若用户浏览器设置为「每次都询问保存位置」，该下载不会派发 download 事件 —— 采集器以「响应带 Content-Disposition 但无 download 事件」的可疑下载记录如实暴露，绝不假装已捕获。","下载样本来自本地靶场（真实 Chromium + 真实 Playwright 下载通道），非真实公网业务站点；真实站点登录态下载 / 超大文件写盘失败未取证。"],"policy":{"whitelistMaxBytes":5242880,"sessionQuotaBytes":52428800,"largeThresholdBytes":52428800,"sampleBytes":1048576,"textWhitelist":["csv","json","xml"],"magicBytesLen":16,"textHeadSampleBytes":256}}
+[采集] 采集子进程结束。
+[1/3] 采集结束（原始采集数据已封存）。耗时 15.5 秒，退出码=0
+
+[2/3] 正在自动整理本次采集结果…
+[整理] 完成：index/pages/snapshots/flows/endpoints/correlation/coverage 七件 + evidence 证据包（16 条 seq 索引 / 5 个文本介质 / 1 个视觉介质，整包 0.06MB，软上限 50MB，自包含同 Pass 脱敏）+ redaction 三件（25 行时间线，2 身份组 / 2 页面身份 / 1 片段 2 步（resultUnobserved 0）/ 3 endpoint 组（正向归因 0 请求）/ 0 WS 连接，slimmed 0，脱敏命中 10，降级=false），耗时 96ms
+[2/3] 整理完成（耗时 0.4 秒）。
+
+[3/3] 正在生成外发包目录…
+【外发】正在整理外发包内容（清洁路径、核验无内网信息外泄）…
+【外发·告警】安全核验发现 7 处疑似内网/本机路径信息：宿主绝对路径 1 处、原始档案路径 6 处。包已照常生成，请人工确认后再外发。
+【外发·告警】样例：t:\ ； raw/blobs ； raw/blobs ； raw/blobs ； raw/blobs
+【外发】外发文件夹已生成：D:\development\网页采集\.scratch\t20-rehearsal\out3\run-2026-09-25T145433-0273\bundle
+【外发】外发压缩包已生成：D:\development\网页采集\.scratch\t20-rehearsal\out3\run-2026-09-25T145433-0273\bundle.zip（133.1 KB），便于通过其他方式发送。
+【外发】产物含 19 个文件（说明文档见 analysis/index.json）
+【外发】正在打开产物文件夹…
+--------------------------------------------------------------
+ 可直接打开的说明文档：D:\development\网页采集\.scratch\t20-rehearsal\out3\run-2026-09-25T145433-0273\bundle\analysis\index.json
+ 便于外发的压缩包：D:\development\网页采集\.scratch\t20-rehearsal\out3\run-2026-09-25T145433-0273\bundle.zip
+--------------------------------------------------------------
+【外发】全部完成，耗时 186 毫秒。
+[3/3] 出包完成（耗时 0.5 秒）。
+
+[4/3] 全部完成。
+--------------------------------------------------------------
+ 原始采集数据 : D:\development\网页采集\.scratch\t20-rehearsal\out3\run-2026-09-25T145433-0273\raw
+ 归档分析目录 : D:\development\网页采集\.scratch\t20-rehearsal\out3\run-2026-09-25T145433-0273\analysis
+ 外发包目录   : D:\development\网页采集\.scratch\t20-rehearsal\out3\run-2026-09-25T145433-0273\bundle
+ 外发压缩包   : D:\development\网页采集\.scratch\t20-rehearsal\out3\run-2026-09-25T145433-0273\bundle.zip
+ 产物体积     : 外发包 130.6 KB，压缩包 133.1 KB
+ 各阶段耗时   : 采集 15.5 秒 / 整理 0.4 秒 / 出包 0.5 秒 / 总计 16.4 秒
+--------------------------------------------------------------

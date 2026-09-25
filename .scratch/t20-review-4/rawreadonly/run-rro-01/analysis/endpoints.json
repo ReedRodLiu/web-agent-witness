@@ -1,0 +1,119 @@
+{
+ "v": 1,
+ "kind": "b-archive.endpoints",
+ "schema": "docs/schema-v0.1.md CHANGELOG 工单09 追记（接口表 = method+host+path 归一分组、参数只记键名、状态分布只出事实、WS 帧级计数并列无 payload 语义；§7.5 红线：无用途/语义字段，序列化键黑名单自检零命中；字段释义见 index.json vocabulary）",
+ "runId": "run-rro-01",
+ "generatedAt": 1790377004770,
+ "rawCompletedAt": 1790377004770,
+ "endpoints": [
+  {
+   "endpoint": "GET www.saucedemo.com/",
+   "method": "GET",
+   "host": "www.saucedemo.com",
+   "pathPattern": "/",
+   "resourceTypes": [
+    "document"
+   ],
+   "calls": 1,
+   "responses": 1,
+   "statusDist": {
+    "2xx": 1
+   },
+   "paramKeys": [],
+   "firstTs": 1790377000296,
+   "lastTs": 1790377000296,
+   "triggeredBy": [],
+   "attributed": "none",
+   "evidence": [
+    3
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#3"
+   ],
+   "evidencePackTotal": 1
+  },
+  {
+   "endpoint": "POST events.backtrace.io/api/summed-events/submit",
+   "method": "POST",
+   "host": "events.backtrace.io",
+   "pathPattern": "/api/summed-events/submit",
+   "resourceTypes": [
+    "fetch"
+   ],
+   "calls": 1,
+   "responses": 0,
+   "statusDist": {},
+   "paramKeys": [
+    {
+     "key": "token",
+     "n": 1
+    },
+    {
+     "key": "universe",
+     "n": 1
+    }
+   ],
+   "firstTs": 1790377001797,
+   "lastTs": 1790377001797,
+   "triggeredBy": [],
+   "attributed": "none",
+   "evidence": [
+    9
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#9"
+   ],
+   "evidencePackTotal": 1
+  },
+  {
+   "endpoint": "POST events.backtrace.io/api/unique-events/submit",
+   "method": "POST",
+   "host": "events.backtrace.io",
+   "pathPattern": "/api/unique-events/submit",
+   "resourceTypes": [
+    "fetch"
+   ],
+   "calls": 1,
+   "responses": 0,
+   "statusDist": {},
+   "paramKeys": [
+    {
+     "key": "token",
+     "n": 1
+    },
+    {
+     "key": "universe",
+     "n": 1
+    }
+   ],
+   "firstTs": 1790377001796,
+   "lastTs": 1790377001796,
+   "triggeredBy": [],
+   "attributed": "none",
+   "evidence": [
+    7
+   ],
+   "evidencePack": [
+    "evidence/network.ndjson#7"
+   ],
+   "evidencePackTotal": 1
+  }
+ ],
+ "ws": [],
+ "summary": {
+  "endpoints": 3,
+  "requests": 3,
+  "responses": 1,
+  "byAttribution": {
+   "none": 3
+  },
+  "ws": {
+   "connections": 0,
+   "opens": 0,
+   "closes": 0,
+   "framesSent": 0,
+   "framesReceived": 0
+  },
+  "bannedKeyHits": 0
+ }
+}

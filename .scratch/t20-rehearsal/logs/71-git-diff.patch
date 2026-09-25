@@ -1,0 +1,100 @@
+diff --git a/package.json b/package.json
+index ee29b08..d38b2e7 100644
+--- a/package.json
++++ b/package.json
+@@ -22,6 +22,7 @@
+     "organize": "node dist/src/organize/organize-cli.js",
+     "export": "node dist/src/export/export-bundle.js",
+     "verify:archive": "node dist/src/verify/verify-archive.js",
++    "verify:sensitive": "node dist/src/verify/verify-sensitive.js",
+     "verify:evidence": "node dist/src/verify/verify-evidence.js",
+     "verify:sample": "node dist/src/verify/verify-sample.js",
+     "verify:report": "node dist/src/verify/verify-report.js",
+diff --git a/src/verify/verify-sample.ts b/src/verify/verify-sample.ts
+index 0048891..db5fe21 100644
+--- a/src/verify/verify-sample.ts
++++ b/src/verify/verify-sample.ts
+@@ -26,7 +26,7 @@ export interface SampleManifest {
+   thresholds: { T1: number; T2: number; T3: number; T4: { maxGapMs: number; minCoverage: number }; T5: number };
+   screenshots: Array<{ seq: number; ref: string; role: 'start' | 'important' | 'last' | 'other' }>;
+   structs: Array<{ seq: number; ref: string }>;
+-  correlationLinks: Array<{ seq: number; basis?: string; evidenceSeqs: number[] }>;
++  correlationLinks: Array<{ seq: number; basis?: string; src?: string; evidenceSeqs: number[] }>;
+   discoveredNotInteracted: Array<{ kind: string; name: string; pagePath: string }>;
+   videoSegments: Array<{ seg: number; startMs: number; endMs: number; file: string }>;
+   videoContinuity: { segmentCount: number; adjacentGapMaxMs: number; coverageRatio: number; meetsT4: boolean } | null;
+@@ -52,15 +52,24 @@ function readJsonSafe(p: string): Record<string, unknown> | null {
+   }
+ }
+ 
+-/** 从 correlation.json 收集「候选链路」条目：带 evidence / basis 的对象都算候选。 */
+-function collectCorrelationLinks(doc: Record<string, unknown> | null): Array<{ seq: number; basis?: string; evidenceSeqs: number[] }> {
++/** 从 correlation.json 收集「候选链路」条目：带 evidence / basis 的对象都算候选。
++ *  键名兼容：生产形态为 `forward`（正向归因，08 Q1）/ `reverse`（反向信号源，08 Q2）；
++ *  另兼容 `links` / `entries` / `correlations` / 裸数组（历史与合成 fixture 形态）。 */
++function collectCorrelationLinks(
++  doc: Record<string, unknown> | null,
++): Array<{ seq: number; basis?: string; src?: string; evidenceSeqs: number[] }> {
+   if (!doc) return [];
+-  const out: Array<{ seq: number; basis?: string; evidenceSeqs: number[] }> = [];
++  const out: Array<{ seq: number; basis?: string; src?: string; evidenceSeqs: number[] }> = [];
+   const arrays: unknown[] = [];
+-  for (const key of ['links', 'entries', 'correlations']) {
++  for (const key of ['forward', 'reverse', 'links', 'entries', 'correlations']) {
+     if (Array.isArray(doc[key])) arrays.push(...(doc[key] as unknown[]));
+   }
+   if (arrays.length === 0 && Array.isArray(doc)) arrays.push(...(doc as unknown[]));
++  // 候选自身的定位 seq：正向用 reqSeq、反向用 snapSeq（生产形态无裸 seq 字段）。
++  const seqOf = (o: Record<string, unknown>): number => {
++    for (const k of ['seq', 'reqSeq', 'snapSeq'] as const) if (typeof o[k] === 'number') return o[k] as number;
++    return -1;
++  };
+   for (const item of arrays) {
+     if (!item || typeof item !== 'object') continue;
+     const o = item as Record<string, unknown>;
+@@ -72,8 +81,15 @@ function collectCorrelationLinks(doc: Record<string, unknown> | null): Array<{ s
+         else if (e && typeof e === 'object' && typeof (e as { seq?: unknown }).seq === 'number') evidenceSeqs.push((e as { seq: number }).seq);
+       }
+     }
+-    if (evidenceSeqs.length === 0 && typeof o.seq !== 'number') continue;
+-    out.push({ seq: typeof o.seq === 'number' ? o.seq : -1, basis: typeof o.basis === 'string' ? o.basis : undefined, evidenceSeqs });
++    const seq = seqOf(o);
++    if (evidenceSeqs.length === 0 && seq < 0) continue;
++    out.push({
++      seq,
++      basis: typeof o.basis === 'string' ? o.basis : undefined,
++      // 反向条目以 `cls`（single / multi:N / ws / other）表达信号源分类（08 Q2）——如实单列，不冒充 basis。
++      src: typeof o.cls === 'string' ? o.cls : undefined,
++      evidenceSeqs,
++    });
+   }
+   return out;
+ }
+@@ -163,10 +179,16 @@ export function buildSampleManifest(runDir: string): SampleManifest {
+     const disc = (Array.isArray(coverage.discovery) ? coverage.discovery : []) as Array<Record<string, unknown>>;
+     for (const d of disc) {
+       if (d.status === 'discovered-only') {
+-        const names = Array.isArray(d.names) ? (d.names as unknown[]).map(String).join('/') : '';
++        // 生产形态：`name`（字符串）；兼容历史/合成形态 `names`（数组）。
++        const nm =
++          typeof d.name === 'string'
++            ? d.name
++            : Array.isArray(d.names)
++              ? (d.names as unknown[]).map(String).join('/')
++              : '';
+         discoveredNotInteracted.push({
+           kind: typeof d.kind === 'string' ? d.kind : '',
+-          name: names,
++          name: nm,
+           pagePath: typeof d.pagePath === 'string' ? d.pagePath : '',
+         });
+       }
+@@ -220,7 +242,7 @@ export function buildSampleManifest(runDir: string): SampleManifest {
+     ...structs.map((s) => `- [seq ${s.seq}] ${s.ref}`),
+     '',
+     `## T3 关联链路抽验（阈值 ≥${manifest.thresholds.T3} 条）— 实际 ${correlationLinks.length} 条`,
+-    ...correlationLinks.map((c) => `- [seq ${c.seq}] basis=${c.basis ?? '—'} evidence=${JSON.stringify(c.evidenceSeqs)}`),
++    ...correlationLinks.map((c) => `- [seq ${c.seq}] basis=${c.basis ?? '—'}${c.src ? ' src=' + c.src : ''} evidence=${JSON.stringify(c.evidenceSeqs)}`),
+     '',
+     `## T4 视频连续性（机器事实，非结论）— ${videoContinuity ? `段数=${videoContinuity.segmentCount}, 最大相邻间隔=${videoContinuity.adjacentGapMaxMs}ms, 覆盖率=${(videoContinuity.coverageRatio * 100).toFixed(1)}%, 阈值内=${videoContinuity.meetsT4}` : '无视频分段'}`,
+     '',

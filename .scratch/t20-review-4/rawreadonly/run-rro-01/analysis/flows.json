@@ -1,0 +1,55 @@
+{
+ "v": 1,
+ "kind": "b-archive.flows",
+ "schema": "docs/schema-v0.1.md CHANGELOG 工单09 追记（业务流程切片与路径步）+ 工单23 追记（resultUnobserved 反证与 step.resultEvidence；老数据不产生该字段）；字段释义见 index.json vocabulary",
+ "runId": "run-rro-01",
+ "generatedAt": 1790377004770,
+ "rawCompletedAt": 1790377004770,
+ "flows": [
+  {
+   "segment": 1,
+   "startTs": 1790377001590,
+   "endTs": 1790377001590,
+   "pageOpenSeq": 2,
+   "evidence": [
+    13
+   ],
+   "steps": [
+    {
+     "idx": 1,
+     "identity": "pg-001",
+     "startSnapSeq": 13,
+     "endSnapSeq": 13,
+     "enterVia": "route",
+     "enterViaSeq": 12,
+     "snaps": [
+      13
+     ],
+     "actions": {},
+     "submit": null,
+     "resultUnobserved": 0,
+     "returnTo": 0,
+     "stepLabel": null,
+     "evidence": [
+      12,
+      13
+     ],
+     "evidencePack": [
+      "evidence/actions.ndjson#12",
+      "evidence/page-states.ndjson#13"
+     ],
+     "evidencePackTotal": 2
+    }
+   ],
+   "evidencePack": [
+    "evidence/page-states.ndjson#13"
+   ],
+   "evidencePackTotal": 1
+  }
+ ],
+ "summary": {
+  "segments": 1,
+  "steps": 1,
+  "resultUnobserved": 0
+ }
+}

@@ -1,0 +1,8 @@
+npm error Missing script: "verify:sensitive"
+npm error
+npm error Did you mean this?
+npm error   npm run verify:archive # run the "verify:archive" package script
+npm error
+npm error To see a list of scripts, run:
+npm error   npm run
+npm error A complete log of this run can be found in: C:\Users\lyx37\AppData\Local\npm-cache\_logs\2026-09-25T14_30_05_930Z-debug-0.log

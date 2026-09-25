@@ -1,0 +1,16 @@
+
+> intranet-web-capture@0.1.0 verify:archive
+> node dist/src/verify/verify-archive.js run-2026-09-10T15-44-34-5b96
+
+[verify:archive] run=run-2026-09-10T15-44-34-5b96
+  ✅ 目录结构 — raw/timeline.ndjson（主文件） + manifest.json + analysis/index.json 齐备
+  ❌ 首行 meta.session — meta.session 缺字段：startedAt（缺项回指 工单04 Q3 / F2）
+  ✅ seq 全局单调连续 — seq 自 1 连续至 108，无缺口
+  ✅ 全行可解析 — 时间线全部分片的完整行均可解析（badJsonRows=0）
+  ✅ 末行 meta.seal — 末行 = meta.seal（reason=float-stop）
+  ✅ manifest 必备字段 — runId/startedAt/targetUrl/tool/capture.status 齐备
+  ✅ ref 可达(shot/struct/body/video) — 全部 12 处 blob 引用文件均存在（含 shot/struct/body/video）
+  ❌ manifest.params 存在 — manifest.params 缺失或非对象（回指 工单 20 Q4：config/params.json → manifest.params）
+  ❌ manifest.degrade[] 存在 — manifest.degrade 缺失或非数组（回指 工单 18 §2.12：降级码经 capture/degrade.ts 登记）
+  ✅ B 类产物无 settled 键 — analysis/ 全部 JSON 未发现 capture-time 候选终局键 "settled"（P1#3 负断言）
+[verify:archive] 结论：FAIL

@@ -1,0 +1,107 @@
+TAP version 13
+# Subtest: D2 正常启动：meta.session 之前的 page-open/nav 入缓冲，首行恒为 meta.session 且 seq=1
+ok 1 - D2 正常启动：meta.session 之前的 page-open/nav 入缓冲，首行恒为 meta.session 且 seq=1
+  ---
+  duration_ms: 67.8722
+  type: 'test'
+  ...
+# Subtest: D2 启动窗口内结束（finalize 抢跑）：首行仍为 meta.session，且该 run 被如实标注为启动期截断
+ok 2 - D2 启动窗口内结束（finalize 抢跑）：首行仍为 meta.session，且该 run 被如实标注为启动期截断
+  ---
+  duration_ms: 75.8062
+  type: 'test'
+  ...
+# Subtest: D2 反向 fixture：修复前的坏档（首行 = meta.seal、无标注）必须被同一套断言判 FAIL
+ok 3 - D2 反向 fixture：修复前的坏档（首行 = meta.seal、无标注）必须被同一套断言判 FAIL
+  ---
+  duration_ms: 15.9618
+  type: 'test'
+  ...
+# Subtest: D2 writer 已被抢先封口：ensureSessionRow 不静默、emitRow 计数告警而非无声丢行
+ok 4 - D2 writer 已被抢先封口：ensureSessionRow 不静默、emitRow 计数告警而非无声丢行
+  ---
+  duration_ms: 5.4259
+  type: 'test'
+  ...
+# Subtest: N1(a)：页面 close 事件结算挂起候选——恰好一条 fail，flush 不重复
+ok 5 - N1(a)：页面 close 事件结算挂起候选——恰好一条 fail，flush 不重复
+  ---
+  duration_ms: 2454.5244
+  type: 'test'
+  ...
+# Subtest: N1(b)：settleLoop 异常退出经唯一出口结算（不裸置 pending=null）
+ok 6 - N1(b)：settleLoop 异常退出经唯一出口结算（不裸置 pending=null）
+  ---
+  duration_ms: 1632.2607
+  type: 'test'
+  ...
+# Subtest: N1(c)：settleLoop 发现 page.isClosed() 经唯一出口结算
+ok 7 - N1(c)：settleLoop 发现 page.isClosed() 经唯一出口结算
+  ---
+  duration_ms: 1718.9193
+  type: 'test'
+  ...
+# Subtest: N1(d)：稳定判据 evaluate 抛错经唯一出口结算
+ok 8 - N1(d)：稳定判据 evaluate 抛错经唯一出口结算
+  ---
+  duration_ms: 1648.6154
+  type: 'test'
+  ...
+# Subtest: N1(e)：收尾信号令 settleLoop 尾部退出时经唯一出口结算
+ok 9 - N1(e)：收尾信号令 settleLoop 尾部退出时经唯一出口结算
+  ---
+  duration_ms: 1223.7249
+  type: 'test'
+  ...
+# Subtest: N1(f)：about:blank 页面的挂起候选——恰好一条 fail，error 直指无有效 URL，且不伪装成已拍
+ok 10 - N1(f)：about:blank 页面的挂起候选——恰好一条 fail，error 直指无有效 URL，且不伪装成已拍
+  ---
+  duration_ms: 1682.3465
+  type: 'test'
+  ...
+# Subtest: N1(f2)：空 URL 页面（手动保存）——同一缺口，同样恰好一条 fail
+ok 11 - N1(f2)：空 URL 页面（手动保存）——同一缺口，同样恰好一条 fail
+  ---
+  duration_ms: 962.5155
+  type: 'test'
+  ...
+# Subtest: N1(g)：真实 keep 的成功路径标记 settled——keep 之后的结算不得追加 fail
+ok 12 - N1(g)：真实 keep 的成功路径标记 settled——keep 之后的结算不得追加 fail
+  ---
+  duration_ms: 1614.1371
+  type: 'test'
+  ...
+# Subtest: N1(h)：about:blank 终局后，重复结算（flush / close / settleLoop）不追加
+ok 13 - N1(h)：about:blank 终局后，重复结算（flush / close / settleLoop）不追加
+  ---
+  duration_ms: 1183.4555
+  type: 'test'
+  ...
+# Subtest: N2：recordDecision 是唯一计数出口——手动保存找不到页面也计入 failed
+ok 14 - N2：recordDecision 是唯一计数出口——手动保存找不到页面也计入 failed
+  ---
+  duration_ms: 919.3156
+  type: 'test'
+  ...
+# Subtest: 票20 P-1 正向：首行门缓冲期的 snap.mark 必须与其引用文件一一对应（行在、图也在）
+ok 15 - 票20 P-1 正向：首行门缓冲期的 snap.mark 必须与其引用文件一一对应（行在、图也在）
+  ---
+  duration_ms: 1949.5718
+  type: 'test'
+  ...
+# Subtest: 票20 P-1 反向 fixture：去掉首行门等待时校验器必须真实 FAIL（证明校验非恒真）
+ok 16 - 票20 P-1 反向 fixture：去掉首行门等待时校验器必须真实 FAIL（证明校验非恒真）
+  ---
+  duration_ms: 1435.246
+  type: 'test'
+  ...
+1..16
+# tests 16
+# suites 0
+# pass 16
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 18923.929
+EXIT=0
