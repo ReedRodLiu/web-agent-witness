@@ -354,6 +354,36 @@ digest.keys[]  = ["sessionMap","sessionMap.sha256:73e2bfb75f87084b","sessionMap.
 | 注 8（低） | div 型菜单项点击而 struct 未拍到时原因码落 `region-click-no-interactive-ancestor`（tag 非交互集） | 按工单 11 两码字面成立但语义属菜单盲区；如实登记 |
 | 环境 | 沙箱全量首跑 `console-storage.test.js` 文件级 flake（单跑 24/24 过、复跑全量过）；主仓库 330/333 稳定 | 环境资源竞争，非代码缺陷（对齐 §3.1 环境 flake 行） |
 
+### 3.1.7 票 20「A 半」彩排登记项（2026-09-25/26）
+
+**背景**：票 20（端到端验收）开工前先做机器侧彩排 —— 因为全仓 `out/**/verification/` 实测 **= 0**，即票 19 交付的验收 harness **从未在真实 run 目录上实跑过**。彩排 + 独立复审 + 复审后修正 + P-1 诊断共四轮子代理，产出见 `.scratch/t20-rehearsal/`（彩排）、`.scratch/t20-review-2/`（复审）、`.scratch/t20-p1/`（缺陷诊断）。
+
+**本轮已修（4 项，均有变异自证）**：① `package.json` 缺 `verify:sensitive` 入口（README/冻结清单 §3 均登记但实现缺失）；② `verify:sample` 的 T3 关联链路**假空**（认 `links/entries/correlations`，真实产物用 `forward/reverse`）；③ 同文件 T5 条目 `name` 恒空（读数组 `names`，真实为字符串 `name`）；④ **P-1 截图收尾竞态**（详见 `.scratch/t20-p1/REPORT.md`：`snap.mark` 引用行指向已清理的截图/结构文件 → `verify:archive` 断链 FAIL，且台账「行未落盘」与时间线确有该行自相矛盾；根因 = `SessionBoot` 首行门缓冲语义被压成 `null`；**触发变量 = 启动窗口长度（命中的 4 次均 ≥4189ms），真人 run 必然命中**；修法 = 有界等待首行门，缺省行为不变）。
+
+**本轮登记（未修，用户裁定「登记即可」）**：
+
+| # | 项 | 内容 | 去向 |
+|---|---|---|---|
+| **R1-5** | **policy 完备性门禁的扫描面可被测试自身写脏 → 假 RED** | `tests/policy-completeness.test.ts:145` 的 `survey()` 扫描根 = `['.scratch', os.tmpdir()]`，二者均为测试自身会写入的位置（本项目测试把夹具 run 写进 `os.tmpdir()`，实测**单轮全量测试新增 263 个 `ac-*` 目录**；且项目约定「`/tmp/` 不可靠 ⇒ 用仓库内 `.scratch/`」）。⇒ 夹具 run 被当作「正式生产面」，可**稳定复现** `§2-F1` 报 7 个 `role=UNCLASSIFIED` 位置：`/flows/*/steps/*/stepLabel`、`/ws/*/src`、`/evidence/size/warning`、`/overview/integrity/tornTail`、`/summary/dialogOverlays/*/dialog`、`/reportView/gapFill/keySemantics`、`/runs/*/gapFillFor`（**这 7 个键在 `src/` 均为真生产字段**）。**定性证据**：同一门禁在**只含真实 run 的语料**上 **10/10 PASS**（`UNCLASSIFIED = 0` 实质成立）；把 TEMP 指向仓库外干净目录且语料无测试夹具时也 PASS。**另**：宿主 `%TEMP%` 曾积压 **65,009 个 `ac-*` 目录**（共 66,341 条目，本项目测试泄漏），单次 `survey()` 实测 **208.5s** ⇒ 全量门禁从 ~80s 涨到 **17 分钟**。**单变量证明（2026-09-26）**：在干净 TEMP 下**只跑 `tests/organize-m5-coverage-merge.test.js`**（5/5 PASS），它留下 **10 个夹具 run**，随后门禁即 **9/10 FAIL**（`not ok 2 §2-F1`）⇒ 单一既有测试的夹具即可稳定翻红该门禁。**非回归判定**：门禁测试、夹具测试、`config/default-rules.json` 相对基线 `a9bbdbd` **逐字节未变**（夹具为**手写 JSON**，不走生产采集代码；本轮改动仅在 `src/capture/**`+`src/timeline/**`+`src/verify/verify-sample.ts`+对应测试）⇒ **与本轮无关的既有潜伏缺陷**。**⚠ 诚实标注**：票 19 曾记录该门禁 **PASS ×3**，与本轮确定性 FAIL 不符，**差异原因未定**（最可能是泄漏夹具的累积量/扫描窗口变化所致）⇒ **该门禁历史 PASS 的证据强度弱于登记值，R1-5 的修法是恢复其可信度的前提**。 | **测试侧门禁健壮性缺陷，非产品/策略缺口**。修法建议：收窄扫描根到**显式声明的语料路径**，或排除测试夹具前缀（`ac-*`）。**严禁**用「给这些位置补 policy」来消除 —— 那会把夹具形态固化进声明面。owner = **测试 harness 后续票**（与 R1-4 同族）。**残留 open** |
+| N-2 | `verify:v1` / `verify:archive` 等 5 处 `resolveRunDir` 硬编码 `repoRoot()/out`，不认 `--out` / `AC_OUT`（`paths.ts` 的 `resolveOutRoot` 覆盖语义未被 harness 复用） | runId 单参形态**只对默认 `out/` 根有效**；传目录（绝对/相对）可绕开。**已写进 runbook** 作为操作须知；去向 = 测试 harness 后续票 |
+| N-3 | 历史 run 的 `verify:sensitive` **疑似误报**：raw 命中 8 处 `token=jwt%3Asha256%3A…`（已脱敏指纹的**整体 URL 编码**形态），未被 `REDACTED_FORM_RE` 幂等护栏覆盖 | 属 ADR-0005「单一规则源」口径 + FAIL 语义变更 ⇒ **需 HITL 决定**是否纳入护栏；本轮不改（避免悄悄放宽 ⑩ 判据） |
+| N-6 | README 曾把 `out/run-2026-09-10T15-44-34-5b96` 记为「已知良好 run」，但新 harness 判其 **FAIL 3/10**（缺 `startedAt`/`params`/`degrade[]`） | **已在 README 就地标注**：历史 run 不适用新 harness，**真人 run 必须新采**；不得为迁就老档案放宽断言 |
+| N-7 | `analysis/correlation.json` 的 `chains[]`（含 `actionSeq`/`reqSeq`/`respSeq`/`complete`）才是**字面意义**的「操作→请求→结果完整链路」；T3 现采的 `forward`/`reverse` 并非完整链路（177 份产物中 61 份 `chains` 非空，max 2 条） | **非阻塞**，本轮不采；已在 runbook「已知现象」提示真人 run 可另行查看该字段 |
+| P-2 | 外发清洁扫描在公开站 run 报「宿主绝对路径 1 处（样例 `t:\`）+ 原始档案路径 6 处」⇒ `manifest.export.cleanliness.passed=false` | 出包不阻断，但会让 ⑩ 的自然判读变复杂；**未取证**是否页面内容/正则误报 ⇒ 登记待复核 |
+| M2 | 快速收尾下截图**丢图**（非断链）：`demo` 路径实测 0 kept / 5 fail；慢节奏对照 7/7 稳 | 与 P-1（断链）**不同形态**，P-1 修复后仍未收口；登记 |
+| 卫生 | `%TEMP%` 积压 65,009 个本项目测试泄漏的 `ac-*` 目录（约 1.4 GB 估） | **已于 2026-09-26 清理**（用户授权，脚本 `.scratch/t20-cleanup.cjs`，结果 `.scratch/t20-cleanup-result.json`）。**治本**（测试应自清理）归测试 harness 后续票 |
+
+**第四轮独立复审 + T17 门禁重跑（2026-09-26，报告 `.scratch/t20-review-4/REPORT.md`）** —— 因 P-1 改动落在 T17 原证据面（Tests/Security）内，故合成一次做掉：
+
+- **A1 · T3 计数口径 = PASS**：`correlationLinks` 实测只含正向；反向完整单列 `reverseSignals`/T3b 且不进 T3 计数；`reqSeq=`/`snapSeq=` 指向正确字段、`evidence=` 保留；变异改回「正向+反向」→ 2 条用例**真实 FAIL**（expected 3/actual 7；expected 0/actual 2）。
+- **A2 · P-1 首行门修复 = PASS WITH NON-BLOCKING NOTES**：正不变式成立 —— **真机（saucedemo）18 run 断链 0 / 台账矛盾 0**，等价修复前态 6 run 中 2 run 命中 4 处断链；缺省路径**逐字等价**（`snapshot.ts:1151` 由 `if (this.awaitSessionRow)` 守卫，该文件 `git diff` 只有新增行）；**不加重** `STARTUP/PRE-SESSION HANG` 残余（等待有界，`Promise.race` + `clearTimeout`，首行门四出口全 settle）。
+- **⚠ A2-NOTE-1（需 HITL，未修）**：**cap 超时路径 fail-open** —— 20s cap 耗尽 ⟹ writer 未封口 ⟹ 行必入缓冲 ⟹ `sink.emit` 得 `seq=null` ⟹ 删图记 fail ⟹ 缓冲行随后被 `ensureSessionRow` 补写 ⟹ **断链引用被重建**。已用探针直接实证（`.scratch/t20-review-4/probe-p1-timeout.cjs`，`awaitSessionRow` 永不 resolve、等满 20s 后打印 `dangling=[{seq:2,file:'blobs/shot/snap-00001-v.png'}]`）。与 `src/capture/snapshot.ts:236-241` 注释「不会产生断链引用」**相反**。生产 cap 从未触发（首行 1–2s 内落盘）。候选修法：**(c) 让 `SnapshotSink.emit` 区分「已缓冲（必写）」与「已丢弃」**（= P-1 根因的正解，可同时消掉这次等待）；(a) 至少更正注释。**属语义/契约取舍 ⇒ 需 HITL 拍板**。
+- **crash-drill Part C 根因已定位（新，改变既有定性）**：`scripts/crash-drill.js:283` **硬编码** `runDir=boot-race` ⇒ `profile/boot-race` 逐轮复用、积至 **196 条** > 宿主闸门 50 ⇒ 子进程**启动即被拦**（`rows:0, exitCode:1`，`SAFE_DELETE_BULK_CONFIRM_REQUIRED count:173`）⇒ **采集代码一行未跑，与 P-1 无关**。⇒ 既有登记里「`capture-child` 在写首行前挂起」的定性**很可能是误诊**（把「drill 自身未启动」读成了产品挂起）。建议：drill 每轮用唯一 run 名；**未验证**「清空 `profile/boot-race` 后 Part C 是否转绿」——沙箱闸门拒绝删除该目录（196 > 50），需**非沙箱环境定论**。本轮实测：**A 15P/1F**（`kill=fallback`，沙箱无 `taskkill`，环境级）· **B 16P/0F** · **C 2P/7F**。
+- **Tests = unit 459/462 + headful 5/5**（干净 TEMP）；3 处失败**全部在案，新失败 0**；`video-budget` 独占单跑回升 **89.89%**（并跑 78.81%）⇒ 印证 R1-4 负载敏感。
+- **Security / Dynamic maps / 定向集**：`verify:sensitive` 真实 run 双轨 **0 命中**（16 + 8 文件）；raw 只读（前后全文件哈希一致）；`probe-dm-live` 代理✅/零明文✅/容器保留✅；Architecture+Policy+Consumer+TargetURL 定向集 **42/42**；`§2-F1` **双口径**：真实语料 **10/10**、夹具语料 **9/10**（R1-5）。
+- **抽验**：彩排报告 9 项 + 第二轮复审 7 项**全部独立复现，零失实**（已 ERRATA 的两条未重复计入）。
+- **T17 结论 = `PASS WITH NOTES`，不重开**：六类「被测对象未变」的门禁逐类 PASS；与 P-1 直接相关的写入/首行门/清理路径由 `snapshot-settlement` 12/12（连续 15 次全绿）、`session-boot`、crash-drill A/B、**18 次真机零断链**共同覆盖。
+
 ### 3.2 卫生问题
 
 - `profile/` 目录已堆积 **282+** 个 Chromium profile（各票历史遗留）；每个 run 只清理自己的，其余**永不回收**。属磁盘卫生问题，与主线无关。

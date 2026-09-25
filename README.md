@@ -44,11 +44,21 @@
 | 类型检查 | `npm run typecheck` | PASS |
 | 全量测试 | `npm test`（双车道编排） | **PASS ×3 连续，零漂移**（unit **457/457** · headful **5/5**） |
 | 崩溃安全网实测 | `node scripts/crash-drill.js` | Part A/B **确定性全绿**（32 项，含真实 `taskkill`）；**Part C 为已登记的可靠性残余 `STARTUP/PRE-SESSION HANG`**（实测 2/18 ≈ 11%） |
-| 档案核验 | `npm run verify:archive -- <runDir>` | PASS 10/10 |
+| 档案核验 | `npm run verify:archive -- <runDir>` | PASS 10/10（**该结果对「当时采集的 run」成立**；票 19 之后 schema 有过 additive 变更，历史 run 不适用新 harness，见下） |
+
+> **⚠️ 2026-09-26 门禁状态更正（票 20 A 半彩排实测）**：上表 `unit 457/457 PASS ×3` 是 **2026-09-21 票 19 收口时**的快照。票 20 开工前彩排后，当前实测为 **unit 459/462 + headful 5/5（EXIT=1）**，三处失败**全部已在案、非新增缺陷**：
+> ① `§2-F1 policy 完备性` —— **门禁扫描面被测试自身夹具写脏导致假 RED**（扫描根含 `.scratch` 与 `os.tmpdir()`；同一门禁在只含真实 run 的语料上 10/10 PASS）。已登记 **R1-5**，见 `PROGRESS.md` §3.1.7；
+> ② `verify-archive.test.js` 的 `spawnSync … EBUSY` —— 本机沙箱 piped spawn 限制（三方独立复现）；
+> ③ `video-budget.test.js` 视频覆盖 88–89% 掉在 90% 线下 —— 已登记 **R1-4 族**环境级 flake，**残留 open**。
+> 另：票 20 A 半修了 4 处缺陷（其中 **P-1 截图收尾竞态**属 `src/capture/**` + `src/timeline/**` 变更 ⇒ **T17 RELEASE GATE 的证据面需重新覆盖**，已做）；**历史 run（如 `run-2026-09-10T15-44-34-5b96`）不适用新 harness**（缺 `startedAt`/`params`/`degrade[]`），真人 run **必须新采**，不得为迁就老档案放宽断言。
+>
+> **2026-09-26 第四轮独立复审 + T17 重跑结论 = `T17 PASS WITH NOTES`（不重开）**：P-1 正不变式在**真机 18 run 上断链 0 / 台账矛盾 0**（等价修复前态 6 run 中 2 run 命中 4 处断链）；定向集 42/42；`verify:sensitive` 双轨 0 命中；raw 只读成立；`snapshot-settlement` 12/12（连续 15 次全绿）。`crash-drill` 本次 **A 15P/1F（沙箱无 `taskkill`，环境级）· B 16P/0F · C 2P/7F**，且 **Part C 根因已定位为 drill 脚本自身缺陷**（`scripts/crash-drill.js:283` 硬编码 `runDir=boot-race` ⇒ profile 复用积至 196 条被宿主闸门拦截，采集代码一行未跑）—— 既有「`STARTUP/PRE-SESSION HANG`」的定性**很可能为误诊**，待非沙箱环境复验。
+> 待 HITL 一项：**P-1 的 20s cap 超时路径 fail-open**（超时后仍会重建断链引用，与 `snapshot.ts:236-241` 注释相反）；建议正解是让 `SnapshotSink.emit` 区分「已缓冲（必写）」与「已丢弃」，属契约取舍。
 
 > `npm test` 自 2026-09-18 起改由 `scripts/run-tests.mjs` 编排：**unit 车道**（43 文件 / `--test-concurrency=8`）+ **headful 串行车道**（`float-ui.test.js` / `--test-concurrency=1`），两者必须同时 PASS 才算总 Gate PASS。此前「401–404 随机漂移」已消除；**票 19 另加固防「假绿」闸门**：`dist/tests` 中存在、但 `tests/` 无对应源文件的过期编译产物会被判 FAIL，强制先 `npm run build`。
 > `crash-drill` 含真实浏览器与真实强杀，**须单独跑**（与全量测试并发时，其宿主负载会打挂 `video-budget` 的低余量断言，见 P1）。
 > `crash-drill` 的 **Part C（启动窗口竞态）是已登记的独立可靠性残余 `STARTUP/PRE-SESSION HANG`**（见 `PROGRESS.md` §3.1 残余表），**不是**普通 test flaky。首次量化（2026-09-20）：**18 次调用 16 PASS / 2 FAIL（11.1%）**，失败全在 Part C；**Part A/B 32 项崩溃安全断言 18/18 全绿**，故崩溃安全性质不受影响。**其 stale-lock 后果已实测为 `CASE A · recoverable`**（产品自身会清锁、纠正 manifest 并继续正常采集，无需人工干预）。**挂起根因半边 `NO EXISTING OWNER`**；**恢复半边 owner = 票 02**（`repair.ts` + `crash-safety.test.ts` ⑦c 永久回归）。**该残余不阻塞 Ticket 17。**
+> **2026-09-26 更新（改变定性）**：Part C 的失败根因**已定位为 drill 脚本自身缺陷** —— `scripts/crash-drill.js:283` **硬编码** `runDir=boot-race`，于是 `profile/boot-race` 被逐轮复用、积至 **196 条** > 宿主闸门 50 ⇒ 子进程**启动即被拦**（`rows:0, exitCode:1`），**采集代码一行未跑**。⇒ 上文「`capture-child` 挂起」的定性**很可能为误诊**。**未验证**：清空 `profile/boot-race` 后 Part C 是否转绿（沙箱闸门拒绝删除该目录，需**非沙箱环境**定论）。详见 `.scratch/v1-implementation/PROGRESS.md` §3.1.7 与本机第四轮复审报告 `.scratch/t20-review-4/REPORT.md`。
 
 详细进度、已修缺陷、未消除隐患与逐票去向见 [`.scratch/v1-implementation/PROGRESS.md`](./.scratch/v1-implementation/PROGRESS.md)。
 T17 最终收口报告见 [`.scratch/v1-implementation/T17-FINAL-CLOSURE.md`](./.scratch/v1-implementation/T17-FINAL-CLOSURE.md)（**`T17 RELEASE GATE = PASS`**）；**2026-09-20 独立复核实测**见 [`.scratch/v1-implementation/T17-REVERIFY-2026-09-20.md`](./.scratch/v1-implementation/T17-REVERIFY-2026-09-20.md)（八类门禁重新实测全 PASS、R0 = 0）。
@@ -213,6 +223,8 @@ npm run demo -- --out <临时目录>
 | [`docs/adr/0005-declarative-redaction-boundary.md`](./docs/adr/0005-declarative-redaction-boundary.md) | **ADR-0005 声明式脱敏边界**：边界 = `medium + schema/path + field role`，不再靠值/键字符串形态猜；六角色（含 `UNCLASSIFIED` fail-closed）；dynamic map 键一律代理且**禁止遍历所有键**；摘要排除按 provenance；surrogate 16 hex + 碰撞 fail-closed |
 | [`CONTEXT.md`](./CONTEXT.md) | 领域术语表（glossary，随定案即时回写）+ 设计原则 + V1 约束 |
 | [`docs/v1-acceptance-checklist.md`](./docs/v1-acceptance-checklist.md) | V1 手工验收十一条（操作 / 检查对象 / 通过判据 / 产物位置） |
+| [`docs/v1-acceptance-runbook.md`](./docs/v1-acceptance-runbook.md) | **票 20 真人 run 操作手册**：两个 run（本地靶场 / 公开站辅靶场）分步操作、十一条→命令/产物/人工判断映射、**收尾后 60 秒前置门禁**、已知现象清单、通过线 |
+| [`docs/v1-acceptance-record-sheet.md`](./docs/v1-acceptance-record-sheet.md) | **票 20 操作期空白记录表**（run 不可重来 ⇒ 必须边操作边记；随 run 归档的一次性凭证。全部勾选框留空，零预勾选） |
 | [`.scratch/v1-implementation/spec.md`](./.scratch/v1-implementation/spec.md) | V1 实现规格（64 条 user story / Implementation Decisions / 冻结值总表） |
 | [`.scratch/v1-implementation/tickets.md`](./.scratch/v1-implementation/tickets.md) | 20 张实现票索引：依赖图 / 前沿 / 工作纪律 |
 | [`.scratch/v1-implementation/PROGRESS.md`](./.scratch/v1-implementation/PROGRESS.md) | **实现进度与隐患交接**：逐票提交号 / 已修缺陷 / 未消除隐患与去向 / 验证入口 / 环境依赖 |
