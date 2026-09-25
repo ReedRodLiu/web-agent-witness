@@ -1,0 +1,56 @@
+{
+ "runId": "run-2026-09-25T142908-c6bd",
+ "pass": true,
+ "checks": [
+  {
+   "name": "目录结构",
+   "ok": true,
+   "detail": "raw/timeline.ndjson（主文件） + manifest.json + analysis/index.json 齐备"
+  },
+  {
+   "name": "首行 meta.session",
+   "ok": true,
+   "detail": "meta.session 含 runId/targetUrl/startedAt/tool"
+  },
+  {
+   "name": "seq 全局单调连续",
+   "ok": true,
+   "detail": "seq 自 1 连续至 80，无缺口"
+  },
+  {
+   "name": "全行可解析",
+   "ok": true,
+   "detail": "时间线全部分片的完整行均可解析（badJsonRows=0）"
+  },
+  {
+   "name": "末行 meta.seal",
+   "ok": true,
+   "detail": "末行 = meta.seal（reason=float-stop）"
+  },
+  {
+   "name": "manifest 必备字段",
+   "ok": true,
+   "detail": "runId/startedAt/targetUrl/tool/capture.status 齐备"
+  },
+  {
+   "name": "ref 可达(shot/struct/body/video)",
+   "ok": true,
+   "detail": "全部 2 处 blob 引用文件均存在（含 shot/struct/body/video）"
+  },
+  {
+   "name": "manifest.params 存在",
+   "ok": true,
+   "detail": "manifest.params 存在（参数集中化落盘，工单 20 定案）"
+  },
+  {
+   "name": "manifest.degrade[] 存在",
+   "ok": true,
+   "detail": "manifest.degrade 为数组（1 条登记，工单 18 定案 14 码）"
+  },
+  {
+   "name": "B 类产物无 settled 键",
+   "ok": true,
+   "detail": "analysis/ 全部 JSON 未发现 capture-time 候选终局键 \"settled\"（P1#3 负断言）"
+  }
+ ]
+}
