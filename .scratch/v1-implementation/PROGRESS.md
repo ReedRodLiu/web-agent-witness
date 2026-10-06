@@ -19,8 +19,9 @@
 | **Post-V1 acceptance hardening（非 implementation ticket）** | **T24** = 测试 TEMP fixture ownership（`85462a5`）· **T25** = `verifyEvidence` 产品侧临时副本 ownership（`680dab4`）。两者**均不改变 V1 feature scope**，独立审核均 **PASS WITH NON-BLOCKING NOTES**（0 BLOCK）。**不重新编号进入原 20 张功能票，不得改写成 "22/22 implementation tickets"。** 见 §1.6 |
 | 未开工票 | **0** —— V1 实现阶段已收官；RC closure 阶段不新开功能票 |
 | 当前 master HEAD | **`680dab4`** = GitHub `origin/master`（2026-10-06 实测 ahead/behind = **0/0**）。⚠️ `.agent/CURRENT.md` 原记的 `8338c2c` 是**票 20 收口时**的 HEAD，已被 T24/T25 超越，本轮已按实测真相纠正 |
-| 当前门禁（**原生 Windows非沙箱实测**） | `npm ci` / `npm run typecheck` / `npm run build` 全 **EXIT=0** · `npm test` **EXIT=1**（unit **485/487**（45 文件）+ headful **5/5**，339s；**收尾复跑 484/487**，多出 `票 07 · 轻量档` = RC-KL-4 间歇端口碰撞）。**3 处失败均已定位根因 + pristine HEAD 基线对照证伪为非本轮引入**：① `verify-archive` P1#1 = 宿主级 `spawnSync(node.exe)` 管道 `EBUSY`（**裸 3 行探针 3/3 复现**，`stdio:'ignore'/'inherit'` 可通）；② `video-budget` 标准档覆盖率 **87.90–88.41%**（阈值 90%，独占单跑亦 3/3 FAIL；基线 88.20–88.73%）⇒ **R1-4 口径由「负载敏感 flake」收紧为「稳定低于阈值」**；③ `票 07 · 轻量档` = `listen(0)` 临时端口命中 Chromium 受限表（5061）⇒ `ERR_UNSAFE_PORT`，独占单跑 4/4 未复现。TEMP `ac-*` **全程增量 = 0**（63879 → 63879）· `policy-completeness` **10/10 PASS** · 声明式边界定向集 **56/56** |
+| 当前门禁（**原生 Windows非沙箱实测；RC-KL-1 修复后**） | `npm run typecheck` / `npm run build` 全 **EXIT=0** · `npm test` **EXIT=1**（unit **492 tests / 490 pass / 2 fail**（46 文件）+ headful **5/5**，302s）。**2 处失败与修复前完全同一** ⇒ **本轮新增 FAIL = 0**：① `verify-archive` P1#1 = 宿主级 `spawnSync(node.exe)` 管道 `EBUSY` = **RC-KL-2**（**裸 3 行探针 3/3 复现**，`stdio:'ignore'/'inherit'` 可通）；② `video-budget` 标准档覆盖率 **87.90–88.41%**（阈值 90%，独占单跑亦 3/3 FAIL；pristine 基线 88.20–88.73%）= **RC-KL-3** ⇒ **R1-4 口径由「负载敏感 flake」收紧为「稳定低于阈值」**。TEMP `ac-*` **全程增量 = 0**（63887 → 63887）· `policy-completeness` **10/10 PASS** |
 | crash-drill Part C | **harness 缺陷已关闭；产品 defect 定性已撤销。** 详见 §1.7 |
+| **RC-KL-1（P-1）** | ✅ **CLOSED**（2026-10-06，用户裁定 Option B）—— 三态契约 `written`/`buffered`/`dropped`，由 `session-boot` 给出，snapshot 不再按 `seq===null` 猜；复验 cap 超时场景 `dangling` 由 1 变 **0**。详见 §1.10 |
 | T17 Release Gate | **`PASS`**（2026-09-18 首次；2026-09-20 独立复核实测再次 PASS，八类门禁全 PASS、R0 = 0；报告 = `.scratch/v1-implementation/T17-FINAL-CLOSURE.md` + `T17-REVERIFY-2026-09-20.md`，schema CHANGELOG ⑱） |
 
 ### 1.1 已闭合票
@@ -122,17 +123,17 @@ Part A/B/C 全部改用唯一 run 目录；`main()` 不再整目录 `rmSync(ROOT
 
 **如实附注**：A 的 `report.md` 页脚仍写 `STARTUP/PRE-SESSION HANG owner = 恢复半边票 02 / 根因半边 NO EXISTING OWNER`。本轮已撤销该定性的**产品侧**（§1.7），但**刻意不回改历史 run 内文字** —— 改它等于篡改验收档案；差异以 `RC-CLOSURE-2026-10-06.md` 为准。
 
-### 1.9 RC Known Limitations（全部有 owner；**待主会话拍板，不得自行决定**）
+### 1.9 RC Known Limitations（全部有 owner；RC-KL-1 已于 2026-10-06 CLOSED）
 
 | 编号 | 内容 | 去向 |
 |---|---|---|
-| **RC-KL-1** | **P-1 20s cap fail-open**（A2-NOTE-1）：cap 超时 → writer 未封口 → 行入缓冲 → `sink.emit` 得 `seq=null` → 删图记 fail → 缓冲行随后被补写 ⇒ **断链引用被重建**（探针实证 `dangling=[{seq:2,file:'blobs/shot/snap-00001-v.png'}]`），与 `snapshot.ts:236-241` 注释相反。**正式 run 从未触发**（首行 1–2s 内落盘）。**不得**用「20s 改 60s」掩盖 | **HITL**：Option A（先打 rc1，v1.0 前做最小契约修复）/ Option B（RC 前修 `SnapshotSink.emit` 三态：已写盘 / 已缓冲且保证写盘 / 已丢弃）。**改正式契约须主会话批准** |
+| ~~**RC-KL-1**~~ | ✅ **CLOSED（2026-10-06，用户裁定 Option B）** —— 原缺陷：P-1 20s cap 超时 → 行入缓冲 → `emit` 得 `seq=null` → 删图记 fail → 缓冲行随后被补写 ⇒ **断链引用**（探针实证 `dangling=[{seq:2,file:blobs/shot/snap-00001-v.png}]`）。**已按三态契约修复**（`RowSubmitResult` = `written`/`buffered`/`dropped`，由 `session-boot.submitRow` 给出，snapshot 不再按 `seq===null` 猜）⇒ 复验 `dangling=0`、buffered 不记 fail。详见 §1.10 与 `RC-CLOSURE-2026-10-06.md` §5.1 | **已关闭**，不再作为 v1.0.0 Known Limitation |
 | **RC-KL-2** | 宿主级 `spawnSync(node.exe)` **管道** `EBUSY`（`status=null`、stdout 空、**不抛异常**）。连带 ① `verify-archive` 1 条 FAIL ② crash-drill Part A 的 `taskkill` 调用退回 fallback。**裸 3 行探针 3/3 复现**；`stdio:'ignore'`/`'inherit'` 可通 | 环境级，非产品缺陷。**本机三处踩坑**（`spawnSync` 管道 / `.cmd` 代码页破坏中文路径 / Node 驱动把「一步未跑」读成「全 FAIL」）|
 | **RC-KL-3** | `video-budget` 标准档覆盖率 **88.x%**（阈值 90%），**独占单跑亦 3/3 FAIL**（87.90–88.41%），pristine 基线 88.20–88.73% | R1-4 族，owner 票 19 线。**口径更正**：不再按 flake 对待；须补真实余量（重标阈值走 ADR / 改编码参数）或如实下调阈值 |
 | **RC-KL-4** | **靶场端口命中 Chromium 受限端口表**：`fixture/server.js:1274` 用 `listen(0)` 取 OS 临时端口，本轮分配到 **5061**（5060/5061 在受限表内）⇒ `page.goto` 抛 `ERR_UNSAFE_PORT` ⇒ 采集子进程启动失败、`票 07 · 轻量档` FAIL（收尾复跑 unit **484/487** 时新增）。独占单跑 4/4 未复现 ⇒ **间歇** | 测试靶场健壮性，不涉产品。修法 = `listen(0)` 之后校验端口不在受限表内、命中则重取 |
 | **ancillary ×4** | cross-domain iframe · WS/SSE 帧级 · multi-run 补漏 · 多标签归属 | 票 20 已正式登记 `unverified / nonblocking` ⇒ **V1.1 coverage backlog，本轮不重开**（不为追求「100% 覆盖」而重开）|
 
-**另待主会话拍板**：GitHub repository description 仍为「仅完成仓库初始化与技能配置」（严重过时，本轮**未自行修改** GitHub settings）·宿主 TEMP 63,879 个 `ac-*` 历史存量是否清理 ·是否打 `v1.0.0-rc1`。
+**已决**：GitHub repository description 已更新为与事实一致的一句话定位（仓库仍 private）· **RC-KL-1 已按 Option B 修复并由用户判定 CLOSED** · 用户已批准发布 `v1.0.0-rc1`。**仍待决**：宿主 TEMP 63,879 个 `ac-*` 历史存量是否清理（破坏性操作）。
 
 ### 1.5 票 20 收口 · V1 验收结论（2026-10-06）
 
@@ -317,6 +318,46 @@ digest.keys[]  = ["sessionMap","sessionMap.sha256:73e2bfb75f87084b","sessionMap.
 
 
 ---
+
+### 1.10 RC-KL-1 修复（P-1 三态契约 · Option B · 2026-10-06）
+
+**根因**：`SessionBoot.emitRow` 返回 `boolean`，「已入缓冲（行必写、seq 待定）」与「被丢弃（永不写）」**都返回 true**；
+`capture-child.emitRowWithSeq` 再压成 `number | null`。于是 `SnapshotCapture` 的 `written == null` 同时意味着
+两件**语义相反**的事，而它只能**一律删 blob**。20s cap 超时制造前一种情形 ⇒ 断链引用。
+
+**契约**（`RowSubmitResult`，由**拥有 writer 状态知识的层**给出，`snapshot` 不再重判）：
+
+| state | seq | blob | 台账 |
+|---|---|---|---|
+| `written` | 必有 | 保留 | keep |
+| `buffered` | **不携带**（不伪造） | **保留** | **keep，不记 fail** |
+| `dropped` | — | 可删 | fail（带 reason） |
+
+- `emitRow()` **保留原 boolean 形状不动**（避免既有 consumer silent change）；`capture-child` 新增 `emitRowWithOutcome`。
+- **零漂移**：`FIRST_ROW_GATE_WAIT_CAP_MS` 仍为 `20_000`（未改 60s、未加 retry、未无限等待）；
+  新增 `firstRowGateWaitCapMs` **仅作内部构造注入点**供回归秒级复现。
+  **schema / 行结构 / blob 命名 / `src/organize/**` / `docs/` 全部零改动**。
+- **「buffered 后必写」保证归属已核实**（保证成立，故未触发 SPEC ESCALATION）：
+  `submitRow` 首行即查 `writer.isSealed` 并返回 `dropped` ⇒ 已封口的行不会进 buffer；补写走同一个 `writer.write`。
+  ⚠️ 独立审查用探针找出**两条例外**（P1 先封口 ⇒ 丢 buffer；P2 `meta.session` 被拒 ⇒ 不 flush），
+  生产均不可达但**已在注释明示**，并限定「本契约只保证不得删 blob」。
+
+**回归与变异**：`tests/p1-emit-contract.test.ts`（5/5）A/B/C/D + ★自证；**4/4 mutation 全杀**（逐字节复原 + `diff`）。
+⚠️ 第一版 helper 曾用 `emitRow` 自拼三态、绕过生产 `submitRow` ⇒ 变异 1 杀不掉、5/5 全绿；
+改为直调后立即被杀死。**「回归全绿」≠「判据有效」。**
+
+**独立审查**：PASS WITH NON-BLOCKING NOTES（0 BLOCK / 4 NOTE），报告 `p1-option-b-review-2026-10-06.md`；已采纳 3 条 NOTE。
+
+**修复后实测**：native gate typecheck/build EXIT=0；`npm test` unit **492 tests / 490 pass / 2 fail** + headful **5/5**；
+crash-drill **仅 Part A taskkill（RC-KL-2 已知项）**、**Part C 12/12**；TEMP `ac-*` 增量 **0**；**本轮新增 FAIL = 0**。
+A/B 复核：六项 verifier 全 exit 0、悬空 0、明文 0、raw 哈希不变、人工区逐字保留。
+生产路径直接复验 `.scratch/probe-p1-fixed.cjs`：`outcomes=[{"state":"buffered"}]`、**`dangling=0`**、`kept=1/fail=0`。
+
+⇒ **用户判定 RC-KL-1 = CLOSED**，不再作为 v1.0.0 Known Limitation。
+
+**⚠️ 另修正一条既有断言方向**：`snapshot-settlement.test.ts` 原断言「去掉首行门等待必须复现 dangling」，
+契约修好后该前提**不再成立**（正确性已不依赖等待）⇒ 改为断言「**无等待也不断链**」（更强），
+「缺陷确实存在过」的历史证明移交 `p1-emit-contract` 的 ★ 自证用例。**方向变化已如实说明，未静默改掉。**
 
 ## 2. 本轮发现并已修复的缺陷（全部由独立审核挖出，非实现方自报）
 

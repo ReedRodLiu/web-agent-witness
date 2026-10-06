@@ -14,8 +14,8 @@
 | native release gate | `npm ci` / `typecheck` / `build` **全 PASS**；`npm test` **EXIT=1**（unit 485/487、headful 5/5），2 处失败**均经基线对照证伪为非本轮引入**，且根因已定位到宿主级 `spawnSync` 管道 EBUSY |
 | crash-drill Part C | **结论 A：harness fixed, product PASS** —— 修harness 后非沙箱前台连跑 3 轮，**Part C 12/12 全绿 ×3**；历史 `STARTUP/PRE-SESSION HANG` 作为产品 defect 的定性**撤销**（改为 `misdiagnosed due to crash-drill state reuse`） |
 | A/B reverify | **机器侧全绿**：A/B 的 archive / sensitive / evidence / sample / report / v1 **全部 exit=0**；raw 逐文件哈希不变、`analysis/` 未被重写、人工区（含 `- [x] PASS` / `- [x] DEGRADED`）逐字保留、TEMP `ac-*` 增量 = 0 |
-| Known Limitations | 3 项（RC-KL-1/2/3）+ 4 项 ancillary 保持 `unverified / nonblocking` |
-| 是否推荐 `v1.0.0-rc1` | **有条件推荐**（见 §6）。唯一未闭合项RC-KL-1（P-1 20s cap fail-open）属**契约取舍**，须主会话拍板 |
+| Known Limitations | **RC-KL-1已 CLOSED**（Option B 三态契约修复，§5.1）· 余 RC-KL-2/3/4 三项 open+ 4 项 ancillary 保持 `unverified / nonblocking` |
+| 是否推荐 `v1.0.0-rc1` | ✅ **推荐**（RC-KL-1 已按 Option B 修复并收口，§5.1；本轮新增 FAIL=0）。**仍未打 tag**，等主会话拍板 |
 
 ---
 
@@ -238,6 +238,58 @@ not ok 票07 · 轻量档：视频关 / 长图关 / body 50MB + 降级声明（�
 ---
 
 ## 5. Remaining Known Limitations（全部有 owner，无「无主缺陷」）
+
+> **2026-10-06 晚间更新：RC-KL-1 已按用户裁定 Option B 修复并收口 ⇒ `RC-KL-1 = CLOSED`。**
+> 详见 §5.1。其余三项分类**未变**（不得趁本轮顺手改分类）。
+
+### 5.0 当前状态
+
+| 编号 | 状态 | 依据 |
+|---|---|---|
+| **RC-KL-1** | ✅ **CLOSED** | 三态契约 + 四类回归 + 4/4 mutation + 独立审查 PASS WITH NON-BLOCKING NOTES + native gate新增 FAIL=0 + A/B 复核全绿。§5.1 |
+| RC-KL-2 | open（环境级） | 宿主级 `spawnSync(node.exe)` 管道 EBUSY |
+| RC-KL-3 | open（R1-4 族） | `video-budget` 覆盖率 |
+| RC-KL-4 | open（间歇） | 靶场端口命中 Chromium 受限表 |
+| ancillary ×4 | `unverified / nonblocking` | V1.1 coverage backlog，本轮不重开 |
+
+### 5.1 RC-KL-1 修复（P-1 · 20s cap fail-open · Option B）
+
+**根因**：`SessionBoot.emitRow` 返回 `boolean`，「已入缓冲（行必写、seq 待定）」与「被丢弃（永不写）」**都返回 true**；
+`capture-child.emitRowWithSeq` 再压成 `number | null`。于是 `SnapshotCapture` 眼里的 `written == null`
+同时意味着两件**语义相反**的事，而它只能**一律删 blob**。20s 首行门 cap 超时恰好制造前一种情形：
+行进了 buffer ⇒ 截图被删 ⇒ 随后 `ensureSessionRow` 补写该行 ⇒ **dangling ref**。
+与 `snapshot.ts` 旧注释「档案仍自洽，不会产生断链引用」**相反**。
+
+**契约改动**（`emit` 三态，**由拥有 writer 状态知识的层给出**）：
+
+| state | 语义 | seq | blob | 台账 |
+|---|---|---|---|---|
+| `written` | 已定序 | 必有 | 保留 | keep |
+| `buffered` | **所有权已转给 writer** | **不携带**（不伪造） | **保留** | **keep**（不记 fail） |
+| `dropped` | writer 明确未接受、无未来写入义务 | — | 可删 | fail（含 `reason`） |
+
+- 落点：`src/timeline/session-boot.ts` 新增 `RowSubmitResult` + `submitRow()`；`emitRow()` **保留原 `boolean` 形状不动**（避免既有 consumer silent change）。
+- `src/capture/snapshot.ts`：`SnapshotSink.emit` 返回类型改三态；**只有 `dropped` 才删 blob / 记 fail**；台账 `seq: written ?? undefined`（不伪造 0）。
+- `src/capture/capture-child.ts`：新增 `emitRowWithOutcome`（快照通道用）；`emitRowWithSeq` 保留给 download/net/console/storage。
+- **schema / 时间线行结构 / blob 命名 / `src/organize/**` / `docs/` 全部零改动**（实测 `git status` 核对）。
+- **cap 本身未放松**：仍 20s（`FIRST_ROW_GATE_WAIT_CAP_MS = 20_000` 未改）；新增 `firstRowGateWaitCapMs` **仅作内部构造注入点**供回归在秒级复现该路径。
+
+**回归** `tests/p1-emit-contract.test.ts`（5/5）：A immediate written · B buffered then flushed · **C 20s cap 超时（杀死旧实现的那一条）** · D true dropped（防「一律保留blob」）· ★ 自证「旧语义确实产生 dangling」。
+**4/4 mutation 全杀**：M1 buffered→dropped 谎报（杀 B、C）· M2 snapshot 恢复 `非written即删图`（杀 B、C、自证）· M3 dropped→buffered 谎报（杀 D）· M4 禁用 buffer flush（杀 B、C、自证）。每组均逐字节复原并 `diff` 确认。
+
+**独立审查**：`.scratch/v1-implementation/p1-option-b-review-2026-10-06.md` = **PASS WITH NON-BLOCKING NOTES**（0 BLOCK / 4 NOTE）。
+采纳的 NOTE：① 注释原把「buffered 后必写」写成绝对化断言，**漏了 P1 例外**（writer 先被封口 ⇒ 丢整个 buffer）⇒ 已改为**明示两条例外 + 限定「本契约只保证不得删 blob」**；② `download.record` 注释原写「不带 blob 引用」**对 net 不成立**（`net.body` 带 ref）⇒ 已改为精确理由（两个通道都不删 blob，故无需区分；并写明「若将来加删 blob 逻辑必须同步切三态」）；③ `snapshot-settlement` 的 stub 仍在自拼三态、绕过生产 `submitRow` ⇒ 已改为直接调用 `submitRow`（此前 M1 变异杀不掉正是此因，已实测验证）。
+未采纳：④ 2 个 pre-existing 失败（RC-KL-2 / RC-KL-3）—— 已用基线对照证伪与本轮无关，**分类不得偷改**。
+
+**生产路径直接复验**（`.scratch/probe-p1-fixed.cjs`）：同一「cap 超时 + 迟到首行门」场景，
+`rows = 1:meta.session, 2:snap.mark, 3:meta.seal`、`emit outcomes = [{"state":"buffered"}]`、**`dangling = 0`**、`kept=1 / fail=0`
+⇒ 修复前该场景实测 `dangling=1` + 误记 fail。
+
+**修复后 native gate**（`D:/wb-gate3/p1-gate/`）：`typecheck` EXIT=0 · `build` EXIT=0 · `npm test` EXIT=1（**unit 492 tests / 490 pass / 2 fail**+ headful **5/5**，302s）· `crash-drill` EXIT=1（**仅 Part A taskkill = RC-KL-2**；Part C **12/12 全绿**）。TEMP `ac-*` 全程增量 **0**（63887 → 63887）。
+⇒ **本轮新增 FAIL = 0**（2 处 unit 失败与 RC closure 记录的 RC-KL-2 / RC-KL-3 **完全同一**，分类未动）。
+
+**A/B 机器侧复核**（不重做真人操作、不改历史 run）：两 run 六项 verifier **全 exit 0**、机器 FAIL=0、双轨明文命中 0、**悬空 = 0**；
+raw 聚合哈希前后一致（A 52 文件 `54c38b71…`、B 25 文件 `3561f23c…`）；`analysis/` 未被重写；**人工区逐字保留**（A `- [x] PASS`、B `- [x] DEGRADED` 含写明去向）；TEMP `ac-*` 增量 **0**。
 
 ### RC 判据逐条核对
 
