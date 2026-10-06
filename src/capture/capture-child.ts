@@ -115,7 +115,7 @@ import os from 'os';
 import path from 'path';
 import { chromium, BrowserContext, Page } from 'playwright';
 import { TimelineWriter, ClockSample, TimelinePage, TimelineRowInput } from '../timeline/writer';
-import { SessionBoot } from '../timeline/session-boot';
+import { SessionBoot, type RowSubmitResult } from '../timeline/session-boot';
 import { writeLock, removeLock } from '../timeline/repair';
 import { createManifest, updateManifest } from '../manifest';
 import { generateRunId } from '../run-id';
@@ -473,6 +473,12 @@ async function run(opts: ParsedCli): Promise<void> {
     },
   );
   // 下载通道（票 10）：单 kind + state 生命周期；默认校验和+嗅探、≤5MB 文本白名单落盘、≥50MB 采样兜底。
+  // ⚠️ 精确理由（勿泛化）：download.record 行**确实带 blob 引用**（附件采样），
+  //   但**下载通道在任何 emit 结果下都不会删除已写出的 blob**（无「行未落盘即清理」的逻辑），
+  //   因此 `null`（未落盘/缓冲待定）无需区分 buffered/dropped ⇒ 无断链风险面。
+  //   ⚠️ 反之，`net.body` 行**也带 blob 引用**（`network.ts` 的 `ref`），却同样走 `number | null`；
+  //   它目前安全**只因net 通道也不删 blob** —— 这是约定而非类型约束。
+  //   若将来给 net / download 通道加「行未落盘即删 blob」的逻辑，**必须**同时切到 `emitRowWithOutcome`。
   downloadCapture = new DownloadCapture(
     { emit: (input) => emitRowWithSeq(input), writeBlob: (content, opts) => writer.writeBlob(content, opts) },
     {
@@ -538,14 +544,14 @@ async function run(opts: ParsedCli): Promise<void> {
   // 「网络在途」直接取网络通道的在途计数（同一条时间线上的同一批请求，不另起监听）。
   let snapshotCapture: SnapshotCapture | null = null;
   snapshotCapture = new SnapshotCapture(
-    { emit: (input) => emitRowWithSeq(input) },
+    { emit: (input) => emitRowWithOutcome(input) },
     {
       params: resolvedParams.params.snapshot,
       rawDir,
       runId: path.basename(runDir),
-      // 票 20 P-1 修复（首行门）：启动窗口内（meta.session 尚未落盘）snap.mark 行会被首行门缓冲，
-      // 此时同步 emit 拿不到 seq → 旧实现误判为「行未落盘」并清掉截图/结构文件 → 时间线留下断链引用。
-      // 先等首行门打开再发出，seq 必定可确定（或行确已丢弃）。
+      // 票 20 P-1 修复（首行门）：启动窗口内（meta.session 尚未落盘）snap.mark 行会被首行门缓冲。
+      // 先有界等待首行门（cap 20s，生产值不变）再发出；**cap 超时也不假定行被丢弃** ——
+      // 改由 sink 返回的三态决定处置（`buffered` 保留 blob 且不记 fail，见 SnapshotSink 注释）。
       awaitSessionRow: () => boot.whenSessionRowWritten(),
       // 长图（票 07 additive 接缝）：低频 + 长页面才拍；表内落 snap.mark.longShot。
       longShot: longShotCapture ?? undefined,
@@ -812,8 +818,36 @@ async function run(opts: ParsedCli): Promise<void> {
   }
 
   /**
+   * 提交一行并返回**三态提交结果**（票 20 P-1 / RC-KL-1 修复）。
+   *
+   * 旧形状是 `number | null`（seq 或 null），它把「已入 SessionBoot 缓冲、后续保证补写」与
+   * 「被丢弃、永不写」压成同一个 `null` —— 快照通道因此在 20s cap 超时路径上误删仍将被引用的blob，
+   * 随后缓冲补写形成**断链引用**（探针 `.scratch/t20-review-4/probe-p1-timeout.cjs` 实证）。
+   *
+   * 现在把判定交回**拥有 writer 状态知识的层**（`boot.submitRow`）：本函数只做 seq 捕获与转译，
+   * **不自行推断 buffer 状态**（避免第二套判定逻辑 = 新的规则分叉）。
+   * seq 仍只来自 `onRowWritten` 回调（唯一真值来源，冻结方言不动）。
+   */
+  function emitRowWithOutcome(input: TimelineRowInput): RowSubmitResult {
+    let seq: number | null = null;
+    seqCapture = (row) => { seq = row.seq; };
+    let result: RowSubmitResult;
+    try {
+      result = boot.submitRow(input);
+    } finally {
+      seqCapture = null;
+    }
+    // `written` 必须带真实 seq（以回调捕获的 seq 为准，不凭空赋值）。
+    if (result.state === 'written') return { state: 'written', seq: seq ?? result.seq };
+    return result;
+  }
+
+  /**
    * 提交一行并返回已分配的 seq（未落盘 / 启动窗口内缓冲尚未定序时返回 null）。
-   * 快照行（票 05）与网络行（票 04）都经**同一写盘出口**（首行门 + TimelineWriter），不绕开 writer 直写文件。
+   *
+   * ⚠️ **保留给既有 consumer（网络/ 下载/ console / storage 等）**：它们的行不带 blob 引用，
+   * `null` 的处置（记账/ 不建引用）与三态无冲突。**返回 null 不代表失败** ——
+   * 快照通道请用 {@link emitRowWithOutcome}，它能区分 buffered 与 dropped。
    */
   function emitRowWithSeq(input: TimelineRowInput): number | null {
     let seq: number | null = null;

@@ -19,7 +19,7 @@ import type { Page } from 'playwright';
 import { FROZEN_PARAMS } from '../src/capture/params';
 import { SnapshotCapture, type SnapshotSink } from '../src/capture/snapshot';
 import { TimelineWriter, readTimelineRows, type TimelineRowInput } from '../src/timeline/writer';
-import { SessionBoot } from '../src/timeline/session-boot';
+import { SessionBoot, type RowSubmitResult } from '../src/timeline/session-boot';
 import { createTempDir, cleanupAllTempDirs } from './temp-dir';
 // ── 工单 24§2.3：夹具目录生命周期集中清理（文件级teardown）
 after(() => {
@@ -115,7 +115,8 @@ function makeCapture(
   const sink: SnapshotSink = {
     emit: (input) => {
       rows.push(input);
-      return rows.length;
+      // 票 20 P-1 / RC-KL-1：三态契约。本 stub 模拟「writer 立即接受并定序」= `written`。
+      return { state: 'written', seq: rows.length };
     },
   };
   const cap = new SnapshotCapture(sink, {
@@ -378,11 +379,13 @@ test('N2：recordDecision 是唯一计数出口——手动保存找不到页面
 // ---------------------------------------------------------------- 票20 P-1：首行门缓冲 ≠ 「行未落盘」
 
 /**
- * 复刻 capture-child 的写入组合（`onRowWritten` 接线 + `emitRowWithSeq`）：
- * 首行 meta.session 落盘前，SessionBoot 会把行**入缓冲**（行必写，只是 seq 待定）——
- * 此时同步拿不到 seq，返回 null。
+ * 复刻 capture-child 的**新**接线（`onRowWritten` + `emitRowWithOutcome`）：
+ * 首行 meta.session 落盘前，SessionBoot 会把行**入缓冲**（行必写，只是 seq 待定）⇒ 此刻同步拿不到 seq。
+ *
+ * 票 20 P-1 / RC-KL-1：返回**三态**而非 `number | null` —— 因为 `null` 同时意味着
+ * 「已缓冲（blob 须保留）」与「已丢弃（blob 可删）」，无法区分。
  */
-function makeBootSink(writer: TimelineWriter): { boot: SessionBoot; emit(input: TimelineRowInput): number | null } {
+function makeBootSink(writer: TimelineWriter): { boot: SessionBoot; emit(input: TimelineRowInput): RowSubmitResult } {
   let seqCapture: ((row: { seq: number }) => void) | null = null;
   const boot = new SessionBoot(writer, {
     onWarn: () => {},
@@ -392,17 +395,16 @@ function makeBootSink(writer: TimelineWriter): { boot: SessionBoot; emit(input: 
   });
   return {
     boot,
-    emit(input: TimelineRowInput): number | null {
-      let seq: number | null = null;
-      seqCapture = (row) => {
-        seq = row.seq;
-      };
+    emit(input: TimelineRowInput): RowSubmitResult {
+      // 独立审查 N3：本helper 必须**直接调用生产的 `submitRow`**，不得用已废弃的 `emitRow` 自拼三态 ——
+      // 否则「buffered 被谎报成 dropped」这类变异杀不掉（实测踩到）。
+      // 三态的判定权完全归生产实现；本helper 只负责 seq 捕获与形状透传。
+      seqCapture = () => {};
       try {
-        boot.emitRow(input);
+        return boot.submitRow(input);
       } finally {
         seqCapture = null;
       }
-      return seq;
     },
   };
 }
@@ -486,19 +488,33 @@ test('票20 P-1 正向：首行门缓冲期的 snap.mark 必须与其引用文�
   }
 });
 
-test('票20 P-1 反向 fixture：去掉首行门等待时校验器必须真实 FAIL（证明校验非恒真）', async () => {
+test('票20 P-1 增强：去掉首行门等待**也不再**产生断链引用（三态契约已独立兜住 blob 归属）', async () => {
+  // ⚠️ 本用例的断言在 RC-KL-1 修复（Option B）后**刻意改变了方向**，须如实说明：
+  //
+  // 修复前：blob 的安全**只**由「首行门等待」保证 —— 去掉等待（`withGate=false`）即复现断链引用，
+  //         本用例断言的正是「必须复现 dangling」，用反向 fixture 证明校验器非恒真。
+  // 修复后：blob 的安全改由**契约层**（`emit` 三态：`buffered` 明确「所有权已转给 writer、blob 须保留」）
+  //         保证，首行门等待降级为「让 seq 尽早可确定」的**性能优化**，不再是正确性的唯一支柱。
+  //         ⇒ 去掉等待后**不应**再出现 dangling。
+  //
+  // 因此反向 fixture 改为断言「**无等待也不断链**」——这比旧断言更强：
+  // 旧断言只证明「等待在时dangling 不发生」，新断言证明「**等待缺席时也不发生**」，
+  // 即正确性不再依赖任何时序假设。
+  // 「缺陷确实存在过」的历史证明由 `tests/p1-emit-contract.test.ts` 的
+  // 「★ 自证：旧语义（seq===null 一律删图）确实产生 dangling」承担（用旧语义复刻，可杀死旧实现）。
   const rawDir = await runFirstRowRace(false);
   try {
-    assert.equal(readTimelineRows(rawDir).filter((r) => r.kind === 'snap.mark').length, 1, '缓冲行照样落盘');
-    assert.ok(
-      danglingSnapRefs(rawDir).length > 0,
-      '无首行门等待时必须复现断链引用（否则校验器恒真）',
+    const marks = readTimelineRows(rawDir).filter((r) => r.kind === 'snap.mark');
+    assert.equal(marks.length, 1, '缓冲行照样落盘（buffered 契约：writer 已接收，必写）');
+    assert.deepEqual(
+      danglingSnapRefs(rawDir),
+      [],
+      '★ 去掉首行门等待后**仍不得**有断链引用 —— blob 归属由三态契约保证，不依赖等待是否发生',
     );
-    assert.ok(ledgerContradictions(rawDir) > 0, '无首行门等待时台账必须与时间线矛盾（记「行未落盘」而行在）');
+    assert.equal(ledgerContradictions(rawDir), 0, '台账与时间线不得矛盾（buffered 不记fail）');
     const d = readDecisions(rawDir);
-    assert.equal(d.summary.kept, 0, '无首行门等待时该快照被误记为 fail');
-    assert.equal(d.summary.failed, 1, '误判终局应计入 failed');
-    assert.match(d.decisions[0].error ?? '', /行未落盘/, '台账须如实写原因（正是这句话与时间线矛盾）');
+    assert.equal(d.summary.kept, 1, 'buffered 期间该快照应记 keep（blob 已保留、所有权在writer）');
+    assert.equal(d.summary.failed, 0, 'buffered 不得被误记为 fail');
   } finally {
     fs.rmSync(rawDir, { recursive: true, force: true });
   }

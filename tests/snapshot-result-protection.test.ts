@@ -128,7 +128,8 @@ function makeStub(
     emit: (input) => {
       if (emitThrow) throw new Error('STUB-EMIT-IO-FAILURE（时间线写盘失败注入）');
       rows.push(input as unknown as Record<string, unknown>);
-      return rows.length;
+      // 票 20 P-1 / RC-KL-1：三态契约。本stub 模拟「writer 立即接受并定序」= `written`。
+      return { state: 'written', seq: rows.length };
     },
   };
   const cap = new SnapshotCapture(sink, {
