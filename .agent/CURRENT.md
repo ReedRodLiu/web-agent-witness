@@ -1,10 +1,11 @@
 # Current
 
 Protocol: Repo Relay v0.2
-State: T20_CLEAN_EXPORTS_READY_TO_MERGE
+State: T20_MERGED_LOCAL_MASTER
 Base commit: b0607b4ac5532e93d9f61e87105460af05a46a82
-Branch: codex/edge-shared-session
-Working tree: Ticket 20 source changes and focused tests remain uncommitted; acceptance evidence and reports are untracked. Formal raw A/B archives remain preserved.
+Branch: master
+Integrated HEAD: 8338c2c feat(t20): finalize acceptance and clean exports
+Working tree: Ticket 20 source and acceptance docs are committed and merged locally. Existing package.json modification and untracked local diagnostics/run evidence remain untouched; the 448 MB crash-drill output was not committed.
 Environment: Windows / PowerShell 7.6.6; explicit pwsh.exe, login:false.
 Sync: OK
 Last updated: 2026-10-06
@@ -16,7 +17,7 @@ Last updated: 2026-10-06
 - User confirmed all A6+B4 WebM segments were locally viewed, consistent with recorded operations and without sensitive content. Still images are also reviewed; A and B review checklists are updated.
 - Export gate after cleanup: A and B both have 0 host-path and 0 raw-path findings. PNG IDAT streams were deterministically recompressed only when needed, preserving their decompressed scanline bytes; JPEG marker/metadata data remains scanned, while valid entropy-coded pixels are not interpreted as literal path strings (malformed files fall back to full-byte scan). Bundles remain local and unpublished.
 - Shared-profile launch removes `--disable-blink-features=AutomationControlled` and enables Chromium sandbox to avoid `--no-sandbox`; current arguments are `--start-maximized` only. No unsupported-command warning was reported for the fresh run, though archived page screenshots do not include browser chrome.
-- Ticket 20 source changes and report-preservation fix remain uncommitted. TypeScript build and fresh verify:v1 passed for both formal runs; raw archives remain intact. Historical failed sealed A attempts remain unchanged.
+- Ticket 20 source changes and report-preservation fix are committed in 8338c2c and fast-forwarded to local master. TypeScript build and fresh verify:v1 passed for both formal runs; raw run evidence remains local. Historical failed sealed A attempts remain unchanged.
 - Four ancillary checks (cross-domain iframe, WS/SSE frame capture, multi-run gap filling, multi-tab attribution) remain unverified and nonblocking per issue scope.
 - Ticket 20 issue `.scratch/v1-implementation/issues/20-v1-end-to-end-acceptance.md` is marked complete; completion record links the formal A/B evidence. `verify:v1` now preserves an existing human section when refreshing machine facts.
 
