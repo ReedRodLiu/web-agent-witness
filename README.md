@@ -8,9 +8,22 @@
 
 ## 当前进度（2026-10-06）
 
-**V1 实现阶段：20 张实现票已全部闭合（20/20）**。票 20（端到端验收与人工核验）于 2026-10-06 由用户本人完成真人 run 并通过验收。仓库现有生产代码（`src/` **48** 个 TS 文件）、测试（`tests/` **45** 个测试文件 + 1 个脚手架 `harness.ts`）、本地靶场（`fixture/`）与崩溃演练脚本（`scripts/`）。
+**V1 实现阶段：20 张实现票已全部闭合（20/20）**。票 20（端到端验收与人工核验）于 2026-10-06 由用户本人完成真人 run 并通过验收。仓库现有生产代码（`src/` **48** 个 TS 文件）、测试（`tests/` **46** 个测试文件 + 1 个脚手架 `harness.ts` + 1 个共享接缝 `temp-dir.ts`）、本地靶场（`fixture/`）与崩溃演练脚本（`scripts/`）。
+
+**当前阶段：V1 Release Candidate Closure（RC closure）** —— 不再扩展 V1 产品功能、不新开 implementation feature ticket；把票 20 验收后的 post-V1 hardening 与当前 master 收敛成可打 tag 的 release candidate。**本轮权威记录 = [`.scratch/v1-implementation/RC-CLOSURE-2026-10-06.md`](./.scratch/v1-implementation/RC-CLOSURE-2026-10-06.md)。**
 
 > 权威进度以 [`.scratch/v1-implementation/PROGRESS.md`](./.scratch/v1-implementation/PROGRESS.md) §1 为准。本表 2026-10-06 由主会话按票 20 收口结果就地更正。
+
+### Post-V1 acceptance hardening（非 implementation ticket）
+
+原正式 V1 implementation ticket 集**保持 20/20 complete**。以下两项是**验收后发现的加固缺陷**，不重新编号进入原 20 张功能票，**不得**改写成 "22/22 implementation tickets"：
+
+| 编号 | 身份 | 提交 | 范围 | 审核结论 |
+|---|---|---|---|---|
+| **T24** | post-V1 acceptance hardening defect —— 测试 TEMP fixture ownership | `85462a5` | 测试侧：新增 `tests/temp-dir.ts` 接缝 + 30 个测试文件迁移；全量泄漏 530 → 12 | PASS WITH NON-BLOCKING NOTES |
+| **T25** | post-V1 acceptance hardening defect —— `verifyEvidence` 产品侧临时副本 ownership | `680dab4` | 产品侧：`src/verify/verify-evidence.ts` 的 `mkdtempSync` 副本显式所有权（`dispose()`/`disposed()`）+ N4 修复；泄漏 12 → 0 | **PASS WITH NON-BLOCKING NOTES**（0 BLOCK） |
+
+两者**均不改变 V1 feature scope**：T24 只动测试夹具生命周期，T25 只给既有临时副本补「谁负责删」的契约，未改验证语义、未改 schema。独立审核 = `.scratch/v1-implementation/temp-leak-review-2026-10-06.md`。TEMP `ac-*` 泄漏**当前实测增量 = 0**。
 
 | 票 | 标题 | 提交 | 审核结论 |
 |---|---|---|---|
@@ -35,7 +48,17 @@
 | 19 | 验收 harness `verify:v1` | `0775188` | **PASS WITH NON-BLOCKING NOTES**（11/11 bullet；6 组变异全部真实 FAIL 后字节级复原；unit 429 → **457**） |
 | 20 | V1 端到端验收与人工核验 | `8338c2c` | **PASS**（正式 A `run-2026-10-06T000407-fb24` §14 **11/11 PASS / 0 DEGRADED**；公开站 B `run-2026-09-27T060534-89c3` 10 PASS / 1 DEGRADED；**合并 0 FAIL + 1 DEGRADED = 达通过线**；A7 下载真证据 triggerSeq130→request131→finished135） |
 
-**未开工票**：无。**20/20 全部闭合**，**收敛点已达成**（V1 实现阶段收官）。
+**未开工票**：无。**20/20 全部闭合**，**收敛点已达成**（V1 实现阶段收官）。**RC closure 阶段不新开 implementation feature ticket。**
+
+### RC Known Limitations（全部有 owner，无「无主缺陷」）
+
+| 编号 | 内容 | 去向 |
+|---|---|---|
+| **RC-KL-1** | **P-1 20s cap fail-open**：cap 超时 → writer 未封口 → 行入缓冲 → `sink.emit` 得 `seq=null` → 删图记 fail → 缓冲行随后被补写 ⇒ **断链引用被重建**（探针实证）。与 `snapshot.ts:236-241` 注释相反。**正式 run 从未触发**。**不得**用「20s 改 60s」掩盖 | **HITL 待拍板**：Option A（先打 rc1，v1.0 前修）/ Option B（RC 前修 `SnapshotSink.emit` 三态语义）。改契约须主会话批准 |
+| **RC-KL-2** | 宿主级 `spawnSync(node.exe)` 管道 `EBUSY`：连带 `verify-archive` 1 条 FAIL + crash-drill Part A 的 `taskkill` 退回 fallback | 环境级，非产品缺陷；裸探针 3/3 复现 |
+| **RC-KL-3** | `video-budget` 标准档覆盖率 88.x%（阈值 90%），独占单跑亦 3/3 FAIL | R1-4 族，owner 票 19 线；口径已由「负载敏感 flake」收紧为「稳定低于阈值」 |
+| **RC-KL-4** | 靶场 `listen(0)` 分配的临时端口命中 Chromium 受限端口表（本轮分配到 **5061**，5060/5061 在受限表内）⇒ `page.goto` 抛 `ERR_UNSAFE_PORT` ⇒ `票 07 · 轻量档` FAIL。独占单跑 4/4 未复现 ⇒ **间歇** | 测试靶场健壮性，不涉产品；修法 = `listen(0)` 后校验端口、命中则重取 |
+| **ancillary ×4** | cross-domain iframe · WS/SSE 帧级 · multi-run 补漏 · 多标签归属 | 票 20 已正式登记 `unverified / nonblocking` ⇒ **V1.1 coverage backlog，本轮不重开** |
 
 > **⚠️ 票 20 收口时同步修掉的两处遗留（R1-5 拆分，2026-10-06）**：
 > ① **声明面真实缺口** —— `/summary/dialogOverlays/*/dialog` 未登记 policy。根因是页面身份组 id 三键（`from`/`to`/`dialog`）同为程序生成的 `pg-00N` 结构引用却未登记；已在 `config/default-rules.json` 的 `structuralKeys` 增补三键（73 → **76**）并写明 provenance（写入点 `page-classify.ts:152-156`，值源 `identity-groups.ts:205`），沿用既有裁定（`flows.steps[].identity` 同族，实证 KR14 会把 `identity:"pg-002"` 误改写为 `<idcard>`）。**变异自证**：撤掉 `dialog` 登记 → 门禁立即报 1 项缺口；恢复 → 0 项。
@@ -47,9 +70,20 @@
 | 门 | 命令 | 结果 |
 |---|---|---|
 | 类型检查 | `npm run typecheck` | PASS |
-| 全量测试 | `npm test`（双车道编排） | **PASS ×3 连续，零漂移**（unit **457/457** · headful **5/5**） |
-| 崩溃安全网实测 | `node scripts/crash-drill.js` | Part A/B **确定性全绿**（32 项，含真实 `taskkill`）；**Part C 为已登记的可靠性残余 `STARTUP/PRE-SESSION HANG`**（实测 2/18 ≈ 11%） |
+| 全量测试 | `npm test`（双车道编排） | unit **485/487**（45 文件）+ headful **5/5**；`npm test` **EXIT=1**（2 处失败，见下；收尾复跑为 484/487，第 3 处见 `RC-KL-4`） |
+| 崩溃安全网实测 | `node scripts/crash-drill.js` | Part A/B **确定性全绿**（31 项，含真实 `taskkill`）；**Part C 12/12 全绿 ×3 轮**（harness 已修，见下） |
 | 档案核验 | `npm run verify:archive -- <runDir>` | PASS 10/10（**该结果对「当时采集的 run」成立**；票 19 之后 schema 有过 additive 变更，历史 run 不适用新 harness，见下） |
+
+> **⚠️ RC closure 门禁口径（2026-10-06，非沙箱原生 Windows 实测）**
+>
+> 本轮在**非 WorkBuddy 文件沙箱**环境（`NODE_OPTIONS` 清空、`fs.rmSync` 未被包装）重跑了完整门禁：
+> `npm ci` / `typecheck` / `build` 全 EXIT=0；`npm test` **EXIT=1**，两处失败**均已定位根因 + 基线对照证伪为非本轮引入**，不按「历史上也是 flaky」豁免：
+> ① `verify-archive` 的「票19 增强（P1#1）」—— `spawnSync(node.exe) EBUSY`。**裸 3 行探针（不含本仓代码）3/3 复现**；进一步定位到本机对 `node.exe` 的**同步管道** spawn 失败（`stdio:'ignore'`/`'inherit'` 可通）。宿主级，非产品缺陷。
+> ② `video-budget` 标准档视频覆盖率 **87.90–88.41%**（阈值 90%）—— **独占单跑仍 3/3 FAIL**；pristine HEAD `680dab4` 基线为 88.20–88.73% ⇒ 既存。**口径更正**：R1-4 原记「宿主负载敏感 flake」，实测收紧为「稳定低于阈值」，不再按 flake 对待。
+>
+> **crash-drill Part C 的重新定性（重要）**：Part C 曾硬编码 `runDir=ROOT/boot-race`，而 `capture-child` 的 profile 目录按 `basename(runDir)` 派生并在启动第一步 `rmSync(recursive,force)` ⇒ 每轮递归删除整个 Chromium profile ⇒ 触发宿主批量删除闸门，子进程**在采集代码一行未跑之前**退出（`rows:0, exitCode:1`），被误读为「产品启动期挂起」。**这是 harness 缺陷。** 已改为每次唯一 run 名（`scripts/crash-drill-paths.js`），并加回归锁 `tests/crash-drill-harness.test.ts`（7 用例，含非真空性反例；变异自证：改回缺陷原貌仅该静态锁转红）。修后非沙箱前台连跑 3 轮 **Part C 12/12 全绿**、`profileEntriesBefore=0` 每轮、`profile/` 净增 0、**未依赖人工清空旧目录**；且 pristine HEAD 基线同样全绿 ⇒ **历史 `STARTUP/PRE-SESSION HANG` 作为产品 defect 的定性已撤销**（历史 2/18 记录保留，标记 `misdiagnosed due to crash-drill state reuse`）。
+>
+> **执行环境踩坑（如实登记）**：本机 `spawnSync`/`execFileSync` **带管道**时返回 `EBUSY`（`status=null`、stdout 空、**不抛异常**）。第一版 Node 驱动因此把「一步未跑」读成「全 FAIL」，其 A/B 复核首版的 `rawUnchanged=true` 更是**空断言**。**对策**：一律用 shell 重定向落盘再读文件。另：`.cmd` 驱动会被本机代码页破坏含中文的仓库路径。
 
 > **⚠️ 2026-09-26 门禁状态更正（票 20 A 半彩排实测）**：上表 `unit 457/457 PASS ×3` 是 **2026-09-21 票 19 收口时**的快照。票 20 开工前彩排后，当前实测为 **unit 459/462 + headful 5/5（EXIT=1）**，三处失败**全部已在案、非新增缺陷**：
 > ① `§2-F1 policy 完备性` —— **门禁扫描面被测试自身夹具写脏导致假 RED**（扫描根含 `.scratch` 与 `os.tmpdir()`；同一门禁在只含真实 run 的语料上 10/10 PASS）。已登记 **R1-5**，见 `PROGRESS.md` §3.1.7；
@@ -229,7 +263,8 @@ npm run demo -- --out <临时目录>
 | [`CONTEXT.md`](./CONTEXT.md) | 领域术语表（glossary，随定案即时回写）+ 设计原则 + V1 约束 |
 | [`docs/v1-acceptance-checklist.md`](./docs/v1-acceptance-checklist.md) | V1 手工验收十一条（操作 / 检查对象 / 通过判据 / 产物位置） |
 | [`docs/v1-acceptance-runbook.md`](./docs/v1-acceptance-runbook.md) | **票 20 真人 run 操作手册**：两个 run（本地靶场 / 公开站辅靶场）分步操作、十一条→命令/产物/人工判断映射、**收尾后 60 秒前置门禁**、已知现象清单、通过线 |
-| [`docs/v1-acceptance-record-sheet.md`](./docs/v1-acceptance-record-sheet.md) | **票 20 操作期空白记录表**（run 不可重来 ⇒ 必须边操作边记；随 run 归档的一次性凭证。全部勾选框留空，零预勾选） |
+| [`docs/v1-acceptance-record-sheet.md`](./docs/v1-acceptance-record-sheet.md) | **票 20 操作期空白记录表**（run 不可重来 ⇒ 必须边操作边记；随 run 归档的一次性凭证。全部勾选框留空，零预勾选）。**⚠️ 该表实际未在操作期填写，已明确作废且不回填** —— 事后回填等于把回忆伪装成现场记录；票 20 的通过结论**不依赖**该表 |
+| [`.scratch/v1-implementation/RC-CLOSURE-2026-10-06.md`](./.scratch/v1-implementation/RC-CLOSURE-2026-10-06.md) | **V1 Release Candidate Closure 权威记录**：repository truth 恢复 · T24/T25 身份 · crash-drill Part C harness 缺陷修复与重新定性 · 原生 Windows 非沙箱 release gate · 正式 A/B 机器侧复核 · Known Limitations 与待拍板项 |
 | [`.scratch/v1-implementation/spec.md`](./.scratch/v1-implementation/spec.md) | V1 实现规格（64 条 user story / Implementation Decisions / 冻结值总表） |
 | [`.scratch/v1-implementation/tickets.md`](./.scratch/v1-implementation/tickets.md) | 20 张实现票索引：依赖图 / 前沿 / 工作纪律 |
 | [`.scratch/v1-implementation/PROGRESS.md`](./.scratch/v1-implementation/PROGRESS.md) | **实现进度与隐患交接**：逐票提交号 / 已修缺陷 / 未消除隐患与去向 / 验证入口 / 环境依赖 |

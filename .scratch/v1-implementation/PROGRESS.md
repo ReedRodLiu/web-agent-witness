@@ -9,12 +9,18 @@
 
 ## 1. 进度总览
 
+> **当前阶段 = V1 Release Candidate Closure（RC closure，2026-10-06）。** 不再扩展 V1 产品功能、不新开
+> implementation feature ticket；目标是把票 20 验收后的 post-V1 hardening 与当前 master 收敛成可打 tag 的
+> release candidate。**本轮权威记录 = [`RC-CLOSURE-2026-10-06.md`](./RC-CLOSURE-2026-10-06.md)。**
+
 | 指标 | 值 |
 |---|---|
 | 已闭合票（实现 + 独立审核通过） | **20 / 20**（01–19 全部闭合；票 16 最终验收 PASS WITH NOTES；**票 15 产物在票 16 期间被修改，已补干净复核 PASS WITH NOTES**，见 §1.4；**票 18 / 票 19 = PASS WITH NON-BLOCKING NOTES**，见 §1.1；**票 20 = PASS**，见 §1.5） |
-| 未开工票 | **0** —— 收敛点已达成，V1 实现阶段收官 |
-| 本地领先 `origin/master` | 见 `git log origin/master..HEAD`（**推送按用户显式授权口径执行**；2026-10-06 收口时仍有本地提交未推） |
-| 当前门禁 | `npm run typecheck` **EXIT=0** · `npm test`（**双车道编排**）**unit 466/468（2 fail）+ headful 5/5**（unit 车道 **43 文件**）——**2 处失败均非新增**：`verify-archive` 的 `spawnSync EBUSY`（本机沙箱 piped spawn 残留）+ `video-budget` 覆盖率 88.90%<90%（**R1-4 族环境 flake，残留 open**）；`policy-completeness` **10/10 PASS**（2026-10-06 由 FAIL 转绿，见 §1.5）· `node scripts/crash-drill.js` **Part A/B 确定性全绿**（Part C 为已登记可靠性残余）· 声明式边界定向集 **42/42 PASS** |
+| **Post-V1 acceptance hardening（非 implementation ticket）** | **T24** = 测试 TEMP fixture ownership（`85462a5`）· **T25** = `verifyEvidence` 产品侧临时副本 ownership（`680dab4`）。两者**均不改变 V1 feature scope**，独立审核均 **PASS WITH NON-BLOCKING NOTES**（0 BLOCK）。**不重新编号进入原 20 张功能票，不得改写成 "22/22 implementation tickets"。** 见 §1.6 |
+| 未开工票 | **0** —— V1 实现阶段已收官；RC closure 阶段不新开功能票 |
+| 当前 master HEAD | **`680dab4`** = GitHub `origin/master`（2026-10-06 实测 ahead/behind = **0/0**）。⚠️ `.agent/CURRENT.md` 原记的 `8338c2c` 是**票 20 收口时**的 HEAD，已被 T24/T25 超越，本轮已按实测真相纠正 |
+| 当前门禁（**原生 Windows非沙箱实测**） | `npm ci` / `npm run typecheck` / `npm run build` 全 **EXIT=0** · `npm test` **EXIT=1**（unit **485/487**（45 文件）+ headful **5/5**，339s；**收尾复跑 484/487**，多出 `票 07 · 轻量档` = RC-KL-4 间歇端口碰撞）。**3 处失败均已定位根因 + pristine HEAD 基线对照证伪为非本轮引入**：① `verify-archive` P1#1 = 宿主级 `spawnSync(node.exe)` 管道 `EBUSY`（**裸 3 行探针 3/3 复现**，`stdio:'ignore'/'inherit'` 可通）；② `video-budget` 标准档覆盖率 **87.90–88.41%**（阈值 90%，独占单跑亦 3/3 FAIL；基线 88.20–88.73%）⇒ **R1-4 口径由「负载敏感 flake」收紧为「稳定低于阈值」**；③ `票 07 · 轻量档` = `listen(0)` 临时端口命中 Chromium 受限表（5061）⇒ `ERR_UNSAFE_PORT`，独占单跑 4/4 未复现。TEMP `ac-*` **全程增量 = 0**（63879 → 63879）· `policy-completeness` **10/10 PASS** · 声明式边界定向集 **56/56** |
+| crash-drill Part C | **harness 缺陷已关闭；产品 defect 定性已撤销。** 详见 §1.7 |
 | T17 Release Gate | **`PASS`**（2026-09-18 首次；2026-09-20 独立复核实测再次 PASS，八类门禁全 PASS、R0 = 0；报告 = `.scratch/v1-implementation/T17-FINAL-CLOSURE.md` + `T17-REVERIFY-2026-09-20.md`，schema CHANGELOG ⑱） |
 
 ### 1.1 已闭合票
@@ -52,6 +58,81 @@
 ```
 
 **前沿**：**无**（20/20 闭合）。**收敛点已达成** —— V1 实现阶段收官。
+
+### 1.6 T24 / T25 · post-V1 acceptance hardening（2026-10-06，**非 implementation ticket**）
+
+**身份界定（口径，不得漂移）**：原正式 V1 implementation ticket 集**保持 20/20 complete**。
+T24 / T25 是票 20 验收之后才发现的**加固缺陷**，
+**不重新编号进入原 20 张功能票**，**不得**为数字漂亮改写成 "22/22 implementation tickets"。
+
+| 编号 | 身份 | 提交 | 范围（**均不改变 V1 feature scope**） | 独立审核 |
+|---|---|---|---|---|
+| **T24** | 测试 TEMP fixture ownership | `85462a5` | 测试侧：新增 `tests/temp-dir.ts`（`createTempDir`/`cleanupAllTempDirs`/`verifyTempDirClean` 三条契约）+ 30 个测试文件迁移。**只改目录生命周期，不改各测试「测什么、怎么测」** | PASS WITH NON-BLOCKING NOTES |
+| **T25** | `verifyEvidence` 产品侧临时副本 ownership | `680dab4` | 产品侧：`src/verify/verify-evidence.ts` 的 `mkdtempSync` 副本补**显式所有权**（`EvidenceVerifyResult.dispose()`/`.disposed()`，R1–R6 契约）；四个调用方逐个改造。**未改验证语义、未改 schema** | **PASS WITH NON-BLOCKING NOTES**（0 BLOCK） |
+
+- 治本效果（实测）：全量门禁 `ac-*` 泄漏 **530 → 12 → 0**；门禁总量 468 → **487 tests**。
+- T24 未用 `tests/harness.ts`：它是 playwright 浏览器脚手架，全部泄漏文件都不import它，塞 Node 侧helper 会引入无谓的 playwright 依赖。
+- T25 **未加 `opts.keepTemp`**：实施者核验后拒绝 —— 工单假设的「对象逃逸 + report.md 要写 copiedTo」实测不成立，且 `keepTemp` 会变成「跳过清理的万能借口」。
+- T25 的 **N4 修复**（独立审核注入 rmSync 抛错实证）：原实现把 `released = true` 放在 `rmSync` **之前** ⇒ 清理失败时 `disposed()` **谎报 true**，且叠加幂等 early-return ⇒ **失败后永不重试、目录永久残留**。修法 = `released = true` 移到 `rmSync` **成功之后**（失败报 false + 允许重试），与 `tests/temp-dir.ts` 的「成功后才出注册表」对齐。
+- **TEMP `ac-*` 当前实测增量 = 0**（RC closure 非沙箱实测：全量门禁 63879 → 63879；A/B 复核 63886 → 63886）。宿主 TEMP 的 63,879 个历史存量**未清也未增**（清理属破坏性操作，须用户显式授权）。
+- 权威材料：工单 `issues/24-temp-dir-leak.md` · `issues/25-evidence-temp-ownership.md`；报告 `temp-leak-fix-report.md`；审核 `temp-leak-review-2026-10-06.md`。
+
+### 1.7 crash-drill Part C · harness 缺陷关闭 + 产品 defect 定性撤销（2026-10-06 RC closure）
+
+**缺陷（harness，非产品）**：`scripts/crash-drill.js` 的 Part C 曾硬编码 `runDir = ROOT/boot-race`。因果链：
+
+1. `src/capture/capture-child.ts:390-396` 按 **`path.basename(runDir)`** 派生 profile 目录 ⇒ 固定 run 名 ⇒ 每轮复用同一个 `profile/boot-race`；
+2. capture-child 启动第一步即 `fs.rmSync(profileDir, { recursive:true, force:true })` ⇒ **每轮递归删除一整个 Chromium profile**；
+3. 在注入 `node-brokered-fs-shim` 的宿主上触发 `SAFE_DELETE_BULK_CONFIRM_REQUIRED` ⇒ 子进程**在采集代码一行未跑之前**退出（`rows:0, exitCode:1`）；
+4. 该现象被读成「产品 `capture-child` 启动期挂起」⇒ **误诊**。
+
+**修法（产品代码 `src/**` 零改动）**：新增 `scripts/crash-drill-paths.js` 一次性命名接缝——
+`uniqueRunName()` / `partA/B/C RunDir()`（**每次全新目录，无任何固定 run 名常量**）/
+`profileDirFor()`（与 `capture-child.ts` 派生式**逐字一致**，防两处分叉）/ `readDirEntryCount()` / `bestEffortRemove()`。
+唯一 run 名 ⇒ profile 目录全新 ⇒ `rmSync` 作用在**不存在的路径**上（`force:true`，零文件删除）。
+Part A/B/C 全部改用唯一 run 目录；`main()` 不再整目录 `rmSync(ROOT)`。
+
+**回归锁** `tests/crash-drill-harness.test.ts`（**7/7 PASS**）：① 连 50 次调用互不相同（固定 `now`，唯一性只能来自随机后缀）② 三段各自唯一且非固定名 ③ `profileDirFor` 与产品派生式逐字一致 ④ **静态锁：剥注释后**扫 `crash-drill.js` 可执行代码无固定名字面量（剥注释是必需的 —— 否则缺陷说明文字会被误判，**逼实现者把注释改含混是用判据压制诚实记录**）⑤ **非真空性**：退化回固定名的复制品必须被同一判据抓住 ⑥⑦ 辅助接缝契约（幂等、失败不抛且不谎报）。
+**变异自证**：改回缺陷原貌 ⇒ **仅 ④ 转红**，其余 6 条仍绿；复原后 `diff` 逐字节一致。
+
+**实测（原生 Windows / 非 WorkBuddy 文件沙箱 / 前台连跑，`shim_injected=false`、`fs_rmSync_wrapped=false`）**：
+
+| 轮 | Part C 断言 | runDir | `profileEntriesBefore` | exitCode | rows | 首行/末行 | seq 连续 | seal/organize 降级 |
+|---|---|---|---|---|---|---|---|---|
+| 1 | **12/12 全绿** | `boot-race-20261006T091844-0dde` | **0** | 0 | 7 | meta.session / meta.seal | true | true / true |
+| 2 | **12/12 全绿** | `boot-race-20261006T091923-0135` | **0** | 0 | 7 | meta.session / meta.seal | true | true / true |
+| 3 | **12/12 全绿** | `boot-race-20261006T092002-caa2` | **0** | 0 | 7 | meta.session / meta.seal | true | true / true |
+
+`profile/` 项数前后均 = **6654（零净增）**；`legacy_boot_race_still_exists=yes` ⇒ **未依赖人工清空旧目录**。
+
+**定性（结论 A：Harness fixed, product PASS）**：修 harness 后 Part C 不再复现；且**pristine HEAD `680dab4`（缺陷原貌）基线同样 Part C 全绿** ⇒ 更强结论：**Part C 在本环境从未是产品缺陷**。⇒ **撤销 `STARTUP/PRE-SESSION HANG` 作为产品 defect 的定性**；历史 2/18 记录**保留**但标记 `misdiagnosed due to crash-drill state reuse`。**不重新登记 `PRODUCT STARTUP RELIABILITY DEFECT`。**
+
+### 1.8 RC closure · 正式 A/B 机器侧复核（2026-10-06，当前 HEAD，不重做真人操作）
+
+| 硬要求 | Run A `run-2026-10-06T000407-fb24` | Run B `run-2026-09-27T060534-89c3` |
+|---|---|---|
+| archive / sensitive / evidence / sample / report / v1 | **六项全exit 0**；机器 FAIL 计数 **0** | **六项全 exit 0**；机器 FAIL 计数 **0** |
+| 明文 | B 类 34 文件命中 **0**；raw 26 文件命中 **0** | B 类 21 文件命中 **0**；raw 11 文件命中 **0** |
+| evidence 悬空 | **0** | **0** |
+| **raw 不改** | 52 文件，聚合 sha256 `54c38b71…` 前后一致 | 25 文件，`3561f23c…` 一致 |
+| `analysis/` 未被重写 | 54 文件 `c0e1586d…` 一致 | 31 文件 `765735e3…` 一致 |
+| TEMP `ac-*` 增量 | **0** | **0** |
+| 既有人工 section 未被覆盖 | **保留**（`- [x] PASS`；`11/11 项人工标准 PASS，0 FAIL，0 DEGRADED`） | **保留**（`- [x] DEGRADED`；`10 项 PASS、1 项 DEGRADED（§14-⑧）、0 FAIL`） |
+| 原 PASS/DEGRADED 事实 | **PASS 保持** | **DEGRADED 保持** |
+
+**如实附注**：A 的 `report.md` 页脚仍写 `STARTUP/PRE-SESSION HANG owner = 恢复半边票 02 / 根因半边 NO EXISTING OWNER`。本轮已撤销该定性的**产品侧**（§1.7），但**刻意不回改历史 run 内文字** —— 改它等于篡改验收档案；差异以 `RC-CLOSURE-2026-10-06.md` 为准。
+
+### 1.9 RC Known Limitations（全部有 owner；**待主会话拍板，不得自行决定**）
+
+| 编号 | 内容 | 去向 |
+|---|---|---|
+| **RC-KL-1** | **P-1 20s cap fail-open**（A2-NOTE-1）：cap 超时 → writer 未封口 → 行入缓冲 → `sink.emit` 得 `seq=null` → 删图记 fail → 缓冲行随后被补写 ⇒ **断链引用被重建**（探针实证 `dangling=[{seq:2,file:'blobs/shot/snap-00001-v.png'}]`），与 `snapshot.ts:236-241` 注释相反。**正式 run 从未触发**（首行 1–2s 内落盘）。**不得**用「20s 改 60s」掩盖 | **HITL**：Option A（先打 rc1，v1.0 前做最小契约修复）/ Option B（RC 前修 `SnapshotSink.emit` 三态：已写盘 / 已缓冲且保证写盘 / 已丢弃）。**改正式契约须主会话批准** |
+| **RC-KL-2** | 宿主级 `spawnSync(node.exe)` **管道** `EBUSY`（`status=null`、stdout 空、**不抛异常**）。连带 ① `verify-archive` 1 条 FAIL ② crash-drill Part A 的 `taskkill` 调用退回 fallback。**裸 3 行探针 3/3 复现**；`stdio:'ignore'`/`'inherit'` 可通 | 环境级，非产品缺陷。**本机三处踩坑**（`spawnSync` 管道 / `.cmd` 代码页破坏中文路径 / Node 驱动把「一步未跑」读成「全 FAIL」）|
+| **RC-KL-3** | `video-budget` 标准档覆盖率 **88.x%**（阈值 90%），**独占单跑亦 3/3 FAIL**（87.90–88.41%），pristine 基线 88.20–88.73% | R1-4 族，owner 票 19 线。**口径更正**：不再按 flake 对待；须补真实余量（重标阈值走 ADR / 改编码参数）或如实下调阈值 |
+| **RC-KL-4** | **靶场端口命中 Chromium 受限端口表**：`fixture/server.js:1274` 用 `listen(0)` 取 OS 临时端口，本轮分配到 **5061**（5060/5061 在受限表内）⇒ `page.goto` 抛 `ERR_UNSAFE_PORT` ⇒ 采集子进程启动失败、`票 07 · 轻量档` FAIL（收尾复跑 unit **484/487** 时新增）。独占单跑 4/4 未复现 ⇒ **间歇** | 测试靶场健壮性，不涉产品。修法 = `listen(0)` 之后校验端口不在受限表内、命中则重取 |
+| **ancillary ×4** | cross-domain iframe · WS/SSE 帧级 · multi-run 补漏 · 多标签归属 | 票 20 已正式登记 `unverified / nonblocking` ⇒ **V1.1 coverage backlog，本轮不重开**（不为追求「100% 覆盖」而重开）|
+
+**另待主会话拍板**：GitHub repository description 仍为「仅完成仓库初始化与技能配置」（严重过时，本轮**未自行修改** GitHub settings）·宿主 TEMP 63,879 个 `ac-*` 历史存量是否清理 ·是否打 `v1.0.0-rc1`。
 
 ### 1.5 票 20 收口 · V1 验收结论（2026-10-06）
 
@@ -293,7 +374,7 @@ digest.keys[]  = ["sessionMap","sessionMap.sha256:73e2bfb75f87084b","sessionMap.
 | 票 19 独立审核 NOTE **N4/N5**（2026-09-21，**无需处理**） | N4 = 防假绿闸门仅检测 `dist/tests/*.test.js` 孤儿、不检测 `dist/src/**`；独立审查判定 **`dist/src` 孤儿本身不产生假绿路径**（不被 run-tests 执行；若被 import 残留会被 `pretest` 的 tsc 拦下）⇒ 非必需，仅建议防御性扩展。N5 = `verify-v1.ts` 的 `evidenceSkipped` 初值 `true` 而 try/catch 均置 `false`，使「SKIP（analysis 缺失）」分支不可达 ⇒ 死代码，非缺陷 | N4 留建议；N5 留原样 |
 | 票 18 独立审核 NOTE **N3/N4**（2026-09-20，**无需处理**） | N3 = `GENERIC_HOST_RE` 负向回顾 `(?<![\w/])` 对 `x:C:\…` 紧贴字母畸形串仍命中（低可达边界，实现者已自行登记）；N4 = 全量核查**未发现真空断言 / 假 N/A 逃逸口 / 只打印不判定** | N3 留原登记；N4 = 正面结论，无需去向 |
 | **`run-tests.mjs` 会跑「过期编译产物」→ 假绿**（2026-09-20 实测发现，**归票 19**） | `scripts/run-tests.mjs` 用 `readdirSync` 扫描 `dist/tests/*.test.js` **枚举车道**，**不看 `package.json` 清单**；而 `tsc` **不清理已删除源文件对应的旧输出**。⇒ 任何「删掉/移走某测试 `.ts`」之后若未手工清理，`dist/` 里那份**旧 `.test.js` 仍会被执行**，于是「已删除的测试」照样参与门禁、且对着**过期编译产物**运行。**实测证据**：移走票 19 半成品的 5 个测试 `.ts` 并 `git restore package.json` 后，`npm test` 仍报 **442/442 PASS**（unit 车道列 **43 个文件**）；查出 `dist/tests/` 残留 5 个 `.test.js` + `dist/src/verify/` 残留 5 个 `.js`，移出并重建后回到真基线 **429/429（38 文件）**。**危险**：这是**假绿**——它会把「测试其实没跑/跑的是旧实现」伪装成通过 | 修法候选（票 19 范围）：① `prebuild` 或 `pretest` 先清理 `dist/`（`tsc` 无 clean）；或 ② 车道枚举改为读 `package.json` 清单并与 `dist/tests` 求交集、**对账不一致即 FAIL**；或 ③ 显式断言「`dist/tests/*.test.js` 的集合 == 登记的测试集合」。**注意 ② 会放弃「新增测试自动进车道」的便利**，需权衡。同上须配变异自证（删测试 `dist/` 不清理时必须 FAIL）|
-| **`STARTUP/PRE-SESSION HANG`（reliability residual）** —— 原登记为「环境 flake」，2026-09-20 提升为独立可靠性残余 | **定义**：`capture-child` 在「已写 `raw/meta/snapshots.json`」之后、「写首行 `raw/timeline.ndjson`（`meta.session`）」之前**挂起**；stdout/stderr **零输出**、无失败自述、**无内部超时**，仅由外部守护终止；遗留 `raw/meta/.capture.lock`。**频次（首次量化）**：`crash-drill` Part C 18 次中 **2 次失败（11.1%）**；两次签名完全一致，**全在 Part C**；**Part A/B 32 项崩溃安全断言 18/18 全绿**（含两次失败 run）⇒ 崩溃安全性质未受影响。**已否证**：单次 `npm test` 前置 · 背靠背重复 · Part A 残留牵连 · 端口撞 Chromium 禁表（本例 13460 不在禁表）。**明确无关**：redaction / policy / 票 15 / 票 16（零接触面）。**根因未定位**（零输出是主要障碍）。证据 = `.scratch/t17-reverify/FAIL-partC-run3.{log,evidence.json}` | **owner mapping（2026-09-20，逐票核 Spec）**：① **恢复半边**（残留锁清理 + manifest 纠偏 + 幂等 + 活锁不碰）→ **票 02（已闭合）**，理由 = `src/timeline/repair.ts:246-300` 实现，`tests/crash-safety.test.ts:479`「⑦c 无时间线的不可恢复 run」**永久回归已覆盖**，且本残余的 stale-lock 探针端到端实测 CASE A 通过。② **挂起根因半边**（启动期无内部超时 / 无失败自述 / 无进程存活守护）→ **`NO EXISTING OWNER`** —— 全 20 票 + `spec.md` 对 `watchdog` / `看门狗` / 启动生命周期 / 异常启动 / 生产加固 / 锁恢复 **均为 0 提及**；票 02 范围为「被强杀**后**的时间线可读性与补封口」，不含进程存活性。**当前不额外开票**（按主会话指示）。**stale-lock impact probe 结论 = CASE A · recoverable startup failure**（未预先删锁，全部为产品自身行为）：锁被正常启动清除 ✅ · manifest 纠偏 `crash-recovered` ✅ · 下一次启动正常完成并产出新 run（四阶段退出码 0）✅ · 二次扫描不再命中（幂等）✅ —— **不升级为 USER-RECOVERY BLOCKER**。探针 = `.scratch/t17-reverify/probe-stalelock.cjs`，结果 = `stalelock-probe-result.json` |
+| **【2026-10-06 RC closure：产品 defect 定性已撤销 —— misdiagnosed due to crash-drill state reuse，见 §1.7】** `STARTUP/PRE-SESSION HANG`（reliability residual）** —— 原登记为「环境 flake」，2026-09-20 提升为独立可靠性残余 | **定义**：`capture-child` 在「已写 `raw/meta/snapshots.json`」之后、「写首行 `raw/timeline.ndjson`（`meta.session`）」之前**挂起**；stdout/stderr **零输出**、无失败自述、**无内部超时**，仅由外部守护终止；遗留 `raw/meta/.capture.lock`。**频次（首次量化）**：`crash-drill` Part C 18 次中 **2 次失败（11.1%）**；两次签名完全一致，**全在 Part C**；**Part A/B 32 项崩溃安全断言 18/18 全绿**（含两次失败 run）⇒ 崩溃安全性质未受影响。**已否证**：单次 `npm test` 前置 · 背靠背重复 · Part A 残留牵连 · 端口撞 Chromium 禁表（本例 13460 不在禁表）。**明确无关**：redaction / policy / 票 15 / 票 16（零接触面）。**根因未定位**（零输出是主要障碍）。证据 = `.scratch/t17-reverify/FAIL-partC-run3.{log,evidence.json}` | **owner mapping（2026-09-20，逐票核 Spec）**：① **恢复半边**（残留锁清理 + manifest 纠偏 + 幂等 + 活锁不碰）→ **票 02（已闭合）**，理由 = `src/timeline/repair.ts:246-300` 实现，`tests/crash-safety.test.ts:479`「⑦c 无时间线的不可恢复 run」**永久回归已覆盖**，且本残余的 stale-lock 探针端到端实测 CASE A 通过。② **挂起根因半边**（启动期无内部超时 / 无失败自述 / 无进程存活守护）→ **`NO EXISTING OWNER`** —— 全 20 票 + `spec.md` 对 `watchdog` / `看门狗` / 启动生命周期 / 异常启动 / 生产加固 / 锁恢复 **均为 0 提及**；票 02 范围为「被强杀**后**的时间线可读性与补封口」，不含进程存活性。**当前不额外开票**（按主会话指示）。**stale-lock impact probe 结论 = CASE A · recoverable startup failure**（未预先删锁，全部为产品自身行为）：锁被正常启动清除 ✅ · manifest 纠偏 `crash-recovered` ✅ · 下一次启动正常完成并产出新 run（四阶段退出码 0）✅ · 二次扫描不再命中（幂等）✅ —— **不升级为 USER-RECOVERY BLOCKER**。探针 = `.scratch/t17-reverify/probe-stalelock.cjs`，结果 = `stalelock-probe-result.json` |
 
 ### 3.1.1 票 08 独立审查 NOTES（2026-09-13，PASS WITH NOTES，均不阻塞；去向已登记）
 
