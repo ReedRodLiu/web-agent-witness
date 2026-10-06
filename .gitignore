@@ -55,3 +55,12 @@ dist/
 
 # Wayfinder 期 retest 原型证据包（自包含临时产物，已裁定不入库；本地文件保留）
 .scratch/retest-zip/
+
+# Git Credential Manager / GitHub CLI 诊断输出 —— **可能含真实凭据，绝不入库**
+# 实测（2026-10-06）：`gcm-diagnose.log` 根目录确实含 `CODEBUDDY_GATEWAY_PASSWORD` 的明文值；
+# 该文件从未进入任何 Git 历史（`git log --all -- <file>` 与 `git rev-list --objects --all` 均为空），
+# 但当时**未被本文件覆盖**，仅靠「人工记得别add」⇒ 补上规则，消除该人为依赖。
+/gcm-diagnose*.log
+gcm-diagnose*.log
+/gh-debug*.log
+/.git-credentials*
