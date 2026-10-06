@@ -1,5 +1,11 @@
 # CONTEXT
 
+> This file is retained as a read-only migration and compatibility entry point. Stable domain terms are maintained in [GLOSSARY.md](GLOSSARY.md). Put architecture rationale in `docs/adr/`, implementation contracts in technical documentation, and current work in GitHub Issues. The historical snapshot below is preserved so existing references remain traceable; do not update it as an active specification.
+
+## Historical snapshot (2026-10-06)
+
+# CONTEXT
+
 本仓库为「内网业务平台完整信息采集器」——一套**通用 Web 业务平台信息采集框架**，而非针对单一业务系统写死逻辑的采集器。
 
 > **目标**：业务人员只完整操作一次目标平台，程序在后台自动留痕（页面、操作、截图、网络请求、视频），结束后整理、脱敏、结构化，输出可供外部 AI 理解平台的结构化档案。
