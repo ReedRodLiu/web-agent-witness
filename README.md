@@ -54,7 +54,7 @@
 
 | 编号 | 内容 | 去向 |
 |---|---|---|
-| **RC-KL-1** | **P-1 20s cap fail-open**：cap 超时 → writer 未封口 → 行入缓冲 → `sink.emit` 得 `seq=null` → 删图记 fail → 缓冲行随后被补写 ⇒ **断链引用被重建**（探针实证）。与 `snapshot.ts:236-241` 注释相反。**正式 run 从未触发**。**不得**用「20s 改 60s」掩盖 | **HITL 待拍板**：Option A（先打 rc1，v1.0 前修）/ Option B（RC 前修 `SnapshotSink.emit` 三态语义）。改契约须主会话批准 |
+| ~~**RC-KL-1**~~ | ✅ **CLOSED** —— P-1 20s cap fail-open 已按**三态契约**修复（`emit` 返回 `written`/`buffered`/`dropped`，由拥有 writer 状态知识的 `session-boot` 给出，snapshot 不再按 `seq===null` 猜）。复验：cap 超时场景 `dangling` 由 1 变 **0**，`buffered` 不再被记为 fail。详见 `RC-CLOSURE-2026-10-06.md` §5.1 |
 | **RC-KL-2** | 宿主级 `spawnSync(node.exe)` 管道 `EBUSY`：连带 `verify-archive` 1 条 FAIL + crash-drill Part A 的 `taskkill` 退回 fallback | 环境级，非产品缺陷；裸探针 3/3 复现 |
 | **RC-KL-3** | `video-budget` 标准档覆盖率 88.x%（阈值 90%），独占单跑亦 3/3 FAIL | R1-4 族，owner 票 19 线；口径已由「负载敏感 flake」收紧为「稳定低于阈值」 |
 | **RC-KL-4** | 靶场 `listen(0)` 分配的临时端口命中 Chromium 受限端口表（本轮分配到 **5061**，5060/5061 在受限表内）⇒ `page.goto` 抛 `ERR_UNSAFE_PORT` ⇒ `票 07 · 轻量档` FAIL。独占单跑 4/4 未复现 ⇒ **间歇** | 测试靶场健壮性，不涉产品；修法 = `listen(0)` 后校验端口、命中则重取 |
