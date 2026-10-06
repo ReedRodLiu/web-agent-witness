@@ -6,13 +6,17 @@
 
 ---
 
+## 当前任务入口
+
+GitHub Issues 是本仓库活动工单、Spec 与 Wayfinder 地图的唯一记录。[V1 路线地图](https://github.com/ReedRodLiu/intranet-business-collector/issues/1)；[全部 GitHub Issues](https://github.com/ReedRodLiu/intranet-business-collector/issues)。仓库中的 `.scratch/**/issues/`、地图、Spec 与进度报告保留为迁移历史和验收证据；其旧状态不代表当前任务状态，恢复任务前请读取对应 Issue 及评论。
+
 ## 当前进度（2026-10-06）
 
 **V1 实现阶段：20 张实现票已全部闭合（20/20）**。票 20（端到端验收与人工核验）于 2026-10-06 由用户本人完成真人 run 并通过验收。仓库现有生产代码（`src/` **48** 个 TS 文件）、测试（`tests/` **46** 个测试文件 + 1 个脚手架 `harness.ts` + 1 个共享接缝 `temp-dir.ts`）、本地靶场（`fixture/`）与崩溃演练脚本（`scripts/`）。
 
-**当前阶段：V1 Release Candidate Closure（RC closure）** —— 不再扩展 V1 产品功能、不新开 implementation feature ticket；把票 20 验收后的 post-V1 hardening 与当前 master 收敛成可打 tag 的 release candidate。**本轮权威记录 = [`.scratch/v1-implementation/RC-CLOSURE-2026-10-06.md`](./.scratch/v1-implementation/RC-CLOSURE-2026-10-06.md)。**
+**当前阶段：V1 Release Candidate Closure（RC closure）** —— 不再扩展 V1 产品功能、不新开 implementation feature ticket；把票 20 验收后的 post-V1 hardening 与当前 master 收敛成可打 tag 的 release candidate。该段及关联 `.scratch` 报告是迁移时保存的状态快照；活动事项与后续状态以 [GitHub Issues](https://github.com/ReedRodLiu/intranet-business-collector/issues) 为准。
 
-> 权威进度以 [`.scratch/v1-implementation/PROGRESS.md`](./.scratch/v1-implementation/PROGRESS.md) §1 为准。本表 2026-10-06 由主会话按票 20 收口结果就地更正。
+> 详细历史进度与验收证据见 [`.scratch/v1-implementation/PROGRESS.md`](./.scratch/v1-implementation/PROGRESS.md) §1；它是迁移历史，不作为活动任务状态源。本表记录的完成口径以 GitHub Issue 的迁移标识及其导入状态审计为准。
 
 ### Post-V1 acceptance hardening（非 implementation ticket）
 
@@ -101,7 +105,7 @@
 
 详细进度、已修缺陷、未消除隐患与逐票去向见 [`.scratch/v1-implementation/PROGRESS.md`](./.scratch/v1-implementation/PROGRESS.md)。
 T17 最终收口报告见 [`.scratch/v1-implementation/T17-FINAL-CLOSURE.md`](./.scratch/v1-implementation/T17-FINAL-CLOSURE.md)（**`T17 RELEASE GATE = PASS`**）；**2026-09-20 独立复核实测**见 [`.scratch/v1-implementation/T17-REVERIFY-2026-09-20.md`](./.scratch/v1-implementation/T17-REVERIFY-2026-09-20.md)（八类门禁重新实测全 PASS、R0 = 0）。
-**所有工单均未标记 resolved** —— 按既定纪律，HITL 拍板权归用户。
+历史工单文件中的状态保留为导入前快照；当前状态以对应 GitHub Issue 为准。
 
 ### ✅ T17 FINAL RELEASE CLOSURE（2026-09-18）——`T17 RELEASE GATE = PASS`
 
@@ -174,7 +178,7 @@ T17 最终收口报告见 [`.scratch/v1-implementation/T17-FINAL-CLOSURE.md`](./
 
 
 > 详细进度、已修缺陷、未消除隐患与逐票去向见 [`.scratch/v1-implementation/PROGRESS.md`](./.scratch/v1-implementation/PROGRESS.md)。
-> **所有工单均未标记 resolved** —— 按既定纪律，HITL 拍板权归用户。
+> 历史工单文件中的状态保留为导入前快照；当前状态以对应 GitHub Issue 为准。
 
 ### ✅ 稳定化恢复（2026-09-13）：`STABILIZATION GATE` 由 **FAIL → PASS**
 
@@ -260,19 +264,21 @@ npm run demo -- --out <临时目录>
 | [`docs/schema-v0.1.md`](./docs/schema-v0.1.md) | **数据契约 V0.1**：时间线信封与 kind 词表、目录布局、additive 冻结规则、CHANGELOG（含各实现票的 additive 契约面追记） |
 | [`docs/adr/`](./docs/adr/README.md) | 架构决策记录 0001–0005（数据契约 / capture-time 阻断 / 证据包 / MAX_WAIT 修订 / **声明式脱敏边界**） |
 | [`docs/adr/0005-declarative-redaction-boundary.md`](./docs/adr/0005-declarative-redaction-boundary.md) | **ADR-0005 声明式脱敏边界**：边界 = `medium + schema/path + field role`，不再靠值/键字符串形态猜；六角色（含 `UNCLASSIFIED` fail-closed）；dynamic map 键一律代理且**禁止遍历所有键**；摘要排除按 provenance；surrogate 16 hex + 碰撞 fail-closed |
-| [`CONTEXT.md`](./CONTEXT.md) | 领域术语表（glossary，随定案即时回写）+ 设计原则 + V1 约束 |
+| [`GLOSSARY.md`](./GLOSSARY.md) | 领域术语表（稳定术语与关系） |
+| [`CONTEXT.md`](./CONTEXT.md) | 迁移历史入口；混合内容已保留供追溯，术语见 `GLOSSARY.md`，实现契约见技术文档，决策见 ADR |
 | [`docs/v1-acceptance-checklist.md`](./docs/v1-acceptance-checklist.md) | V1 手工验收十一条（操作 / 检查对象 / 通过判据 / 产物位置） |
 | [`docs/v1-acceptance-runbook.md`](./docs/v1-acceptance-runbook.md) | **票 20 真人 run 操作手册**：两个 run（本地靶场 / 公开站辅靶场）分步操作、十一条→命令/产物/人工判断映射、**收尾后 60 秒前置门禁**、已知现象清单、通过线 |
 | [`docs/v1-acceptance-record-sheet.md`](./docs/v1-acceptance-record-sheet.md) | **票 20 操作期空白记录表**（run 不可重来 ⇒ 必须边操作边记；随 run 归档的一次性凭证。全部勾选框留空，零预勾选）。**⚠️ 该表实际未在操作期填写，已明确作废且不回填** —— 事后回填等于把回忆伪装成现场记录；票 20 的通过结论**不依赖**该表 |
 | [`.scratch/v1-implementation/RC-CLOSURE-2026-10-06.md`](./.scratch/v1-implementation/RC-CLOSURE-2026-10-06.md) | **V1 Release Candidate Closure 权威记录**：repository truth 恢复 · T24/T25 身份 · crash-drill Part C harness 缺陷修复与重新定性 · 原生 Windows 非沙箱 release gate · 正式 A/B 机器侧复核 · Known Limitations 与待拍板项 |
-| [`.scratch/v1-implementation/spec.md`](./.scratch/v1-implementation/spec.md) | V1 实现规格（64 条 user story / Implementation Decisions / 冻结值总表） |
-| [`.scratch/v1-implementation/tickets.md`](./.scratch/v1-implementation/tickets.md) | 20 张实现票索引：依赖图 / 前沿 / 工作纪律 |
+| [`.scratch/v1-implementation/spec.md`](./.scratch/v1-implementation/spec.md) | V1 实现规格的迁移历史；活动 Spec 以 GitHub Issue 为准 |
+| [`.scratch/v1-implementation/tickets.md`](./.scratch/v1-implementation/tickets.md) | 20 张实现票的迁移历史索引；当前依赖和状态见 GitHub Issues |
 | [`.scratch/v1-implementation/PROGRESS.md`](./.scratch/v1-implementation/PROGRESS.md) | **实现进度与隐患交接**：逐票提交号 / 已修缺陷 / 未消除隐患与去向 / 验证入口 / 环境依赖 |
 | [`.scratch/v1-implementation/STABILIZATION-AUDIT.md`](./.scratch/v1-implementation/STABILIZATION-AUDIT.md) | **实现稳定化恢复审计（2026-09-13）**：9 票 KEEP/RETEST/REOPEN 矩阵、root-cause 映射、实测取证、**Stabilization Gate = FAIL** 与最小重开集 |
-| [`.scratch/v1-implementation/issues/`](./.scratch/v1-implementation/issues/) | 20 张实现票全文（checklist 即验收判据） |
-| [`.scratch/v1-roadmap/map.md`](./.scratch/v1-roadmap/map.md) | Wayfinder 决策地图：23 张决策工单索引、雾区、范围外清单 |
+| [`.scratch/v1-implementation/issues/`](./.scratch/v1-implementation/issues/) | 20 张实现票的迁移历史；活动状态见 [GitHub Issues](https://github.com/ReedRodLiu/intranet-business-collector/issues) |
+| [GitHub Wayfinder 地图 Issue #1](https://github.com/ReedRodLiu/intranet-business-collector/issues/1) | 活动路线图与关联决策工单 |
+| [GitHub Wayfinder 地图 Issue #1](https://github.com/ReedRodLiu/intranet-business-collector/issues/1) | 迁移前的 Wayfinder 地图快照；保留供追溯 |
 | [`docs/post-wayfinder-audit.md`](./docs/post-wayfinder-audit.md) | Post-Wayfinder Roadmap Audit：七条不变量符合性 + KEEP/VERIFY/REVISE/ADD 分类 |
-| [`.scratch/v1-roadmap/issues/`](./.scratch/v1-roadmap/issues/) | 23 张决策工单全文（Question / 验证方式 / Answer / Comments 证据链） |
+| [`.scratch/v1-roadmap/issues/`](./.scratch/v1-roadmap/issues/) | 23 张决策工单迁移历史；当前状态和关系见 GitHub Issues |
 | [`.scratch/v1-roadmap/prototypes/`](./.scratch/v1-roadmap/prototypes/) | throwaway 原型与验证证据（仅作决策证据，不等同生产实现） |
 
 ---
@@ -282,7 +288,8 @@ npm run demo -- --out <临时目录>
 ```
 ├── 内网业务平台完整信息采集器_开发计划.md   # 权威需求与阶段计划
 ├── AGENTS.md                               # agent 上下文（issue tracker / 领域文档 / Repo Relay 约定）
-├── CONTEXT.md                              # 领域术语表 + 设计原则
+├── GLOSSARY.md                             # 领域术语表
+├── CONTEXT.md                              # 迁移历史入口
 ├── package.json / tsconfig.json            # 工程骨架（Node + TypeScript + Playwright）
 ├── config/params.json                      # 冻结参数集中配置（运行实际生效值落 manifest.params）
 ├── src/                                    # 生产代码
@@ -319,7 +326,7 @@ npm run demo -- --out <临时目录>
 
 ## 决策阶段历史（已完成，备查）
 
-V1 技术路线决策阶段已收口：Wayfinder 决策地图（[`.scratch/v1-roadmap/map.md`](./.scratch/v1-roadmap/map.md)）**全部 23 张工单 resolve**，放行闸（工单 22 端到端 Vertical Slice）于 2026-09-10 以**真人 run** 通过（`run-2026-09-10T15-44-34-5b96`：**A1–A9 / A11 / A12 PASS；A10 = N/A**（该次以 `--skip-a10` 运行，A10 证据跨引自动化 run）、零明文命中 0、包内悬空 0、盲读八问 0 实质偏差、独立双轴终审 PASS WITH NOTES、用户完成 11 张截图目视并回填 `review-checklist.md`）。
+V1 技术路线决策阶段已收口：Wayfinder 决策地图（[GitHub Wayfinder 地图 Issue #1](https://github.com/ReedRodLiu/intranet-business-collector/issues/1)）**全部 23 张工单 resolve**，放行闸（工单 22 端到端 Vertical Slice）于 2026-09-10 以**真人 run** 通过（`run-2026-09-10T15-44-34-5b96`：**A1–A9 / A11 / A12 PASS；A10 = N/A**（该次以 `--skip-a10` 运行，A10 证据跨引自动化 run）、零明文命中 0、包内悬空 0、盲读八问 0 实质偏差、独立双轴终审 PASS WITH NOTES、用户完成 11 张截图目视并回填 `review-checklist.md`）。
 
 核心通道与契约决策（01–09）一句话：
 
