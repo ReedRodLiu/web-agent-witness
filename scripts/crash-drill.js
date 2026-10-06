@@ -42,16 +42,26 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const http = require('http');
-const os = require('os');
 const path = require('path');
 const { spawn, execFileSync } = require('child_process');
+const {
+  ROOT,
+  LEGACY_FIXED_RUN_NAMES,
+  partARunDir,
+  partBRunDir,
+  partCRunDir,
+  legacyFixedRunDir,
+  profileDirFor,
+  readDirEntryCount,
+  bestEffortRemove,
+} = require('./crash-drill-paths.js');
 
 const dist = (...p) => path.join(__dirname, '..', 'dist', ...p);
 const { listTimelineShards, readTimelineRows, readTimelineRowsWithBad, isRunSealed } = require(dist('src', 'timeline', 'writer.js'));
 const { repairRun, scanAndRepairAll } = require(dist('src', 'timeline', 'repair.js'));
 const { runOrganize } = require(dist('src', 'organize', 'organize-cli.js'));
 
-const ROOT = path.join(os.tmpdir(), 'ac-crash-drill');
+const REPO_ROOT = path.join(__dirname, '..');
 const ROW_MB = 16; // 单行内联体积（刻意放大以逼出滚动分片与「写入中途被强杀」；正常载荷应走 writeBlob 外置）
 const KILL_DELAY_MS = 1500;
 const taskkillExe = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'taskkill.exe');
@@ -202,8 +212,8 @@ function afterRepairFacts(runDir, pre, opts) {
 
 // ============================================================ Part A：真实强杀
 function partA(done) {
-  const runDir = path.join(ROOT, 'real-kill');
-  fs.rmSync(runDir, { recursive: true, force: true });
+  const runDir = partARunDir();
+  fs.mkdirSync(runDir, { recursive: true });
   seedCrashManifest(runDir);
 
   const child = spawn(process.execPath, [path.join(__dirname, 'stress-capture.js'), runDir], {
@@ -238,8 +248,8 @@ function partA(done) {
 
 // ============================================================ Part B：构造用例（撕裂尾行）
 function partB() {
-  const runDir = path.join(ROOT, 'synthetic-torn');
-  fs.rmSync(runDir, { recursive: true, force: true });
+  const runDir = partBRunDir();
+  fs.mkdirSync(runDir, { recursive: true });
   seedCrashManifest(runDir);
 
   const row = (seq, kind) =>
@@ -280,8 +290,15 @@ const C_IN_WINDOW_TRIGGER_MS = 1500; // 启动窗口内触发结束（浏览器�
 const C_CHILD_TIMEOUT_MS = 45000;
 
 function partC(cb) {
-  const runDir = path.join(ROOT, 'boot-race');
-  fs.rmSync(runDir, { recursive: true, force: true });
+  // ⚠️ 一次性 run 名（2026-10-06 RC closure 修复）。曾硬编码 `ROOT/boot-race`，
+  // 而 capture-child 的 profile 目录按 `basename(runDir)` 派生 ⇒ 每轮复用同一 profile
+  // 并在启动第一步递归删除它 ⇒ 既继承上一轮状态，又触发宿主批量删除闸门，
+  // 使子进程在采集代码一行未跑之前退出（rows:0 / exitCode:1），被误读为「产品启动挂起」。
+  // 唯一 run 名 ⇒ profile 目录全新 ⇒ rmSync 作用在不存在的路径上（force:true，零删除）。
+  const runDir = partCRunDir();
+  const profileDir = profileDirFor(REPO_ROOT, runDir);
+  // 被测条件的前置事实：profile 目录此刻必须**不存在**（否则说明命名退化，历史状态会渗入）。
+  const profileEntriesBefore = readDirEntryCount(profileDir);
   fs.mkdirSync(runDir, { recursive: true });
 
   startSlowServer().then((site) => {
@@ -302,7 +319,8 @@ function partC(cb) {
     child.on('error', (e) => {
       clearTimeout(hardStop);
       try { site.close(); } catch { /* ignore */ }
-      cb({ runDir, url: site.url, spawnError: e.message, triggers });
+      const cleanup = bestEffortRemove(profileDir);
+      cb({ runDir, profileDir, profileEntriesBefore, profileEntriesAfter: null, profileCleanup: cleanup, url: site.url, spawnError: e.message, triggers });
     });
     child.on('exit', (code) => {
       clearTimeout(hardStop);
@@ -326,8 +344,17 @@ function partC(cb) {
         organizeIndex = safeJson(path.join(runDir, 'analysis', 'index.json'));
       } catch (e) { organizeError = String((e && e.message) || e); }
 
+      // 收尾：profile 目录是 drill 自己派生的（按 basename(runDir)），清理责任在 drill。
+      // 只删这一个路径，绝不遍历 profile/；失败如实记录但**不让 drill 判 FAIL**（清理非被测条件）。
+      const profileEntriesAfter = readDirEntryCount(profileDir);
+      const profileCleanup = bestEffortRemove(profileDir);
+
       cb({
         runDir,
+        profileDir,
+        profileEntriesBefore,
+        profileEntriesAfter,
+        profileCleanup,
         url: site.url,
         triggers,
         outputTail: output.slice(-1500),
@@ -354,7 +381,8 @@ function partC(cb) {
 
 // ============================================================ 汇总
 function main() {
-  fs.rmSync(ROOT, { recursive: true, force: true });
+  // ROOT 只做「确保存在」，**不再整目录递归删除**（旧实现每轮 rmSync 整个 ROOT，
+  // 在批量删除闸门下有被拦风险，且drill 产物是证据）。run目录已按唯一命名，无需清扫即不会撞名。
   fs.mkdirSync(ROOT, { recursive: true });
   console.log('[drill] Part A 真实强杀（taskkill /F /T，单行 ' + ROW_MB + 'MB，杀点 ' + KILL_DELAY_MS + 'ms）');
 
@@ -415,6 +443,16 @@ function main() {
       'C 启动期截断被如实标注（seal.degraded=true + note）': c.beforeRepair.sealDegraded === true && !!c.beforeRepair.sealNote,
       'C 正常收尾删锁，无残留活动锁': c.beforeRepair.lockLeftBehind === false,
       'C 降级标注传导到 organize（B 类入口如实降级）': c.organize.degraded === true && c.organize.sealDegraded === true,
+      // ---- harness 自检（2026-10-06 RC closure 新增；这三条锁的是「被测条件不被自身状态污染」）----
+      'C harness：profile 目录在启动前不存在（唯一 run 名 ⇒ 历史状态零渗入）': c.profileEntriesBefore === 0,
+      'C harness：run 名为「用途-UTC紧凑-随机后缀」形态（非固定名，每轮唯一）':
+        /^[a-z]+(?:-[a-z]+)*-[0-9]{8}T[0-9]{6}-[0-9a-z]{4,8}$/.test(path.basename(c.runDir)),
+      'C harness：runDir 不等于任何历史固定名目录':
+        !LEGACY_FIXED_RUN_NAMES.some((n) => c.runDir === legacyFixedRunDir(n)),
+      // 注：profile 目录的**收尾清理**只作为 evidence 事实记录（profileCleanup），
+      // 不作为 PASS/FAIL 判据 —— 它是卫生动作，不是被测条件；
+      // 且在带批量删除闸门的宿主上可能失败，那是环境限制，不该把环境限制读成产品缺陷。
+      // 「被测条件不被自身状态污染」由上面 profileEntriesBefore === 0 与唯一 run 名保证。
     };
 
     const evidence = {
@@ -446,6 +484,17 @@ function main() {
         syntheticTarget: true,
         entryPoint: 'stdin-enter（与关窗 context-close 同路 requestFinalize；非真实关窗，如实标注）',
         runDir: c.runDir, url: c.url, triggers: c.triggers,
+        harnessIsolation: {
+          note:
+            '2026-10-06 RC closure 修复：Part C 曾硬编码 runDir=ROOT/boot-race ⇒ profile 目录按' +
+            ' basename(runDir) 派生后被逐轮复用，且 capture-child 启动第一步递归删除它 ⇒ 既继承历史' +
+            '状态又触发宿主批量删除闸门（子进程在采集代码一行未跑之前退出，rows:0/exitCode:1），' +
+            '被误读为「产品启动期挂起」。现每轮用唯一 run 名，profile 目录全新。',
+          profileDir: c.profileDir,
+          profileEntriesBefore: c.profileEntriesBefore,
+          profileEntriesAfter: c.profileEntriesAfter,
+          profileCleanup: c.profileCleanup,
+        },
         observed: c.beforeRepair, organize: c.organize, outputTail: c.outputTail,
       },
       checks: Object.assign({}, aChecks, bChecks, cChecks),
