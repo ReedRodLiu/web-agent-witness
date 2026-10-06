@@ -6,7 +6,7 @@
 
 ### Issue tracker
 
-Issues 与 specs 以本地 markdown 形式存放在 `.scratch/` 下（适合本仓库作为私有、单人主导的项目）。详见 `docs/agents/issue-tracker.md`。
+GitHub Issues are the canonical task tracker for this repository. Create maps, Specs, and tickets there; use the repo's docs/agents/issue-tracker.md for its workflow. Existing .scratch Markdown files are migration history and provenance, not an active tracker.
 
 ### Domain docs
 
