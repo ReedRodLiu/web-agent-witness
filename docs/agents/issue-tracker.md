@@ -1,4 +1,6 @@
-# Issue tracker: Local Markdown
+> **Canonical workflow (2026-10-06):** GitHub Issues are the active tracker for this repository. Create maps, specs, and implementation/research/prototype tickets as separate Issues; use Matt's Wayfinder type labels and GitHub status. Keep completed work closed, and use native sub-issues/dependencies where available. `CONTEXT.md` and `.scratch/**/issues/` are preserved migration history; do not create, claim, close, or resume work by editing those Markdown records. Follow the mapped GitHub Issue URL. The imported body records the original path, source commit, SHA-256, and historical status. Fetch the Issue and its comments before resuming. See `GLOSSARY.md` for terminology, ADRs for decisions, and technical docs for implementation contracts.
+
+# Issue tracker: GitHub Issues
 
 Issues and specs for this repo live as markdown files in `.scratch/`.
 

@@ -1,5 +1,13 @@
 # Domain Docs
 
+
+## Canonical knowledge placement
+
+- `GLOSSARY.md` contains stable domain terms and relationships only.
+- GitHub Issues contain current work, Specs, and Wayfinder maps; do not mirror their bodies into this document.
+- Record architecture decisions and rationale in `docs/adr/`; record implementation details and parameter contracts in technical docs.
+- Keep `CONTEXT.md` as a migration/history entry point when it contains mixed material. New terminology belongs in `GLOSSARY.md`; do not use a glossary as an implementation specification.
+
 How the engineering skills should consume this repo's domain documentation when exploring the codebase.
 
 ## Before exploring, read these
