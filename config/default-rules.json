@@ -74,7 +74,7 @@
       "UNCLASSIFIED": { "action": "fail-closed", "note": "未声明 policy 的用户数据：不得静默 pass-through" }
     },
     "structuralKeys": {
-      "note": "STRUCTURAL 的最小固定清单（对象键名层）。这些键在任何介质中一律保留，动态键代理不得作用于它们。P4 显式裁定：`index.overview.seal.note` 恒为程序静态/模板生成文案 —— 其 seal 行只有两个写入点（capture-child.ts:657 writer.seal(reason, SEAL_BOOT_PREEMPTED)；repair.ts:180 writer.seal(REPAIR_REASON, {note})），两处 note 均为**源码字面量拼接、无插值、无外部输入**；organize 侧（organize-cli.ts:715-721）只做 String(sealRow.note ?? <自身字面量>) 的原样转发。全历史穷举实证：37929 个 run 共 5 种 note 形态 / 1730 处，100% 由「历史源码字面量集合」精确解释，0 处无法解释；且 713 个可回查样本中 analysis.note ≡ timeline.seal.note（0 处不一致）⇒ 该字段**不承载用户派生内容**，故归 STRUCTURAL 且**无需拆分**（不构成 schema contract change）。反之 `reason`/`generatedAtBasis` 等同族键亦为程序值。",
+      "note": "STRUCTURAL 的最小固定清单（对象键名层）。这些键在任何介质中一律保留，动态键代理不得作用于它们。P4 显式裁定：`index.overview.seal.note` 恒为程序静态/模板生成文案 —— 其 seal 行只有两个写入点（capture-child.ts:657 writer.seal(reason, SEAL_BOOT_PREEMPTED)；repair.ts:180 writer.seal(REPAIR_REASON, {note})），两处 note 均为**源码字面量拼接、无插值、无外部输入**；organize 侧（organize-cli.ts:715-721）只做 String(sealRow.note ?? <自身字面量>) 的原样转发。全历史穷举实证：37929 个 run 共 5 种 note 形态 / 1730 处，100% 由「历史源码字面量集合」精确解释，0 处无法解释；且 713 个可回查样本中 analysis.note ≡ timeline.seal.note（0 处不一致）⇒ 该字段**不承载用户派生内容**，故归 STRUCTURAL 且**无需拆分**（不构成 schema contract change）。反之 `reason`/`generatedAtBasis` 等同族键亦为程序值。页面身份组 id 三键（`from`/`to`/`dialog`，2026-10-06 增补）：`pages.json` 的 `summary.forwardEdges[]`/`summary.returnEdges[]`/`summary.dialogOverlays[]` 条目按 schema-v0.1 定稿为 `{from,to| dialog,evidence}`，三者语义均为 **M1 身份组 id**（形如 `pg-001`）；全写入点穷举 = `src/organize/page-classify.ts:152-156`（`dialogOverlays.push` / `returnEdges.push` / `forwardEdges.push`），值唯一来源 = `identity-groups.ts:205` 的 `'pg-' + String(gi+1).padStart(3,'0')`（按创建序确定性编号，**无插值、无外部输入、无 URL/path 成分**），与既有 `identity`/`pageId`/`snapshotId` 同族同源。**门禁证据**：仅登记 `dialog` 前，`policy-completeness` 在真实正式 run 语料上收敛为 1 项 UNCLASSIFIED（`/summary/dialogOverlays/*/dialog`，例 `\"pg-005\"`），`from`/`to` 未报仅因门禁侧 `SCAFFOLD_KEYS` 白名单恰好覆盖之，非本清单已覆盖 —— 三键同根因，故一并增补以免逐个爆。判定为 STRUCTURAL（保留原值）而非 USER_*：身份 id 是**程序生成的结构引用**，与「决策由位置是什么定」一致；且沿用既有裁定（`flows.steps[].identity` 同为 `pg-00N`，实证 KR14 会把 `identity:\"pg-002\"` 误改写为 `<idcard>`）⇒ 代理/脱敏均会破坏身份可核性。",
       "keys": [
         "v", "kind", "schema", "runId", "mode", "generatedAt", "rawCompletedAt", "generatedAtBasis",
         "seq", "ts", "for", "forSeq", "dir", "truncated", "range", "note", "status", "updatedAt",
@@ -87,7 +87,8 @@
         "profile", "profileNote", "rulesFile", "log", "reviewChecklist", "checklist",
         "sourceNote", "medium",
         "how", "role", "tag", "notIncluded", "sourceNoteAmendment", "doubleWrite",
-        "actionPack", "reqPack", "degradedNote"
+        "actionPack", "reqPack", "degradedNote",
+        "dialog", "from", "to"
       ]
     },
     "dynamicMapScopes": {

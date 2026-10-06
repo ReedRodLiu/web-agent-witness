@@ -29,7 +29,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'fs';
-import os from 'os';
 import path from 'path';
 import { loadRedactionRules, resolvePolicy } from '../src/organize/redaction';
 
@@ -138,13 +137,43 @@ interface SurfaceReport {
 
 const STRUCT_FILES = ['index.json', 'pages.json', 'flows.json', 'endpoints.json', 'correlation.json', 'coverage.json'];
 
+/**
+ * 语料根（2026-10-06 收窄，R1-5 修法之一）：**只认显式声明的正式产物区**。
+ *
+ * 收窄理由（本条即 R1-5 的「假 RED」半边）：原实现是 `['.scratch', os.tmpdir()]`，
+ * 而这两个位置恰好都是**测试自身会写入**的地方——本项目测试把夹具 run 写进
+ * `os.tmpdir()`（`mkdtempSync(…, 'ac-*')`，实测单轮全量新增数百个 `ac-*` 目录），
+ * 且项目约定「`/tmp/` 不可靠 ⇒ 改用仓库内 `.scratch/`」。于是夹具 run / 历史实验副本
+ * 被 `findRuns` 当作「正式生产面」扫入，`§2-F1` 报出一批 `role=UNCLASSIFIED` 位置。
+ * 那些键在 `src/` 确为真生产字段，但**形态由手写夹具 JSON 决定**（夹具不走生产代码），
+ * 把它们固化进声明面是错误的修法。
+ *
+ * 单变量对照实测（2026-10-06）：只把 roots 改为 `['out']` 后，门禁在**真实正式 run**
+ * 上从 5 项收敛为 1 项；那 1 项（`dialogOverlays[].dialog`）是**真实声明面缺口**，
+ * 已由 `config/default-rules.json` 增补 `from`/`to`/`dialog` 独立修复（不属本条范围）。
+ * ⇒ 两半问题各自独立修，本条只治「扫描面过宽」。
+ *
+ * 为什么是 `out/`：本项目所有测试夹具一律写 `os.tmpdir()` 的 `ac-*` 前缀目录
+ * （见 tests/bundle-clean、crash-safety、declarative-redaction-boundary 等），
+ * **`out/` 目录不被任何测试写入** ⇒ 它是当之无愧的正式产物区。
+ * 可用环境变量 `AC_POLICY_CORPUS`（以 `path.delimiter` 分隔）追加/替换语料根，
+ * 供 CI 在无本地产物的环境显式指到自己的语料位置。
+ */
+const CORPUS_ROOTS: string[] = (() => {
+  const fromEnv = process.env.AC_POLICY_CORPUS;
+  if (fromEnv && fromEnv.trim() !== '') return fromEnv.split(path.delimiter).filter((s) => s.trim() !== '');
+  return ['out'];
+})();
+
 /** 盘查所有现行 schema 的 run，产出面分类。 */
 function survey(): SurfaceReport {
   const surface = new Map<string, { key: string; vals: Set<string> }>();
   let scanned = 0;
-  const roots = ['.scratch', os.tmpdir()];
   const runs: string[] = [];
-  for (const r of roots) runs.push(...findRuns(r));
+  for (const r of CORPUS_ROOTS) {
+    if (!fs.existsSync(r)) continue;
+    runs.push(...findRuns(r));
+  }
 
   for (const run of runs.slice(0, 300)) {
     const A = path.join(run, 'analysis');
@@ -176,7 +205,13 @@ function survey(): SurfaceReport {
 
 test('§1 盘查可执行：能扫到现行 schema 的 run，且三类面均非空（否则判据是真空的）', () => {
   const r = survey();
-  assert.ok(r.scanned > 0, `须扫到现行 schema 的 run（实测 ${r.scanned}）——扫不到则完备性判据无意义`);
+  assert.ok(
+    r.scanned > 0,
+    `须扫到现行 schema 的 run（实测 ${r.scanned}）——扫不到则完备性判据无意义。` +
+      `\n语料根 = ${JSON.stringify(CORPUS_ROOTS)}（默认 out/ = 正式产物区；本项目测试夹具一律写 os.tmpdir() 的 ac-* 目录，不污染此处）。` +
+      `\n若当前环境确实没有正式产物（如全新克隆 / CI），请用 AC_POLICY_CORPUS=<语料目录> 显式指到一份真实 run 所在位置（多根以 ${path.delimiter} 分隔）。` +
+      `\n⚠ 不得为了让本断言转绿而把测试夹具目录或 .scratch/ 加回语料根 —— 那是 R1-5 假 RED 的成因。`,
+  );
   assert.ok(r.scaffold.length > 0, '结构脚手架面非空');
   assert.ok(r.userData.length > 0, '用户数据面非空（否则「全部已声明」是真空通过）');
   assert.ok(r.docDict.length > 0, '静态文档字典面非空');
