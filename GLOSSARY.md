@@ -1,4 +1,4 @@
-# Domain Glossary: CONTEXT
+# Domain Glossary
 
 ## 核心词汇（glossary）
 
