@@ -43,6 +43,41 @@ export interface SessionRowResult {
   preempted: boolean;
 }
 
+/**
+ * **行的提交结果（三态，票 20 P-1 / RC-KL-1 修复）** —— 由本模块（唯一拥有 writer 状态知识的层）给出。
+ *
+ * 为什么必须是三态而不是 `number | null`：旧契约把「已入缓冲、seq 待定」与「被丢弃、永不写」**压成同一个
+ * `null`**，而这两件事对调用方的处置**语义相反**（前者 blob 必须保留、后者可删）。
+ * 20s cap 超时恰好制造前一种情形 ⇒ 快照层一律删图 ⇒ 随后 buffer 补写 ⇒ **断链引用**。
+ *
+ * 语义（**不得**用 `seq === null` 反推失败）：
+ *  - `written`  —— 行已由 writer 落盘并定序；`seq` 是正式序号。blob **必须保留**。
+ *  - `buffered` —— 行**已被本模块接收并持有**，待`meta.session` 落盘后由 `ensureSessionRow` 按到达序补写。
+ *                 **不携带 seq**（此时尚未定序，伪造即造假）；**不表示失败**。blob **必须保留**。
+ *  - `dropped`  —— writer **明确未接受**该行且**无未来写入义务**（当前仅：writer 已封口）。
+ *                 调用方才可删blob / 记 fail。`reason` 必填（不得静默）。
+ *
+ * **「buffered 后必写」的保证由本模块提供，但有两条已知例外**（独立审查 2026-10-06 探针实证，勿删）：
+ * 依据：`emitRow`/`submitRow` 首行即检查 `writer.isSealed` 并返回 `dropped` ⇒ 已封口的行**根本不会进 buffer**；
+ * 补写走同一个 `writer.write`，其返回 `null` 只在 `sealed` 或 `kind`/`ts` 非法时发生。
+ * - **例外 P1**：调用 `ensureSessionRow` 之前 writer 已被抢先封口 ⇒ 走下方 `isSealed` 分支，**丢弃整个 buffer**。
+ * - **例外 P2**：`ensureSessionRow` 自身被拒（`meta.session` 的 kind/ts 非法）⇒ 走「写入被拒」分支，**不 flush**。
+ * 两者都会让已缓冲的行**永不落盘**，而调用方按契约已保留 blob ⇒ 产生**孤儿 blob**（行从未写、文件留着）。
+ * **生产可达性**：`requestFinalize` 强制先 `ensureSessionRow` 再 `writer.seal`（见 capture-child），
+ * 且 `meta.session` 由 `buildSessionRow()` 构造、kind/ts 恒合法 ⇒ 两例外在生产路径**均不可达**（已实证）。
+ * ⚠️ **正因为存在例外，调用方不得把「buffered」当成「行一定存在」做更激进的推断**
+ * （例如据此删引用、或把 seq 当已定）。本契约只保证「**不得删 blob**」这一条。
+ */
+export type RowSubmitResult =
+  | { state: 'written'; seq: number }
+  | { state: 'buffered' }
+  | { state: 'dropped'; reason: string };
+
+/** `buffered` 的统一构造（便于测试与调用方断言形状一致）。 */
+function buffered(): RowSubmitResult {
+  return { state: 'buffered' };
+}
+
 export class SessionBoot {
   private readonly writer: TimelineWriter;
   private readonly warn: (message: string) => void;
@@ -83,6 +118,16 @@ export class SessionBoot {
   /**
    * 统一出口：meta.session 之前入缓冲（保持到达顺序），之后直写 writer。
    * seal 之后**不静默丢弃**：计数 + 告警并返回 false（调用方可据此感知）。
+   *
+   * @deprecated **保留原 `boolean` 形状不动**（RC-KL-1 修复的「无 silent change」硬要求）。
+   * 新代码请用 {@link submitRow} ——它能区分「已入缓冲（seq 待定）」与「被丢弃」，
+   * 而这正是 P-1 断链引用的根因：`emitRow`对二者都返回 `true`，
+   * `capture-child.emitRowWithSeq` 再因 seq 未定而返回 `null`，快照层便误删仍将被引用的 blob。
+   *
+   * ⚠️ **本方法与 {@link submitRow} 的返回值不是简单派生**（刻意如此）：
+   * 未封口但 `writer.write` 拒绝（kind/ts 非法）时，本方法**历史上返回 `true`**，
+   * 而 `submitRow` 如实返回 `dropped`。改掉这一点会让既有 consumer 看到 silent change，
+   * 故此处保留原行为；该差异本身另记为待收项（`submitRow` 才是正确出口）。
    */
   emitRow(input: TimelineRowInput): boolean {
     if (this.writer.isSealed) {
@@ -97,6 +142,39 @@ export class SessionBoot {
     const row = this.writer.write(input);
     if (row) this.onRowWritten(input, row);
     return true;
+  }
+
+  /**
+   * 提交一行的**三态**结果（票 20 P-1 / RC-KL-1 修复的唯一推荐出口）。
+   *
+   * 与 {@link emitRow} 的关系：`emitRow` = `submitRow(...).state !== 'dropped'`（纯派生，无独立逻辑）。
+   * 关键语义差异（**旧契约无法表达的那一维**）：
+   *   - `written` ⇒ 有正式 seq；
+   *   - `buffered` ⇒ **已被接收、后续保证补写**，但尚无 seq。`emitRow` 对它返回 `true`，
+   *     而 `capture-child.emitRowWithSeq` 因 seq 回调未触发而返回 `null` —— 调用方若按`null` 判失败，
+   *     就会删掉仍将被引用的 blob（20s cap 超时路径 ⇒ 断链引用）。
+   *
+   * 保持不变的部分：落盘顺序、缓冲 FIFO、`onRowWritten` 时机、seal 后计数 + 告警、schema 零改动。
+   */
+  submitRow(input: TimelineRowInput): RowSubmitResult {
+    if (this.writer.isSealed) {
+      this.dropped++;
+      this.warn('时间线已封口，丢弃 1 行（kind=' + String(input?.kind) + '）；累计丢弃 ' + this.dropped + ' 行');
+      return { state: 'dropped', reason: '时间线已封口（writer.isSealed），无未来写入义务' };
+    }
+    if (!this.written) {
+      // 已入缓冲 ⇒ 所有权在本模块 ⇒ 后续由 ensureSessionRow 按到达序补写。**不伪造 seq。**
+      this.buffer.push(input);
+      return buffered();
+    }
+    const row = this.writer.write(input);
+    if (!row) {
+      // 未封口却写失败 ⇒ 只可能是 kind/ts 非法（writer 的唯一非 sealed 拒绝原因）。
+      // 此时 writer **没有**接收该行 ⇒ 属 dropped（未来不会出现引用该 blob 的行）。
+      return { state: 'dropped', reason: 'writer.write 拒绝该行（kind/ts 非法）' };
+    }
+    this.onRowWritten(input, row);
+    return { state: 'written', seq: row.seq };
   }
 
   /**

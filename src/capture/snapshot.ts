@@ -91,6 +91,9 @@ import fs from 'fs';
 import path from 'path';
 import type { Page } from 'playwright';
 import type { TimelineRowInput } from '../timeline/writer';
+// 票 20 P-1 / RC-KL-1：`emit` 的三态契约由**拥有 writer 状态知识的层**（session-boot）定义，
+// 本模块只消费、不自行重判 buffer 状态（避免第二套判定逻辑）。
+import type { RowSubmitResult } from '../timeline/session-boot';
 import type { SnapshotParams } from './params';
 import { STRUCT_PARAMS, captureStruct, type StructDoc, type StructParams } from './struct';
 import {
@@ -159,9 +162,19 @@ export function isImportantWhy(why: string): boolean {
   return (PRIORITY[why] ?? 0) >= 6;
 }
 
-/** 行落盘出口（capture-child 提供：经首行门 + TimelineWriter，绝不绕开写盘出口）。 */
+/**
+ * 行落盘出口（capture-child 提供：经首行门 + TimelineWriter，绝不绕开写盘出口）。
+ *
+ * 票 20 P-1 / RC-KL-1 修复：**返回三态**（`written` / `buffered` / `dropped`），语义见
+ * `timeline/session-boot.ts` 的 `RowSubmitResult`。
+ *
+ * 旧契约 `number | null` 把「已入缓冲、seq 待定」与「被丢弃、永不写」压成同一个 `null`，
+ * 而两者对 blob 的处置**语义相反** ⇒ 快照层只能一律删⇒ 20s cap 超时路径产生**断链引用**。
+ * **不得**用 `seq === null` 推导失败：`null` 可能只是 `buffered`。
+ * `buffered` 期间**所有权已转给 writer**，blob 必须保留，且**不得**记为 snapshot write failure。
+ */
 export interface SnapshotSink {
-  emit(input: TimelineRowInput): number | null;
+  emit(input: TimelineRowInput): RowSubmitResult;
 }
 
 /**
@@ -239,6 +252,14 @@ export interface SnapshotOptions {
    * 档案仍自洽，不会产生断链引用），绝不无限期挂住本候选的终局。
    */
   awaitSessionRow?: () => Promise<void>;
+  /**
+   * 首行门等待上限的**内部构造注入点**（测试用；缺省 = {@link FIRST_ROW_GATE_WAIT_CAP_MS}，生产值不变）。
+   *
+   * 存在的理由：20s cap 超时是 RC-KL-1 的触发条件，回归必须能在**秒级**确定性复现该路径，
+   * 而不必让每个测试真的等 20s。**这不是放松 cap** —— 生产缺省仍是 20s，
+   * 且 `tests/p1-emit-contract.test.ts` 里另有一条用例断言缺省值本身未被改动。
+   */
+  firstRowGateWaitCapMs?: number;
 }
 
 interface PendingCandidate {
@@ -355,6 +376,8 @@ export class SnapshotCapture {
   private readonly simThreshold: number;
   private readonly pollMs: number;
   private readonly netWaitCapMs: number;
+  /** 首行门等待上限（缺省=FIRST_ROW_GATE_WAIT_CAP_MS；仅内部构造注入点可调，RC-KL-1 回归用）。 */
+  private readonly firstRowGateWaitCapMs: number;
   private readonly viewportOversizeBytes: number;
   private readonly structParams: Partial<StructParams>;
   private readonly structEnabled: boolean;
@@ -408,6 +431,8 @@ export class SnapshotCapture {
     this.simThreshold = typeof opts.simThreshold === 'number' ? opts.simThreshold : SIM_THRESHOLD;
     this.pollMs = typeof opts.pollMs === 'number' ? opts.pollMs : POLL_MS;
     this.netWaitCapMs = typeof opts.netWaitCapMs === 'number' ? opts.netWaitCapMs : NET_WAIT_CAP_MS;
+    this.firstRowGateWaitCapMs =
+      typeof opts.firstRowGateWaitCapMs === 'number' ? opts.firstRowGateWaitCapMs : FIRST_ROW_GATE_WAIT_CAP_MS;
     this.viewportOversizeBytes =
       typeof opts.viewportOversizeBytes === 'number' ? opts.viewportOversizeBytes : VIEWPORT_OVERSIZE_BYTES;
     this.structParams = opts.structParams ?? {};
@@ -1147,26 +1172,38 @@ export class SnapshotCapture {
 
     // 票 20 P-1 修复（首行门）：snap.mark 行若在 meta.session 落盘前发出，会被 SessionBoot 缓冲——
     // 此时 emit 同步拿不到 seq，会被误判为「行未落盘」而清掉**仍将被引用**的截图/结构文件（断链引用）。
-    // 先等首行门打开（正常路径恒已打开，等待立即结算），再发出，seq 必定可确定或行确已丢弃。
+    // 先等首行门打开（正常路径恒已打开，等待立即结算），再发出。
+    //
+    // ⚠️ cap 超时后**不再**假定「行必被丢弃」：20s cap 耗尽时首行门可能仍未开，行确已入缓冲且后续会被补写。
+    //   旧实现此处按「seq===null ⇒ 删图」处理 ⇒ 补写后形成断链引用（探针实证 dangling=1）。
+    //   现改为**照常发出**，把判定交给 sink 返回的三态（见下）。
+    //   cap 本身**不放松**（仍 20s，有界等待不变），也不靠 retry/加长超时掩盖。
     if (this.awaitSessionRow) {
       try {
-        await this.waitBounded(this.awaitSessionRow(), FIRST_ROW_GATE_WAIT_CAP_MS);
+        await this.waitBounded(this.awaitSessionRow(), this.firstRowGateWaitCapMs);
       } catch {
-        /* 等待异常不阻塞发行为：按既有「行未落盘」口径处理 */
+        /* 等待异常不阻塞发行为：照常发出，由 sink 三态决定处置 */
       }
     }
 
-    // 落行（票 08 残留收口：sink.emit 抛错——时间线 I/O 失败等——与「行未落盘」同口径处理，
+    // 落行（票 08 残留收口：sink.emit 抛错——时间线 I/O 失败等——与「行确被丢弃」同口径处理，
     // 不再逃逸为 unhandled rejection）。
-    let written: number | null = null;
+    let outcome: RowSubmitResult | null = null;
     let emitError: unknown = null;
     try {
-      written = this.sink.emit(row);
+      outcome = this.sink.emit(row);
     } catch (e) {
       emitError = e;
     }
-    if (written == null) {
-      // 行被丢弃（收尾抢先 / 启动窗口缓冲未定序 / 写盘异常）→ 不静默：如实记 fail，并清掉这张
+
+    // ★ 三态处置（票 20 P-1 / RC-KL-1）。**只有 `dropped` 才允许删 blob / 记 fail。**
+    //  - written  ：已定序 ⇒ blob 保留，正常记账（下方继续）。
+    //  - buffered ：**所有权已转给 writer，后续保证补写**（由 ensureSessionRow 按到达序 flush）
+    //               ⇒ blob 必须保留，**且不得记为 snapshot write failure**（否则台账与时间线矛盾）。
+    //               seq 此刻未定 ⇒ prevSeq 记 null（诚实：尚无定序号），不伪造。
+    //  - dropped  ：writer 明确未接受、无未来写入义务 ⇒ 删 blob + 如实记 fail（与既有口径一致）。
+    if (outcome === null || outcome.state === 'dropped') {
+      // 行确被丢弃（收尾抢先 / 写盘异常 / writer 拒绝）→ 不静默：如实记 fail，并清掉这张
       // **无人引用**的截图与结构文件（避免 blobs/ 里留下孤儿文件；决策留痕已记下「这次没拍成」）。
       try {
         fs.rmSync(shotAbs, { force: true });
@@ -1189,11 +1226,16 @@ export class SnapshotCapture {
         error:
           emitError != null
             ? 'snap.mark 行未落盘（写盘异常：' + String((emitError as Error)?.message ?? emitError).slice(0, 160) + '），截图已清理'
-            : 'snap.mark 行未落盘（写入被收尾抢先），截图已清理',
+            : 'snap.mark 行未落盘（' +
+              (outcome && outcome.state === 'dropped' ? outcome.reason : '写入被收尾抢先') +
+              '），截图已清理',
       });
       cand.settled = true; // 真实终局（fail）→ 幂等守卫，防后续追加第二条
       return;
     }
+
+    // buffered 与 written 共用「blob 保留 + 正常记账」；差别仅在 seq 是否已定。
+    const written = outcome.state === 'written' ? outcome.seq : null;
 
     if (why !== 'manual-save') ps.lastAutoTs = now;
     ps.prevSig = sig;
@@ -1235,16 +1277,25 @@ export class SnapshotCapture {
       decision: important ? 'keep-important' : 'keep',
       sim,
       threshold: this.simThreshold,
-      seq: written,
+      // `buffered` 时 seq 尚未定序 ⇒ 记 undefined（=「暂无」），**不伪造、不用 0 冒充**。
+      // 消费者据`typeof seq === 'number'` 判断该快照是否已定序即可。
+      seq: written ?? undefined,
       waited: stable.waited,
       ...valueTrace,
     });
     cand.settled = true; // 真实终局（keep / keep-important）→ 后续 settlePending 不得追加伪 fail
     // 票 09 additive 接缝：kept 快照落行后触发「随快照采」浏览器状态（storage.snapshot / storage.cookies）。
     // 局部插入，不改动上方任何快照语义；失败只告警，不破坏已落盘的快照。
-    if (this.onSnapshotKept) {
+    //
+    // `buffered` 例外：该行的 seq 此刻尚未定序，而本接缝的 `snapSeq` 必须是**真实已落盘**的 seq
+    // （storage.snapshot 以它作外键；写错/写 null 会造出新的悬空引用）。
+    // 故缓冲期**跳过**本接缝并如实告警——它会在随后第一张已定序的快照上被采集。
+    // 不在此处「猜」seq、不加塞临时回调：那是超出本工单范围的接线扩张。
+    if (this.onSnapshotKept && written == null) {
+      this.onWarn('随快照采浏览器状态：本次快照行仍在首行门缓冲中（seq 未定），已跳过本接缝（将在后续快照上采集）');
+    } else if (this.onSnapshotKept) {
       try {
-        await this.onSnapshotKept({ page, snapshotId, snapSeq: written, url, title });
+        await this.onSnapshotKept({ page, snapshotId, snapSeq: written as number, url, title });
       } catch (e) {
         this.onWarn('随快照采浏览器状态失败（快照本身不受影响）：' + String((e as Error)?.message ?? e));
       }
