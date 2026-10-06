@@ -79,10 +79,30 @@ function safeEvidence(runDir: string): EvidenceVerifyResult | { error: string } 
   }
 }
 
-export function writeVerifyReport(runDir: string): string {
+/**
+ * 产出验收报告 —— **持有 evidence 临时副本的所有权**（工单 25 调用方 #2）。
+ *
+ * 为什么在这里统一收尾（工单 §2.2 #2 标注的"对象逃逸"难点，实测结论见下）：
+ *  工单假设「`safeEvidence()` 返回的对象会被长期持有，`report.md` 里要写 `copiedTo` 供人核查，
+ *  所以不能 cleanup」。**实测该前提不成立**：
+ *   1. `copiedTo` 在本文件出现 **0 次** —— `report.md` 从不写临时副本路径（`grep -c` 实测 0），
+ *      报告里只出现 `evPass` / `evDangling` 两个标量；
+ *   2. `evidence` 是本模块的**函数内 const**，既不被返回也不写入任何产物文件，
+ *      `ReportInput` 类型虽导出但全仓无人构造（`grep` 实测仅 31 行声明处命中）——
+ *      即对象**不逃逸**本函数，生命周期止于本函数。
+ *  ⇒ 因此不需要 `opts.keepTemp`（那会把一个不存在的约束固化成接口），
+ *    选工单给出的第三个方向：**`writeVerifyReport` 结束时统一 dispose**。
+ *
+ * 用 try/finally 而非"读完字段立刻 dispose"：本函数是四条机器核验的汇聚点，未来大概率新增报告字段。
+ * 若在读完 `pass`/`danglingRefs` 那一刻就释放，后来者读 `evidence.copiedTo` 会拿到一个已失效路径且毫无提示；
+ * 而 finally 收尾使「函数内任意位置读字段都安全」，所有权边界与函数边界对齐。
+ *
+ * @param evidence 由 `safeEvidence()` 得到的机器事实；`{ error }` 分支没有副本可释放。
+ * @returns report.md 绝对路径。
+ */
+function renderVerifyReport(runDir: string, evidence: EvidenceVerifyResult | { error: string }): string {
   const archive = safeArchive(runDir);
   const sensitive = safeSensitive(runDir);
-  const evidence = safeEvidence(runDir);
   const sample = buildSampleManifest(runDir);
 
   const reportDir = path.join(runDir, 'verification');
@@ -192,6 +212,27 @@ export function writeVerifyReport(runDir: string): string {
   refreshBundleArchive(runDir, bundleDir);
 
   return reportPath;
+}
+
+/**
+ * 产出 `<runId>/verification/report.md`（票19 bullet ⑥）。
+ *
+ * 这里是 `verifyEvidence()` 临时副本的**所有者**：副本由本函数内的 `safeEvidence()` 创建，
+ * 因此也由本函数负责释放（工单 25 · 方案A · 契约 R1/R2/R3）。
+ *
+ * 时机：**报告写完、返回路径之后**统一 dispose（try/finally）。
+ * 判据（工单 §2.2 #2）：`report.md` 中出现的 `copiedTo` 路径在报告写完后不得残留于磁盘。
+ * 实测 `copiedTo` 在本文件出现 0 次（报告不写该路径），故该判据天然满足；
+ * 仍在此处释放是为了保证"verify:report 跑完 ⇒ TEMP 增量归零"，不留任何例外路径。
+ */
+export function writeVerifyReport(runDir: string): string {
+  const evidence = safeEvidence(runDir);
+  try {
+    return renderVerifyReport(runDir, evidence);
+  } finally {
+    // `{ error }` 分支没有副本可释放；dispose 幂等且不抛（R1/R2），故无需额外 try。
+    if ('copiedTo' in evidence) evidence.dispose();
+  }
 }
 
 /** Keep bundle/, bundle.zip, and manifest.export measurements in sync after report refresh. */

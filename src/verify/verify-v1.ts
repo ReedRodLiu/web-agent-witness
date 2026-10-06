@@ -19,7 +19,7 @@ import path from 'path';
 import { repoRoot } from '../paths';
 import { verifyArchive } from './verify-archive';
 import { verifySensitive } from './verify-sensitive';
-import { verifyEvidence } from './verify-evidence';
+import { verifyEvidence, type EvidenceVerifyResult } from './verify-evidence';
 import { buildSampleManifest } from './verify-sample';
 import { writeVerifyReport } from './verify-report';
 
@@ -54,14 +54,22 @@ export function runVerifyV1(runIdOrDir: string): VerifyV1Result {
 
   let evidencePass = false;
   let evidenceSkipped = true;
+  // 工单 25 调用方 #1：`ev` 只被读一个 pass 字段，读完即可回收临时副本。
+  // 声明在 try 外，使 finally 在 catch 之前/之后都拿得到它——dispose 不会被 catch 吞掉。
+  let ev: EvidenceVerifyResult | null = null;
   try {
-    const ev = verifyEvidence(runDir);
+    ev = verifyEvidence(runDir);
     evidencePass = ev.pass;
     evidenceSkipped = false;
   } catch (e) {
     evidencePass = false;
     evidenceSkipped = false;
     console.error('  [verify:evidence] 未执行：' + (e as Error).message);
+  } finally {
+    // 短作用域 ⇒ 最先读到的字段就是唯一需要的字段 ⇒ 立刻 dispose。
+    // dispose 幂等且不抛（契约 R1/R2），放在 finally 里最稳：verifyEvidence 抛错时
+    // 它自己已按R5 回收过，此处 ev 为 null，不会重复动作。
+    ev?.dispose();
   }
 
   const sample = buildSampleManifest(runDir);
