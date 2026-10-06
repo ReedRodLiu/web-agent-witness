@@ -101,6 +101,7 @@ async function main(): Promise<void> {
   const tCaptureStart = Date.now();
   console.log('\n[' + STEP.capture + '/3] 正在启动受控浏览器与采集记录…（结束后用悬浮「结束采集」/ 关窗 / 终端回车）');
   const capArgs = ['--run-dir', runDir, '--url', startUrl];
+  if (hasFlag(args, 'edge-shared-profile')) capArgs.push('--edge-shared-profile');
   if (demoDriver) {
     capArgs.push('--demo', demoDriver);
     capArgs.push('--demo-stop', demoStop);

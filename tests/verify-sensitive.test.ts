@@ -170,6 +170,22 @@ test('已脱敏形态 sha256:/<password>/138****0000/192.168.*.* 不计命中（
   assert.equal(res.pass, true, '纯脱敏形态夹具 PASS');
 });
 
+test('URL query 中以 & 分隔的多个已指纹化秘密参数不误报（双轨反向证明）', () => {
+  const safeUrl = 'https://fixture.local/dl?token=sha256%3Aabcdef12&signature=sha256%3Afedcba98';
+  const { analysisDir, rawDir } = buildFixture({
+    analysisContent: { 'index.json': safeUrl },
+    rawContent: {
+      'timeline.ndjson':
+        '{"v":1,"seq":1,"kind":"meta.session"}\n' +
+        '{"v":1,"seq":2,"kind":"net.request","url":"' + safeUrl + '"}\n',
+    },
+  });
+  const res = verifySensitive(analysisDir, rawDir);
+  assert.equal(res.bClass.hits, 0, 'B 类已指纹化 URL query 不得误报');
+  assert.equal(res.raw.hits, 0, 'raw 已指纹化 URL query 不得误报');
+  assert.equal(res.pass, true, '双轨已指纹化 query 均不得误报');
+});
+
 // ============================================================ 防真空守卫：整体删除/空目录不得 PASS
 test('防真空：analysis/ 为空目录（filesScanned=0）→ bOk=false，pass=false', () => {
   const { analysisDir, rawDir } = buildFixture({ emptyAnalysis: true });

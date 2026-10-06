@@ -114,7 +114,7 @@ function scanTextForOriginalSecrets(text: string, fileLabel: string): SecretHit[
     const val = m[2];
     // 取「首个分隔符前的核心值」：\\S+ 在 JSON 无空格上下文会越过 " , } 吞掉后续结构，
     // 按前缀截断既避免把已落盘的脱敏形态误判为原始值，又不漏检（核心段非脱敏形态仍判命中）。
-    const coreM = /^[^"',;}\s]+/.exec(val);
+    const coreM = /^[^"',;}&\s]+/.exec(val);
     const coreVal = coreM ? coreM[0] : val;
     if (isAlreadyRedactedShape(coreVal)) continue;
     push(m, 'secret-key-value(' + String(key).toLowerCase() + ')', key + '=' + coreVal, m.index ?? 0);

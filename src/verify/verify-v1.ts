@@ -104,7 +104,7 @@ function main(): void {
   console.log('  verify:sample     : 清单已落 ' + r.sampleDir);
   console.log('  verify:report     : ' + r.reportPath);
   console.log('  机器 FAIL 计数 = ' + r.machineFail + '（archive/sensitive/evidence）');
-  console.log('  → 人工四项判断（目视/盲读/链路/覆盖）须由人在 report.md 第四节填写，脚本不代答。');
+  console.log('  → 人工判断由人填写；已有人工回填由 verify:report 保留，未填写部分仍待人工完成。');
   console.log('===== ' + (r.machineFail === 0 ? '机器事实全过；待人工核验' : '机器侧存在 FAIL，见上文与 report.md') + ' =====');
   process.exit(r.machineFail);
 }

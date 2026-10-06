@@ -173,10 +173,12 @@ function actionPageId(row: ActionRow, snapRows: SnapRowLike[], groupOf: Map<numb
   return fallback;
 }
 
-/** 五级对齐链（工单 11 Answer 权威级序；命中即停，how 记录命中级）。 */
+/** 五级路径对齐 + href 证据 + 跨页兜底（工单 11 Answer 权威级序；命中即停，how 记录命中级）。 */
 function findMatch(
   cPath: string,
   cName: string,
+  cHref: string,
+  pageUrl: string,
   pageId: string | null,
   entries: Map<string, EntryAcc>,
 ): { key: string; how: string } | null {
@@ -211,7 +213,21 @@ function findMatch(
     }
     if (best) return { key: best.key, how: 'path-relaxed' };
   }
-  // 5) 跨页兜底：页归属滞后 / 快照缺位时按 path+name 在全部页面找（how 如实标注跨页）
+  // 5) href 精确兜底：匿名链接的 action 可能没有 name，01/07 path 方言也可能无法对齐；
+  //    仅在同一页面身份内唯一命中时使用，避免同目的地的多个链接被任意归属。
+  if (cHref) {
+    const canonical = (value: string): string | null => {
+      try { return new URL(value, pageUrl || undefined).href; } catch { return null; }
+    };
+    const wanted = canonical(cHref);
+    if (wanted) {
+      const hits = [...entries.values()].filter(
+        (e) => onPage(e) && e.kind === 'link' && e.href != null && canonical(e.href) === wanted,
+      );
+      if (hits.length === 1) return { key: hits[0].key, how: 'href-exact' };
+    }
+  }
+  // 6) 跨页兜底：页归属滞后 / 快照缺位时按 path+name 在全部页面找（how 如实标注跨页）
   if (cPath) {
     for (const e of entries.values()) {
       if (e.normPath === cPath) return { key: e.key, how: 'cross-page-path' };
@@ -370,6 +386,7 @@ function extractInteractions(
     const target = (row.target ?? {}) as ActionRow['target'];
     const tPath = typeof target?.path === 'string' ? target.path : '';
     const tName = typeof target?.name === 'string' ? target.name.trim() : '';
+    const tHref = typeof target?.href === 'string' ? target.href : '';
     const tTag = typeof target?.tag === 'string' ? target.tag.toLowerCase() : '';
     const tRole = typeof target?.role === 'string' ? target.role : '';
     if (actionKind === 'submit' && !tPath.trim()) {
@@ -383,7 +400,8 @@ function extractInteractions(
     }
     const pageId = actionPageId(row, snapRows, m1.groupOf, m1.groups);
     const cPath = normalizePath(tPath);
-    const m = findMatch(cPath, tName, pageId, entries);
+    const pageUrl = typeof row.page?.url === 'string' ? row.page.url : '';
+    const m = findMatch(cPath, tName, tHref, pageUrl, pageId, entries);
     if (m) {
       const arr = byKey.get(m.key) ?? [];
       arr.push({ seq: row.seq, kind: actionKind, how: m.how });

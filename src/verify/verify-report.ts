@@ -7,7 +7,7 @@
  *
  * 铁律（spec §9 / 验收清单 §3 约定 1）：脚本**只出事实、不代替人**做四项判断
  * （截图目视 / struct 盲读 / 关联链路抽验 / 覆盖抽验）。因此：
- *   - 十一条人工核验清单的勾选框**全部留空**，由人填写；
+ *   - 十一条人工核验清单由人填写；机器重算仅更新第一节，不覆盖已填写的人工判断；
  *   - bundle/verify-report.json 的 `conclusion` 恒为 null，`humanJudgments.status='pending'`；
  *   - 绝不写「覆盖 OK」「视觉通过」「PASS」之类由人下结论的词。
  *
@@ -18,12 +18,15 @@
  *   writeVerifyReport(runDir) 返回报告路径，供 verify:v1 复用。
  */
 import fs from 'fs';
+import os from 'node:os';
 import path from 'path';
 import { repoRoot } from '../paths';
 import { verifyArchive, type VerifyResult } from './verify-archive';
 import { verifySensitive, type SensitiveResult } from './verify-sensitive';
 import { verifyEvidence, type EvidenceVerifyResult } from './verify-evidence';
 import { buildSampleManifest, type SampleManifest } from './verify-sample';
+import { cleanRawPathLiterals, scanBundleDir } from '../export/bundle-clean';
+import { writeBundleZip } from '../export/bundle-zip';
 
 export interface ReportInput {
   runDir: string;
@@ -85,6 +88,7 @@ export function writeVerifyReport(runDir: string): string {
   const reportDir = path.join(runDir, 'verification');
   fs.mkdirSync(reportDir, { recursive: true });
   const reportPath = path.join(reportDir, 'report.md');
+  const savedHumanSection = readSavedHumanSection(reportPath, path.basename(runDir));
 
   const evPass = evidence && 'pass' in evidence ? evidence.pass : false;
   const evDangling = evidence && 'danglingRefs' in evidence ? evidence.danglingRefs : -1;
@@ -122,39 +126,43 @@ export function writeVerifyReport(runDir: string): string {
   lines.push('- T5 发现未交互 = ' + sample.discoveredNotInteracted.length + '（阈值 ≥' + sample.thresholds.T5 + '）');
   lines.push('- 清单落盘: `' + sample.sampleDir + '`');
   lines.push('');
-  lines.push('## 二、十一条人工核验清单（**必须由人勾选，脚本不代答**）');
-  lines.push('');
-  lines.push('> 以下勾选框**全部留空**。截图目视 / struct 盲读 / 关联链路抽验 / 覆盖抽验四项判断只能由人做。');
-  lines.push('> 每项三选一（只勾一个），DEGRADED/FAIL 须在备注写清缺口、去向与失败回指。');
-  lines.push('');
-  for (const it of CHECKLIST_ITEMS) {
-    lines.push('### ' + it.entry + ' ' + it.title);
-    lines.push('- [ ] PASS');
-    lines.push('- [ ] DEGRADED（已知缺口已显式标注且写明去向：______）');
-    lines.push('- [ ] FAIL（现象：______；失败回指：______）');
+  if (savedHumanSection) {
+    lines.push(...savedHumanSection.replace(/> 机器 FAIL 计数 = \d+/, '> 机器 FAIL 计数 = ' + machineFail).trimEnd().split('\n'));
+  } else {
+    lines.push('## 二、十一条人工核验清单（**必须由人勾选，脚本不代答**）');
     lines.push('');
+    lines.push('> 以下勾选框**全部留空**。截图目视 / struct 盲读 / 关联链路抽验 / 覆盖抽验四项判断只能由人做。');
+    lines.push('> 每项三选一（只勾一个），DEGRADED/FAIL 须在备注写清缺口、去向与失败回指。');
+    lines.push('');
+    for (const it of CHECKLIST_ITEMS) {
+      lines.push('### ' + it.entry + ' ' + it.title);
+      lines.push('- [ ] PASS');
+      lines.push('- [ ] DEGRADED（已知缺口已显式标注且写明去向：______）');
+      lines.push('- [ ] FAIL（现象：______；失败回指：______）');
+      lines.push('');
+    }
+    lines.push('## 三、抽样阈值 T1–T6（参考）');
+    lines.push('');
+    lines.push('| 编号 | 条目 | 阈值 |');
+    lines.push('|---|---|---|');
+    lines.push('| T1 | ④ 截图目视抽样 | ≥3 张（起始页 / 重要态 / 结束前最后一屏） |');
+    lines.push('| T2 | ⑤ struct 盲读抽样 | 3 张 |');
+    lines.push('| T3 | ⑧ 关联链路抽验 | ≥3 条真实链路 |');
+    lines.push('| T4 | ⑨ 视频连续性 | 相邻段间隔 ≤1s 且覆盖会话时长 ≥90% |');
+    lines.push('| T5 | ⑪ 覆盖抽验 | ≥3 项「发现未交互」 |');
+    lines.push('| T6 | 全清单通过线 | 0 条 FAIL；DEGRADED ≤3 条且每条写明缺口与去向 |');
+    lines.push('');
+    lines.push('## 四、结论栏（**由人填写，脚本不填**）');
+    lines.push('');
+    lines.push('- [ ] PASS');
+    lines.push('- [ ] DEGRADED');
+    lines.push('- [ ] FAIL');
+    lines.push('');
+    lines.push('> 机器 FAIL 计数 = ' + machineFail + '；**人工四项判断未做前不得填结论**（spec §9 / 验收清单 §3 约定 1）。');
+    lines.push('');
+    lines.push('---');
+    lines.push('STARTUP/PRE-SESSION HANG owner = 恢复半边票 02 / 根因半边 NO EXISTING OWNER（本票未处理）');
   }
-  lines.push('## 三、抽样阈值 T1–T6（参考）');
-  lines.push('');
-  lines.push('| 编号 | 条目 | 阈值 |');
-  lines.push('|---|---|---|');
-  lines.push('| T1 | ④ 截图目视抽样 | ≥3 张（起始页 / 重要态 / 结束前最后一屏） |');
-  lines.push('| T2 | ⑤ struct 盲读抽样 | 3 张 |');
-  lines.push('| T3 | ⑧ 关联链路抽验 | ≥3 条真实链路 |');
-  lines.push('| T4 | ⑨ 视频连续性 | 相邻段间隔 ≤1s 且覆盖会话时长 ≥90% |');
-  lines.push('| T5 | ⑪ 覆盖抽验 | ≥3 项「发现未交互」 |');
-  lines.push('| T6 | 全清单通过线 | 0 条 FAIL；DEGRADED ≤3 条且每条写明缺口与去向 |');
-  lines.push('');
-  lines.push('## 四、结论栏（**由人填写，脚本不填**）');
-  lines.push('');
-  lines.push('- [ ] PASS');
-  lines.push('- [ ] DEGRADED');
-  lines.push('- [ ] FAIL');
-  lines.push('');
-  lines.push('> 机器 FAIL 计数 = ' + machineFail + '；**人工四项判断未做前不得填结论**（spec §9 / 验收清单 §3 约定 1）。');
-  lines.push('');
-  lines.push('---');
-  lines.push('STARTUP/PRE-SESSION HANG owner = 恢复半边票 02 / 根因半边 NO EXISTING OWNER（本票未处理）');
 
   fs.writeFileSync(reportPath, lines.join('\n') + '\n', 'utf8');
 
@@ -179,9 +187,61 @@ export function writeVerifyReport(runDir: string): string {
     conclusion: null,
     note: '绝不伪造 PASS/分数/结论；结论由人填写 verification-report.md 第四节',
   };
-  fs.writeFileSync(path.join(bundleDir, 'verify-report.json'), JSON.stringify(bundleSlot, null, 1) + '\n', 'utf8');
+  const bundleJson = JSON.stringify(bundleSlot, null, 1) + '\n';
+  fs.writeFileSync(path.join(bundleDir, 'verify-report.json'), cleanRawPathLiterals(bundleJson), 'utf8');
+  refreshBundleArchive(runDir, bundleDir);
 
   return reportPath;
+}
+
+/** Keep bundle/, bundle.zip, and manifest.export measurements in sync after report refresh. */
+function refreshBundleArchive(runDir: string, bundleDir: string): void {
+  const zipPath = path.join(runDir, 'bundle.zip');
+  if (!fs.existsSync(zipPath)) return;
+  const roots = [repoRoot(), runDir, path.join(repoRoot(), 'out'), os.homedir()].filter(Boolean);
+  const { findings } = scanBundleDir(bundleDir, roots);
+  const { bytes: zipBytes, entryCount } = writeBundleZip(bundleDir, zipPath);
+  const bundleBytes = directoryBytes(bundleDir);
+  const manifestPath = path.join(runDir, 'manifest.json');
+  try {
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as Record<string, unknown>;
+    const exportMeta = (manifest.export ?? {}) as Record<string, unknown>;
+    Object.assign(exportMeta, {
+      bundleBytes,
+      zipBytes,
+      zipEntryCount: entryCount,
+      cleanliness: {
+        hostAbsolutePathHits: findings.hostAbsolutePath,
+        rawPathLiteralHits: findings.rawPathLiteral,
+        totalHits: findings.total,
+        passed: findings.total === 0,
+      },
+    });
+    manifest.export = exportMeta;
+    const serialized = JSON.stringify(manifest, null, 1) + '\n';
+    if (fs.readFileSync(manifestPath, 'utf8') !== serialized) fs.writeFileSync(manifestPath, serialized, 'utf8');
+  } catch {
+    // A missing or malformed manifest must not make report generation fail.
+  }
+}
+
+function directoryBytes(dir: string): number {
+  let bytes = 0;
+  for (const name of fs.readdirSync(dir)) {
+    const file = path.join(dir, name);
+    const stat = fs.statSync(file);
+    bytes += stat.isDirectory() ? directoryBytes(file) : stat.isFile() ? stat.size : 0;
+  }
+  return bytes;
+}
+
+/** Keep the human-owned checklist when machine facts are refreshed. */
+function readSavedHumanSection(reportPath: string, runId: string): string | null {
+  if (!fs.existsSync(reportPath)) return null;
+  const existing = fs.readFileSync(reportPath, 'utf8');
+  if (!existing.includes('- runId: `' + runId + '`')) return null;
+  const start = existing.indexOf('## 二、十一条人工核验清单');
+  return start >= 0 ? existing.slice(start) : null;
 }
 
 // ------------------------------------------------------------------ CLI
