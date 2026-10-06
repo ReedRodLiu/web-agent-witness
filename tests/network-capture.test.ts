@@ -12,12 +12,18 @@
  *
  * 每个正向断言都配一条**真实可 FAIL 的反向 fixture**（对同一判据喂入缺陷产物），证明判据非恒真。
  */
-import { test } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import { createTempDir, cleanupAllTempDirs } from './temp-dir';
+
+// ── 工单 24§2.3：夹具目录生命周期集中清理（文件级teardown）
+after(() => {
+  cleanupAllTempDirs();
+});
 
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
 const INJECTED_LIMITS = { maxBodyBytes: 2048, reliableBodyBytes: 512, sessionBodyQuotaBytes: 50 };
@@ -158,8 +164,8 @@ function artifacts(): Promise<RunArtifacts> {
   if (artifactsPromise) return artifactsPromise;
   artifactsPromise = (async () => {
     const fixture = await startFixture();
-    const runDir = path.join(os.tmpdir(), 'ac-net-' + Date.now() + '-' + Math.random().toString(16).slice(2, 6));
-    fs.mkdirSync(runDir, { recursive: true });
+    // 工单 24§2.3：夹具目录改由统一接缝创建并登记，文件级 after 钩子集中清理。
+    const runDir = createTempDir('ac-net-');
     try {
       const exitCode = await runCapture(runDir, fixture.netLabUrl);
       return {

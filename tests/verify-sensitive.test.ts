@@ -12,15 +12,21 @@
  *
  * 每个 FAIL 路径都配反向 PASS 用例（负向证明），禁止恒真项。
  */
-import { test } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { verifySensitive } from '../src/verify/verify-sensitive';
+import { createTempDir, cleanupAllTempDirs } from './temp-dir';
+// ── 工单 24§2.3：夹具目录生命周期集中清理（文件级teardown）
+after(() => {
+  cleanupAllTempDirs();
+});
+
 
 function tmpRoot(): string {
-  return fs.mkdtempSync(path.join(os.tmpdir(), 'ac-sensitive-'));
+  return createTempDir('ac-sensitive-');
 }
 
 interface FixtureOpts {

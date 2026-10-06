@@ -5,12 +5,18 @@
  * 重点验收：① 字节级确定性（同输入两次一致、插入顺序无关）；② 固定 DOS 时间戳（不进墙上时钟）；
  * ③ EOCD 条目数与输入一致。全部为真实 FAIL 路径——若写出器引入随机/时间/顺序依赖即失败。
  */
-import { test } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { buildZip, writeBundleZip, crc32, toZipEntryName } from '../src/export/bundle-zip';
+import { createTempDir, cleanupAllTempDirs } from './temp-dir';
+// ── 工单 24§2.3：夹具目录生命周期集中清理（文件级teardown）
+after(() => {
+  cleanupAllTempDirs();
+});
+
 
 test('buildZip 确定性：相同输入两次产出字节完全一致', () => {
   const files = new Map<string, Buffer>([
@@ -65,7 +71,7 @@ test('buildZip EOCD 条目数与输入一致', () => {
 });
 
 test('writeBundleZip 落盘后字节可复现且与 buildZip 一致', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ac-zip-'));
+  const dir = createTempDir('ac-zip-');
   try {
     // 待打包内容放在子目录 analysis/，zip 写到 dir 顶层（类比 exportBundle 的 runDir/bundle.zip），
     // 避免「被打包目录自身包含 zip」造成的伪差异。

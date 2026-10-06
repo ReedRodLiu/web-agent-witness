@@ -8,7 +8,7 @@
  * analysis 非空档）在此确定性闭环内复现；「快照与结构文件在中后段已存在」子条件依赖票 05/06，已在
  * 报告中如实标注待复核（坑 1）。
  */
-import { test } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'crypto';
 import fs from 'fs';
@@ -29,9 +29,15 @@ import { repairRun, scanAndRepairAll, writeLock } from '../src/timeline/repair';
 import { runOrganize } from '../src/organize/organize-cli';
 import { generateRunId } from '../src/run-id';
 import { createManifest, readManifest } from '../src/manifest';
+import { createTempDir, cleanupAllTempDirs } from './temp-dir';
+// ── 工单 24§2.3：夹具目录生命周期集中清理（文件级teardown）
+after(() => {
+  cleanupAllTempDirs();
+});
+
 
 function tmpRunDir(): string {
-  return path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ac-crash-')), generateRunId());
+  return path.join(createTempDir('ac-crash-'), generateRunId());
 }
 
 function validRow(seq: number, kind = 'action.click'): string {
@@ -428,7 +434,7 @@ test('⑦ 补写 seal 的 count 与总行数自洽；integrity.json 不携带宿
 // ============================================================ ⑦b 启动扫描（编排进程第三道网的入口）
 test('⑦b 启动扫描：只对「本工具中断」的未封口 run 补封口；不碰未监管历史 run / 活锁中的 run', () => {
   const hashFile = (p: string) => crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
-  const outRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'ac-scan-'));
+  const outRoot = createTempDir('ac-scan-');
 
   // (a) 本工具中断的 run：manifest capture.status=running（采集启动即写）+ 撕裂尾行
   const crashed = path.join(outRoot, generateRunId());
@@ -477,7 +483,7 @@ test('⑦b 启动扫描：只对「本工具中断」的未封口 run 补封口�
 
 // ============================================================ ⑦c 启动扫描收窄的两个副作用（票02 3c）
 test('⑦c 无时间线的不可恢复 run：清理残留死锁 + 不虚报补封口数 + manifest 纠偏；活锁 run 一律不碰', () => {
-  const outRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'ac-scan-'));
+  const outRoot = createTempDir('ac-scan-');
   const lockOf = (runDir: string) => path.join(runDir, 'raw', 'meta', '.capture.lock');
 
   // (a) 崩溃 run：写了锁 + manifest（capture.status=running），但一个时间线行都没写出

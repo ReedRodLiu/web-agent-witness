@@ -4,7 +4,7 @@
  * 只断言外部可观察行为：给定一份 raw/，整理后 analysis/index.json 里有什么、
  * 同一份 raw 反复整理是否字节一致（Spec 不变量：确定性整理）、raw 是否保持只读。
  */
-import { test } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'crypto';
 import fs from 'fs';
@@ -13,9 +13,15 @@ import path from 'path';
 import { runOrganize } from '../src/organize/organize-cli';
 import { createManifest } from '../src/manifest';
 import { generateRunId } from '../src/run-id';
+import { createTempDir, cleanupAllTempDirs } from './temp-dir';
+// ── 工单 24§2.3：夹具目录生命周期集中清理（文件级teardown）
+after(() => {
+  cleanupAllTempDirs();
+});
+
 
 function tmpDir(): string {
-  return fs.mkdtempSync(path.join(os.tmpdir(), 'ac-org-'));
+  return createTempDir('ac-org-');
 }
 
 /** 合成一份最小 raw（meta.session + 若干 action 行 + meta.seal），返回 run 目录。 */

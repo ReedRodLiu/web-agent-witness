@@ -4,7 +4,7 @@
  * 断言对象：run 目录里的外部可观察产物（raw/timeline-*.ndjson 分片（工单02 起）的行、manifest.json），
  * 不 mock 内部模块、不断言私有实现。
  */
-import { test } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'fs';
 import os from 'os';
@@ -12,9 +12,15 @@ import path from 'path';
 import { TimelineWriter, TimelineRow, readTimelineRows, listTimelineShards } from '../src/timeline/writer';
 import { createManifest, readManifest, updateManifest, manifestPath } from '../src/manifest';
 import { generateRunId } from '../src/run-id';
+import { createTempDir, cleanupAllTempDirs } from './temp-dir';
+// ── 工单 24§2.3：夹具目录生命周期集中清理（文件级teardown）
+after(() => {
+  cleanupAllTempDirs();
+});
+
 
 function tmpDir(): string {
-  return fs.mkdtempSync(path.join(os.tmpdir(), 'ac-run-'));
+  return createTempDir('ac-run-');
 }
 
 function readRows(runDir: string): TimelineRow[] {

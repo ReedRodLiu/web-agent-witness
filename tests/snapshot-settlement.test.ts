@@ -10,7 +10,7 @@
  * 对 (a)~(e) 五条路径逐条断言「恰好一条 fail 终局留痕」，并断言 `flush()` 不产生重复记账。
  * 走 stub 而非真实浏览器：这五条是进程内竞态/异常路径，只有人为驱动才可确定性复现。
  */
-import { test } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'fs';
 import os from 'os';
@@ -20,6 +20,12 @@ import { FROZEN_PARAMS } from '../src/capture/params';
 import { SnapshotCapture, type SnapshotSink } from '../src/capture/snapshot';
 import { TimelineWriter, readTimelineRows, type TimelineRowInput } from '../src/timeline/writer';
 import { SessionBoot } from '../src/timeline/session-boot';
+import { createTempDir, cleanupAllTempDirs } from './temp-dir';
+// ── 工单 24§2.3：夹具目录生命周期集中清理（文件级teardown）
+after(() => {
+  cleanupAllTempDirs();
+});
+
 
 interface DecisionRec {
   decision: string;
@@ -103,7 +109,7 @@ function makeCapture(
     structEnabled?: boolean;
   } = {},
 ): Harness {
-  const rawDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ac-settle-'));
+  const rawDir = createTempDir('ac-settle-');
   const stub = makePageStub(url);
   const rows: unknown[] = [];
   const sink: SnapshotSink = {
@@ -434,7 +440,7 @@ function ledgerContradictions(rawDir: string): number {
  * `withGate=true` = 带票 20 P-1 的首行门等待（生产接线）；`false` = 去掉等待（等价修复前行为）。
  */
 async function runFirstRowRace(withGate: boolean): Promise<string> {
-  const rawDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ac-p1-firstrow-'));
+  const rawDir = createTempDir('ac-p1-firstrow-');
   const writer = new TimelineWriter(rawDir);
   const { boot, emit } = makeBootSink(writer);
   const stub = makePageStub('https://p1.internal/app');

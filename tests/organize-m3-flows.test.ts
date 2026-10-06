@@ -19,7 +19,7 @@
  *  - 老数据（无 bySubmitSeq/valueFp 字段）行为与冻结版逐字节一致（不产生 resultEvidence 字段）；
  *  - 行形态核实以 capture 实现为准（src/capture/snapshot.ts：valueFp{fp,n,changed,vSim} / 行内 bySubmitSeq）。
  */
-import { test } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'crypto';
 import fs from 'fs';
@@ -28,6 +28,12 @@ import path from 'path';
 import { runOrganize } from '../src/organize/organize-cli';
 import { createManifest } from '../src/manifest';
 import { generateRunId } from '../src/run-id';
+import { createTempDir, cleanupAllTempDirs } from './temp-dir';
+// ── 工单 24§2.3：夹具目录生命周期集中清理（文件级teardown）
+after(() => {
+  cleanupAllTempDirs();
+});
+
 
 // ============================================================ 合成 raw 构造（仅走档案形态，不走模块内部）
 
@@ -97,7 +103,7 @@ function countNodes(n: TNode | { t: string }): number {
  * 全部行按 seq 升序写出（时间线 append-only 事实序）；快照行缺省不带证据字段 = 老数据形态。
  */
 function makeFlowRun(spec: { rows?: RowSpec[]; snaps: SnapSpec[]; withSeal?: boolean }): string {
-  const runDir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ac-m13-')), generateRunId());
+  const runDir = path.join(createTempDir('ac-m13-'), generateRunId());
   const rawDir = path.join(runDir, 'raw');
   const structDir = path.join(rawDir, 'blobs', 'struct');
   fs.mkdirSync(structDir, { recursive: true });

@@ -10,7 +10,7 @@
  *
  * 每条正向断言都配真实可 FAIL 的反向路径。
  */
-import { test } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'fs';
 import os from 'os';
@@ -27,6 +27,12 @@ import {
 import { DegradeRegistry, DEGRADE_CODES } from '../src/capture/degrade';
 import { resolveNetLimits } from '../src/capture/capture-child';
 import { TimelineWriter } from '../src/timeline/writer';
+import { createTempDir, cleanupAllTempDirs } from './temp-dir';
+// ── 工单 24§2.3：夹具目录生命周期集中清理（文件级teardown）
+after(() => {
+  cleanupAllTempDirs();
+});
+
 
 test('冻结默认值：10MB / 5MB 可靠 / 200MB 软配额 / 白名单四型 + body 三型', () => {
   assert.equal(DEFAULT_NET_LIMITS.maxBodyBytes, 10 * 1024 * 1024, '逐请求上限冻结为 10MB');
@@ -84,7 +90,7 @@ test('降级码表：14 码冻结；码表外的码被拒绝（反向 fixture）
 });
 
 test('大负载写盘前接缝（ADR-0002 第 3 个拦截点）：blob 内容先改写再哈希落盘', () => {
-  const runDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ac-blobseam-'));
+  const runDir = createTempDir('ac-blobseam-');
   const rawDir = path.join(runDir, 'raw');
   const w = new TimelineWriter(rawDir);
   const ref1 = w.writeBlob('SECRET-ORIGINAL-VALUE', { prefix: 'body', ext: 'txt' });

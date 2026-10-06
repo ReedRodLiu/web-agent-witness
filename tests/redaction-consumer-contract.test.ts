@@ -21,7 +21,7 @@
  * 接缝纪律（PROGRESS §3.1.5 NOTE 1 / §1.4）：缺陷最小 fixture 驻留票 15 套件
  * （tests/organize-redaction.test.ts）；本文件是其 consumer-level 补充，不重复实现票 16。
  */
-import { test } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'crypto';
 import fs from 'fs';
@@ -31,6 +31,12 @@ import { runOrganize } from '../src/organize/organize-cli';
 import { createManifest } from '../src/manifest';
 import { generateRunId } from '../src/run-id';
 import { loadRedactionRules, createRedactionEngine, resolveRedactionWhere, type RedactionLogEntry } from '../src/organize/redaction';
+import { createTempDir, cleanupAllTempDirs } from './temp-dir';
+// ── 工单 24§2.3：夹具目录生命周期集中清理（文件级teardown）
+after(() => {
+  cleanupAllTempDirs();
+});
+
 
 const BASE_TS = 1788416000000;
 /** 不透明随机串（无值形态规则命中——只有键名通道能兜底；票 15 原 fixture 缺失的对抗形态）。 */
@@ -39,7 +45,7 @@ const KEY = 'Qw3nB8sLdY6u';
 
 /** 最小 raw run：1 个页面身份 + 票 16 暴露的失败形态行（submit pair / 串内 JSON / 截断帧 / 头名）。 */
 function makeConsumerRun(): string {
-  const runDir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ac-m15cc-')), generateRunId());
+  const runDir = path.join(createTempDir('ac-m15cc-'), generateRunId());
   const rawDir = path.join(runDir, 'raw');
   fs.mkdirSync(path.join(rawDir, 'blobs', 'struct'), { recursive: true });
   fs.mkdirSync(path.join(rawDir, 'blobs', 'shot'), { recursive: true });
@@ -96,7 +102,7 @@ function minimalBundleConsumer(runDir: string): MiniConsumerResult {
   const rows = fs.readFileSync(path.join(runDir, 'raw', 'timeline.ndjson'), 'utf8').trim().split('\n')
     .map((l) => JSON.parse(l) as Record<string, unknown>);
   const engine = createRedactionEngine(loadRedactionRules({ env: {} }));
-  const whereDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ac-m15cc-out-'));
+  const whereDir = createTempDir('ac-m15cc-out-');
   const files: Record<string, string> = {};
   const emit = (rel: string, doc: { rows: Array<Record<string, unknown>> }): void => {
     const text = doc.rows.map((r) => JSON.stringify(r)).join('\n') + (doc.rows.length ? '\n' : '');
