@@ -10,15 +10,21 @@
  *   - T5 覆盖抽验：从 coverage.json 抽「发现未交互」（status=discovered-only）。
  * 健壮性：缺 correlation/coverage 时不崩溃、对应清单为空（只出事实）。
  */
-import { test } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { buildSampleManifest } from '../src/verify/verify-sample';
+import { createTempDir, cleanupAllTempDirs } from './temp-dir';
+// ── 工单 24§2.3：夹具目录生命周期集中清理（文件级teardown）
+after(() => {
+  cleanupAllTempDirs();
+});
+
 
 function tmpRoot(): string {
-  return fs.mkdtempSync(path.join(os.tmpdir(), 'ac-sample-'));
+  return createTempDir('ac-sample-');
 }
 
 function buildRunDir(

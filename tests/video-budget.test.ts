@@ -33,13 +33,19 @@
  *    （实证：最轻的 `video.encoder-fail` 用例——不录屏、无 video.seg——也曾被同样机制打挂）。
  *    首次失败请先重跑确认；本文件的断言本身已尽量与录制节奏解耦。
  */
-import { test } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'child_process';
 import crypto from 'crypto';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import { createTempDir, cleanupAllTempDirs } from './temp-dir';
+
+// ── 工单 24§2.3：夹具目录生命周期集中清理（文件级teardown）
+after(() => {
+  cleanupAllTempDirs();
+});
 import { repairRun, writeLock } from '../src/timeline/repair';
 
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
@@ -197,7 +203,10 @@ function videoSegRows(v: RunView): Row[] {
 }
 
 function runRoot(suffix: string): string {
-  const root = path.join(os.tmpdir(), 'ac-video-budget', suffix);
+  // 工单 24§2.3：夹具目录改由统一接缝创建并登记，文件级 after 钩子集中清理。
+  // 保留「共享根 + suffix 子目录」形态（suffix 参与多处断言路径拼接，语义不变）。
+  const base = createTempDir('ac-video-budget-');
+  const root = path.join(base, suffix);
   fs.rmSync(root, { recursive: true, force: true });
   fs.mkdirSync(root, { recursive: true });
   return root;

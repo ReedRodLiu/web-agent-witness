@@ -29,7 +29,7 @@
  *  6) 相邻收口：单引号/无引号键值对扫描（键必须命中规则才改写）；canonical 百分号编码字符串
  *     解码一层→常规管线→命中才重编码；`resolveRedactionWhere` 同步支持解码下钻。
  */
-import { test } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'crypto';
 import fs from 'fs';
@@ -39,6 +39,12 @@ import { runOrganize } from '../src/organize/organize-cli';
 import { createManifest } from '../src/manifest';
 import { generateRunId } from '../src/run-id';
 import { loadRedactionRules, createRedactionEngine, resolveRedactionWhere } from '../src/organize/redaction';
+import { createTempDir, cleanupAllTempDirs } from './temp-dir';
+// ── 工单 24§2.3：夹具目录生命周期集中清理（文件级teardown）
+after(() => {
+  cleanupAllTempDirs();
+});
+
 
 const BASE_TS = 1788416000000;
 /** 秘密（DEMO 假值；全部为无值形态可命中的不透明混合串——只有键名/上下文通道能兜底）。 */
@@ -62,7 +68,7 @@ interface Node { [k: string]: unknown }
 
 /** 合成 raw：身份 + net.body（动态键主例）+ WS 帧（串内/多层/单引号/无引号/编码）+ headers。 */
 function makeDynRun(): string {
-  const runDir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ac-dynk-')), generateRunId());
+  const runDir = path.join(createTempDir('ac-dynk-'), generateRunId());
   const rawDir = path.join(runDir, 'raw');
   fs.mkdirSync(path.join(rawDir, 'blobs', 'struct'), { recursive: true });
   fs.mkdirSync(path.join(rawDir, 'blobs', 'shot'), { recursive: true });
@@ -482,7 +488,7 @@ test('复核锁㉕：第三轮复审 BLOCK-A–E 全覆盖（头名 provenance /
     assert.ok(!log[0].where.includes(S3), 'where 不得含原头名（修复前泄原键）：' + log[0].where);
     assert.match(log[0].where, /headers\/sha256:[0-9a-f]{16}$/, 'where 用脱敏后头名段（键位 surrogate = 16 hex，ADR-0005 §3.2）');
     assert.equal(log[0].valueFp, fp(S3), 'valueFp = 原头名指纹');
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ac-dynA-'));
+    const dir = createTempDir('ac-dynA-');
     fs.mkdirSync(path.join(dir, 'evidence'), { recursive: true });
     fs.writeFileSync(path.join(dir, 'evidence/network.ndjson'), JSON.stringify((doc.rows as Node[])[0]) + '\n', 'utf8');
     assert.ok(resolveRedactionWhere(dir, log[0].where) !== undefined, 'where 必须可回查');

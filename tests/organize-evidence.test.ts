@@ -17,7 +17,7 @@
  * 纪律：raw 只读；证据包文本全部过同一 redactDoc pass；同 raw 反复整理字节一致；
  * 按需介质无内容时**如实不产出或如实空**（不伪造 demo 行）。
  */
-import { test } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'crypto';
 import fs from 'fs';
@@ -30,6 +30,12 @@ import { createManifest } from '../src/manifest';
 import { generateRunId } from '../src/run-id';
 import { loadRedactionRules, createRedactionEngine, resolveRedactionWhere } from '../src/organize/redaction';
 import { SECRET_KEY_RE_SOURCE } from '../src/capture/suppress';
+import { createTempDir, cleanupAllTempDirs } from './temp-dir';
+// ── 工单 24§2.3：夹具目录生命周期集中清理（文件级teardown）
+after(() => {
+  cleanupAllTempDirs();
+});
+
 
 // ============================================================ 合成 raw（DEMO 假值）
 
@@ -140,7 +146,7 @@ function writeStruct(rawDir: string, snapshotId: string, url: string, title: str
  * 网络行（含 header/失败/body）、下载记录（文件名带证件号）、视频 1 段。
  */
 function makeEvidenceRun(): string {
-  const runDir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ac-m16-')), generateRunId());
+  const runDir = path.join(createTempDir('ac-m16-'), generateRunId());
   const rawDir = path.join(runDir, 'raw');
   fs.mkdirSync(rawDir, { recursive: true });
   createManifest(runDir, {
@@ -282,7 +288,7 @@ function makeEvidenceRun(): string {
 
 /** 干净 run：无 net.body / WS / 下载 / 视频 / 长图（按需介质「如实不产出」的反向面）。 */
 function makeMinimalRun(): string {
-  const runDir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ac-m16min-')), generateRunId());
+  const runDir = path.join(createTempDir('ac-m16min-'), generateRunId());
   const rawDir = path.join(runDir, 'raw');
   fs.mkdirSync(rawDir, { recursive: true });
   createManifest(runDir, {
@@ -706,7 +712,7 @@ test('seam3 rulesFingerprint 同源兑现：证据包声明指纹 === redaction/
   assert.equal(kr00?.pattern, SECRET_KEY_RE_SOURCE, 'KR00 与 capture 词表逐字相同');
 
   // 覆盖文件生效 → 证据包声明的指纹必须同步变化（证明「同源」非「复制一份副本」）
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ac-m16o-'));
+  const dir = createTempDir('ac-m16o-');
   const overrideFile = path.join(dir, 'ovr.json');
   fs.writeFileSync(overrideFile, JSON.stringify({
     valueRules: [{ id: 'VR90', pattern: 'DEMO-EMP-[0-9]{4}', action: 'hash', mediums: ['netUrl', 'struct', 'action', 'netBody', 'netHeader'] }],
@@ -735,7 +741,7 @@ test('assertEvidenceReachable 反向用例：删截图 / 坏 seq / raw 路径注
   assert.equal(assertEvidenceReachable(path.join(runDir, 'analysis'), { rawTimeline }).pass, true, '阳性对照：原包 PASS');
 
   const clone = (tag: string): string => {
-    const dst = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ac-m16neg-')), tag);
+    const dst = path.join(createTempDir('ac-m16neg-'), tag);
     copyTree(path.join(runDir, 'analysis'), dst);
     return dst;
   };
@@ -837,7 +843,7 @@ test('审查锁 N1：双写被整体删除时 B/B2 项必须 FAIL（防真空—
   assert.ok(base.seqRefs.scanned > 0, '前提：原包有数字 seq 引用被扫到，实测=' + base.seqRefs.scanned);
 
   // 变异：把全部 evidencePack / actionPack / reqPack 双写字段整体删除（模拟「双写没实现」）
-  const dst = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ac-m16n1-')), 'noplus');
+  const dst = path.join(createTempDir('ac-m16n1-'), 'noplus');
   copyTree(path.join(runDir, 'analysis'), dst);
   let removed = 0;
   for (const f of ['pages.json', 'flows.json', 'endpoints.json', 'correlation.json', 'snapshots.json', 'coverage.json']) {
@@ -893,7 +899,7 @@ test('审查锁 N2：显式传入不可读的 rawTimeline 时 H 项必须 FAIL�
 
 /** 同类泄漏探针 fixture：四个真实可达的泄漏向量（capture 侧 suppressText 只做值形态、不拦 JSON 键）。 */
 function makeLeakProbeRun(): string {
-  const runDir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ac-m16leak-')), generateRunId());
+  const runDir = path.join(createTempDir('ac-m16leak-'), generateRunId());
   const rawDir = path.join(runDir, 'raw');
   fs.mkdirSync(rawDir, { recursive: true });
   createManifest(runDir, {
@@ -1068,7 +1074,7 @@ test('复审锁③：递归/内联命中的 where 指针必须可被 resolveReda
 
   // JSON 递归命中形态：字符串内键的 where 指针（历史缺陷：/payload/text/<key> 无法下钻）
   const eng = createRedactionEngine(loadRedactionRules());
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ac-m16where-'));
+  const tmp = createTempDir('ac-m16where-');
   const rel = 'evidence/net-ws.ndjson';
   fs.mkdirSync(path.join(tmp, 'evidence'), { recursive: true });
   const secret = 'REVWHERE_' + 'b'.repeat(16);
@@ -1114,7 +1120,7 @@ test('复审锁④：规则介质面「加」方向守卫——每条键名规�
 
 /** 七清单内嵌 JSON 泄漏 fixture：动作名 / 结构控件名 / 页面标题均内嵌 `"key":"value"` 形态。 */
 function makeSevenListLeakRun(): string {
-  const runDir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ac-m16l7-')), generateRunId());
+  const runDir = path.join(createTempDir('ac-m16l7-'), generateRunId());
   const rawDir = path.join(runDir, 'raw');
   fs.mkdirSync(rawDir, { recursive: true });
   createManifest(runDir, {

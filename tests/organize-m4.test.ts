@@ -15,7 +15,7 @@
  *  - 归因参数：PRE_MS/POST_MS/TIME_ADJACENCY_MS 从 params attribution 组读（冻结 150/1500/300，「待补样」）。
  *  - 反向用例逐条标注（Δ 边界两侧 / 多候选并列不选主 / 键黑名单可 FAIL / 值不展开可 FAIL）。
  */
-import { test } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'crypto';
 import fs from 'fs';
@@ -25,6 +25,12 @@ import { runOrganize } from '../src/organize/organize-cli';
 import { createManifest } from '../src/manifest';
 import { generateRunId } from '../src/run-id';
 import { assertNoBannedKeys, BANNED_KEYS } from '../src/organize/endpoints';
+import { createTempDir, cleanupAllTempDirs } from './temp-dir';
+// ── 工单 24§2.3：夹具目录生命周期集中清理（文件级teardown）
+after(() => {
+  cleanupAllTempDirs();
+});
+
 
 // ============================================================ 合成 raw 构造（仅走档案形态，不走模块内部）
 
@@ -81,7 +87,7 @@ function wsRow(seq: number, ts: number, kind: 'net.ws.open' | 'net.ws.frame' | '
 
 /** 合成最小 raw run：meta.session(seq 1) + 指定行（按 seq 排序）+ meta.seal。 */
 function makeNetRun(rows: RowSpec[]): string {
-  const runDir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ac-m4-')), generateRunId());
+  const runDir = path.join(createTempDir('ac-m4-'), generateRunId());
   const rawDir = path.join(runDir, 'raw');
   fs.mkdirSync(rawDir, { recursive: true });
   createManifest(runDir, {

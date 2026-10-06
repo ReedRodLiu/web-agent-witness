@@ -8,12 +8,18 @@
  *  ③ 已知根清洗（三重保险之一）；
  *  ④ 目录级扫描对干净目录返回 0、对含泄漏目录如实捕获并采样。
  */
-import { test } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { scanTextForLeakage, cleanHostPaths, scanBundleDir } from '../src/export/bundle-clean';
+import { createTempDir, cleanupAllTempDirs } from './temp-dir';
+// ── 工单 24§2.3：夹具目录生命周期集中清理（文件级teardown）
+after(() => {
+  cleanupAllTempDirs();
+});
+
 
 test('描述性提及 raw/ 不误判（中文叙述里的「（raw/）」命中 0）', () => {
   const text = '原始档案说明：采集记录暂存于（raw/）目录，本句仅为描述性提及，不含真实引用。';
@@ -45,7 +51,7 @@ test('cleanHostPaths 剔除已知根（三重保险清洗）', () => {
 });
 
 test('scanBundleDir 对干净目录返回 total 0', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ac-clean-'));
+  const dir = createTempDir('ac-clean-');
   try {
     fs.writeFileSync(path.join(dir, 'index.json'), JSON.stringify({ overview: { events: 1 } }));
     const { findings } = scanBundleDir(dir, []);
@@ -56,7 +62,7 @@ test('scanBundleDir 对干净目录返回 total 0', () => {
 });
 
 test('scanBundleDir 捕获目录内嵌入的宿主绝对路径并采样', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ac-dirty-'));
+  const dir = createTempDir('ac-dirty-');
   try {
     fs.writeFileSync(path.join(dir, 'note.txt'), 'leak C:\\Users\\victim\\pw');
     const { findings } = scanBundleDir(dir, []);
@@ -68,7 +74,7 @@ test('scanBundleDir 捕获目录内嵌入的宿主绝对路径并采样', () => 
 });
 
 test('JSON 说明中的转义引号不误报，但真实路径、盘符根与 Unicode 转义路径仍被捕获', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ac-json-path-'));
+  const dir = createTempDir('ac-json-path-');
   try {
     const file = path.join(dir, 'struct.json');
     fs.writeFileSync(file, JSON.stringify({ legend: '{t:"…"} 是可见文本' }));
@@ -83,7 +89,7 @@ test('JSON 说明中的转义引号不误报，但真实路径、盘符根与 Un
 });
 
 test('NDJSON 解码逐行路径；损坏的 JSON 行仍扫描完整原文', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ac-ndjson-path-'));
+  const dir = createTempDir('ac-ndjson-path-');
   try {
     fs.writeFileSync(path.join(dir, 'events.ndjson'), [
       JSON.stringify({ legend: '{t:"…"}' }),
@@ -97,7 +103,7 @@ test('NDJSON 解码逐行路径；损坏的 JSON 行仍扫描完整原文', () =
 });
 
 test('二进制扫描保留全部字节，不漏掉含中文目录或非打印字节的盘符路径', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ac-binary-path-'));
+  const dir = createTempDir('ac-binary-path-');
   try {
     fs.writeFileSync(path.join(dir, 'unicode.bin'), Buffer.concat([
       Buffer.from([0, 255]), Buffer.from('C:\\目录\\秘密'), Buffer.from([0]),

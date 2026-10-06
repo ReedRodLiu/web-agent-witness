@@ -4,16 +4,22 @@
  * 验收接缝 = run 目录产物契约：直接构造 / 断言 `out/<runId>` 下的外部产物，不 mock 内部模块。
  * 票 19 增强后 verifyArchive 共 10 项检查（6 基础 + ref 可达 + params + degrade + 无 settled 键）。
  */
-import { test } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { verifyArchive } from '../src/verify/verify-archive';
 import { generateRunId } from '../src/run-id';
+import { createTempDir, cleanupAllTempDirs } from './temp-dir';
+// ── 工单 24§2.3：夹具目录生命周期集中清理（文件级teardown）
+after(() => {
+  cleanupAllTempDirs();
+});
+
 
 function tmpRoot(): string {
-  return fs.mkdtempSync(path.join(os.tmpdir(), 'ac-verify-'));
+  return createTempDir('ac-verify-');
 }
 
 interface Row {

@@ -9,7 +9,7 @@
  * 五类转移 already-interacted / promoted-by-gap-fill / new-in-delta-and-interacted /
  * new-in-delta-discovered-only / still-uncovered）+ 工单 17 Q6（多页并存主视图 = 站点级全局合并）。
  */
-import { test } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'crypto';
 import fs from 'fs';
@@ -18,6 +18,12 @@ import path from 'path';
 import { runOrganize } from '../src/organize/organize-cli';
 import { createManifest } from '../src/manifest';
 import { generateRunId } from '../src/run-id';
+import { createTempDir, cleanupAllTempDirs } from './temp-dir';
+// ── 工单 24§2.3：夹具目录生命周期集中清理（文件级teardown）
+after(() => {
+  cleanupAllTempDirs();
+});
+
 
 // ============================================================ 合成 raw 构造（与单 run 测试同范式）
 
@@ -68,7 +74,7 @@ function countNodes(n: TNode | { t: string }): number {
 }
 
 function makeCoverageRun(spec: { snaps: SnapSpec[]; acts?: ActSpec[] }): string {
-  const runDir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ac-m17m-')), generateRunId());
+  const runDir = path.join(createTempDir('ac-m17m-'), generateRunId());
   const rawDir = path.join(runDir, 'raw');
   const structDir = path.join(rawDir, 'blobs', 'struct');
   fs.mkdirSync(structDir, { recursive: true });

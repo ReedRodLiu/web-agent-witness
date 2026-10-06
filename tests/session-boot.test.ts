@@ -9,7 +9,7 @@
  *
  * 每条正向断言都配「真实可 FAIL 路径 + 反向 fixture」，证明断言非恒真（禁止 N/A 逃逸 / 恒真项）。
  */
-import { test } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'fs';
 import os from 'os';
@@ -20,9 +20,15 @@ import { verifyArchive } from '../src/verify/verify-archive';
 import { runOrganize } from '../src/organize/organize-cli';
 import { createManifest } from '../src/manifest';
 import { generateRunId } from '../src/run-id';
+import { createTempDir, cleanupAllTempDirs } from './temp-dir';
+// ── 工单 24§2.3：夹具目录生命周期集中清理（文件级teardown）
+after(() => {
+  cleanupAllTempDirs();
+});
+
 
 function tmpRunDir(): string {
-  return path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ac-boot-')), generateRunId());
+  return path.join(createTempDir('ac-boot-'), generateRunId());
 }
 
 /** 补齐 verify:archive 需要的其余产物（manifest + analysis 入口），使断言只落在时间线契约上。 */

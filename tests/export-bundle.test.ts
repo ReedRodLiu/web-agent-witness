@@ -4,7 +4,7 @@
  * 验收接缝 = run 目录产物契约：直接构造 / 断言 `bundle/` 外发包目录产物，不 mock 内部模块。
  * 重点：① 外发包自包含（manifest + analysis/ 副本）；② 进包文字不含宿主绝对路径。
  */
-import { test } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'fs';
 import os from 'os';
@@ -12,9 +12,15 @@ import path from 'path';
 import { exportBundle } from '../src/export/export-bundle';
 import { repoRoot } from '../src/paths';
 import { generateRunId } from '../src/run-id';
+import { createTempDir, cleanupAllTempDirs } from './temp-dir';
+// ── 工单 24§2.3：夹具目录生命周期集中清理（文件级teardown）
+after(() => {
+  cleanupAllTempDirs();
+});
+
 
 function tmpRoot(): string {
-  return fs.mkdtempSync(path.join(os.tmpdir(), 'ac-export-'));
+  return createTempDir('ac-export-');
 }
 
 function buildRunDir(manifest?: Record<string, unknown>): string {

@@ -7,15 +7,21 @@
  *   - **诚实兑现票 18 占位** `bundle/verify-report.json`：producedBy='ticket-19-verify-v1'、status='machine-facts-only'、
  *     conclusion=null、humanJudgments.status='pending'——绝不伪造 PASS/分数/结论。
  */
-import { test } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { writeVerifyReport } from '../src/verify/verify-report';
+import { createTempDir, cleanupAllTempDirs } from './temp-dir';
+// ── 工单 24§2.3：夹具目录生命周期集中清理（文件级teardown）
+after(() => {
+  cleanupAllTempDirs();
+});
+
 
 function tmpRoot(): string {
-  return fs.mkdtempSync(path.join(os.tmpdir(), 'ac-report-'));
+  return createTempDir('ac-report-');
 }
 
 function buildRunDir(): string {

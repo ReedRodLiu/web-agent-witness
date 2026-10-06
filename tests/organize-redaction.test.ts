@@ -15,7 +15,7 @@
  * spec §3 脱敏条、ADR-0002（capture-time 与 export-time 严格分离——本档案脱敏均为 export-time）、
  * schema CHANGELOG 工单 10 追记（index.redaction 声明字段）。
  */
-import { test } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'crypto';
 import fs from 'fs';
@@ -27,6 +27,12 @@ import { generateRunId } from '../src/run-id';
 import { loadRedactionRules, createRedactionEngine, resolveRedactionWhere } from '../src/organize/redaction';
 import { assertEvidenceReachable } from '../src/verify/evidence-reachability';
 import { SECRET_KEY_RE_SOURCE } from '../src/capture/suppress';
+import { createTempDir, cleanupAllTempDirs } from './temp-dir';
+// ── 工单 24§2.3：夹具目录生命周期集中清理（文件级teardown）
+after(() => {
+  cleanupAllTempDirs();
+});
+
 
 // ============================================================ 合成 raw 构造（仅走档案形态；敏感值全部 DEMO 假值）
 
@@ -93,7 +99,7 @@ function writeStruct(rawDir: string, snapshotId: string, url: string, title: str
  * 操作可见名（手机号）、endpoint 主机（内网 IP）、下载文件名（手机号）。
  */
 function makeRedactionRun(): string {
-  const runDir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ac-m15-')), generateRunId());
+  const runDir = path.join(createTempDir('ac-m15-'), generateRunId());
   const rawDir = path.join(runDir, 'raw');
   fs.mkdirSync(rawDir, { recursive: true });
   createManifest(runDir, {
@@ -187,7 +193,7 @@ function makeRedactionRun(): string {
 
 /** 无命中 fixture：干净页面 + 截图 1 张 + 视频 1 段（review-checklist 无命中态）。 */
 function makeCleanRunWithVisuals(): string {
-  const runDir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ac-m15c-')), generateRunId());
+  const runDir = path.join(createTempDir('ac-m15c-'), generateRunId());
   const rawDir = path.join(runDir, 'raw');
   fs.mkdirSync(rawDir, { recursive: true });
   createManifest(runDir, {
@@ -474,7 +480,7 @@ test('票15 review-checklist 两态：命中态列出 ref + 命中上下文（�
 });
 
 test('票15 用户覆盖文件生效：fingerprint 变化 + 覆盖规则在 B 类命中（规则级 merge）', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ac-m15o-'));
+  const dir = createTempDir('ac-m15o-');
   const overrideFile = path.join(dir, 'my-redaction-overrides.json');
   fs.writeFileSync(overrideFile, JSON.stringify({
     valueRules: [
@@ -651,7 +657,7 @@ test('票15 缺陷最小 fixture（票16 暴露形态）：具名 pair 四态 / 
   const SESS = 'Zq7xK2mVpR4t';
   const KEY = 'Qw3nB8sLdY6u';
   const fpOf = (v: string): string => 'sha256:' + crypto.createHash('sha256').update(v).digest('hex').slice(0, 8);
-  const whereDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ac-m15-min-'));
+  const whereDir = createTempDir('ac-m15-min-');
   const writeNd = (rel: string, rows: Array<Record<string, unknown>>): void => {
     fs.mkdirSync(path.join(whereDir, path.dirname(rel)), { recursive: true });
     fs.writeFileSync(path.join(whereDir, rel), rows.map((r) => JSON.stringify(r)).join('\n') + '\n');

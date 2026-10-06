@@ -17,7 +17,7 @@
  *
  * 另有独立回归：第九章 `manifest.json#targetUrl` plaintext escape（S0）。
  */
-import { test } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'fs';
 import os from 'os';
@@ -28,6 +28,12 @@ import { createManifest } from '../src/manifest';
 import { generateRunId } from '../src/run-id';
 import { loadRedactionRules, createRedactionEngine, resolvePolicy } from '../src/organize/redaction';
 import { repoRoot } from '../src/paths';
+import { createTempDir, cleanupAllTempDirs } from './temp-dir';
+// ── 工单 24§2.3：夹具目录生命周期集中清理（文件级teardown）
+after(() => {
+  cleanupAllTempDirs();
+});
+
 
 const BASE_TS = 1788416000000;
 /** 边界内秘密（无值形态可命中：只有声明式 role 能兜住——这正是判据的意义）。 */
@@ -253,7 +259,7 @@ test('S0 修复：manifest.json#targetUrl 不得以 raw 明文进入 bundle（B 
 // ============================================================ 辅助
 
 function mkRun(): string {
-  return path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ac-decl-')), generateRunId());
+  return path.join(createTempDir('ac-decl-'), generateRunId());
 }
 
 function writeTimeline(runDir: string, rows: Node[]): void {

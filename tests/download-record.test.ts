@@ -16,13 +16,19 @@
  *
  * 每个正向断言都配一条**真实可 FAIL 的反向 fixture**（对同一判据喂入缺陷产物或缺陷磁盘布局）。
  */
-import { test } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'child_process';
 import crypto from 'crypto';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import { createTempDir, cleanupAllTempDirs } from './temp-dir';
+// ── 工单 24§2.3：夹具目录生命周期集中清理（文件级teardown）
+after(() => {
+  cleanupAllTempDirs();
+});
+
 
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
 
@@ -322,8 +328,9 @@ function artifacts(name: string, driver: string, env: Record<string, string> = {
   if (cached) return cached;
   const p = (async () => {
     const fixture = await startFixture();
-    const runDir = path.join(os.tmpdir(), 'ac-dl-' + name + '-' + Date.now() + '-' + Math.random().toString(16).slice(2, 6));
-    fs.mkdirSync(runDir, { recursive: true });
+    // 工单 24§2.3：夹具目录改由统一接缝创建并登记，文件级 after 钩子集中清理。
+    // 前缀保留 name 段（`ac-dl-<name>-…`）以维持各run 变体的可区分性，语义不变。
+    const runDir = createTempDir(`ac-dl-${name}-`);
     try {
       const exitCode = await runCapture(runDir, fixture.dlLabUrl, driver, env);
       return {
@@ -554,7 +561,7 @@ test('票10 反向 fixture⑥：把 token 原值写进归档后同一扫描必�
   const a = await main();
   const secrets = ['DEMO_DL_TOKEN_9f8e7d6c5b4a3f21'];
   assert.equal(plaintextScan(a.runDir, secrets).hits, 0, '前提：真实产物零明文');
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ac-dl-leak-'));
+  const tmp = createTempDir('ac-dl-leak-');
   fs.mkdirSync(path.join(tmp, 'raw'), { recursive: true });
   fs.writeFileSync(path.join(tmp, 'raw', 'timeline.ndjson'), JSON.stringify({ kind: 'net.request', url: 'http://x/dl?token=' + secrets[0] }) + '\n');
   assert.ok(plaintextScan(tmp, secrets).hits > 0, '塞入原值后扫描必须命中 → 证明判据可 FAIL');
@@ -574,7 +581,7 @@ test('票10 判据⑦：下载文件内容只落 raw/blobs/，不进 analysis/ �
 });
 
 test('票10 反向 fixture⑦：把下载内容塞到 raw/ 之外后同一判据必须 FAIL', async () => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ac-dl-outer-'));
+  const tmp = createTempDir('ac-dl-outer-');
   fs.mkdirSync(path.join(tmp, 'raw', 'blobs'), { recursive: true });
   fs.writeFileSync(path.join(tmp, 'raw', 'blobs', 'download-x.csv'), 'DEMO0100001,ok\n');
   assert.equal(contentOutsideRawScan(tmp, 'DEMO0100001').hits, 0, '前提：只落 raw/ 内时判通过');

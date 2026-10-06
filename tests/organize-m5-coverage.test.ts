@@ -15,7 +15,7 @@
  *  - 可见性口径（工单 11 Q4 / CONTEXT「已发现」词条）：以快照时点可见为准——hover 展开 = 发现非交互、
  *    折叠/隐藏不发现、staleContent 快照不参与发现扫描、采集器悬浮控件一律排除。
  */
-import { test } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'crypto';
 import fs from 'fs';
@@ -24,6 +24,12 @@ import path from 'path';
 import { runOrganize } from '../src/organize/organize-cli';
 import { createManifest } from '../src/manifest';
 import { generateRunId } from '../src/run-id';
+import { createTempDir, cleanupAllTempDirs } from './temp-dir';
+// ── 工单 24§2.3：夹具目录生命周期集中清理（文件级teardown）
+after(() => {
+  cleanupAllTempDirs();
+});
+
 
 // ============================================================ 合成 raw 构造（仅走档案形态，不走模块内部）
 
@@ -87,7 +93,7 @@ function countNodes(n: TNode | { t: string }): number {
 
 /** 合成一份含 snap.mark + struct blobs + action 行的最小 raw run（行按 seq 升序）。 */
 function makeCoverageRun(spec: RunSpec): string {
-  const runDir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ac-m17-')), generateRunId());
+  const runDir = path.join(createTempDir('ac-m17-'), generateRunId());
   const rawDir = path.join(runDir, 'raw');
   const structDir = path.join(rawDir, 'blobs', 'struct');
   fs.mkdirSync(structDir, { recursive: true });

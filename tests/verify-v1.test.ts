@@ -6,15 +6,21 @@
  *   - 退出码语义：machineFail = 机器侧 FAIL 计数（archive/sensitive/evidence 三项之和）；
  *   - 端到端负向证明：破坏一个 blob → archive 由 PASS 变 FAIL → machineFail 上升（确认真有 FAIL 路径，非恒真/真空）。
  */
-import { test } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { runVerifyV1 } from '../src/verify/verify-v1';
+import { createTempDir, cleanupAllTempDirs } from './temp-dir';
+// ── 工单 24§2.3：夹具目录生命周期集中清理（文件级teardown）
+after(() => {
+  cleanupAllTempDirs();
+});
+
 
 function tmpRoot(): string {
-  return fs.mkdtempSync(path.join(os.tmpdir(), 'ac-v1-'));
+  return createTempDir('ac-v1-');
 }
 
 function buildRunDir(): string {

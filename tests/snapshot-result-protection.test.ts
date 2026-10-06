@@ -19,7 +19,7 @@
  *     注入小静默窗口，禁止墙钟竞态），断言：结果态不丢、同一分钟内 kept 结果态 ≤ RESULT_CAP_PER_MIN、
  *     `snapshotId` 与 shot/struct 文件编号严格同源、06 冻结值零改动（additive）。
  */
-import { test } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'child_process';
 import fs from 'fs';
@@ -31,6 +31,12 @@ import { FROZEN_PARAMS } from '../src/capture/params';
 import { SnapshotCapture, type SnapshotSink } from '../src/capture/snapshot';
 import { RESULT_TRIGGER_RESOURCE_TYPES } from '../src/capture/network';
 import { valueFingerprintHex, valueSimilarity, valueChangedCount } from '../src/capture/snap-fingerprint';
+import { createTempDir, cleanupAllTempDirs } from './temp-dir';
+// ── 工单 24§2.3：夹具目录生命周期集中清理（文件级teardown）
+after(() => {
+  cleanupAllTempDirs();
+});
+
 
 // ==================================================================== 公共（stub 侧）
 
@@ -86,7 +92,7 @@ function makeStub(
     wire?: boolean;
   } = {},
 ): StubHarness {
-  const rawDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ac-result-'));
+  const rawDir = createTempDir('ac-result-');
   const SIG = { tokens: ['0/div', '1/table'], nodes: 2, total: 2, truncated: false };
   let valueImpl: () => unknown = () => ({ items: [], nodes: 0, total: 0, truncated: false });
   const handlers: Record<string, Array<(...a: unknown[]) => void>> = {};

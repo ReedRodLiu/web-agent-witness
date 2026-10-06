@@ -11,7 +11,7 @@
  *  - 确定性时钟：工单 21 方案甲（generatedAt/rawCompletedAt 由 raw 最大 ts 推导）。
  *  - 票 11 消费口径（PROGRESS §3.1.2）：整理层不以 target.path / URL 为身份键（见末组测试）。
  */
-import { test } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'crypto';
 import fs from 'fs';
@@ -20,6 +20,12 @@ import path from 'path';
 import { runOrganize } from '../src/organize/organize-cli';
 import { createManifest } from '../src/manifest';
 import { generateRunId } from '../src/run-id';
+import { createTempDir, cleanupAllTempDirs } from './temp-dir';
+// ── 工单 24§2.3：夹具目录生命周期集中清理（文件级teardown）
+after(() => {
+  cleanupAllTempDirs();
+});
+
 
 // ============================================================ 合成 raw 构造（仅走档案形态，不走模块内部）
 
@@ -99,7 +105,7 @@ function sha8(s: string): string {
 
 /** 合成一份含 snap.mark + struct blobs 的最小 raw run，返回 run 目录。 */
 function makeSnapRun(spec: RunSpec): string {
-  const runDir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ac-m12-')), generateRunId());
+  const runDir = path.join(createTempDir('ac-m12-'), generateRunId());
   const rawDir = path.join(runDir, 'raw');
   const structDir = path.join(rawDir, 'blobs', 'struct');
   fs.mkdirSync(structDir, { recursive: true });
