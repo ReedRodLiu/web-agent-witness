@@ -16,7 +16,7 @@ import { spawn } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 import { repoRoot } from '../paths';
-import { scanBundleDir, cleanHostPaths, type ScanFindings } from './bundle-clean';
+import { scanBundleDir, cleanHostPaths, cleanRawPathLiterals, recompressPngForCleanScan, type ScanFindings } from './bundle-clean';
 import { writeBundleZip } from './bundle-zip';
 
 export interface ExportResult {
@@ -102,17 +102,19 @@ function authoritativeTargetUrl(bundleDir: string): string | null {
 function sanitizeManifestForBundle(bundleDir: string, raw: string, roots: string[]): string {
   let out = cleanHostPaths(raw, roots);
   const redactedUrl = authoritativeTargetUrl(bundleDir);
-  if (redactedUrl === null) return out;
-  try {
-    const m = JSON.parse(out) as Record<string, unknown>;
-    if ('targetUrl' in m) {
-      m.targetUrl = redactedUrl;
-      out = JSON.stringify(m, null, 1);
+  if (redactedUrl !== null) {
+    try {
+      const m = JSON.parse(out) as Record<string, unknown>;
+      if ('targetUrl' in m) {
+        m.targetUrl = redactedUrl;
+        out = JSON.stringify(m, null, 1);
+      }
+    } catch {
+      /* parse 失败（异常 manifest）：保留纯文本清洗结果，不造更坏形态 */
     }
-  } catch {
-    /* parse 失败（异常 manifest）：保留纯文本清洗结果，不造更坏形态 */
   }
-  return out;
+  // A bundle does not contain raw/, so references to that private archive are unusable and must not escape.
+  return cleanRawPathLiterals(out);
 }
 
 /** 为 verify-report 预留**诚实**槽位：不伪造核验报告，明确由票 19 产出。 */
@@ -201,6 +203,10 @@ export function exportBundle(runDir: string): ExportResult {
           fs.writeFileSync(p, sanitizeManifestForBundle(bundleDir, raw, roots), 'utf8');
         } else if (isText) {
           fs.writeFileSync(p, readAndCleanText(p, roots), 'utf8');
+        } else if (ext === '.png') {
+          const original = fs.readFileSync(p);
+          const cleanCandidate = recompressPngForCleanScan(original, roots);
+          if (cleanCandidate !== original) fs.writeFileSync(p, cleanCandidate);
         }
       }
     }

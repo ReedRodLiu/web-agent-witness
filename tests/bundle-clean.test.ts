@@ -66,3 +66,47 @@ test('scanBundleDir 捕获目录内嵌入的宿主绝对路径并采样', () => 
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('JSON 说明中的转义引号不误报，但真实路径、盘符根与 Unicode 转义路径仍被捕获', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ac-json-path-'));
+  try {
+    const file = path.join(dir, 'struct.json');
+    fs.writeFileSync(file, JSON.stringify({ legend: '{t:"…"} 是可见文本' }));
+    assert.strictEqual(scanBundleDir(dir, []).findings.total, 0);
+    fs.writeFileSync(file, JSON.stringify({ legend: '{t:"…"}', path: 'C:\\目录\\秘密', root: 'D:\\' }));
+    assert.strictEqual(scanBundleDir(dir, []).findings.hostAbsolutePath, 2);
+    fs.writeFileSync(file, '{"path":"\\u0043\\u003a\\u005cUsers\\u005cvictim"}');
+    assert.strictEqual(scanBundleDir(dir, []).findings.hostAbsolutePath, 1);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('NDJSON 解码逐行路径；损坏的 JSON 行仍扫描完整原文', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ac-ndjson-path-'));
+  try {
+    fs.writeFileSync(path.join(dir, 'events.ndjson'), [
+      JSON.stringify({ legend: '{t:"…"}' }),
+      JSON.stringify({ saved: 'E:\\目录\\文件' }),
+      '{broken path F:/private/file',
+    ].join('\n'));
+    assert.strictEqual(scanBundleDir(dir, []).findings.hostAbsolutePath, 2);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('二进制扫描保留全部字节，不漏掉含中文目录或非打印字节的盘符路径', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ac-binary-path-'));
+  try {
+    fs.writeFileSync(path.join(dir, 'unicode.bin'), Buffer.concat([
+      Buffer.from([0, 255]), Buffer.from('C:\\目录\\秘密'), Buffer.from([0]),
+    ]));
+    fs.writeFileSync(path.join(dir, 'opaque.bin'), Buffer.concat([
+      Buffer.from([0]), Buffer.from('D:\\'), Buffer.from([0xff, 0x80]),
+    ]));
+    assert.strictEqual(scanBundleDir(dir, []).findings.hostAbsolutePath, 2);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

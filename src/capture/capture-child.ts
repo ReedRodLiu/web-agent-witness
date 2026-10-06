@@ -160,6 +160,8 @@ interface ParsedCli {
   alsoDom: boolean;
   /** 启动档位原值（`--profile`；缺省走 `AC_PROFILE` → 标准档；票 07）。 */
   profileArg?: string;
+  /** 使用仓库内持久化、隔离的 Edge profile，供已连接的 Computer Use 扩展共享标签。 */
+  edgeSharedProfile: boolean;
 }
 
 /** CDP binding 主通道安装结果（B2：失败降级为 fetch 回退，不抛错）。 */
@@ -371,6 +373,7 @@ function parseCli(): ParsedCli {
     demoStop,
     alsoDom: hasFlag(args, 'also-dom'),
     profileArg: argValue(args, 'profile'),
+    edgeSharedProfile: hasFlag(args, 'edge-shared-profile'),
   };
 }
 
@@ -381,9 +384,15 @@ async function run(opts: ParsedCli): Promise<void> {
   fs.mkdirSync(rawDir, { recursive: true });
   // 活动采集锁：写入 pid；finalize 时删除；崩溃残留的死锁由启动时扫描补封口识别。
   writeLock(runDir);
-  // 持久化用户目录：每次正式 run 用全新 profile，避免残留下载设置等干扰（复用于调试可保留）
-  const profileDir = path.join(repoRoot(), 'profile', path.basename(runDir));
-  fs.rmSync(profileDir, { recursive: true, force: true });
+  // 默认每次 run 使用隔离 profile；Edge 扩展联调使用专用持久 profile，
+  // 供官方 Computer Use 扩展一次安装后复用，使 Playwright 与扩展看到同一 Edge 实例/标签。
+  // 该 profile 与用户日常 Edge profile 分离，且绝不在 run 启动时清理；扩展须安装在此 profile。
+  const profileDir = opts.edgeSharedProfile
+    ? path.join(repoRoot(), 'profile', 'edge-shared')
+    : path.join(repoRoot(), 'profile', path.basename(runDir));
+  if (!opts.edgeSharedProfile) {
+    fs.rmSync(profileDir, { recursive: true, force: true });
+  }
   fs.mkdirSync(profileDir, { recursive: true });
 
   const writer = new TimelineWriter(rawDir);
@@ -976,9 +985,24 @@ async function run(opts: ParsedCli): Promise<void> {
   const launchOpts: Parameters<typeof chromium.launchPersistentContext>[1] = {
     headless: false, // 工单01：headful（受控浏览器）
     viewport: null,
-    args: ['--start-maximized', '--disable-blink-features=AutomationControlled'],
+    // Shared Edge warns about disabling AutomationControlled; capture only observes
+    // human input and does not need to conceal browser automation in this profile.
+    args: opts.edgeSharedProfile
+      ? ['--start-maximized']
+      : ['--start-maximized', '--disable-blink-features=AutomationControlled'],
     acceptDownloads: true,
+    // Playwright otherwise adds `--no-sandbox`; Edge reports it as unsupported.
+    // Enable the browser sandbox only for the opt-in shared Edge profile.
+    chromiumSandbox: opts.edgeSharedProfile ? true : undefined,
+    // Playwright disables browser extensions by default. Keep that default for normal
+    // capture runs; the opt-in persistent Edge profile must allow the official CUA
+    // extension to be installed and connect to this browser instance.
+    ignoreDefaultArgs: opts.edgeSharedProfile ? ['--disable-extensions'] : undefined,
+    ...(opts.edgeSharedProfile ? { channel: 'msedge' } : {}),
   };
+  if (opts.edgeSharedProfile) {
+    log('使用隔离且持久化的 Microsoft Edge profile：' + profileDir + '（须在此 profile 安装官方 Computer Use 扩展）');
+  }
   const context = await chromium.launchPersistentContext(profileDir, launchOpts);
   ctx = context;
 

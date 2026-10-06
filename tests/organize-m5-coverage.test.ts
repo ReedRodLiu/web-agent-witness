@@ -416,6 +416,66 @@ test('M5 五级链⑤ 跨页兜底：动作归属的页面里没有该控件时�
   assert.equal(btn.interactions[0].how, 'cross-page-path', 'how = ' + btn.interactions[0].how);
 });
 
+test('M5 覆盖对齐：匿名链接路径方言不同时用唯一 href 命中并进入已访问视图', () => {
+  const runDir = makeCoverageRun({
+    snaps: [
+      {
+        seq: 2, ts: BASE_TS + 1000, url: 'https://demoqa.com/',
+        tree: {
+          tag: 'body', path: 'body',
+          kids: [{
+            tag: 'a', role: 'link', name: 'Elements',
+            path: 'div#root>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>a:nth-of-type(1)',
+            href: 'https://demoqa.com/elements',
+          }],
+        },
+      },
+    ],
+    acts: [
+      {
+        seq: 3, ts: BASE_TS + 2000, kind: 'click', url: 'https://demoqa.com/',
+        target: {
+          tag: 'a', href: 'https://demoqa.com/elements',
+          path: 'a:nth-of-type(1) < div.category-cards < div.home-body < div.home-content < div.body-height',
+        },
+      },
+    ],
+  });
+  runOrganize(runDir);
+  const cov = coverageOf(runDir);
+  const link = cov.discovery.find((e) => e.name === 'Elements')!;
+  assert.equal(link.status, 'interacted', '匿名 action 缺少 name 且 path 不同形时仍应对齐同一链接');
+  assert.equal(link.interactions[0].how, 'href-exact');
+  const links = cov.reportView.links as { visited: Array<{ names: string[] }>; discoveredNotVisited: Array<{ names: string[] }> };
+  assert.ok(links.visited.some((e) => e.names.includes('Elements')), '实际点击的链接进入已访问视图');
+  assert.ok(!links.discoveredNotVisited.some((e) => e.names.includes('Elements')), '不得同时出现在未访问视图');
+});
+
+test('M5 覆盖对齐：重复目的地 href 不足以猜测被点击的链接', () => {
+  const href = 'https://demoqa.com/elements';
+  const runDir = makeCoverageRun({
+    snaps: [{
+      seq: 2, ts: BASE_TS + 1000, url: 'https://demoqa.com/',
+      tree: {
+        tag: 'body', path: 'body',
+        kids: [
+          { tag: 'a', role: 'link', name: '主导航 Elements', path: 'a#primary-elements', href },
+          { tag: 'a', role: 'link', name: '页脚 Elements', path: 'a#footer-elements', href },
+        ],
+      },
+    }],
+    acts: [{
+      seq: 3, ts: BASE_TS + 2000, kind: 'click', url: 'https://demoqa.com/',
+      target: { tag: 'a', href, path: 'a#unknown-elements' },
+    }],
+  });
+  runOrganize(runDir);
+  const cov = coverageOf(runDir);
+  assert.ok(cov.discovery.every((e) => e.status === 'discovered-only'), '多个 href 候选时不得任意晋级');
+  const unmatched = cov.gaps.unmatchedInteractions as Array<{ seq: number }>;
+  assert.ok(unmatched.some((e) => e.seq === 3), '歧义交互继续如实进入 gaps');
+});
+
 test('M5 gaps：未命中如实进 gaps 并带原因码（快照盲区 / 区域点击），不强行归属', () => {
   const runDir = makeCoverageRun({
     snaps: [

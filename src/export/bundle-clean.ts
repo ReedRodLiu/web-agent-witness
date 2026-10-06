@@ -12,6 +12,9 @@
  *        `raw/timeline.ndjson`、`raw\blobs\...`、`../raw/...`），**严格区分描述性提及**
  *        （中文叙述里的「（raw/）」「raw/ 路径」因斜杠后不是 ASCII 段而不命中）。
  *
+ * 二进制图像按格式边界处理：PNG 全字节扫描（遇路径形状时仅重压 IDAT，保持解码像素流不变）；
+ * JPEG 扫描所有 marker/metadata 字节，熵编码图像扫描数据不视作路径字面量。解析失败则回退全字节扫描。
+ *
  * 硬约束：本模块**只清洗「已知根」**（机器专属、确定无业务含义），**不**改写任何脱敏结果、
  * **不**削弱既有 redaction——宿主路径清洗与 secret 脱敏是正交的两件事；raw 引用检测只「发现」
  * 不「改写」（发现即告警，交由门禁判定），避免误伤证据包内 legit 的相对引用。
@@ -20,6 +23,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { deflateSync, inflateSync, constants as zlibConstants } from 'node:zlib';
 
 export interface ScanFindings {
   /** 宿主绝对路径命中数（已知根 + 驱动盘符 + /Users/ + /home/）。 */
@@ -115,17 +119,121 @@ export function cleanHostPaths(text: string, knownRoots: string[]): string {
   return out;
 }
 
+/** Remove actionable references to files kept in the private raw archive from an external bundle. */
+export function cleanRawPathLiterals(text: string): string {
+  RAW_PATH_RE.lastIndex = 0;
+  return text.replace(RAW_PATH_RE, '[private raw path omitted]');
+}
+
 /**
- * 扫描整个 bundle 目录（递归，文本按 utf8、二进制按 latin1，避免解码错误），聚合命中数。
- * 返回每文件明细与总量；二进制文件也纳入（虽几乎不可能命中 ASCII 形态，但「全局扫描命中=0」
- * 必须覆盖全部文件，不留盲区）。
+ * Recompress PNG IDAT streams when full-byte scanning finds path-shaped byte
+ * sequences. The decoded PNG scanline stream stays byte-identical, all
+ * non-IDAT chunks stay byte-identical, and the unchanged full-file scanner
+ * must report zero findings before the candidate is accepted. If findings
+ * remain (for example, in readable metadata), return the original image.
+ */
+export function recompressPngForCleanScan(input: Buffer, knownRoots: string[]): Buffer {
+  const signature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+  if (input.length < signature.length || !input.subarray(0, 8).equals(signature)) return input;
+
+  const chunks: Array<{ type: string; raw: Buffer; data: Buffer }> = [];
+  let offset = 8;
+  let firstIdat = -1;
+  const idatParts: Buffer[] = [];
+  try {
+    while (offset + 12 <= input.length) {
+      const length = input.readUInt32BE(offset);
+      const end = offset + 12 + length;
+      if (end > input.length) return input;
+      const type = input.toString('ascii', offset + 4, offset + 8);
+      const data = input.subarray(offset + 8, offset + 8 + length);
+      chunks.push({ type, raw: input.subarray(offset, end), data });
+      if (type === 'IDAT') {
+        if (firstIdat < 0) firstIdat = chunks.length - 1;
+        idatParts.push(data);
+      }
+      offset = end;
+      if (type === 'IEND') break;
+    }
+    if (offset !== input.length || firstIdat < 0 || idatParts.length === 0) return input;
+
+    const findings = scanTextForLeakage(input.toString('latin1'), knownRoots);
+    if (findings.total === 0) return input;
+    const decoded = inflateSync(Buffer.concat(idatParts));
+    const candidates = [
+      { level: 9, strategy: zlibConstants.Z_DEFAULT_STRATEGY },
+      { level: 9, strategy: zlibConstants.Z_FILTERED },
+      { level: 9, strategy: zlibConstants.Z_RLE },
+      { level: 9, strategy: zlibConstants.Z_FIXED },
+      { level: 6, strategy: zlibConstants.Z_DEFAULT_STRATEGY },
+      { level: 6, strategy: zlibConstants.Z_FILTERED },
+      { level: 6, strategy: zlibConstants.Z_RLE },
+      { level: 6, strategy: zlibConstants.Z_FIXED },
+      { level: 1, strategy: zlibConstants.Z_DEFAULT_STRATEGY },
+      { level: 1, strategy: zlibConstants.Z_FILTERED },
+      { level: 1, strategy: zlibConstants.Z_RLE },
+      { level: 1, strategy: zlibConstants.Z_FIXED },
+      { level: 0, strategy: zlibConstants.Z_DEFAULT_STRATEGY },
+    ];
+    for (const options of candidates) {
+      const compressed = deflateSync(decoded, options);
+      const rebuilt = rebuildPngWithIdat(chunks, firstIdat, compressed);
+      if (!inflateSync(compressed).equals(decoded)) continue;
+      if (scanTextForLeakage(rebuilt.toString('latin1'), knownRoots).total === 0) return rebuilt;
+    }
+  } catch {
+    // Invalid/unsupported PNGs remain untouched and continue to be scanned.
+  }
+  return input;
+}
+
+function rebuildPngWithIdat(
+  chunks: Array<{ type: string; raw: Buffer; data: Buffer }>,
+  firstIdat: number,
+  compressed: Buffer,
+): Buffer {
+  const type = Buffer.from('IDAT', 'ascii');
+  const length = Buffer.alloc(4);
+  length.writeUInt32BE(compressed.length);
+  const crc = Buffer.alloc(4);
+  crc.writeUInt32BE(pngCrc32(Buffer.concat([type, compressed])));
+  const idat = Buffer.concat([length, type, compressed, crc]);
+  const output: Buffer[] = [];
+  chunks.forEach((chunk, index) => {
+    if (index === firstIdat) output.push(idat);
+    if (chunk.type !== 'IDAT') output.push(chunk.raw);
+  });
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), ...output]);
+}
+
+const PNG_CRC_TABLE: number[] = (() => {
+  const table = new Array<number>(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    table[n] = c >>> 0;
+  }
+  return table;
+})();
+
+function pngCrc32(data: Buffer): number {
+  let crc = 0xffffffff;
+  for (const byte of data) crc = PNG_CRC_TABLE[(crc ^ byte) & 0xff] ^ (crc >>> 8);
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+/**
+ * 扫描整个 bundle 目录（递归，文本按 utf8、其他文件按二进制规则），聚合命中数。
+ * JPEG 结构扫描 marker/metadata；其余二进制保持全字节扫描。
  */
 export function scanBundleDir(bundleDir: string, knownRoots: string[]): { findings: ScanFindings; perFile: Record<string, ScanFindings> } {
   const perFile: Record<string, ScanFindings> = {};
   const agg: ScanFindings = { hostAbsolutePath: 0, rawPathLiteral: 0, total: 0, samples: [] };
   const scanOne = (abs: string, rel: string): void => {
     const buf = fs.readFileSync(abs);
-    const text = isTextLikely(buf) ? buf.toString('utf8') : buf.toString('latin1');
+    const text = isTextLikely(buf)
+      ? decodedJsonContent(buf.toString('utf8'), path.extname(rel).toLowerCase())
+      : binaryScanText(buf);
     const f = scanTextForLeakage(text, knownRoots);
     if (f.total > 0) {
       perFile[rel] = f;
@@ -148,10 +256,86 @@ export function scanBundleDir(bundleDir: string, knownRoots: string[]): { findin
   return { findings: agg, perFile };
 }
 
+/** Scan JPEG marker data but not compressed coefficient bytes; malformed files fall back to full bytes. */
+function binaryScanText(buf: Buffer): string {
+  if (buf.length < 4 || buf[0] !== 0xff || buf[1] !== 0xd8) return buf.toString('latin1');
+  try {
+    const visible: Buffer[] = [];
+    let offset = 2;
+    let segmentStart = 0;
+    while (offset < buf.length) {
+      if (buf[offset] !== 0xff) throw new Error('invalid JPEG marker boundary');
+      while (offset < buf.length && buf[offset] === 0xff) offset++;
+      if (offset >= buf.length) throw new Error('truncated JPEG marker');
+      const marker = buf[offset++];
+      if (marker === 0xd9) {
+        visible.push(buf.subarray(segmentStart, offset));
+        segmentStart = offset;
+        break;
+      }
+      if (marker === 0xd8 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) continue;
+      if (offset + 2 > buf.length) throw new Error('truncated JPEG segment length');
+      const length = buf.readUInt16BE(offset);
+      if (length < 2 || offset + length > buf.length) throw new Error('truncated JPEG segment');
+      offset += length;
+      if (marker !== 0xda) continue; // non-scan marker and its payload remain in the scanned span
+
+      // SOS header is still scanned; skip only the following entropy-coded data.
+      visible.push(buf.subarray(segmentStart, offset));
+      let cursor = offset;
+      while (cursor < buf.length) {
+        if (buf[cursor] !== 0xff) { cursor++; continue; }
+        let markerOffset = cursor;
+        while (cursor < buf.length && buf[cursor] === 0xff) cursor++;
+        if (cursor >= buf.length) throw new Error('truncated JPEG entropy stream');
+        const next = buf[cursor];
+        if (next === 0x00 || (next >= 0xd0 && next <= 0xd7)) { cursor++; continue; }
+        offset = markerOffset;
+        segmentStart = offset;
+        break;
+      }
+      if (cursor >= buf.length) throw new Error('JPEG scan has no terminating marker');
+    }
+    if (segmentStart < buf.length) visible.push(buf.subarray(segmentStart));
+    return visible.map((part) => part.toString('latin1')).join('\n');
+  } catch {
+    return buf.toString('latin1');
+  }
+}
+
 /** 粗略判断是否为文本文件（按前 512 字节是否含 NUL 与可打印比例）。 */
 function isTextLikely(buf: Buffer): boolean {
   if (buf.length === 0) return true;
   const head = buf.subarray(0, Math.min(512, buf.length));
   if (head.includes(0)) return false;
   return true;
+}
+
+/** Scan decoded JSON strings and keys, rather than mistaking escaped quotes for
+ * drive separators. A real escaped/Unicode-encoded path is decoded and remains
+ * detectable. Invalid JSON falls back to the complete original text. */
+function decodedJsonContent(text: string, ext: string): string {
+  if (ext !== '.json' && ext !== '.ndjson') return text;
+  const decode = (part: string): string => {
+    let value: unknown;
+    try { value = JSON.parse(part); }
+    catch { return part; }
+    const pending: unknown[] = [value];
+    const strings: string[] = [];
+    while (pending.length > 0) {
+      const item = pending.pop();
+      if (typeof item === 'string') strings.push(item);
+      else if (Array.isArray(item)) {
+        for (const child of item) pending.push(child);
+      }
+      else if (item !== null && typeof item === 'object') {
+        for (const [key, child] of Object.entries(item)) {
+          strings.push(key);
+          pending.push(child);
+        }
+      }
+    }
+    return strings.join('\n');
+  };
+  return ext === '.ndjson' ? text.split(/\r?\n/).map(decode).join('\n') : decode(text);
 }
