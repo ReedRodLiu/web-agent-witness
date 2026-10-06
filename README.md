@@ -6,11 +6,11 @@
 
 ---
 
-## 当前进度（2026-09-21）
+## 当前进度（2026-10-06）
 
-**V1 实现阶段：20 张实现票中 19 张已闭合**（01–19；18 / 19 均为 PASS WITH NON-BLOCKING NOTES，**待 HITL 拍板**）。仓库现有生产代码（`src/` **48** 个 TS 文件）、测试（`tests/` **45** 个测试文件 + 1 个脚手架 `harness.ts`）、本地靶场（`fixture/`）与崩溃演练脚本（`scripts/`）。
+**V1 实现阶段：20 张实现票已全部闭合（20/20）**。票 20（端到端验收与人工核验）于 2026-10-06 由用户本人完成真人 run 并通过验收。仓库现有生产代码（`src/` **48** 个 TS 文件）、测试（`tests/` **45** 个测试文件 + 1 个脚手架 `harness.ts`）、本地靶场（`fixture/`）与崩溃演练脚本（`scripts/`）。
 
-> 权威进度以 [`.scratch/v1-implementation/PROGRESS.md`](./.scratch/v1-implementation/PROGRESS.md) §1 为准。本表 2026-09-20 由主会话按该文件就地更正——此前本段停留在「9 张已闭合 / 未开工 11 票（08、11–20）」的旧快照，与 §1 冲突，已修正。
+> 权威进度以 [`.scratch/v1-implementation/PROGRESS.md`](./.scratch/v1-implementation/PROGRESS.md) §1 为准。本表 2026-10-06 由主会话按票 20 收口结果就地更正。
 
 | 票 | 标题 | 提交 | 审核结论 |
 |---|---|---|---|
@@ -33,9 +33,14 @@
 | 17 | 覆盖报告与补漏合并 | `cb95e58` → `6fbcffd` | PASS WITH NOTES（12/12 bullet 全映射；9 组变异＝6 杀 + 3 真空，3 处真空已补锁） |
 | 18 | 外发包装配与一键体验 | `0975875` | **PASS WITH NON-BLOCKING NOTES**（10/10 bullet；独立审查 5 组变异全部真实 FAIL 后字节级复原） |
 | 19 | 验收 harness `verify:v1` | `0775188` | **PASS WITH NON-BLOCKING NOTES**（11/11 bullet；6 组变异全部真实 FAIL 后字节级复原；unit 429 → **457**） |
+| 20 | V1 端到端验收与人工核验 | `8338c2c` | **PASS**（正式 A `run-2026-10-06T000407-fb24` §14 **11/11 PASS / 0 DEGRADED**；公开站 B `run-2026-09-27T060534-89c3` 10 PASS / 1 DEGRADED；**合并 0 FAIL + 1 DEGRADED = 达通过线**；A7 下载真证据 triggerSeq130→request131→finished135） |
 
-**未开工 1 票**：20（V1 端到端验收与人工核验）。
-**前沿** = **20**（需本人参与：一次真人操作 run + 四项人工判断，**子代理不得代跑**）；**收敛点** = 20。
+**未开工票**：无。**20/20 全部闭合**，**收敛点已达成**（V1 实现阶段收官）。
+
+> **⚠️ 票 20 收口时同步修掉的两处遗留（R1-5 拆分，2026-10-06）**：
+> ① **声明面真实缺口** —— `/summary/dialogOverlays/*/dialog` 未登记 policy。根因是页面身份组 id 三键（`from`/`to`/`dialog`）同为程序生成的 `pg-00N` 结构引用却未登记；已在 `config/default-rules.json` 的 `structuralKeys` 增补三键（73 → **76**）并写明 provenance（写入点 `page-classify.ts:152-156`，值源 `identity-groups.ts:205`），沿用既有裁定（`flows.steps[].identity` 同族，实证 KR14 会把 `identity:"pg-002"` 误改写为 `<idcard>`）。**变异自证**：撤掉 `dialog` 登记 → 门禁立即报 1 项缺口；恢复 → 0 项。
+> ② **门禁扫描面过宽（假 RED）** —— `tests/policy-completeness.test.ts` 的语料根从 `['.scratch', os.tmpdir()]` 收窄为 **`['out']`**（本项目所有测试夹具一律写 `os.tmpdir()` 的 `ac-*` 目录，**不写 `out/`** ⇒ `out/` 是当之无愧的正式产物区）。可用 `AC_POLICY_CORPUS` 环境变量显式覆盖（`path.delimiter` 分隔），供无本地产物的 CI 指向真实语料。§1 真空断言已补可操作提示，并写明**不得为转绿而把夹具目录加回语料根**。
+> **效果**：unit 车道 **3 fail → 2 fail**，`§2-F1` 由 FAIL 转 **10/10 PASS**（正式语料 77 项用户数据面、UNCLASSIFIED = 0）。余下 2 处失败**均非本轮引入**（基线对照实测确认）：`verify-archive` 的 `spawnSync EBUSY`（本机沙箱 piped spawn 残留）+ `video-budget` 视频覆盖率 88.90% < 90%（R1-4 族环境 flake，**残留 open**）。
 
 **当前门禁全绿**：
 

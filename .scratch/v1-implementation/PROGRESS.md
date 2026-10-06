@@ -11,10 +11,10 @@
 
 | 指标 | 值 |
 |---|---|
-| 已闭合票（实现 + 独立审核通过） | **19 / 20**（01–19 全部闭合；票 16 最终验收 PASS WITH NOTES；**票 15 产物在票 16 期间被修改，已补干净复核 PASS WITH NOTES**，见 §1.4；**票 18 / 票 19 = PASS WITH NON-BLOCKING NOTES**，见 §1.1） |
-| 未开工票 | 1（20） |
-| 本地领先 `origin/master` | 见 `git log origin/master..HEAD`（票 18 = `0975875`；票 19 见 §1.1；推送按用户显式授权口径执行） |
-| 当前门禁 | `npm run typecheck` PASS · `npm test`（**双车道编排**）**PASS ×3 连续**（unit **457/457** · headful **5/5**，unit 车道 **43 文件**，零漂移）· `node scripts/crash-drill.js` **Part A/B 确定性全绿**（32 项；**Part C 为已登记可靠性残余 `STARTUP/PRE-SESSION HANG`**，实测 2/18）· `npm run verify:archive`（README 记载目标 run）**PASS 6/6** · 声明式边界定向集 **42/42 PASS** |
+| 已闭合票（实现 + 独立审核通过） | **20 / 20**（01–19 全部闭合；票 16 最终验收 PASS WITH NOTES；**票 15 产物在票 16 期间被修改，已补干净复核 PASS WITH NOTES**，见 §1.4；**票 18 / 票 19 = PASS WITH NON-BLOCKING NOTES**，见 §1.1；**票 20 = PASS**，见 §1.5） |
+| 未开工票 | **0** —— 收敛点已达成，V1 实现阶段收官 |
+| 本地领先 `origin/master` | 见 `git log origin/master..HEAD`（**推送按用户显式授权口径执行**；2026-10-06 收口时仍有本地提交未推） |
+| 当前门禁 | `npm run typecheck` **EXIT=0** · `npm test`（**双车道编排**）**unit 466/468（2 fail）+ headful 5/5**（unit 车道 **43 文件**）——**2 处失败均非新增**：`verify-archive` 的 `spawnSync EBUSY`（本机沙箱 piped spawn 残留）+ `video-budget` 覆盖率 88.90%<90%（**R1-4 族环境 flake，残留 open**）；`policy-completeness` **10/10 PASS**（2026-10-06 由 FAIL 转绿，见 §1.5）· `node scripts/crash-drill.js` **Part A/B 确定性全绿**（Part C 为已登记可靠性残余）· 声明式边界定向集 **42/42 PASS** |
 | T17 Release Gate | **`PASS`**（2026-09-18 首次；2026-09-20 独立复核实测再次 PASS，八类门禁全 PASS、R0 = 0；报告 = `.scratch/v1-implementation/T17-FINAL-CLOSURE.md` + `T17-REVERIFY-2026-09-20.md`，schema CHANGELOG ⑱） |
 
 ### 1.1 已闭合票
@@ -48,10 +48,35 @@
 17 覆盖报告 ← 12✓ 13✓              （已闭合 `cb95e58`+`6fbcffd`）
 18 外发包装配 ← 02✓ 07✓ 09✓ 10✓ 11✓ 16✓ 17✓   （已闭合 `0975875`）
 19 验收 harness verify:v1 ← 18✓            （已闭合，见 §1.1）
-20 V1 端到端验收与人工核验 ← 19✓
+20 V1 端到端验收与人工核验 ← 19✓             （已闭合 `8338c2c`，见 §1.5）
 ```
 
-**前沿**：**20**。**收敛点**：20（端到端验收 + 人工核验）。
+**前沿**：**无**（20/20 闭合）。**收敛点已达成** —— V1 实现阶段收官。
+
+### 1.5 票 20 收口 · V1 验收结论（2026-10-06）
+
+**结论：PASS。** 通过线（0 FAIL 且 DEGRADED ≤3）达成。
+
+| run | 档案 | 规模 | §14 结果 |
+|---|---|---|---|
+| A（本地靶场，正式） | `run-2026-10-06T000407-fb24` | 145 行 seq 连续、19 PNG + 1 整页 JPG、6 段 WebM | **11/11 PASS / 0 DEGRADED** |
+| B（公开站 DemoQA） | `run-2026-09-27T060534-89c3` | 62 行、8 PNG + 2 JPG、4 段 WebM | 10 PASS / **1 DEGRADED**（§14-⑧ 客户端交互无前向业务请求） |
+
+- **A7 下载真证据**：`analysis/evidence/downloads.ndjson` 记录 action **triggerSeq 130 → requestSeq 131 → finished 135**，263 字节 `demo-orders.csv` 内容可读；历史 4 次失败 A 档案保持封存未改。
+- **机器门禁 FAIL=0**（archive 10/10、sensitive 双轨 0 命中、evidence 悬空 0）；人工四项判断与 §14 勾选已随 run 归档。
+- **外发包清洁**：主会话用**独立判据**（不复用生产正则）复扫 A/B bundle —— host/raw 命中 0/0；A 唯一 1 处经定位为 JPEG **熵编码像素内的偶然字节对**（非真实路径），与工单处置口径一致。
+- 证据索引：`.scratch/t20-edge-shared/{ACCEPTANCE-RESULTS, COMPLETION-AUDIT, RUN-A-20261006-FACTS, RUN-B-FACTS}.md`。
+- **诚实标注**：`docs/v1-acceptance-record-sheet.md`（操作期现场填写的**一次性凭证**）**未在操作期填写、已明确作废且不回填** —— 事后回填等于把回忆伪装成现场记录，违背该表设立纪律。票 20 的通过结论**不依赖**该表。
+
+**同批修掉 R1-5（原登记「纯夹具污染、非产品缺口」已被实测推翻 ⇒ 拆成两半各自修复）**
+
+| 半边 | 定性 | 修法 | 验证 |
+|---|---|---|---|
+| ① 声明面真实缺口 | `/summary/dialogOverlays/*/dialog` 未登记 policy。页面身份组 id 三键（`from`/`to`/`dialog`）同为程序生成 `pg-00N` 结构引用却未登记；`from`/`to` 未报仅因门禁侧 `SCAFFOLD_KEYS` 恰好覆盖，**非本清单已覆盖** | `config/default-rules.json` 的 `structuralKeys` 增补三键（**73 → 76**）并写明 provenance（写入点 `page-classify.ts:152-156`，值源 `identity-groups.ts:205` 确定性编号、无外部输入）；沿用既有裁定（`flows.steps[].identity` 同族，实测 KR14 会把 `identity:"pg-002"` 误改写为 `<idcard>`）⇒ 判 STRUCTURAL | **变异自证**：撤掉 `dialog` 登记 → 门禁立即报 1 项；恢复 → 0 项（非恒真） |
+| ② 门禁扫描面过宽 | 语料根 `['.scratch', os.tmpdir()]` **恰是测试自身写入位置**（夹具一律 `mkdtempSync(tmpldir,'ac-*')`；项目约定 `/tmp/` 不可靠 ⇒ 用仓库内 `.scratch/`）⇒ 夹具 run / 历史实验副本被当正式生产面 | `tests/policy-completeness.test.ts` 语料根收窄为 **`['out']`**（测试**不写** `out/` ⇒ 正式产物区）；`AC_POLICY_CORPUS` 环境变量可覆盖（`path.delimiter` 分隔）供无产物的 CI；§1 真空断言补可操作提示并写明**不得为转绿把夹具目录加回** | 正式语料 **77 项用户数据面 / UNCLASSIFIED = 0** |
+
+**门禁效果**：unit **3 fail → 2 fail**，`policy-completeness` **FAIL → 10/10 PASS**。余 2 处经**基线对照实测**（stash 本轮改动后重跑，`video-budget` 仍 fail 1）确认**非本轮引入**。**R1-5 状态：CLOSED**（两半均已修）。
+
 
 ### 1.3 Post-merge closure 与集成 smoke（2026-09-14，票 16/17 开工前门）
 
@@ -364,7 +389,7 @@ digest.keys[]  = ["sessionMap","sessionMap.sha256:73e2bfb75f87084b","sessionMap.
 
 | # | 项 | 内容 | 去向 |
 |---|---|---|---|
-| **R1-5** | **policy 完备性门禁的扫描面可被测试自身写脏 → 假 RED** | `tests/policy-completeness.test.ts:145` 的 `survey()` 扫描根 = `['.scratch', os.tmpdir()]`，二者均为测试自身会写入的位置（本项目测试把夹具 run 写进 `os.tmpdir()`，实测**单轮全量测试新增 263 个 `ac-*` 目录**；且项目约定「`/tmp/` 不可靠 ⇒ 用仓库内 `.scratch/`」）。⇒ 夹具 run 被当作「正式生产面」，可**稳定复现** `§2-F1` 报 7 个 `role=UNCLASSIFIED` 位置：`/flows/*/steps/*/stepLabel`、`/ws/*/src`、`/evidence/size/warning`、`/overview/integrity/tornTail`、`/summary/dialogOverlays/*/dialog`、`/reportView/gapFill/keySemantics`、`/runs/*/gapFillFor`（**这 7 个键在 `src/` 均为真生产字段**）。**定性证据**：同一门禁在**只含真实 run 的语料**上 **10/10 PASS**（`UNCLASSIFIED = 0` 实质成立）；把 TEMP 指向仓库外干净目录且语料无测试夹具时也 PASS。**另**：宿主 `%TEMP%` 曾积压 **65,009 个 `ac-*` 目录**（共 66,341 条目，本项目测试泄漏），单次 `survey()` 实测 **208.5s** ⇒ 全量门禁从 ~80s 涨到 **17 分钟**。**单变量证明（2026-09-26）**：在干净 TEMP 下**只跑 `tests/organize-m5-coverage-merge.test.js`**（5/5 PASS），它留下 **10 个夹具 run**，随后门禁即 **9/10 FAIL**（`not ok 2 §2-F1`）⇒ 单一既有测试的夹具即可稳定翻红该门禁。**非回归判定**：门禁测试、夹具测试、`config/default-rules.json` 相对基线 `a9bbdbd` **逐字节未变**（夹具为**手写 JSON**，不走生产采集代码；本轮改动仅在 `src/capture/**`+`src/timeline/**`+`src/verify/verify-sample.ts`+对应测试）⇒ **与本轮无关的既有潜伏缺陷**。**⚠ 诚实标注**：票 19 曾记录该门禁 **PASS ×3**，与本轮确定性 FAIL 不符，**差异原因未定**（最可能是泄漏夹具的累积量/扫描窗口变化所致）⇒ **该门禁历史 PASS 的证据强度弱于登记值，R1-5 的修法是恢复其可信度的前提**。 | **测试侧门禁健壮性缺陷，非产品/策略缺口**。修法建议：收窄扫描根到**显式声明的语料路径**，或排除测试夹具前缀（`ac-*`）。**严禁**用「给这些位置补 policy」来消除 —— 那会把夹具形态固化进声明面。owner = **测试 harness 后续票**（与 R1-4 同族）。**残留 open** |
+| **R1-5** | **policy 完备性门禁的扫描面可被测试自身写脏 → 假 RED** | **✅ CLOSED（2026-10-06 随票 20 收口修复）**。原登记定性「测试侧门禁健壮性缺陷，非产品/策略缺口」**已被实测推翻并拆分**：单变量对照（只改 dist 产物 `roots` → `['out']`，跑完字节级复原）后门禁**仍 FAIL**、收敛为 1 项 `/summary/dialogOverlays/*/dialog`，且该键在 `out/` 正式 A/B 中**确实存在** ⇒ 真实成因 = **①扫描面过宽（假 RED）+ ②声明面真实缺口**两个独立问题叠加。**两半已各自修复**：① 语料根收窄为 `['out']`（测试夹具一律写 `os.tmpdir()` 的 `ac-*`，不写 `out/`），另开 `AC_POLICY_CORPUS` 供 CI 覆盖；② `structuralKeys` 增补页面身份 id 三键 `from`/`to`/`dialog`（73→76，写明 provenance；`dialog` 经变异自证非恒真）。**效果**：正式语料 77 项用户数据面 UNCLASSIFIED=0，`policy-completeness` FAIL→10/10 PASS，unit 由 3 fail→2 fail（余 2 处经**基线对照实测**确认非本轮引入）。详见 §1.5。原历史记录（本轮推翻前的观测）保留于本行下方「历史登记」小节。 | ~~修法建议：收窄扫描根到显式声明的语料路径~~ **已实施**；~~严禁用「给这些位置补 policy」来消除~~ —— 遵此纪律：**只**对经穷举写入点确认为程序生成的 `from`/`to`/`dialog` 补声明，**未**对夹具形态键做任何补声明（`stepLabel`/`warning` 在正式语料中值全为 `null`、`src` 属 `/vocabulary/*`，已正确归 scaffold/docDict）。**残留 open**：无 |
 | N-2 | `verify:v1` / `verify:archive` 等 5 处 `resolveRunDir` 硬编码 `repoRoot()/out`，不认 `--out` / `AC_OUT`（`paths.ts` 的 `resolveOutRoot` 覆盖语义未被 harness 复用） | runId 单参形态**只对默认 `out/` 根有效**；传目录（绝对/相对）可绕开。**已写进 runbook** 作为操作须知；去向 = 测试 harness 后续票 |
 | N-3 | 历史 run 的 `verify:sensitive` **疑似误报**：raw 命中 8 处 `token=jwt%3Asha256%3A…`（已脱敏指纹的**整体 URL 编码**形态），未被 `REDACTED_FORM_RE` 幂等护栏覆盖 | 属 ADR-0005「单一规则源」口径 + FAIL 语义变更 ⇒ **需 HITL 决定**是否纳入护栏；本轮不改（避免悄悄放宽 ⑩ 判据） |
 | N-6 | README 曾把 `out/run-2026-09-10T15-44-34-5b96` 记为「已知良好 run」，但新 harness 判其 **FAIL 3/10**（缺 `startedAt`/`params`/`degrade[]`） | **已在 README 就地标注**：历史 run 不适用新 harness，**真人 run 必须新采**；不得为迁就老档案放宽断言 |
