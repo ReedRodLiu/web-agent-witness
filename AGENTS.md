@@ -8,9 +8,13 @@
 
 GitHub Issues are the canonical task tracker for this repository. Create maps, Specs, and tickets there; use the repo's docs/agents/issue-tracker.md for its workflow. Existing .scratch Markdown files are migration history and provenance, not an active tracker.
 
+### Triage labels
+
+GitHub Issues 使用五个人工分类角色（`needs-triage` / `needs-info` / `ready-for-agent` / `ready-for-human` / `wontfix`，均为默认标签串，无需改名）。详见 `docs/agents/triage-labels.md`。
+
 ### Domain docs
 
-Single-context 布局：仓库根目录一个 `CONTEXT.md` + `docs/adr/` 存放架构决策记录（ADR）。详见 `docs/agents/domain.md`。
+Single-context 布局：术语表 `GLOSSARY.md` + `docs/adr/` 存放架构决策记录（ADR）；`CONTEXT.md` 仅为迁移历史入口。详见 `docs/agents/domain.md`。
 
 ## Repo Relay
 
