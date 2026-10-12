@@ -219,6 +219,13 @@ test('票11 行级接缝：net.request 头+请求侧 Cookie / net.response 头 /
   assert.equal(dlRow.textHeadSample, 'access_token=sha256:' + SHARED_FP);
   const snapRow = suppressRow(rowOf('snap.mark', { routeInfo: { type: 'path', from: 'https://x/?token=' + SHARED_JWT, to: 'https://y/' } }), eng);
   assert.ok(String((snapRow.routeInfo as { from: string }).from).includes('token=sha256%3A' + SHARED_FP));
+  // net.ws.* 顶层 wsUrl（socket.io 握手 URL 的会话参数）：与 row.url 同属 URL 通道（#49 回归锁）
+  const wsSid = '2107991235686825984';
+  for (const kind of ['net.ws.open', 'net.ws.frame', 'net.ws.close']) {
+    const wsOut = suppressRow(rowOf(kind, { wsUrl: 'ws://h:9558/socket.io/?EIO=3&transport=websocket&sid=' + wsSid, payload: { text: 'ping' } }), eng);
+    assert.ok(String(wsOut.wsUrl).includes('sid=sha256%3A' + fingerprint8(wsSid)), kind + ' wsUrl 应落指纹：' + String(wsOut.wsUrl));
+    assert.ok(!String(wsOut.wsUrl).includes(wsSid), kind + ' wsUrl 不得残留原值');
+  }
   // console.entry / storage.* 不在此重复处理（各通道已用同一引擎）
   const consoleRow = suppressRow(rowOf('console.entry', { text: 'password=x', argsPreview: [] }), eng);
   assert.equal(consoleRow.text, 'password=x', 'console 行由 console 通道处理（避免重复计数）');

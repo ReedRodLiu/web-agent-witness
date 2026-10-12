@@ -516,7 +516,7 @@ export function createSuppressEngine(opts?: { overrides?: SuppressOverrides }): 
 // ------------------------------------------------------------------ 写盘接缝胶水（capture-child 注册）
 /**
  * 行级写盘前改写（`TimelineWriter.setRowSanitizer` 的引擎实现）。
- * 覆盖：URL 型字段（row.url / page.url / target.href——票 10 冻结语义的统一化）、
+ * 覆盖：URL 型字段（row.url / page.url / target.href / row.wsUrl——票 10 冻结语义的统一化）、
  * net.request（headers + requestCookies 原始对 → 指纹）、net.response（headers 含 Set-Cookie）、
  * net.ws.frame / net.sse.msg（文本载荷）、action.*（input/change 值、submit 字段、note/ctxText/name）、
  * download.record（textHeadSample）、snap.mark（routeInfo 的 URL）。
@@ -530,6 +530,9 @@ export function suppressRow(row: TimelineRow, engine: SuppressEngine): TimelineR
   if (page && typeof page.url === 'string') page.url = engine.suppressUrl(page.url);
   const target = row.target as { href?: unknown; value?: unknown; name?: unknown } | undefined;
   if (target && typeof target.href === 'string') target.href = engine.suppressUrl(target.href);
+  // WS 握手 URL 是顶层字段（net.ws.open / net.ws.frame / net.ws.close），与 row.url 同属 URL 通道。
+  // 漏接会让 query 里的会话参数（如 socket.io sid=）原样落盘（真实 run 实测 raw 明文，见 #49）。
+  if (typeof row.wsUrl === 'string') row.wsUrl = engine.suppressUrl(row.wsUrl);
 
   switch (row.kind) {
     case 'net.request': {
