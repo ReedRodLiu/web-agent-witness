@@ -92,6 +92,18 @@ const SECRET_SHAPES = [
  */
 const HOST_PATH_RE = /(?<![A-Za-z0-9])[A-Za-z]:[\\/][^\s"'<>|?*]+/g;
 const RAW_POINTER_RE = /raw\/(?:blobs|timeline|meta|logs)[^\s"']*/g;
+/**
+ * 内容副本介质（remote payload bytes 的截断副本）：E 项**宿主路径字面扫描**对它们不适用。
+ * 这些文件的正文来自响应体 / WS 帧 / 下载物头部，出现 `X:/…` 形态或二进制转义字节
+ * （实测 `D:/VectorTile/fujian/14`、`t:\u0017…`）并不代表框架泄漏宿主路径。
+ * `raw/…` 指针检测仍对它们生效——那才是框架自造的引用信号。
+ * 出处：真实 run 上 `evidence/body-digests.ndjson` 造成 E 项假红（#51）。
+ */
+const CONTENT_COPY_MEDIA = new Set<string>([
+  'evidence/body-digests.ndjson',
+  'evidence/net-ws.ndjson',
+  'evidence/downloads.ndjson',
+]);
 
 /** 清单文件（七清单 + 顶层入口 + 证据包入口）。 */
 const LIST_FILES = ['pages.json', 'flows.json', 'endpoints.json', 'correlation.json', 'snapshots.json', 'coverage.json'];
@@ -464,10 +476,14 @@ export function assertEvidenceReachable(analysisDir: string, opts?: { rawTimelin
       if (!/\.(json|ndjson|md|txt)$/.test(e.name)) continue;
       r.filesScanned++;
       const text = fs.readFileSync(p, 'utf8');
+      const relFile = path.relative(analysisDir, p).split(path.sep).join('/');
       const rawHits = text.match(RAW_POINTER_RE);
-      if (rawHits) r.rawPointerHits.push({ file: path.relative(analysisDir, p).split(path.sep).join('/'), hits: [...new Set(rawHits)].slice(0, 5) });
-      const hostHits = text.match(HOST_PATH_RE);
-      if (hostHits) r.hostPathHits.push({ file: path.relative(analysisDir, p).split(path.sep).join('/'), hits: [...new Set(hostHits)].slice(0, 5) });
+      if (rawHits) r.rawPointerHits.push({ file: relFile, hits: [...new Set(rawHits)].slice(0, 5) });
+      // 内容副本介质不参与宿主路径判据（见 CONTENT_COPY_MEDIA）；raw 指针检测仍生效。
+      if (!CONTENT_COPY_MEDIA.has(relFile)) {
+        const hostHits = text.match(HOST_PATH_RE);
+        if (hostHits) r.hostPathHits.push({ file: relFile, hits: [...new Set(hostHits)].slice(0, 5) });
+      }
       for (const shape of SECRET_SHAPES) {
         const m = text.match(new RegExp(shape.re.source, 'g'));
         if (m) r.secretShapedHits.push({ file: path.relative(analysisDir, p).split(path.sep).join('/'), shape: shape.id, samples: [...new Set(m)].slice(0, 3).map((s) => s.slice(0, 60)) });

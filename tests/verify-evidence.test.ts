@@ -247,3 +247,39 @@ test('N4：dispose 清理失败时 disposed() 报 false，且再次调用会重�
     // 若测试中途失败，目录可能仍在——交给文件级 cleanupAllTempDirs 兜底。
   }
 });
+
+// ============================================================ #51：E 项宿主路径误报回归锁
+
+test('#51 内容副本介质的二进制/URL 字节不得触发 E 项宿主路径误报', () => {
+  const root = tmpRoot();
+  const runDir = path.join(root, 'run');
+  fs.mkdirSync(path.join(runDir, 'analysis'), { recursive: true });
+  buildSelfContainedAnalysis(path.join(runDir, 'analysis'));
+  // 内容副本：响应体摘要里的瓦片 URL 路径 + 二进制转义字节（真实 run 的误报来源）
+  fs.writeFileSync(
+    path.join(runDir, 'analysis', 'evidence', 'body-digests.ndjson'),
+    JSON.stringify({ seq: 3, kind: 'net.body', digest: { keys: ['tile'], sample: { tile: 'D:/VectorTile/fujian/14' }, raw: 't:\\u0017\\u0006\\u000f\\u000b' } }) + '\n',
+    'utf8',
+  );
+  const r = verifyEvidence(runDir);
+  assert.deepEqual(r.result.hostPathHits, [], '内容副本介质不得产生宿主路径命中：' + JSON.stringify(r.result.hostPathHits));
+  const e = r.checks.find((c) => c.name === 'E.no-raw-pointers');
+  assert.equal(e!.pass, true, 'E 项应 PASS（' + e!.detail + '）');
+  r.dispose();
+});
+
+test('#51 真阳性对照：框架自造文本里的真实宿主路径仍须被 E 项拦下', () => {
+  const root = tmpRoot();
+  const runDir = path.join(root, 'run');
+  fs.mkdirSync(path.join(runDir, 'analysis'), { recursive: true });
+  buildSelfContainedAnalysis(path.join(runDir, 'analysis'));
+  const idxPath = path.join(runDir, 'analysis', 'index.json');
+  const idx = JSON.parse(fs.readFileSync(idxPath, 'utf8')) as Record<string, unknown>;
+  idx.hostPathProbe = 'D:\\development\\网页采集\\out\\run-x';
+  fs.writeFileSync(idxPath, JSON.stringify(idx), 'utf8');
+  const r = verifyEvidence(runDir);
+  const e = r.checks.find((c) => c.name === 'E.no-raw-pointers');
+  assert.equal(e!.pass, false, '框架自造文本里的宿主路径必须被拦下（否则误报修复会把拦截力一起删掉）');
+  assert.ok(r.result.hostPathHits.some((h) => h.file === 'index.json'), JSON.stringify(r.result.hostPathHits));
+  r.dispose();
+});
