@@ -125,6 +125,8 @@ import { parseArgs, argValue, hasFlag, resolveTargetUrl } from '../cli-args';
 import { buildInjectScript } from './inject-script';
 import { buildSnapGlue } from './snap-glue';
 import { SnapshotCapture } from './snapshot';
+import { buildAssetsDoc, writeAssetsDoc, resolveAssetLimits, type AssetsSummary } from './assets';
+import { sanitizeCaptureUrl } from './asset-url';
 import { resolveStructLimits } from './struct';
 import { loadParams, manifestParamsView } from './params';
 import { startCollector, CollectorHandle } from './transport';
@@ -158,6 +160,8 @@ interface ParsedCli {
   demoStop: string;
   /** `--also-dom`：结构序列化的**对比开关**（默认关，DOM 不落盘；票 06 / 07 定案）。 */
   alsoDom: boolean;
+  /** `--also-dom-bundle`：DOM 骨架 JSON 进 B 类证据包（默认关；票 #65 / ADR-0008）。 */
+  alsoDomBundle: boolean;
   /** 启动档位原值（`--profile`；缺省走 `AC_PROFILE` → 标准档；票 07）。 */
   profileArg?: string;
   /** 使用仓库内持久化、隔离的 Edge profile，供已连接的 Computer Use 扩展共享标签。 */
@@ -372,6 +376,7 @@ function parseCli(): ParsedCli {
     demoDriver,
     demoStop,
     alsoDom: hasFlag(args, 'also-dom'),
+    alsoDomBundle: hasFlag(args, 'also-dom-bundle'),
     profileArg: argValue(args, 'profile'),
     edgeSharedProfile: hasFlag(args, 'edge-shared-profile'),
   };
@@ -401,6 +406,18 @@ async function run(opts: ParsedCli): Promise<void> {
   let ctx: BrowserContext | null = null;
   // 收尾完成信号：三入口同路 requestFinalize 末尾 resolve；主流程末尾 await 它。
   let resolveDone: (() => void) | null = null;
+  /** 资源元数据清单（票 #65）：finalize 时在页面存活期间采一次，随 manifest.capture.assets 登记。 */
+  let assetsSummary: AssetsSummary | null = null;
+  /** 页面身份（p1、p2…）：assets 与 DOM 骨架共用同一注册表，保证两侧 pageRef 可 join。 */
+  const pageRefs = new Map<Page, string>();
+  const pageRefFor = (page: Page): string => {
+    let ref = pageRefs.get(page);
+    if (!ref) {
+      ref = 'p' + (pageRefs.size + 1);
+      pageRefs.set(page, ref);
+    }
+    return ref;
+  };
   const done = new Promise<void>((resolve) => { resolveDone = resolve; });
   // 启动窗口缓冲 + 首行门（schema F2；D2 修复，实现见 timeline/session-boot.ts）。
   const boot = new SessionBoot(writer, {
@@ -499,7 +516,7 @@ async function run(opts: ParsedCli): Promise<void> {
   //     冻结语义的统一化（键名清单为其超集，指纹同一）；
   //  ② blob 级接缝（setBlobSanitizer）：`requestfinished` 后 body 落盘前（128KB cap / 高危 MIME 仍扫）、
   //     下载文本白名单内容——截图/视频/DOM 对比件不适用 capture-time（ADR-0002 决策③）；
-  //  ③ 结构树接缝（sanitizeStructText / sanitizeStructUrl）：票 06 既有 URL 接缝 + 票 11 值形态接缝。
+  //  ③ 结构树接缝（sanitizeStructText / sanitizeArtifactUrl）：票 06 既有 URL 接缝 + 票 11 值形态接缝。
   // 规则来源 = 脱敏规则三件套（内置默认库 + 可选用户覆盖文件 + run 快照），仅调用时机提前到采集期；
   // 票 09 console 值形态抑制与票 10 suppressAuthParamsInUrl 窄规则由本引擎吸收（各自保留薄壳导出）。
   const suppressOverrides = loadSuppressOverrides();
@@ -564,12 +581,15 @@ async function run(opts: ParsedCli): Promise<void> {
       isFinalizing: () => finalizing,
       // 17 定案：快照/截图只拍活动页（后台页不拍不录，如实计数不静默）。
       isActivePage: (page) => activePage == null || page === activePage,
+      // 与 assets 清单共享页面身份（票 #65）。
+      pageRefFor,
       // 结构序列化（票 06）：护栏冻结默认值不变，仅暴露内部构造注入点（env `AC_STRUCT_LIMITS_JSON`）。
       structParams: resolveStructLimits(),
       alsoDom: opts.alsoDom,
+      alsoDomBundle: opts.alsoDomBundle,
       // ADR-0002 写盘前阻断：结构产物的 URL 型字段与时间线行走**同一**统一引擎（票 11 起；
       // 票 10 的窄规则已由统一引擎吸收），节点文本另经值形态阻断（suppressStructText 接缝）。
-      sanitizeStructUrl: (u) => suppressEngine.suppressUrl(u),
+      sanitizeArtifactUrl: (u) => sanitizeCaptureUrl(u, (x) => suppressEngine.suppressUrl(x)),
       sanitizeStructText: (t) => suppressEngine.suppressJsonText(t), // 结构 JSON 必须走 JSON 感知层（防 key=value 正则吞引号破坏 JSON）
       onLog: (m) => log(m),
       // 票 09 additive 接缝：kept 快照落行后「随快照采」浏览器状态（storage.snapshot / storage.cookies）。
@@ -647,6 +667,41 @@ async function run(opts: ParsedCli): Promise<void> {
     // console 通道收尾（票 09）：停止接收并等待已入队条目处理完（不丢尾部日志）；storage 通道同理。
     if (consoleCapture) await consoleCapture.flush();
     if (storageCapture) storageCapture.flush();
+
+    // 资源元数据（票 #65 / ADR-0008 §3.1）：**必须在 ctx.close() 之前**取数（页面仍存活）。
+    // 写盘顺序按契约：assets.json → manifest.capture.assets → seal。失败只登记降级，不阻塞收尾。
+    if (ctx) {
+      try {
+        const built = await buildAssetsDoc(ctx.pages(), {
+          runId: path.basename(runDir),
+          sanitizeUrl: (u) => sanitizeCaptureUrl(u, (x) => suppressEngine.suppressUrl(x)),
+          pageRefFor,
+          limits: resolveAssetLimits(),
+          onWarn: (m) => log('[警告] ' + m),
+        });
+        assetsSummary = writeAssetsDoc(rawDir, built);
+        updateManifest(runDir, { capture: { assets: assetsSummary } });
+        log('[资源] assets.json entries=' + assetsSummary.entries + ' bytes=' + assetsSummary.bytes +
+          ' truncated=' + assetsSummary.truncated);
+      } catch (e) {
+        const msg = String((e as Error)?.message ?? e).slice(0, 200);
+        assetsSummary = {
+          enabled: true,
+          path: 'raw/meta/assets.json',
+          pages: 0,
+          frames: 0,
+          entries: 0,
+          bytes: 0,
+          truncated: false,
+          byResourceType: {},
+          redactions: { urlQueryValues: 0 },
+          degradations: [{ code: 'ASSETS_CAPTURE_FAILED', reason: msg }],
+          error: msg,
+        };
+        updateManifest(runDir, { capture: { assets: assetsSummary } });
+        log('[警告] 资源元数据采集失败（不阻塞收尾）：' + msg);
+      }
+    }
 
     try {
       if (ctx) {
@@ -745,6 +800,30 @@ async function run(opts: ParsedCli): Promise<void> {
         video: videoSummary,
         // 长图通道真实统计（票 07：只出事实——补拍次数/分块数/字节/超阈值分块数）
         longShot: longShotSummary,
+        // 资源元数据清单（票 #65 / ADR-0008 §3.1；只出事实）
+        assets: assetsSummary ?? {
+          enabled: true,
+          path: 'raw/meta/assets.json',
+          pages: 0,
+          frames: 0,
+          entries: 0,
+          bytes: 0,
+          truncated: false,
+          byResourceType: {},
+          redactions: { urlQueryValues: 0 },
+          degradations: [{ code: 'ASSETS_NOT_CAPTURED', reason: '收尾时 context 不可用，未采集资源元数据' }],
+        },
+        // DOM 骨架（票 #65 / ADR-0008 §3.2；只出事实）
+        domBundle: snapshotSummary
+          ? {
+              enabled: snapshotSummary.domBundleEnabled,
+              snapshots: snapshotSummary.domBundleSnapshots,
+              frames: snapshotSummary.domBundleFrames,
+              bytes: snapshotSummary.domBundleBytes,
+              truncated: snapshotSummary.domBundleTruncated,
+              dir: 'raw/blobs/dom-skeleton/',
+            }
+          : { enabled: opts.alsoDomBundle, snapshots: 0, frames: 0, bytes: 0, truncated: false, dir: 'raw/blobs/dom-skeleton/' },
         status: 'sealed',
         sealReason: reason,
         events: writer.count,
@@ -793,6 +872,9 @@ async function run(opts: ParsedCli): Promise<void> {
           // 票 09 启用 console / storage 通道（单通道 console + 随快照采 storage + CDP Cookie）
           console: true,
           storage: true,
+          // 票 #65：资源元数据（A 类 raw）+ DOM 骨架（B 类，默认关；由 --also-dom-bundle 开启）。
+          assets: true,
+          domBundle: opts.alsoDomBundle,
         },
       },
     });

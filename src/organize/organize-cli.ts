@@ -104,6 +104,8 @@ export interface OrganizeResult {
     sizeWarning: string | null;
     media: Record<string, { produced: boolean; rows?: number; files?: number }>;
     doubleWrite: Record<string, number>;
+    /** 票 #65 additive：DOM 骨架（B 类证据包）统计。 */
+    domSkeleton: { enabled: boolean; files: number; frames: number; bytes: number; truncated: boolean };
   };
 }
 
@@ -1012,6 +1014,13 @@ export function runOrganize(runDir: string, opts?: { gapFillFor?: string; eviden
       withinCap: evidencePack.sizeWarning === null,
       sizeWarning: evidencePack.sizeWarning,
       media: Object.fromEntries(Object.entries(evidencePack.media).map(([k, v]) => [k, { produced: v.produced, rows: v.rows, files: v.files }])),
+      domSkeleton: {
+        enabled: evidencePack.counts.dom > 0 || rows.some((r) => r.kind === 'snap.mark' && (r.domBundle as { enabled?: unknown } | undefined)?.enabled === true),
+        files: evidencePack.domFiles,
+        frames: evidencePack.domFrames,
+        bytes: evidencePack.domBytes,
+        truncated: evidencePack.domTruncated,
+      },
       doubleWrite,
     },
   };
@@ -1087,6 +1096,7 @@ function main(): void {
           'analysis/evidence/page-states.ndjson',
           'analysis/evidence/structs/',
           'analysis/evidence/screenshots/',
+          'analysis/evidence/dom/',
           'analysis/redaction/rules.json',
           'analysis/redaction/log.json',
           'analysis/redaction/review-checklist.md',
@@ -1106,6 +1116,7 @@ function main(): void {
         attributedRequests: result.attributedRequests,
         redaction: result.redaction,
         evidence: result.evidence,
+        domSkeleton: result.evidence.domSkeleton,
       },
     });
     console.log(

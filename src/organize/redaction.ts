@@ -126,12 +126,28 @@ export interface DynamicMapScope {
   note?: string;
 }
 
+/**
+ * 整份制品（文件）级 policy（票 #65 / ADR-0008 §3.2；ADR-0005 的有限扩展面）。
+ * 用于声明「整份 B 类文件」的 role（如 DOM 骨架 = STRUCTURAL keep），避免把骨架内的
+ * tag/class/id 等结构性键逐个塞进 fieldPolicies。
+ */
+export interface ArtifactPolicy {
+  id: string;
+  /** `path:<analysis 内相对路径前缀>`（如 `path:/evidence/dom`）。 */
+  selector: string;
+  role: FieldRole;
+  action: string;
+  note?: string;
+}
+
 export interface DeclarativeBoundary {
   note?: string;
   failClosed?: { policy: string; behavior: string; note?: string };
   roles: Record<string, { action: string; note?: string }>;
   structuralKeys: { note?: string; keys: string[] };
   dynamicMapScopes: { note?: string; scopes: DynamicMapScope[] };
+  /** 整份制品（文件）级 policy（票 #65）；用于声明 DOM 骨架等结构制品的 role。 */
+  artifactPolicies?: { note?: string; policies: ArtifactPolicy[] };
   fieldPolicies: { note?: string; policies: FieldPolicy[] };
   archiveGeneratedDigestPaths?: unknown;
   surrogate?: { prefix?: string; hexLength?: number; collisionDetection?: string; collisionBehavior?: string; noOverwrite?: string; note?: string };
@@ -337,9 +353,14 @@ export function fingerprint16(value: string): string {
  */
 export function resolvePolicy(
   boundary: DeclarativeBoundary,
-  args: { key: string; pointer: string; medium: string; inUserDataScope: boolean },
+  args: { key: string; pointer: string; medium: string; inUserDataScope: boolean; artifactPath?: string },
 ): ResolvedPolicy {
   const { key, pointer, medium, inUserDataScope } = args;
+  // ⓪ 整份制品级声明（票 #65）：按文件路径前缀命中即整体采用其 role/action。
+  if (args.artifactPath) {
+    const ap = resolveArtifactPolicy(boundary, args.artifactPath);
+    if (ap) return { role: ap.role, action: ap.action, policyId: ap.id };
+  }
   // ① 结构键：逐字保留（最高优先，防结构键被 dynamic-map 代理误伤）
   if (boundary.structuralKeys.keys.includes(key)) {
     return { role: 'STRUCTURAL', action: 'keep', policyId: null };
@@ -363,6 +384,23 @@ export function resolvePolicy(
   }
   // ④ 未声明：fail closed（**不得静默默认视为 safe**）
   return { role: 'UNCLASSIFIED', action: 'fail-closed', policyId: null };
+}
+
+/**
+ * 整份制品（文件）级 policy 解析（票 #65）：按 `path:` 前缀匹配 analysis 内相对路径。
+ * 返回 null = 该文件未声明 artifact policy（不改变既有 fieldPolicies 判定）。
+ */
+export function resolveArtifactPolicy(
+  boundary: DeclarativeBoundary,
+  analysisRelPath: string,
+): ArtifactPolicy | null {
+  const normalized = '/' + String(analysisRelPath ?? '').replace(/^\/+/, '').split(path.sep).join('/');
+  for (const p of boundary?.artifactPolicies?.policies ?? []) {
+    if (!p.selector.startsWith('path:')) continue;
+    const prefix = p.selector.slice(5);
+    if (normalized === prefix || normalized.startsWith(prefix + '/')) return p;
+  }
+  return null;
 }
 
 // ------------------------------------------------------------------ 四档动作与掩码
@@ -1970,6 +2008,10 @@ export function createRedactionEngine(loaded: LoadedRules): RedactionEngine {
     fingerprint: loaded.fingerprint,
 
     redactDoc(doc: unknown, file: string, opts?: { userDataKeys?: boolean; headerKeys?: boolean; fallbackMedium?: string }): void {
+      // 整份制品级 policy（票 #65）：AP01 = evidence/dom → STRUCTURAL/keep。
+      // 声明为 keep 的制品不再跑 fieldPolicies/value 规则（骨架已在 capture 期去掉文本/值/URL 凭据）。
+      const artifact = resolveArtifactPolicy(boundary, file);
+      if (artifact && artifact.action === 'keep') return;
       // 原位改写调用方文档：walk 返回新值仅在发生命中时替换（零命中文档保持引用不变）
       const fallback = opts?.fallbackMedium ?? 'struct';
       const next = walk(doc, '', '', file, null, 0, opts?.userDataKeys === true, opts?.headerKeys === true, false, fallback);

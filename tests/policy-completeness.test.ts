@@ -30,7 +30,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'fs';
 import path from 'path';
-import { loadRedactionRules, resolvePolicy } from '../src/organize/redaction';
+import { loadRedactionRules, resolvePolicy, resolveArtifactPolicy } from '../src/organize/redaction';
 
 type Boundary = ReturnType<typeof loadRedactionRules>['ruleset']['declarativeBoundary'];
 
@@ -391,4 +391,42 @@ test('§5 fail-closed 不得静默 pass：未声明位置在用户数据作用�
   const p = resolvePolicy(b, { key: 'totallyUnknown', pointer: '/unknown/totallyUnknown', medium: 'netBody', inUserDataScope: false });
   assert.equal(p.role, 'UNCLASSIFIED');
   assert.notEqual(p.action, 'keep', 'UNCLASSIFIED 的动作不得是 keep（那是静默 pass）');
+});
+
+// ─────────────────────────────────────────────── §6 制品级 policy（票 #65）
+
+test('§6-F1 artifactPolicies：evidence/dom 由 AP01 声明为 STRUCTURAL/keep；删掉 AP01 后同路径无声明', () => {
+  const b = boundary();
+  assert.ok(b.artifactPolicies, 'declarativeBoundary.artifactPolicies 必须存在（票 #65）');
+  const hit = resolveArtifactPolicy(b, 'evidence/dom/snap-00001/index.json');
+  assert.ok(hit, 'evidence/dom/** 必须命中 AP01');
+  assert.equal(hit!.id, 'AP01');
+  assert.equal(hit!.role, 'STRUCTURAL', 'DOM 骨架是结构性事实，不是用户文本');
+  assert.equal(hit!.action, 'keep', 'DOM 骨架不得被 fieldPolicies 二次改写');
+  const resolved = resolvePolicy(b, {
+    key: 'class', pointer: '/root/class', medium: 'struct', inUserDataScope: false,
+    artifactPath: 'evidence/dom/snap-00001/f0.json',
+  });
+  assert.equal(resolved.role, 'STRUCTURAL');
+  assert.equal(resolved.action, 'keep');
+  assert.equal(resolved.policyId, 'AP01');
+
+  const ids = new Set<string>();
+  for (const p of b.artifactPolicies!.policies) {
+    assert.ok(p.id && !ids.has(p.id), 'artifact policy id 唯一：' + p.id);
+    ids.add(p.id);
+    assert.match(p.selector, /^path:\//, p.id + ' selector 必须为 path:/ 前缀');
+  }
+
+  // 反证：去掉 AP01 后，同一路径必须无声明（证明判据非恒真）。
+  const mutated = JSON.parse(JSON.stringify(b)) as Boundary;
+  mutated.artifactPolicies!.policies = mutated.artifactPolicies!.policies.filter((p) => p.id !== 'AP01');
+  assert.equal(resolveArtifactPolicy(mutated, 'evidence/dom/snap-00001/index.json'), null, '删掉 AP01 后 evidence/dom 必须无声明');
+  const after = resolvePolicy(mutated, {
+    key: 'class', pointer: '/root/class', medium: 'struct', inUserDataScope: false,
+    artifactPath: 'evidence/dom/snap-00001/f0.json',
+  });
+  assert.equal(after.role, 'UNCLASSIFIED', '删掉 AP01 后同一位置必须落 UNCLASSIFIED（fail closed）');
+  assert.equal(after.action, 'fail-closed');
+  assert.ok(resolveArtifactPolicy(b, 'evidence/dom-other/x.json') === null, '前缀匹配不得越界到 evidence/dom-other');
 });

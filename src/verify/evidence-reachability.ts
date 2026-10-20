@@ -440,6 +440,54 @@ export function assertEvidenceReachable(analysisDir: string, opts?: { rawTimelin
   }
   chk('C.page-state-anchors', r.unanchoredShots.length === 0, `锚点缺失=${r.unanchoredShots.length}`);
 
+  // ---- C2. DOM 骨架可达性（票 #65 / ADR-0008 §3.2）----
+  const domProblems: string[] = [];
+  let domIndexes = 0;
+  let domFrames = 0;
+  const domRoot = path.join(analysisDir, 'evidence/dom');
+  if (exists(psPath)) {
+    for (const line of fs.readFileSync(psPath, 'utf8').split('\n')) {
+      if (!line.trim()) continue;
+      let row: { seq?: unknown; domBundle?: { ref?: unknown; omittedInBundle?: unknown } };
+      try {
+        row = JSON.parse(line) as typeof row;
+      } catch {
+        continue;
+      }
+      const ref = row.domBundle?.ref;
+      if (typeof ref === 'string' && !exists(path.join(analysisDir, ref))) {
+        domProblems.push(`seq=${String(row.seq ?? '?')} → ${ref}（引用文件不存在）`);
+      }
+    }
+  }
+  if (exists(domRoot)) {
+    for (const sid of fs.readdirSync(domRoot)) {
+      const idxPath = path.join(domRoot, sid, 'index.json');
+      if (!exists(idxPath)) {
+        domProblems.push(`evidence/dom/${sid}/index.json 缺失`);
+        continue;
+      }
+      domIndexes++;
+      let idx: { frames?: Array<{ file?: unknown; status?: unknown }> } = {};
+      try {
+        idx = JSON.parse(fs.readFileSync(idxPath, 'utf8')) as typeof idx;
+      } catch {
+        domProblems.push(`evidence/dom/${sid}/index.json 不可解析`);
+        continue;
+      }
+      for (const fr of idx.frames ?? []) {
+        if (fr.status !== 'captured' || typeof fr.file !== 'string') continue;
+        if (fr.file.includes('..') || path.isAbsolute(fr.file)) {
+          domProblems.push(`evidence/dom/${sid}/${fr.file} 路径越界`);
+          continue;
+        }
+        domFrames++;
+        if (!exists(path.join(domRoot, sid, fr.file))) domProblems.push(`evidence/dom/${sid}/${fr.file} 缺失`);
+      }
+    }
+  }
+  chk('C2.dom-skeleton-anchors', domProblems.length === 0, `DOM index=${domIndexes}，frame 文件=${domFrames}，问题=${domProblems.length}${domProblems.length ? '；' + domProblems.slice(0, 3).join('；') : ''}`);
+
   // ---- D. screenshots 与复核清单互认（+ 视频时间窗） ----
   const shotsDir = path.join(analysisDir, 'evidence/screenshots');
   const clPath = path.join(analysisDir, 'redaction/review-checklist.md');

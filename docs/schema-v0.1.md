@@ -455,3 +455,17 @@ out/                                     ← 输出根（可配置）
   ⑥ **一键链路中文分步提示（业务友好，不泄露开发术语）**：`npm start` 编排进程在采集/整理/出包三步各输出**耗时**，出包后汇总产物体积（外发包 / 压缩包）、各阶段耗时、降级告警（⚠ 降级产物提示），产物文件夹由出包子进程自动打开（`explorer.exe`/`open`/`xdg-open`）；任何一步异常给出补救命令（如 `npm run organize -- <runId>`）。终端文案避免 `raw/`/`analysis/`/`manifest`/`B 类` 等内部术语，用「原始采集数据 / 归档分析目录 / 外发包目录」等业务语言。
 
   **门禁（⑲ 实测）**：`npm run typecheck` PASS · `npm run build` PASS · `npm test` **unit 429/429**（新增 `tests/bundle-zip.test.ts` **6** 用例 + `tests/bundle-clean.test.ts` **7** 用例 + `tests/export-bundle.test.ts` **由 3 扩至 10** 用例；本票共新增 **20** 用例，unit 由 409 升至 429）· headful **5/5** 零漂移。全部新增断言带真实 FAIL 路径（确定性反向用例 / 清洗与扫描捕获反向用例 / 降级出包 / verify-report 诚实占位 / `manifest.export` 字段回写）。信封 `v` 维持 1。
+
+⑳ **复刻补采 additive：`raw/meta/assets.json` + `--also-dom-bundle`（DOM 骨架）+ raw DOM URL 脱敏（票 #65 / ADR-0008 §3）**。**本追记即其契约面登记；信封 `v` 维持 1；不改 F1–F7、时间线信封、稳定判据、四档脱敏与既有默认产物。**
+
+  ① **新增 A 类 `raw/meta/assets.json`（`capture-assets/v1`，本地-only，不进 `analysis/` / `bundle/`）**：`performance.getEntriesByType("resource")` 的主页面 / 可读 frame 资源元数据，字段 `schema/runId/capturedAt/pages[].frames[].entries[]/counts/redactions/degradations`；每条含 `url/initiatorType/resourceType/transferSize/decodedBodySize/durationMs/startTime/sha256/status/count`。**只登记元数据，不新增字节下载、不写 header / Cookie / body**；`sha256` 仅当字节已由既有 xhr/fetch body 通道落盘时才填（本实现恒 `null`，不额外下载）。上限 **5,000 条 / 2 MB / 单 URL 64 KB**，超限 `truncated:true` + `degradations[]`；URL 经既有 capture-time 统一引擎脱敏，命中 query 值计数落 `redactions.urlQueryValues`。写盘顺序 = `assets.json → manifest.capture.assets → seal`；失败只登记降级，不阻塞收尾。
+
+  ② **新增开关 `--also-dom-bundle`（默认关）与 B 类 `analysis/evidence/dom/<snapId>/<frameRef>.json`（`dom-skeleton/v1`）**：与既有 `--also-dom`（A 类原始 HTML）**独立**；骨架在页内克隆生成，不落原始 HTML。保留 `tag/id/class/role/type/rect/内联 style 白名单/attrs（data-v-*、aria-hidden，以及已脱敏的 href/src/action/formaction）/children`；移除文本节点、注释、`script/style` 内容、`value/checked/selected/disabled`、`on*`、URL 属性的 query 凭据值（保留 origin/path，凭据替换 `<redacted>` 或既有引擎指纹）、`data-*`（除 data-v-*）、`aria-label/title/alt/placeholder`、`srcdoc/srcset/poster`；Shadow DOM 登记 `shadowDomOmitted`。每 frame 一个文件 + `index.json`；**2 MB/frame、10 MB/run**，超限按文档序截断，`truncated:true` / `droppedNodes:N`；跨域 frame 求值失败登记 `status:"blocked"`，不猜。raw 暂存 `raw/blobs/dom-skeleton/<snapId>/`，organize 复制为 `analysis/evidence/dom/<snapId>/`（B 类）。
+
+  ③ **manifest additive**：`capture.assets{enabled,path,pages,frames,entries,bytes,truncated,byResourceType,redactions,degradations}`；`capture.domBundle{enabled,snapshots,frames,bytes,truncated,dir}`；`organize.domSkeleton{enabled,files,frames,bytes,truncated}`；`capture.channels.assets/domBundle`。
+
+  ④ **raw DOM 安全修正（ADR-0002 补洞）**：既有 `--also-dom` 写 `raw/blobs/dom/*.html` 前，对 `src/href/action/formaction` 与 `url(...)` 执行 capture-time URL 脱敏（原值永不写盘），并写 **`raw/meta/dom-redactions.json`**（`dom-redactions/v1`，只含 `files/urlAttributes/styleUrls` 计数，不含原值）。
+
+  ⑤ **Policy additive（规则库 v 2→3，profile=`export-time-redaction/default-v3`）**：`declarativeBoundary` 新增 `artifactPolicies`，`AP01` = `path:/evidence/dom` → `STRUCTURAL` / `keep`（DOM 骨架只含结构事实，无文本/值/脚本/URL 属性）；`policy-completeness` 必须识别该声明，并有「删掉 AP01 → 同路径无声明」反证。`fieldPolicies` 语义不变。
+
+  ⑥ **verify**：`verify:evidence` 新增 `C2.dom-skeleton-anchors`（`page-states.ndjson` 的 `domBundle.ref` 与 `evidence/dom/**/index.json` 的 captured frame 文件必须可达）；B 类全量文本扫描（E/G）自然覆盖 `evidence/dom`；`verify:v1` 汇总不变。**已知边界**：DOM 骨架保留目标页的 `id/class`（结构性定位所需），不做值形态改写；它不含文本/输入值/URL 属性，故不承载业务内容。

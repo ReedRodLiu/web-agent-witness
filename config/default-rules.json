@@ -1,6 +1,6 @@
 {
-  "v": 2,
-  "profile": "export-time-redaction/default-v2",
+  "v": 3,
+  "profile": "export-time-redaction/default-v3",
   "note": "内置默认脱敏规则库（工单 10 定案，export-time：整理期对 B 类全部敏感字段按四档动作处理）。action 四档：drop=删值/删块；placeholder=类型占位符；hash=sha256 前 8 位（同值同指纹，跨介质可关联）；mask=类型保留掩码。keyRules 按 target 分层：headerKey（HTTP 头名）/ paramKey（URL query 名）/ jsonKey（body/storage/结构/操作 JSON 键名）/ storageKey（LocalStorage/SessionStorage 键名），数组顺序即优先级（首个命中生效）；valueRules 为自由文本值形态兜底；mediums 开关控制每条规则适用的介质。本库由整理期（export-time redaction）装载；capture-time（采集期）高危秘密阻断引擎为 src/capture/suppress.ts（独立实现，冻结不改），本库以 KR00 与其统一秘密键词表建立同源登记（装载时只读导入核验）——两套引擎调用时机与介质面不同、不复用实现（ADR-0002）。",
   "meta": {
     "source": "工单 10 Answer（HITL 拍板）+ 原型 prototypes/10-redaction-scope/rules-draft.json 逐条吸收",
@@ -11,7 +11,8 @@
    "KR03 补 x-app-key（票 15 补复核 NOTE N2，2026-09-17）：头名 `x-app-key` 既不被原 KR03 固定清单也不被 KR04 词根（token|secret|credential|signature|session）命中，属真实缺口（实测明文穿透）→ 纳入 KR03 模式；方向与工单 10 矩阵 netHeader 行「键名规则（KR01–KR05）」一致，登记于此以补全 deviations",
    "KR03 补裸 `key` 头名（dynamic-key 安全轮，2026-09-17）：对抗探针实测 `headers:{key:\"<高熵不透明串>\"}` 明文穿透（KR01–KR05 均不覆盖字面 key；capture 侧词表因防误伤自由文本而刻意不含裸 key，但 HTTP 头名空间下裸 key 是真实凭证头形态、且头名判定是文件级固定清单而非自由文本，无词表误伤面）→ 以 `^(key)$` 锚定纳入 KR03。四档动作与其余模式无变化。",
    "dynamic-key 安全轮（2026-09-17）：新增「user-data 动态/映射键」重写能力（引擎 `redactUserDataKeys` + 串内 JSON 递归内的键重写；判据 = 键名命中值形态规则，或父容器键名命中 jsonKey 键名规则）——命中键改写为 `sha256:<fp8>` 指纹代理（复用 KR00 同族指纹体系，非新算法）；同对象代理碰撞 fail closed（不静默合并）；schema 结构键与安全键不受影响（作用域仅限解析自字符串的 user-data 对象 + 声明式入口）。",
-   "声明式脱敏边界（v2 迁移，2026-09-18，ADR-0005）：新增 `roles` / `fieldPolicies` / `archiveGeneratedDigestPaths` / `dynamicMapScopes` 四个声明面，安全决策入口从「值/键字符串形态」改为「medium + schema/path + field role」（见新增顶层段 `declarativeBoundary` 的 note 与 docs/adr/0005-declarative-redaction-boundary.md）。keyRules/valueRules 全部保留但角色降级为 secondary scanner（defense-in-depth，不再承担放行职责）。v 由 1 升为 2，属 additive 追记：旧字段语义与顺序不变，新字段为新增声明面。"
+   "声明式脱敏边界（v2 迁移，2026-09-18，ADR-0005）：新增 `roles` / `fieldPolicies` / `archiveGeneratedDigestPaths` / `dynamicMapScopes` 四个声明面，安全决策入口从「值/键字符串形态」改为「medium + schema/path + field role」（见新增顶层段 `declarativeBoundary` 的 note 与 docs/adr/0005-declarative-redaction-boundary.md）。keyRules/valueRules 全部保留但角色降级为 secondary scanner（defense-in-depth，不再承担放行职责）。v 由 1 升为 2，属 additive 追记：旧字段语义与顺序不变，新字段为新增声明面。",
+   "声明式边界 v3（票 #65，2026-10-20）：新增 artifactPolicies（整份制品级 policy），AP01 声明 analysis/evidence/dom = DOM 骨架 dom-skeleton/v1，role=STRUCTURAL/keep——骨架只含 tag/id/class/role/type/rect/内联样式白名单/data-v-*/aria-hidden，无文本、输入值、脚本或 URL 凭据；不把骨架内结构键逐个塞进 fieldPolicies。v 由 2 升为 3，属 additive：keyRules/valueRules/fieldPolicies 语义不变。"
   ],
     "captureEngineEquivalence": {
       "relation": "same-source-registered",
@@ -101,6 +102,12 @@
         { "id": "DM05", "path": "**#/headers", "wholeSubtree": false, "keyRole": "USER_DYNAMIC_MAP", "note": "HTTP 头名本身是用户数据键（可能有秘密作头名）；值按 headerKey 规则" },
         { "id": "DM06", "path": "evidence/*.ndjson#/rows/*/payload/text", "wholeSubtree": true, "note": "DM02 载荷的**文本内容副本**：WS 帧 payload.text 常为 JSON（或截断/多层序列化 JSON），JSON 感知递归在其解析结果上判定键位——该子树属 DM02 声明的同一用户数据键域，故须显式登记（有限枚举内追补，非新形态扩张）" },
         { "id": "DM07", "path": "evidence/body-digests.ndjson#/rows/*/digest/sampleText", "wholeSubtree": true, "note": "DM01 内容副本**不可解析为 JSON 时分流的纯文本载荷**（digest.sampleText）；键位判定在其内嵌 key=value 形态上生效" }
+      ]
+    },
+    "artifactPolicies": {
+      "note": "整份制品（文件）级 policy（ADR-0005 的有限扩展面，票 #65）：按 analysis 内相对路径前缀声明 role。用于 DOM 骨架这类「整体无文本/值」的结构性制品，不替代 fieldPolicies。",
+      "policies": [
+        { "id": "AP01", "selector": "path:/evidence/dom", "role": "STRUCTURAL", "action": "keep", "note": "dom-skeleton/v1：仅 tag/id/class/role/type/rect/内联样式白名单/attrs(data-v-*,aria-hidden)；无文本/值/脚本/URL 属性。" }
       ]
     },
     "fieldPolicies": {

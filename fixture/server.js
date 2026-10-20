@@ -740,6 +740,33 @@ function longNormalHtml() {
   return htmlShell('普通长页面', bodyHtml, '');
 }
 
+// ---------------------------------------------------------------- 复刻补采形态页（票 #65）
+// 仅供 assets / DOM skeleton / raw DOM URL 脱敏的自动断言使用；框架（src/）不得引用。
+function replicaLabHtml() {
+  return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>DEMO 复刻补采实验台</title>
+  <link rel="stylesheet" href="/replica-assets.css?hwUserToken=DEMO_ASSET_TOKEN_9f3">
+  <style>
+    body{font-size:14px;margin:0;background:#f2f4f8}
+    .replica-card{background:#fff;border-radius:8px;padding:18px;margin:16px;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+    #replica-hero{height:80px;background-image:url('/replica-pixel.svg?token=DEMO_STYLE_TOKEN_7a1')}
+  </style></head><body>
+  <header id="rl-header" class="replica-card" role="banner">
+    <h1>复刻补采实验台</h1>
+    <p id="rl-text">SKELETON_TEXT_SENTINEL_DO_NOT_LEAK</p>
+  </header>
+  <main id="rl-main" class="replica-card" role="main">
+    <div id="replica-hero" data-secret="SKELETON_DATA_SECRET_DO_NOT_LEAK"></div>
+    <div id="rl-inline" style="display:flex;background-image:url('/replica-pixel.svg?token=DEMO_INLINE_TOKEN_3f7')"></div>
+    <label for="rl-input">查询词</label>
+    <input id="rl-input" name="q" value="SKELETON_INPUT_SECRET" placeholder="PLACEHOLDER_SENTINEL_DO_NOT_LEAK">
+    <a id="rl-link" href="/inner-same?hwUserToken=DEMO_LINK_TOKEN_4c2">内嵌页链接</a>
+    <button id="rl-button" type="button" data-demo-primary>查 询</button>
+    <iframe id="rl-frame" src="/inner-same?hwUserToken=DEMO_FRAME_TOKEN_5d8" title="FRAME_TITLE_SENTINEL_DO_NOT_LEAK"></iframe>
+  </main>
+  <script src="/replica-asset.js?signature=DEMO_SCRIPT_TOKEN_2b6"></script>
+  </body></html>`;
+}
+
 // ---------------------------------------------------------------- 结构序列化形态页（票 06）
 // 四页分别覆盖 struct-v0.1 的不同形态与判据：查询表单型 / 表格列表型（含 FLATTEN 容器、display:none
 // 剪枝、深嵌套、大表格大列表）/ iframe+canvas+svg 型 / 超长文本型。
@@ -1670,6 +1697,36 @@ async function startFixture() {
     if (req.method === 'GET' && url === '/render-skeleton') return html(res, renderSkeletonHtml());
     if (req.method === 'GET' && url === '/render-longlist') return html(res, renderLonglistHtml());
     if (req.method === 'GET' && url === '/render-chunked') return html(res, renderChunkedHtml());
+    // ---- 复刻补采形态页（票 #65）：资源类型 + DOM 骨架 + raw DOM URL 脱敏 ----
+    if (req.method === 'GET' && url === '/replica-lab') return html(res, replicaLabHtml());
+    if (req.method === 'GET' && url === '/replica-assets.css') {
+      res.writeHead(200, { 'Content-Type': 'text/css; charset=utf-8' });
+      res.end("@font-face{font-family:ReplicaDemo;src:url('/replica-font.woff2?token=DEMO_FONT_TOKEN_8e4') format('woff2')}" +
+        "body{font-family:ReplicaDemo,system-ui;background:#f2f4f8}.replica-card{outline:1px solid #dde}");
+      return;
+    }
+    if (req.method === 'GET' && url === '/replica-asset.js') {
+      res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
+      res.end("fetch('/replica-data.json?token=DEMO_FETCH_TOKEN_1a9').then(function(r){return r.json()}).then(function(){document.body.setAttribute('data-replica-ready','1')});" +
+        "fetch('/replica-module.wasm?token=DEMO_WASM_TOKEN_6c0').catch(function(){});");
+      return;
+    }
+    if (req.method === 'GET' && url === '/replica-data.json') return send(res, 200, { ok: true, note: 'replica fixture' });
+    if (req.method === 'GET' && url === '/replica-pixel.svg') {
+      res.writeHead(200, { 'Content-Type': 'image/svg+xml' });
+      res.end('<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4" fill="#2b6cff"/></svg>');
+      return;
+    }
+    if (req.method === 'GET' && url === '/replica-font.woff2') {
+      res.writeHead(200, { 'Content-Type': 'font/woff2' });
+      res.end(Buffer.from('774f463200010000', 'hex'));
+      return;
+    }
+    if (req.method === 'GET' && url === '/replica-module.wasm') {
+      res.writeHead(200, { 'Content-Type': 'application/wasm' });
+      res.end(Buffer.from('0061736d01000000', 'hex'));
+      return;
+    }
     // ---- 结构序列化形态页（票 06）：表单型 / 表格列表型 / iframe+canvas 型 / 超长文本型 ----
     if (req.method === 'GET' && url === '/struct-form') return html(res, structFormHtml());
     if (req.method === 'GET' && url === '/struct-table') return html(res, structTableHtml());
@@ -1785,6 +1842,7 @@ async function startFixture() {
     structTableUrl: main.base + '/struct-table',
     structFrameUrl: main.base + '/struct-frame',
     structTextUrl: main.base + '/struct-text',
+    replicaLabUrl: main.base + '/replica-lab',
     partnerBase: partner.base,
     close: () => {
       try { main.server.close(); } catch (e) { /* ignore */ }

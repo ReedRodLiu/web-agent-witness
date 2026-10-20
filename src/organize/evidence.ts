@@ -128,7 +128,14 @@ export interface EvidencePackResult {
   totalBytes: number;
   softCapBytes: number;
   sizeWarning: string | null;
-  counts: { actions: number; network: number; pageStates: number; structs: number; screenshots: number; bodyDigests: number; netWs: number; downloads: number; rowsWithoutSeqRef: number };
+  counts: { actions: number; network: number; pageStates: number; structs: number; screenshots: number; dom: number; bodyDigests: number; netWs: number; downloads: number; rowsWithoutSeqRef: number };
+  /** DOM 骨架是否有任一帧触达 2MB/frame 或 run 级上限（如实透传 raw index）。 */
+  domTruncated: boolean;
+  /** DOM 骨架实际复制进包的 frame 数 / 原始字节数（票 #65 manifest 用）。 */
+  domFrames: number;
+  domBytes: number;
+  /** 实际写入 evidence/dom 的 JSON 文件数（index + frame）。 */
+  domFiles: number;
 }
 
 // ------------------------------------------------------------------ 小工具
@@ -496,6 +503,10 @@ export function writeEvidencePack(args: WriteEvidenceArgs): EvidencePackResult {
   };
   const structCopied = new Set<string>();
   const shotCopied = new Set<string>();
+  const domCopied = new Set<string>();
+  const domFramesCopied = new Map<string, number>();
+  const domBytesCopied = new Map<string, number>();
+  let domTruncated = false;
   const snapshotIdOf = (r: EvidenceRow, fallbackSeq: number): string => strOf(r.snapshotId) ?? 'snap-' + String(fallbackSeq).padStart(5, '0');
 
   // 视觉/结构副本落空原因（如实区分，票 16 验收 NOTE 收口）：裁剪档决定不留 = crop-policy；
@@ -504,6 +515,7 @@ export function writeEvidencePack(args: WriteEvidenceArgs): EvidencePackResult {
   const omitStructReason = new Map<string, 'crop-policy' | 'blob-missing' | 'envelope-unrecognized'>();
   const omitShotReason = new Map<string, 'crop-policy' | 'blob-missing' | 'envelope-unrecognized'>();
   const omitLongShotReason = new Map<string, 'crop-policy' | 'blob-missing' | 'envelope-unrecognized'>();
+  const omitDomReason = new Map<string, 'blob-missing' | 'envelope-unrecognized' | 'run-cap' | 'capture-error'>();
 
   // 先复制结构树与截图（page-states 引用只指向实际入包文件）
   for (const r of snaps) {
@@ -527,6 +539,65 @@ export function writeEvidencePack(args: WriteEvidenceArgs): EvidencePackResult {
         structCopied.add(sid);
       } catch {
         omitStructReason.set(sid, 'blob-missing'); // 结构文件缺失/不可读：如实标原因
+      }
+    }
+    // DOM 骨架（票 #65）：raw 是 A 类暂存；B 类落点 evidence/dom/<snapId>/<frameRef>.json（+ index.json）。
+    // 骨架本身已在 capture 期移除文本/脚本/输入值/URL 属性；此处再过同一 redactDoc pass 作 defense-in-depth。
+    const dbNode = jsonDoc<EvidenceRow>(r, 'domBundle');
+    if (dbNode) {
+      if (dbNode.enabled !== true) {
+        /* 通道未开启：不写 page-states 引用 */
+      } else if (dbNode.skipped === true) {
+        omitDomReason.set(sid, dbNode.reason === 'run-cap' ? 'run-cap' : 'capture-error');
+      } else if (dbNode.error) {
+        omitDomReason.set(sid, 'capture-error');
+      } else {
+        const indexRel = strOf(dbNode.index);
+        const rawDirRel = strOf(dbNode.dir);
+        if (!indexRel || !rawDirRel) {
+          omitDomReason.set(sid, 'envelope-unrecognized');
+        } else if (!domCopied.has(sid)) {
+          try {
+            const rawIndexAbs = path.join(runDir, 'raw', indexRel);
+            const idx = JSON.parse(fs.readFileSync(rawIndexAbs, 'utf8')) as EvidenceRow;
+            const frames = Array.isArray(idx.frames) ? (idx.frames as EvidenceRow[]) : [];
+            const outFrames: EvidenceRow[] = [];
+            let copiedBytes = 0;
+            let copiedFrames = 0;
+            for (const fr of frames) {
+              const file = strOf(fr.file);
+              const status = strOf(fr.status) ?? 'captured';
+              if (status !== 'captured' || !file || file.includes('..') || path.isAbsolute(file)) {
+                outFrames.push({ ...fr, file: null });
+                continue;
+              }
+              const rawAbs = path.join(runDir, 'raw', rawDirRel, file);
+              try {
+                const doc = JSON.parse(fs.readFileSync(rawAbs, 'utf8')) as unknown;
+                const rel = 'evidence/dom/' + sid + '/' + file;
+                engine.redactDoc(doc, rel, {});
+                pending.push({ rel, kind: 'json', doc });
+                textFiles.push(rel);
+                copiedBytes += fs.statSync(rawAbs).size;
+                copiedFrames++;
+                outFrames.push({ ...fr, file });
+              } catch {
+                outFrames.push({ ...fr, file: null, error: 'blob-missing' });
+              }
+            }
+            const outIndex: EvidenceRow = { ...(idx as EvidenceRow), frames: outFrames };
+            if (outIndex.truncated === true) domTruncated = true;
+            const relIndex = 'evidence/dom/' + sid + '/index.json';
+            engine.redactDoc(outIndex, relIndex, {});
+            pending.push({ rel: relIndex, kind: 'json', doc: outIndex });
+            textFiles.push(relIndex);
+            domCopied.add(sid);
+            domFramesCopied.set(sid, copiedFrames);
+            domBytesCopied.set(sid, copiedBytes);
+          } catch {
+            omitDomReason.set(sid, 'blob-missing');
+          }
+        }
       }
     }
     const shotNode = jsonDoc<EvidenceRow>(r, 'shot');
@@ -623,6 +694,17 @@ export function writeEvidencePack(args: WriteEvidenceArgs): EvidencePackResult {
         ? { ref: 'evidence/structs/' + sid + '.json' }
         : { omittedInBundle: true, policy: o.structs, reason: omitStructReason.get(sid) ?? 'crop-policy' };
     }
+    const db = jsonDoc<EvidenceRow>(r, 'domBundle');
+    if (db) {
+      row.domBundle = domCopied.has(sid)
+        ? {
+            ref: 'evidence/dom/' + sid + '/index.json',
+            frames: domFramesCopied.get(sid) ?? 0,
+            bytes: domBytesCopied.get(sid) ?? 0,
+            truncated: db.truncated === true,
+          }
+        : { omittedInBundle: true, reason: omitDomReason.get(sid) ?? 'capture-error' };
+    }
     pageStates.push(row);
   }
   pending.push({ rel: 'evidence/page-states.ndjson', kind: 'ndjson', rows: pageStates });
@@ -711,6 +793,7 @@ export function writeEvidencePack(args: WriteEvidenceArgs): EvidencePackResult {
     'page-states.ndjson': { rows: pageStates.length, required: '必选（页面状态锚点：每 kept 快照一行，截图/结构树引用的桥）', produced: true },
     'structs/': { files: structCopied.size, required: '必选（回答「页面有哪些组件」；struct-v0.1 文本已过脱敏；明细在页面状态行引用）', produced: structCopied.size > 0, note: 'policy=' + o.structs },
     'screenshots/': { files: shotCopied.size, required: '必选（回答「页面看起来怎样」；视觉介质不做自动脱敏，走 redaction/review-checklist.md 人工复核）', produced: shotCopied.size > 0, note: 'policy=' + o.shots + '（视口图 + 长图）' },
+    'dom/': { files: domCopied.size, required: '按需（DOM 骨架 dom-skeleton/v1；默认关，仅 --also-dom-bundle 时产出；无文本/值/脚本/URL 凭据）', produced: domCopied.size > 0, note: '每快照一目录：index.json + <frameRef>.json' },
     'body-digests.ndjson': { rows: bodyDigests.length, required: '按需（网络 body 摘要：键结构 + 截断采样，已过 netBody 脱敏；raw 无 net.body 行时不产出）', produced: bodyDigests.length > 0 },
     'net-ws.ndjson': { rows: wsRows.length, required: '按需（WebSocket 帧介质；raw 无 net.ws.* 行时不产出）', produced: wsRows.length > 0 },
     'downloads.ndjson': { rows: downloads.length, required: '按需（下载记录元数据；文件内容不进包 contentIncluded=false；raw 无 download.record 行时不产出）', produced: downloads.length > 0 },
@@ -769,7 +852,7 @@ export function writeEvidencePack(args: WriteEvidenceArgs): EvidencePackResult {
         captureSecretKeyWordlist: SECRET_KEY_RE_SOURCE,
         note: '证据包文本介质与七清单同一 pass（同一引擎实例）；KR00 与 capture-time 引擎统一秘密键词表逐字同源（见 redaction/rules.json）。',
       },
-      note: '证据包文本介质（actions/network/page-states/structs/body-digests/net-ws/downloads）全部经 export-time redactDoc pass；网络行 headers 走 headerKey 靶层，submit.fields 走 pair-aware（name 决定 value 规则）。截图/长图/视频不做自动脱敏。',
+      note: '证据包文本介质（actions/network/page-states/structs/body-digests/net-ws/downloads/dom）全部经 export-time redactDoc pass；网络行 headers 走 headerKey 靶层，submit.fields 走 pair-aware（name 决定 value 规则）。截图/长图/视频不做自动脱敏。DOM 骨架不含文本/值/脚本/URL 属性。',
     },
     size: {
       measuredBytes: mediaBytes,
@@ -794,7 +877,9 @@ export function writeEvidencePack(args: WriteEvidenceArgs): EvidencePackResult {
   for (const f of serialized) {
     if (seenRel.has(f.rel)) continue;
     seenRel.add(f.rel);
-    fs.writeFileSync(path.join(analysisDir, f.rel), f.bytes);
+    const abs = path.join(analysisDir, f.rel);
+    fs.mkdirSync(path.dirname(abs), { recursive: true });
+    fs.writeFileSync(abs, f.bytes);
     totalBytes += f.bytes.length;
   }
   const indexBytes = Buffer.from(JSON.stringify(indexDoc, null, 1) + '\n', 'utf8');
@@ -817,11 +902,16 @@ export function writeEvidencePack(args: WriteEvidenceArgs): EvidencePackResult {
       pageStates: pageStates.length,
       structs: structCopied.size,
       screenshots: shotCopied.size,
+      dom: domCopied.size,
       bodyDigests: bodyDigests.length,
       netWs: wsRows.length,
       downloads: downloads.length,
       rowsWithoutSeqRef,
     },
+    domTruncated,
+    domFrames: [...domFramesCopied.values()].reduce((n, x) => n + x, 0),
+    domBytes: [...domBytesCopied.values()].reduce((n, x) => n + x, 0),
+    domFiles: domCopied.size + [...domFramesCopied.values()].reduce((n, x) => n + x, 0),
   };
 }
 

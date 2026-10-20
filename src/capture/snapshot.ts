@@ -96,6 +96,8 @@ import type { TimelineRowInput } from '../timeline/writer';
 import type { RowSubmitResult } from '../timeline/session-boot';
 import type { SnapshotParams } from './params';
 import { STRUCT_PARAMS, captureStruct, type StructDoc, type StructParams } from './struct';
+import { capturePageSkeleton, writeSkeletonSnapshot, trimSkeletonCapture, skeletonCaptureBytes, DOM_SKELETON_LIMITS } from './dom-skeleton';
+import { sanitizeDomHtml } from './dom-redact';
 import {
   StructuralFingerprint,
   RouteKind,
@@ -210,14 +212,19 @@ export interface SnapshotOptions {
   /** `--also-dom` 对比开关（默认 false：DOM 不落盘）。 */
   alsoDom?: boolean;
   /**
+   * `--also-dom-bundle`（默认 false；票 #65 / ADR-0008 §3.2）：向 B 类证据包写 DOM 骨架 JSON。
+   * 与 `--also-dom` 独立；骨架在页内克隆生成，不要求原始 HTML 落盘。
+   */
+  alsoDomBundle?: boolean;
+  /**
    * 结构产物 URL 型字段的**写盘前阻断**（ADR-0002）：由组合根注入现有实现
    * （capture-child 的 `suppressAuthParamsInUrl`，票 10 最小实现、将由票 11 统一），避免第二套规则引擎。
    */
-  sanitizeStructUrl?: (url: string) => string;
+  sanitizeArtifactUrl?: (url: string) => string;
   /**
    * **写盘前的结构 JSON 文本阻断**（票 11 additive 接缝，ADR-0002）：结构树是 capture 侧直写的
    * 文本介质，节点 value / 文本块 / name 可能携带高置信秘密形态（JWT / Bearer / AKIA / 私钥块 /
-   * key=value 凭证）——序列化后、写盘前经统一引擎的值形态抑制处理（与 `sanitizeStructUrl` 同范式，
+   * key=value 凭证）——序列化后、写盘前经统一引擎的值形态抑制处理（与 `sanitizeArtifactUrl` 同范式，
    * 由组合根注入，不自建规则引擎）。缺省时行为与票 06 一致（不改字节）。
    */
   sanitizeStructText?: (jsonText: string) => string;
@@ -230,6 +237,8 @@ export interface SnapshotOptions {
   isFinalizing?: () => boolean;
   /** 活动页判定（17 定案：快照/截图只拍活动页；后台页不拍不录）。 */
   isActivePage?: (page: Page) => boolean;
+  /** 与 assets 清单共享的页面身份（p1、p2…）；缺省按首次快照顺序编号。 */
+  pageRefFor?: (page: Page) => string;
   onLog?: (message: string) => void;
   /**
    * 票 09 additive 接缝：**kept 快照落行后**的回调（「随快照采」浏览器状态在此触发）。
@@ -341,6 +350,12 @@ export interface SnapshotSummary {
   structFrames: number;
   structDomWritten: number;
   structDir: string;
+  /** DOM 骨架（票 #65，只出事实）：快照数 / 文件数 / 字节 / 是否触达上限。 */
+  domBundleEnabled: boolean;
+  domBundleSnapshots: number;
+  domBundleFrames: number;
+  domBundleBytes: number;
+  domBundleTruncated: boolean;
   /** 长图（fullPage）分块补拍（票 07，只出事实）：补拍次数 / 分块数 / 字节 / 超提醒阈值分块数。 */
   longShots: number;
   longShotChunks: number;
@@ -382,13 +397,16 @@ export class SnapshotCapture {
   private readonly structParams: Partial<StructParams>;
   private readonly structEnabled: boolean;
   private readonly alsoDom: boolean;
-  private readonly sanitizeStructUrl: ((url: string) => string) | null;
+  private readonly alsoDomBundle: boolean;
+  private readonly domSkeletonDir: string;
+  private readonly sanitizeArtifactUrl: ((url: string) => string) | null;
   private readonly sanitizeStructText: ((jsonText: string) => string) | null;
   private readonly inflight: () => number;
   private readonly onDegrade: (code: string, reason: string, action: string) => void;
   private readonly onWarn: (message: string) => void;
   private readonly isFinalizing: () => boolean;
   private readonly isActivePage: (page: Page) => boolean;
+  private readonly pageRefFor: ((page: Page) => string) | null;
   private readonly onLog: (message: string) => void;
   private readonly onSnapshotKept:
     | ((ctx: { page: Page; snapshotId: string; snapSeq: number; url: string; title: string }) => void | Promise<void>)
@@ -417,6 +435,13 @@ export class SnapshotCapture {
   private structBudgetHit = 0;
   private structFrames = 0;
   private structDomWritten = 0;
+  private domBundleSnapshots = 0;
+  private domBundleFrames = 0;
+  private domBundleBytes = 0;
+  private domBundleTruncated = false;
+  private domUrlRedactions = 0;
+  private domStyleUrlRedactions = 0;
+  private readonly pageRefs = new Map<Page, string>();
   private stopped = false;
 
   constructor(sink: SnapshotSink, opts: SnapshotOptions) {
@@ -438,13 +463,16 @@ export class SnapshotCapture {
     this.structParams = opts.structParams ?? {};
     this.structEnabled = opts.structEnabled !== false;
     this.alsoDom = opts.alsoDom === true;
-    this.sanitizeStructUrl = opts.sanitizeStructUrl ?? null;
+    this.alsoDomBundle = opts.alsoDomBundle === true;
+    this.domSkeletonDir = path.join(opts.rawDir, 'blobs', 'dom-skeleton');
+    this.sanitizeArtifactUrl = opts.sanitizeArtifactUrl ?? null;
     this.sanitizeStructText = opts.sanitizeStructText ?? null;
     this.inflight = opts.inflight ?? (() => 0);
     this.onDegrade = opts.onDegrade ?? (() => {});
     this.onWarn = opts.onWarn ?? (() => {});
     this.isFinalizing = opts.isFinalizing ?? (() => false);
     this.isActivePage = opts.isActivePage ?? (() => true);
+    this.pageRefFor = opts.pageRefFor ?? null;
     this.onLog = opts.onLog ?? (() => {});
     this.onSnapshotKept = opts.onSnapshotKept ?? null;
     this.longShot = opts.longShot ?? null;
@@ -452,6 +480,7 @@ export class SnapshotCapture {
     fs.mkdirSync(this.shotsDir, { recursive: true });
     fs.mkdirSync(this.metaDir, { recursive: true });
     if (this.structEnabled) fs.mkdirSync(this.structDir, { recursive: true });
+    if (this.alsoDomBundle) fs.mkdirSync(this.domSkeletonDir, { recursive: true });
     this.writeDecisions();
   }
 
@@ -628,7 +657,31 @@ export class SnapshotCapture {
       // 经唯一结算出口（与 page-close / settleLoop 各早退共用同一幂等出口）。
       this.settleAnyPending(ps, '采集收尾时该候选仍在等待稳定窗口，未拍照（如实记录，不伪装成已拍）');
     }
+    this.writeDomRedactions();
     this.writeDecisions();
+  }
+
+  /**
+   * `--also-dom` 的 URL 脱敏计数（票 #65）：只写计数，不写原值；默认不开 `--also-dom` 时不产出。
+   */
+  private writeDomRedactions(): void {
+    if (!this.alsoDom) return;
+    const doc = {
+      schema: 'dom-redactions/v1',
+      runId: this.runId,
+      generatedAt: Date.now(),
+      files: this.structDomWritten,
+      urlAttributes: this.domUrlRedactions,
+      styleUrls: this.domStyleUrlRedactions,
+      note:
+        '仅计数，不含原值。对 raw/blobs/dom/*.html 的 src/href/action/formaction 与 url(...) 在写盘前执行 capture-time URL 脱敏（ADR-0002）；其余秘密形态（password/Authorization/Cookie 等）不在原始 DOM 通道做 capture-time 改写（既有 A 类边界，见 schema 工单10 追记⑧），外传仍按 review-checklist 人工复核。',
+    };
+    try {
+      fs.mkdirSync(this.metaDir, { recursive: true });
+      fs.writeFileSync(path.join(this.metaDir, 'dom-redactions.json'), JSON.stringify(doc, null, 1) + '\n', 'utf8');
+    } catch (e) {
+      this.onWarn('写 raw/meta/dom-redactions.json 失败（不阻塞收尾）：' + String((e as Error)?.message ?? e));
+    }
   }
 
   /** manifest 统计（只出事实）。 */
@@ -652,6 +705,11 @@ export class SnapshotCapture {
       structFrames: this.structFrames,
       structDomWritten: this.structDomWritten,
       structDir: 'raw/blobs/struct/',
+      domBundleEnabled: this.alsoDomBundle,
+      domBundleSnapshots: this.domBundleSnapshots,
+      domBundleFrames: this.domBundleFrames,
+      domBundleBytes: this.domBundleBytes,
+      domBundleTruncated: this.domBundleTruncated,
       longShots: this.longShots,
       longShotChunks: this.longShotChunks,
       longShotBytes: this.longShotBytes,
@@ -1120,6 +1178,7 @@ export class SnapshotCapture {
     // ④′ 结构序列化（票 06；07 定案 struct-v0.1）：语义树随快照建立，外置 blobs/struct/（JSON 明文）。
     //     失败不破坏快照本身：行内 struct.ref=null + error 如实标注（不静默、不假装已填）。
     const st = await this.captureStructFile(page, snapshotId);
+    const domBundle = this.alsoDomBundle ? await this.captureDomBundle(page, snapshotId) : null;
 
     // ④″ 长图（fullPage）分块补拍（票 07 additive 接缝，低频 + 长页面才拍）。
     //     失败**不影响该快照本身**：截图与行照常落盘，仅如实告警。
@@ -1158,6 +1217,7 @@ export class SnapshotCapture {
       // `budgetHit` / `nodes` / `frames` 是读档方判断「树是否被截断」的可观察事实。
       struct: st.row,
     };
+    if (domBundle) row.domBundle = domBundle;
     if (longField) row.longShot = longField;
     if (cand.routeInfo) row.routeInfo = cand.routeInfo;
     if (this.lastActionSeq != null) row.byActionSeq = this.lastActionSeq;
@@ -1261,6 +1321,17 @@ export class SnapshotCapture {
       this.structDomWritten++;
       this.structsBytes += st.domRef.size;
     }
+    const domBundleField = row.domBundle as
+      | { enabled?: boolean; skipped?: boolean; error?: unknown; frames?: unknown; bytes?: unknown; truncated?: unknown }
+      | undefined;
+    if (domBundleField && domBundleField.enabled === true && !domBundleField.skipped && !domBundleField.error) {
+      this.domBundleSnapshots++;
+      this.domBundleFrames += Number(domBundleField.frames ?? 0);
+      this.domBundleBytes += Number(domBundleField.bytes ?? 0);
+      if (domBundleField.truncated === true) this.domBundleTruncated = true;
+    } else if (domBundleField && domBundleField.truncated === true) {
+      this.domBundleTruncated = true;
+    }
     if (longField) {
       // 长图（票 07）：只出事实——补拍次数 / 分块数 / 字节 / 超阈值分块数。
       const chunksArr = Array.isArray(longField.chunks) ? (longField.chunks as Array<{ ref?: { size?: number } }>) : [];
@@ -1341,7 +1412,7 @@ export class SnapshotCapture {
       const cap = await captureStruct(page, {
         params: this.structParams,
         alsoDom: this.alsoDom,
-        sanitizeUrl: this.sanitizeStructUrl ?? undefined,
+        sanitizeUrl: this.sanitizeArtifactUrl ?? undefined,
         onWarn: (m) => this.onWarn('[结构] ' + m),
       });
       doc = cap.struct;
@@ -1363,7 +1434,7 @@ export class SnapshotCapture {
       fs.mkdirSync(this.structDir, { recursive: true });
       // JSON 明文落盘（07 定案：gzip 不默认启用）。票 11 起：结构树是 capture 侧直写的文本介质，
       // 写盘前对序列化后的 JSON 做**值形态**高危秘密阻断（统一引擎注入的 sanitizeStructText；
-      // URL 型字段已由 sanitizeStructUrl 在 captureStruct 内处理）——原值永不落盘，sha256 反映改写后字节。
+      // URL 型字段已由 sanitizeArtifactUrl 在 captureStruct 内处理）——原值永不落盘，sha256 反映改写后字节。
       const jsonText = this.sanitizeStructText
         ? this.sanitizeStructText(JSON.stringify(doc, null, 1) + '\n')
         : JSON.stringify(doc, null, 1) + '\n';
@@ -1396,17 +1467,32 @@ export class SnapshotCapture {
     let domRef: { file: string; sha256: string; size: number } | null = null;
     if (domHtml != null) {
       // `--also-dom` 仅对比开关：DOM 不默认落盘（07 定案「语义树单留」）。
-      const domName = snapshotId + '.html';
-      const domAbs = path.join(this.domDir, domName);
-      try {
-        fs.mkdirSync(this.domDir, { recursive: true });
-        const buf = Buffer.from(domHtml, 'utf8');
-        fs.writeFileSync(domAbs, buf);
-        domRef = { file: 'blobs/dom/' + domName, sha256: crypto.createHash('sha256').update(buf).digest('hex'), size: buf.length };
-        files.push(domAbs);
-      } catch (e) {
-        this.onWarn('--also-dom 落盘失败（不影响语义树）：' + String((e as Error)?.message ?? e));
-        domRef = null;
+      // 票 #65 安全修正：写盘前对 URL 属性与 `url(...)` 做 capture-time 脱敏（ADR-0002，
+      // 原值永不写盘）；命中计数落 raw/meta/dom-redactions.json。
+      if (this.sanitizeArtifactUrl) {
+        try {
+          const red = sanitizeDomHtml(domHtml, this.safeUrl(page), this.sanitizeArtifactUrl);
+          domHtml = red.html;
+          this.domUrlRedactions += red.urlAttributes;
+          this.domStyleUrlRedactions += red.styleUrls;
+        } catch (e) {
+          domHtml = null; // fail closed：脱敏失败绝不写原始 DOM
+          this.onWarn('--also-dom URL 脱敏失败（本快照不写原始 DOM，避免原值落盘）：' + String((e as Error)?.message ?? e));
+        }
+      }
+      if (domHtml != null) {
+        const domName = snapshotId + '.html';
+        const domAbs = path.join(this.domDir, domName);
+        try {
+          fs.mkdirSync(this.domDir, { recursive: true });
+          const buf = Buffer.from(domHtml, 'utf8');
+          fs.writeFileSync(domAbs, buf);
+          domRef = { file: 'blobs/dom/' + domName, sha256: crypto.createHash('sha256').update(buf).digest('hex'), size: buf.length };
+          files.push(domAbs);
+        } catch (e) {
+          this.onWarn('--also-dom 落盘失败（不影响语义树）：' + String((e as Error)?.message ?? e));
+          domRef = null;
+        }
       }
     }
 
@@ -1422,6 +1508,64 @@ export class SnapshotCapture {
     return { row, files, domRef };
   }
 
+  /** 页面身份（p1、p2…；按首次快照顺序稳定）。 */
+  private pageRefOf(page: Page): string {
+    if (this.pageRefFor) return this.pageRefFor(page);
+    let ref = this.pageRefs.get(page);
+    if (!ref) {
+      ref = 'p' + (this.pageRefs.size + 1);
+      this.pageRefs.set(page, ref);
+    }
+    return ref;
+  }
+
+  /**
+   * `--also-dom-bundle`：为一个快照采集并落盘 DOM 骨架（票 #65 / ADR-0008 §3.2）。
+   *
+   * 与结构树通道**独立**：即便 structEnabled=false 也可工作；失败只告警，不影响快照行/截图。
+   * run 级 10MB 上限：超出后不再写后续快照，行内如实标注 `skipped/run-cap`。
+   */
+  private async captureDomBundle(page: Page, snapshotId: string): Promise<Record<string, unknown>> {
+    try {
+      const cap = await capturePageSkeleton(page, {
+        runId: this.runId,
+        snapId: snapshotId,
+        pageRef: this.pageRefOf(page),
+        sanitizeUrl: this.sanitizeArtifactUrl ?? undefined,
+        onWarn: (m) => this.onWarn('[DOM骨架] ' + m),
+      });
+      const projected = skeletonCaptureBytes(cap);
+      if (this.domBundleBytes + projected > DOM_SKELETON_LIMITS.maxRunBytes) {
+        const remaining = Math.max(0, DOM_SKELETON_LIMITS.maxRunBytes - this.domBundleBytes);
+        trimSkeletonCapture(cap, remaining);
+        if (cap.truncated) this.domBundleTruncated = true;
+        if (skeletonCaptureBytes(cap) > remaining) {
+          return {
+            enabled: true,
+            skipped: true,
+            reason: 'run-cap',
+            note: 'DOM 骨架触达 10MB/run 上限，本快照不再写入（如实标注，不伪造）',
+          };
+        }
+      }
+      const written = writeSkeletonSnapshot(this.rawDir, cap);
+      const captured = cap.frames.filter((f) => f.doc != null).length;
+      return {
+        enabled: true,
+        dir: 'blobs/dom-skeleton/' + snapshotId + '/',
+        index: written.indexFile,
+        frames: captured,
+        blocked: cap.frames.filter((f) => f.status === 'blocked').length,
+        nodes: cap.frames.reduce((n, f) => n + f.nodeCount, 0),
+        bytes: written.bytes,
+        truncated: cap.truncated,
+      };
+    } catch (e) {
+      const msg = String((e as Error)?.message ?? e).slice(0, 200);
+      this.onWarn('DOM 骨架采集/落盘失败（该快照仍保留截图与行）：' + msg);
+      return { enabled: true, error: 'dom-skeleton-failed: ' + msg };
+    }
+  }
 
   /** 视口截图 → `raw/blobs/shot/<name>`，返回行内 ref 三件（file 相对 raw/）。 */
   private async captureViewportShot(
@@ -1520,6 +1664,20 @@ export class SnapshotCapture {
         limitOverrides: Object.fromEntries(
           Object.entries(this.structParams).filter(([k, v]) => frozenStructLimits()[k] !== v),
         ),
+      },
+      // DOM 骨架（票 #65；只出事实）：开关 / 快照数 / 文件数 / 字节 / 截断 / 原始 DOM URL 脱敏计数。
+      domBundle: {
+        enabled: this.alsoDomBundle,
+        snapshots: this.domBundleSnapshots,
+        frames: this.domBundleFrames,
+        bytes: this.domBundleBytes,
+        truncated: this.domBundleTruncated,
+        dir: 'raw/blobs/dom-skeleton/',
+        domRedactions: {
+          enabled: this.alsoDom,
+          urlAttributes: this.domUrlRedactions,
+          styleUrls: this.domStyleUrlRedactions,
+        },
       },
       // 长图（fullPage）分块补拍事实（票 07；只出事实）：补拍次数 / 分块数 / 字节 / 超阈值分块数。
       longShot: {
