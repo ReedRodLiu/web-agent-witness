@@ -253,7 +253,7 @@ replica/
 5. 不在代码里重建壳层背景中的 3D 福建地图；按 ADR-0007 的重绘/替换方案处理。
 6. 不实现其余 6 个顶级菜单与其他门户模块。
 7. 不实现真实雷达/网格二进制解码；网格图层按预渲染降级，并在界面标注。
-8. 不修改采集器核心；证据缺口走 ADR-0008 的 sidecar，不把复刻逻辑塞进采集器。
+8. 不修改采集器核心语义；仅接受 ADR-0008 的两项 additive 证据改动（`raw/meta/assets.json`、DOM 骨架进包），不把复刻逻辑塞进采集器。
 9. 不把复刻运行时依赖注入采集器；不共享 lockfile/node_modules。
 10. 不追求与原站逐字节一致；验收口径是「视觉基线 + 关键交互 + 主流程」，不是二进制复刻。
 
@@ -270,3 +270,12 @@ replica/
 - 选型事实：`research/target-site-resources.md`（#56）、`research/tea-info-app.md`（#62）、`research/collector-evidence-capability.md`（#55）。
 - 地图数据核验：zip SHA-256 `e6c43570…a04b`；`福建省_乡镇.prj` = WGS84；乡镇 GeoJSON 1,117 面（南平 142）；站点 CSV 2,921 行 × 31 列；8 个茶园名称未命中。
 - HITL 记录：#57 评论（待回填）与本 ADR 同日拍板。
+
+## 7. 修订注记（2026-10-20，ADR-0008）
+
+#61 HITL 接受了 ADR-0008 的两项 additive 采集器改动：`raw/meta/assets.json` 与 `--also-dom-bundle`（DOM 骨架 JSON）。它们属于**证据能力增补**，不是复刻运行时依赖：
+
+- 采集器仍不引入 Vue/Leaflet/ECharts/vxe-table 等复刻依赖；
+- `replica/` 仍不 import 采集器 `src/`、不共享 lockfile/node_modules；
+- 两项改动不改变本 ADR 的落位、框架、地图、数据层与部署决策；
+- 原始 HTML 不进 B 类包；新增的只是无文本/值的 DOM 骨架（见 ADR-0008）。

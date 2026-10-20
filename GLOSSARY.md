@@ -55,3 +55,14 @@
 - **证据包（sanitized evidence bundle）**：B 类 `analysis/evidence/` 下**已脱敏的证据副本**（操作事件 / 网络元数据与 body 摘要 / 结构证据 / 页面截图 / 页面状态 / 视频引用等），使外部 AI **不看 raw 就能独立复核** pages/flows/endpoints/correlation 的每条结论（ADR-0003，2026-09-06 审计定案）。
 - **evidence 双写**：B 类条目的 `evidence` 字段同时给出——① 指向 `raw/timeline.ndjson` 的 seq（**内网溯源**，外发时不可达）；② 指向 B 类证据包内的可访问条目（**外发必达**，两跳以内可读到）。只有前者视为"悬空指针"，不合格。字段落地形态（14 定案）：六清单条目保留 `evidence:[seq]` 并新增 `evidencePack:["evidence/<file>#<seq>",…]`；顶层 `index.json` 声明 `selfContained:true` + `entries.evidence`，并以 `redaction.sourceNote` 保留上游来源标注（禁止静默覆盖）。
 - **下载记录（download record）**：`download.record` kind 下对"用户点击下载 → 浏览器产生下载 → 产出文件"的记录（15 定案）——字段：文件名（A 类原值 `suggestedFilename`，organize 期 10 掩码预览 `suggestedFilenameRedacted`）/ 扩展名 / 大小 / 来源 URL（已 capture-time 阻断）/ `sourceType`（content-disposition / a-download-blob / form-submit / token-url）/ `triggerSeq`（最近 action，byActionSeq 到达序非因果）/ `requestSeq`（blob 下载为 null）/ 成败状态（started/finished/canceled/interrupted/failed）。**文件保存策略**=默认只落 `sha256` + 前 16 字节魔数 + 文本类头部 ≤256B 采样，不存完整文件；≤5MB 高证据文本（csv/json/xml）按白名单完整落盘（会话聚合 ≤50MB，与 18 共用）；超大（≥50MB）采样截断 ≤1MB 兜底。**外发默认不进外发包**（下载物是业务数据密集区），只留元数据；≤5MB 非敏感文本白名单可外发须过 10 规则 + 14 判据。下载请求有 net.request+response 但**无 requestfinished**（body 被浏览器导向文件），blob 下载无网络请求。下载 URL 鉴权参数按 ADR-0002 capture-time 阻断（零明文，实测）。
+
+## 复刻（replica）词汇（2026-10-20，ADR-0006–0008）
+
+- **基线 run**：作为复刻唯一事实源的、按 #53 走查脚本执行并封存的采集 run；其 `analysis/` + `bundle/` 是页面结构、流程、接口与截图的权威来源。基线 run 不是采集器 V1 真人验收 run（`mode=demo`）。
+- **复刻工程（replica）**：本仓库 `replica/` 下的独立 Vue 3 + Vite + TS 前端工程；以基线 run 与 `replica-kit` 为只读输入，产出高覆盖、可交互的 Mock 前端。不接真实后端、不做登录/权限/写操作。
+- **视觉基线（visual baseline）**：复刻的参考与验收口径——区域覆盖、控件/交互、风格 rubric、1920 主验收 + 800 自适应；**不是**逐像素门禁。像素阈值只用于复刻自身回归（ADR-0007）。
+- **replica-probe**：独立 sidecar 工具（`tools/replica-probe/`），复用采集器 profile，补采 DOM/CSS/计算样式/字体/资源/截图/ECharts option/Leaflet 状态/Vue 状态；产物写 `replica-kit`，不改采集器 raw/analysis/bundle（ADR-0008）。
+- **replica-kit**：`out/replica-kit/<runId>/` 下的本地-only 补采产物；含 `manifest.json`、`link.json`、`shell/`、`tea-info/`、`assets/`、`charts/`、`map/`、`state/`、`shots/`。受限字节只进 `assets/blobs/`，不进 bundle/仓库/公网。
+- **DOM 骨架（dom-skeleton）**：B 类证据包中的结构 JSON（`dom-skeleton/v1`）——只保留 tag/id/class/role/type/rect/内联样式白名单/`data-v-*`，移除文本、脚本、输入值、URL 凭据。ADR-0005 policy 归类为 `STRUCTURAL`。
+- **证据指针（evidence pointer）**：`replica/evidence/pointer.json`——只含 runId、analysis/bundle/probe 路径与哈希、页面身份；不含证据内容。复刻侧按哈希校验，不复制证据进仓库。
+- **夹具（fixture）**：复刻侧按接口同形字段编写的合成数据（`replica/src/data/fixtures/`）；不复制真实业务响应，不冒充真实数据。
