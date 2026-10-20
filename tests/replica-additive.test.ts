@@ -32,6 +32,7 @@ import {
 } from '../src/capture/assets';
 import { sanitizeCaptureUrl } from '../src/capture/asset-url';
 import { createSuppressEngine } from '../src/capture/suppress';
+import { buildCaptureArgs } from '../src/orchestrator/run-session';
 import type { Frame, Page } from 'playwright';
 
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
@@ -127,6 +128,20 @@ function walkSkeleton(node: unknown, visit: (n: Record<string, unknown>) => void
 }
 
 // ─────────────────────────────────────────────── ① 纯函数
+
+test('编排参数透传：--also-dom / --also-dom-bundle 必须到达 capture-child', () => {
+  const args = buildCaptureArgs(
+    ['--demo', 'walkthrough/jcyb-driver.js', '--demo-stop', 'float', '--also-dom', '--also-dom-bundle'],
+    '/tmp/run-x',
+    'https://example.test/',
+  );
+  assert.ok(args.includes('--also-dom'));
+  assert.ok(args.includes('--also-dom-bundle'));
+  assert.ok(args.includes('--demo') && args.includes('walkthrough/jcyb-driver.js'));
+  assert.ok(args.includes('--demo-stop') && args.includes('float'));
+  const plain = buildCaptureArgs([], '/tmp/run-y', 'https://example.test/');
+  assert.ok(!plain.includes('--also-dom-bundle'), '默认不得开启');
+});
 
 test('sanitizeDomHtml：src/href/action/formaction 与 url(...) 的 token 值被脱敏，普通 URL 不动', () => {
   const html =

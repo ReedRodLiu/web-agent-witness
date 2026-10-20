@@ -49,6 +49,26 @@ function spawnInherit(scriptRel: string, args: string[], label: string): Promise
   });
 }
 
+/**
+ * 构造 capture-child 的参数（纯函数，供编排与测试共用）。
+ * 票 #65：`--also-dom-bundle`（以及既有 `--also-dom`）必须透传到采集子进程，
+ * 否则 `npm start -- --also-dom-bundle` 只在编排进程被解析、实际 run 不会产 DOM 骨架。
+ */
+export function buildCaptureArgs(argv: string[], runDir: string, startUrl: string): string[] {
+  const args = parseArgs(argv);
+  const capArgs = ['--run-dir', runDir, '--url', startUrl];
+  if (hasFlag(args, 'edge-shared-profile')) capArgs.push('--edge-shared-profile');
+  if (hasFlag(args, 'also-dom')) capArgs.push('--also-dom');
+  if (hasFlag(args, 'also-dom-bundle')) capArgs.push('--also-dom-bundle');
+  const demoDriver = hasFlag(args, 'demo') ? argValue(args, 'demo') : undefined;
+  const demoStop = argValue(args, 'demo-stop') || 'float';
+  if (demoDriver) {
+    capArgs.push('--demo', demoDriver);
+    capArgs.push('--demo-stop', demoStop);
+  }
+  return capArgs;
+}
+
 async function main(): Promise<void> {
   const args = parseArgs(process.argv.slice(2));
   const outRoot = resolveOutRoot(argValue(args, 'out'));
@@ -63,8 +83,6 @@ async function main(): Promise<void> {
     console.error('[编排] 启动扫描补封口失败（不阻断本次采集）：' + ((e as Error)?.message ?? e));
   }
   const targetUrl = resolveTargetUrl(args);
-  const demoDriver = hasFlag(args, 'demo') ? argValue(args, 'demo') : undefined;
-  const demoStop = argValue(args, 'demo-stop') || 'float';
 
   const t0 = Date.now();
   console.log('==============================================================');
@@ -100,12 +118,7 @@ async function main(): Promise<void> {
   // ---- [1] 采集 ----
   const tCaptureStart = Date.now();
   console.log('\n[' + STEP.capture + '/3] 正在启动受控浏览器与采集记录…（结束后用悬浮「结束采集」/ 关窗 / 终端回车）');
-  const capArgs = ['--run-dir', runDir, '--url', startUrl];
-  if (hasFlag(args, 'edge-shared-profile')) capArgs.push('--edge-shared-profile');
-  if (demoDriver) {
-    capArgs.push('--demo', demoDriver);
-    capArgs.push('--demo-stop', demoStop);
-  }
+  const capArgs = buildCaptureArgs(process.argv.slice(2), runDir, startUrl);
   const capExit = await spawnInherit('capture/capture-child.js', capArgs, '采集');
   const capMs = Date.now() - tCaptureStart;
   console.log('[' + STEP.capture + '/3] 采集结束（原始采集数据已封存）。耗时 ' + (capMs / 1000).toFixed(1) + ' 秒，退出码=' + capExit);
