@@ -2,7 +2,7 @@
 
 - 状态：Accepted（2026-10-20，Wayfinder #52 / #57 HITL 拍板）
 - 关联：#52（地图）、#55（证据能力）、#56（壳层资源）、#62（正文应用）、#53（走查）、#58（视觉基线）、#61（补采契约）
-- 影响面：新增 `replica/` 复刻工程；**不修改采集器运行时、数据契约与依赖链**
+- 影响面：新增 `replica/` 复刻工程；**不修改采集器运行时语义与依赖链**；仅接受 ADR-0008 的两项 additive 证据改动
 
 ## 1. 背景
 
@@ -219,7 +219,7 @@ replica/
 
 ### 2.10 与采集器的依赖隔离
 
-- 根 `package.json`、根 `tsconfig.json`、根测试脚本**零改动**（ADR 本身除外）。
+- 根 `package.json`、根 `tsconfig.json`、根测试脚本**零改动**（ADR 本身除外）；采集器的两项 additive（ADR-0008）由独立实现票修改采集器源码/测试/证据契约，不引入复刻依赖。
 - `replica/` 不 import `../../src/**`；不读取采集器 TypeScript 源码；只读取 `out/run-*/` 下的数据文件。
 - 不共享 `node_modules`、不共享 lockfile、不共享 Playwright 浏览器实例。
 - 根 `.gitignore` 追加：`replica/node_modules/`、`replica/dist/`、`replica/.local/`、`replica/public/map/`、`replica/tests/visual/baseline/`。
