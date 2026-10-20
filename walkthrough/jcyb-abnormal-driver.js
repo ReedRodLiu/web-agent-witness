@@ -18,7 +18,9 @@
 
 const TEA_FRAME = 'iframe.myIframe';
 const PANE = '.teaInfo-Pane';
-const API_GLOBS = ['**/surf/atmo/api*', '**/nafp/common/api*', '**/prod/managesystem/api*'];
+// 用正则而不是 glob：实测 Playwright 1.63 的 `**/surf/atmo/api*` 对带端口的 URL 不命中，
+// 而 `/\/surf\/atmo\/api/` 正则稳定命中（2026-10-20 探针：96 条总请求，glob 0 命中，正则命中）。
+const API_PATTERNS = [/\/surf\/atmo\/api/, /\/nafp\/common\/api/, /\/prod\/managesystem\/api/];
 
 function escRe(s) {
   return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -268,7 +270,7 @@ module.exports = async function jcybAbnormalDriver(page, d) {
     return route.continue();
   };
 
-  for (const g of API_GLOBS) await page.route(g, handler);
+  for (const p of API_PATTERNS) await page.route(p, handler);
 
   const runState = async (name, next, note, waitMs) => {
     await step(name, async () => {
@@ -309,7 +311,7 @@ module.exports = async function jcybAbnormalDriver(page, d) {
   // 恢复真实流量，并确认页面可回到正常态（不影响 Run A 的基线，只是收尾自检）。
   await step('B6. 解除注入并回到真实流量', async () => {
     state = 'pass';
-    for (const g of API_GLOBS) await page.unroute(g, handler);
+    for (const p of API_PATTERNS) await page.unroute(p, handler);
     await reloadBody();
     await page.waitForTimeout(2000);
     await addNote('SYNTHETIC run B 结束：已解除路由注入，恢复真实流量');
