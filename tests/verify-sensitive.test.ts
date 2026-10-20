@@ -192,6 +192,53 @@ test('URL query 中以 & 分隔的多个已指纹化秘密参数不误报（双�
   assert.equal(res.pass, true, '双轨已指纹化 query 均不得误报');
 });
 
+// ============================================================ ③ 票 #66：camelCase 复合键（门禁必须看得见）
+
+test('票66 raw 轨：hwUserToken=原值 → 命中（门禁不再有 camelCase 盲区）', () => {
+  const { analysisDir, rawDir } = buildFixture({
+    rawContent: {
+      'timeline.ndjson':
+        '{"v":1,"seq":1,"kind":"meta.session"}\n' +
+        '{"v":1,"seq":2,"kind":"net.request","url":"https://fixture.local/x?hwUserToken=DEMOhwUserTokenValue66"}\n',
+    },
+  });
+  const res = verifySensitive(analysisDir, rawDir);
+  assert.ok(res.raw.hits > 0, 'camelCase 复合键原值必须被 raw 轨命中');
+  assert.equal(res.pass, false, 'raw 轨泄漏 → 整体 FAIL');
+  assert.ok(
+    res.raw.details.some((d) => d.shape.startsWith('secret-key-value(hwusertoken)')),
+    '明细应含 secret-key-value(hwUserToken)：' + JSON.stringify(res.raw.details),
+  );
+});
+
+test('票66 raw 轨：已脱敏形态（<redacted> / sha256 指纹）与形似业务键不得误报', () => {
+  const safeUrl = 'https://fixture.local/x?hwUserToken=<redacted>&accessToken=sha256%3Aabcdef12&page=2&pageKey=DEMO_PAGEKEY_66';
+  const { analysisDir, rawDir } = buildFixture({
+    analysisContent: { 'index.json': safeUrl },
+    rawContent: {
+      'timeline.ndjson':
+        '{"v":1,"seq":1,"kind":"meta.session"}\n' +
+        '{"v":1,"seq":2,"kind":"net.request","url":"' + safeUrl + '"}\n',
+    },
+  });
+  const res = verifySensitive(analysisDir, rawDir);
+  assert.equal(res.bClass.hits, 0, 'B 类已脱敏 URL 不得误报：' + JSON.stringify(res.bClass.details));
+  assert.equal(res.raw.hits, 0, 'raw 已脱敏 URL 不得误报：' + JSON.stringify(res.raw.details));
+  assert.equal(res.pass, true, '双轨已脱敏 URL 均不得误报');
+});
+
+test('票66 门禁口径不变：空值 token 仍按既有口径命中（#67 由另票负责，本处不改）', () => {
+  const { analysisDir, rawDir } = buildFixture({
+    rawContent: {
+      'timeline.ndjson':
+        '{"v":1,"seq":1,"kind":"meta.session"}\n' +
+        '{"v":1,"seq":2,"kind":"net.request","url":"https://fixture.local/x?token=&funname=securityHandler/logoutUser"}\n',
+    },
+  });
+  const res = verifySensitive(analysisDir, rawDir);
+  assert.ok(res.raw.hits > 0, '空值 token 的既有口径（#67 误报）不得被本票改动');
+});
+
 // ============================================================ 防真空守卫：整体删除/空目录不得 PASS
 test('防真空：analysis/ 为空目录（filesScanned=0）→ bOk=false，pass=false', () => {
   const { analysisDir, rawDir } = buildFixture({ emptyAnalysis: true });

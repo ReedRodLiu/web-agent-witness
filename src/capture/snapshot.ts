@@ -752,6 +752,22 @@ export class SnapshotCapture {
     }
   }
 
+  /**
+   * URL 值清洗（票 #66）：直写 raw 的产物（决策留痕 `raw/meta/snapshots.json`）不经行级接缝，
+   * 其中的页面 URL 必须经**同一** capture-time URL 清洗出口（组合根注入 `sanitizeArtifactUrl`）。
+   * 注入缺失时原样返回（无注入 = 无 URL 通道，如实不猜）。
+   */
+  private sanitizeUrlValue(url: string): string {
+    const v = String(url ?? '');
+    if (!v || !this.sanitizeArtifactUrl) return v;
+    try {
+      return this.sanitizeArtifactUrl(v);
+    } catch {
+      // fail closed：决策留痕是直写 raw 的文本，清洗失败不得回退可能含凭据的原值。
+      return '<redacted>';
+    }
+  }
+
   private scheduleCandidate(
     page: Page,
     why: string,
@@ -1648,7 +1664,9 @@ export class SnapshotCapture {
         RESULT_CAP_PER_MIN: this.params.RESULT_CAP_PER_MIN,
       },
       simThreshold: this.simThreshold,
-      decisions: this.decisions,
+      // 票 #66：决策留痕直写 raw/meta/snapshots.json（不经行级接缝）——`page` 是页面 URL，
+      // 必须经**同一** URL 清洗出口，否则页面 URL 的凭据参数会原样落盘。
+      decisions: this.decisions.map((d) => ({ ...d, page: this.sanitizeUrlValue(d.page) })),
       // 结构序列化事实（票 06；只出事实，不下结论）：落盘数 / 字节 / 失败 / 触达预算 / 跨域 frame / DOM 对比件。
       struct: {
         enabled: this.structEnabled,

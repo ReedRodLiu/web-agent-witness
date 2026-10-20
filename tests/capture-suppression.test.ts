@@ -25,6 +25,8 @@ import {
   BODY_SCAN_CAP_BYTES,
   createSuppressEngine,
   fingerprint8,
+  isSecretKeyName,
+  normalizeKeyName,
   suppressRow,
   suppressTextSecrets,
 } from '../src/capture/suppress';
@@ -231,6 +233,195 @@ test('票11 行级接缝：net.request 头+请求侧 Cookie / net.response 头 /
   assert.equal(consoleRow.text, 'password=x', 'console 行由 console 通道处理（避免重复计数）');
 });
 
+// ==================================================================== ④ 票 #66：camelCase 秘密键 + URL 清洗统一出口
+
+/** 票 #66 假值（合成秘密；严禁真实凭证）。 */
+const HW_TOKEN_66 = 'DEMO_HW_USER_TOKEN_66_abcdef';
+const HW_TOKEN_FP_66 = fingerprint8(HW_TOKEN_66);
+
+test('票66 键名判定：camelCase 复合键命中（hwUserToken 与兄弟键），形似业务键放行', () => {
+  // 归一化：只改驼峰边界，不改落盘值
+  assert.equal(normalizeKeyName('hwUserToken'), 'hw_user_token');
+  assert.equal(normalizeKeyName('pageKey'), 'page_key');
+  assert.equal(normalizeKeyName('APIKey'), 'api_key');
+  assert.equal(normalizeKeyName('orderNo'), 'order_no');
+
+  // 必命中：hwUserToken 与兄弟键（票 #66 验收列出的族）
+  for (const k of ['hwUserToken', 'accessToken', 'refreshToken', 'authToken', 'idToken', 'sessionToken', 'userToken']) {
+    assert.equal(isSecretKeyName(k), true, k + ' 必须命中（camelCase 复合键）');
+  }
+  // 复合词形态（尾两段）：apiKey / accessKey / privateKey / clientSecret
+  for (const k of ['apiKey', 'accessKey', 'privateKey', 'clientSecret']) {
+    assert.equal(isSecretKeyName(k), true, k + ' 必须命中（尾两段秘密复合词）');
+  }
+  // 必放行：形似业务键（裸 key 不在词表内；位置规则不误伤业务字段名）
+  for (const k of ['pageKey', 'page', 'orderNo', 'keyboard', 'tokenizer', 'sessionStorage', 'ticketCount', 'design', 'author']) {
+    assert.equal(isSecretKeyName(k), false, k + ' 不得命中（业务字段名不被误伤）');
+  }
+  // 既有整词边界语义逐字不变（回归锁）
+  for (const k of ['token', 'access_token', 'password', 'sessionid', 'signature']) {
+    assert.equal(isSecretKeyName(k), true, k + ' 既有语义必须仍命中');
+  }
+  // 引擎各通道同源：URL query / JSON 键 / storage 键 / 自由文本
+  const eng = createSuppressEngine();
+  const u = eng.captureUrl('https://x.example/api?hwUserToken=' + HW_TOKEN_66 + '&page=2');
+  assert.ok(u.includes('hwUserToken=<redacted>'), u);
+  assert.ok(!u.includes(HW_TOKEN_66), '原值不得出现在清洗结果里：' + u);
+  assert.ok(u.includes('page=2'), '普通 query 参数逐字保留：' + u);
+  assert.deepEqual(eng.suppressStorageValue('hwUserToken', HW_TOKEN_66), {
+    secret: true,
+    valueForm: 'sha256:' + HW_TOKEN_FP_66,
+  });
+  const json = eng.suppressJsonText(JSON.stringify({ hwUserToken: HW_TOKEN_66, page: '2' }));
+  assert.ok(json.includes('"hwUserToken":"sha256:' + HW_TOKEN_FP_66 + '"'), json);
+  assert.ok(json.includes('"page":"2"'), '业务字段逐字保留：' + json);
+  assert.ok(suppressTextSecrets('hwUserToken=' + HW_TOKEN_66).includes('sha256:' + HW_TOKEN_FP_66));
+});
+
+test('票66 URL 清洗统一出口：URL 型行字段 / URL 型 HTTP 头 / 路由 URL 全覆盖，普通参数可读', () => {
+  const eng = createSuppressEngine();
+  // ① 时间线行的全部 URL 型字段
+  const row = rowOf('net.request', {
+    url: 'https://x.example/api?hwUserToken=' + HW_TOKEN_66,
+    page: { url: 'https://x.example/lab?hwUserToken=' + HW_TOKEN_66 + '&page=2&pageKey=KEEP_ME' },
+    target: { href: 'https://x.example/go?accessToken=' + HW_TOKEN_66 },
+    wsUrl: 'wss://x.example/socket?hwUserToken=' + HW_TOKEN_66,
+    targetUrl: 'https://x.example/start?hwUserToken=' + HW_TOKEN_66,
+    headers: { referer: 'https://x.example/lab?hwUserToken=' + HW_TOKEN_66 + '&page=2' },
+  });
+  const out = suppressRow(row, eng);
+  const text = JSON.stringify(out);
+  assert.ok(!text.includes(HW_TOKEN_66), '行内不得残留原值：' + text);
+  assert.ok(String(out.url).includes('hwUserToken=<redacted>'), String(out.url));
+  assert.ok(String((out.page as { url: string }).url).includes('hwUserToken=<redacted>'));
+  assert.ok(String((out.page as { url: string }).url).includes('page=2'), '普通 query 参数逐字保留');
+  assert.ok(String((out.page as { url: string }).url).includes('pageKey=KEEP_ME'), '形似业务键逐字保留');
+  assert.ok(String((out.target as { href: string }).href).includes('accessToken=sha256%3A'), String((out.target as { href: string }).href));
+  assert.ok(String(out.wsUrl).includes('hwUserToken=<redacted>'), String(out.wsUrl));
+  assert.ok(String(out.targetUrl).includes('hwUserToken=<redacted>'), String(out.targetUrl));
+  // ② URL 型 HTTP 头（referer / location…）——页面 URL 的 query 会随 referer 原样复制一份
+  const headers = eng.suppressRequestHeaders({
+    referer: 'https://x.example/lab?hwUserToken=' + HW_TOKEN_66 + '&page=2',
+    location: '/next?hwUserToken=' + HW_TOKEN_66,
+    origin: 'https://x.example',
+    'content-location': 'https://x.example/base?hwUserToken=' + HW_TOKEN_66,
+    'content-type': 'application/json',
+  }) as Record<string, string>;
+  assert.ok(!JSON.stringify(headers).includes(HW_TOKEN_66), '头内不得残留原值：' + JSON.stringify(headers));
+  assert.ok(headers['referer'].includes('hwUserToken=<redacted>'), headers['referer']);
+  assert.ok(headers['referer'].includes('page=2'), 'referer 的普通参数逐字保留');
+  assert.ok(headers['location'].includes('hwUserToken=<redacted>'), '相对形态的 location 也要脱敏：' + headers['location']);
+  assert.ok(headers['location'].startsWith('/next?'), '相对形态保持不变：' + headers['location']);
+  assert.ok(headers['content-location'].includes('<redacted>'), headers['content-location']);
+  assert.equal(headers['origin'], 'https://x.example', '无凭据的 origin 不动');
+  assert.equal(headers['content-type'], 'application/json', '非 URL 头不动');
+  // ③ 路由 URL（snap.mark.routeInfo.from/to）
+  const snap = suppressRow(rowOf('snap.mark', {
+    routeInfo: { type: 'path', from: 'https://x.example/a?hwUserToken=' + HW_TOKEN_66, to: 'https://x.example/b?hwUserToken=' + HW_TOKEN_66 },
+  }), eng);
+  const ri = snap.routeInfo as { from: string; to: string };
+  assert.ok(ri.from.includes('hwUserToken=<redacted>'), ri.from);
+  assert.ok(ri.to.includes('hwUserToken=<redacted>'), ri.to);
+  // ④ 幂等：再跑一次不产生「占位符的指纹」
+  const twice = eng.captureUrl(String(out.url));
+  assert.equal(twice, String(out.url), 'URL 清洗必须幂等：' + twice);
+});
+
+test('票66 集成：页面 URL 带 hwUserToken → raw 全量字节零明文 + page=2/pageKey 可读 + clock/struct/referer 均脱敏', async (t) => {
+  const fixture = await startFixture();
+  const runDir = path.join(os.tmpdir(), 'ac-suppress66-' + Date.now() + '-' + Math.random().toString(16).slice(2, 6));
+  fs.mkdirSync(runDir, { recursive: true });
+  const pageUrl = fixture.replicaLabUrl + '?hwUserToken=' + HW_TOKEN_66 + '&page=2&pageKey=DEMO_PAGEKEY_66';
+  try {
+    const { code, out } = await runCapture(runDir, pageUrl, 'fixture/demo-driver-replica.js', {
+      AC_PARAMS_JSON: JSON.stringify({ snapshot: { QUIET_SIG_MS: 200, QUIET_ANY_MS: 100, MIN_INTERVAL_MS: 300 } }),
+    });
+    assert.equal(code, 0, '采集子进程应正常退出（exit=' + code + '）\n' + out.slice(-2000));
+    const rawDir = path.join(runDir, 'raw');
+    const rows = readRows(runDir);
+
+    await t.test('判据A（硬断言）：raw 全量字节扫描 hwUserToken 原值命中 = 0', () => {
+      const { hits, files } = scanRawForSecrets(rawDir, [HW_TOKEN_66]);
+      assert.ok(files >= 5, '扫描面必须覆盖到 raw/ 全部文件（实际 ' + files + ' 个）');
+      assert.deepEqual(hits, [], 'hwUserToken 原值在 raw/ 必须 0 命中：' + JSON.stringify(hits));
+    });
+
+    await t.test('判据B：时间线行的页面 URL 落 <redacted>，普通参数（page=2 / pageKey）逐字可读', () => {
+      const pageUrls = rows.map((r) => String(r.page?.url ?? '')).filter((u) => u.includes('hwUserToken'));
+      assert.ok(pageUrls.length >= 1, '应至少一行带页面 URL：' + JSON.stringify(rows.slice(0, 3)));
+      for (const u of pageUrls) {
+        assert.ok(u.includes('hwUserToken=<redacted>'), '页面 URL 必须是占位符形态：' + u);
+        assert.ok(u.includes('page=2'), '普通 query 参数逐字保留：' + u);
+        assert.ok(u.includes('pageKey=DEMO_PAGEKEY_66'), '形似业务键逐字保留：' + u);
+      }
+    });
+
+    await t.test('判据C：raw/meta/clock.json 的 pageId 脱敏（clock 样本不经行级接缝）', () => {
+      const clockFile = path.join(rawDir, 'meta', 'clock.json');
+      assert.ok(fs.existsSync(clockFile), '应产出 raw/meta/clock.json');
+      const clockText = fs.readFileSync(clockFile, 'utf8');
+      assert.ok(!clockText.includes(HW_TOKEN_66), 'clock.json 不得含原值：' + clockText.slice(0, 400));
+      const clock = JSON.parse(clockText) as { pages: Array<{ pageId: string }> };
+      assert.ok(clock.pages.length >= 1, '应有页面级校准样本');
+      for (const p of clock.pages) {
+        assert.ok(!p.pageId.includes(HW_TOKEN_66), 'pageId 不得含原值：' + p.pageId);
+        if (p.pageId.includes('hwUserToken')) assert.ok(p.pageId.includes('<redacted>'), 'pageId 应为占位符形态：' + p.pageId);
+      }
+    });
+
+    await t.test('判据D：请求头 referer（页面 URL 的复制份）脱敏', () => {
+      const withReferer = rows.filter((r) => r.kind === 'net.request' && r.headers && typeof r.headers === 'object');
+      const referers = withReferer
+        .map((r) => String((r.headers as Record<string, string>)['referer'] ?? ''))
+        .filter((v) => v.includes('hwUserToken'));
+      assert.ok(referers.length >= 1, '应有带 referer 的请求行（页面加载子资源时）');
+      for (const v of referers) {
+        assert.ok(v.includes('hwUserToken=<redacted>'), 'referer 必须是占位符形态：' + v);
+        assert.ok(!v.includes(HW_TOKEN_66), 'referer 不得含原值：' + v);
+      }
+    });
+
+    await t.test('判据E：结构产物（struct blob）内的页面 URL 脱敏', () => {
+      const structDir = path.join(rawDir, 'blobs', 'struct');
+      assert.ok(fs.existsSync(structDir), '应产出结构产物目录');
+      const files = fs.readdirSync(structDir).filter((f) => f.endsWith('.json'));
+      assert.ok(files.length >= 1, '应至少一份结构产物');
+      for (const f of files) {
+        const text = fs.readFileSync(path.join(structDir, f), 'utf8');
+        assert.ok(!text.includes(HW_TOKEN_66), '结构产物不得含原值：' + f);
+        if (text.includes('hwUserToken')) assert.ok(text.includes('<redacted>'), '结构产物应为占位符形态：' + f);
+      }
+    });
+
+    await t.test('判据F：快照决策留痕（raw/meta/snapshots.json，直写不经行级接缝）脱敏', () => {
+      const decisionsFile = path.join(rawDir, 'meta', 'snapshots.json');
+      assert.ok(fs.existsSync(decisionsFile), '应产出 raw/meta/snapshots.json');
+      const text = fs.readFileSync(decisionsFile, 'utf8');
+      assert.ok(!text.includes(HW_TOKEN_66), '决策留痕不得含原值');
+      const doc = JSON.parse(text) as { decisions: Array<{ page?: string }> };
+      assert.ok(doc.decisions.length >= 1, '应至少一条决策记录');
+      for (const d of doc.decisions) {
+        assert.ok(!String(d.page ?? '').includes(HW_TOKEN_66), '决策留痕的页面 URL 不得含原值：' + String(d.page));
+      }
+    });
+  } finally {
+    try {
+      fixture.close();
+    } catch {
+      /* ignore */
+    }
+    if (!process.env.AC_SUP_KEEP) {
+      try {
+        fs.rmSync(runDir, { recursive: true, force: true });
+      } catch {
+        /* ignore */
+      }
+    } else {
+      console.log('[票66] run 目录保留在：' + runDir);
+    }
+  }
+});
+
 test('票11 用户覆盖注入口：extraSecretKeyPattern / extraHighRiskHeaders 生效且规则指纹变化', () => {
   const base = createSuppressEngine();
   const ov = createSuppressEngine({ overrides: { extraSecretKeyPattern: 'corppass', extraHighRiskHeaders: ['x-corp-signature'] } });
@@ -282,6 +473,8 @@ const SURVIVORS = [
 
 interface FixtureUrls {
   secretLabUrl: string;
+  /** 票 #66 集成用例：带子资源的页面（用于取到带 referer 的请求行）。 */
+  replicaLabUrl: string;
   close: () => void;
 }
 

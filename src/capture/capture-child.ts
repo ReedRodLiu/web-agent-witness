@@ -126,7 +126,6 @@ import { buildInjectScript } from './inject-script';
 import { buildSnapGlue } from './snap-glue';
 import { SnapshotCapture } from './snapshot';
 import { buildAssetsDoc, writeAssetsDoc, resolveAssetLimits, type AssetsSummary } from './assets';
-import { sanitizeCaptureUrl } from './asset-url';
 import { resolveStructLimits } from './struct';
 import { loadParams, manifestParamsView } from './params';
 import { startCollector, CollectorHandle } from './transport';
@@ -589,7 +588,8 @@ async function run(opts: ParsedCli): Promise<void> {
       alsoDomBundle: opts.alsoDomBundle,
       // ADR-0002 写盘前阻断：结构产物的 URL 型字段与时间线行走**同一**统一引擎（票 11 起；
       // 票 10 的窄规则已由统一引擎吸收），节点文本另经值形态阻断（suppressStructText 接缝）。
-      sanitizeArtifactUrl: (u) => sanitizeCaptureUrl(u, (x) => suppressEngine.suppressUrl(x)),
+      // 票 #66：统一出口 = 引擎的 `captureUrl`（壳层 `hwUserToken` → `<redacted>` + 其余键 → 指纹）。
+      sanitizeArtifactUrl: (u) => suppressEngine.captureUrl(u),
       sanitizeStructText: (t) => suppressEngine.suppressJsonText(t), // 结构 JSON 必须走 JSON 感知层（防 key=value 正则吞引号破坏 JSON）
       onLog: (m) => log(m),
       // 票 09 additive 接缝：kept 快照落行后「随快照采」浏览器状态（storage.snapshot / storage.cookies）。
@@ -617,7 +617,7 @@ async function run(opts: ParsedCli): Promise<void> {
   // manifest（启动即创建；不含任何宿主绝对路径）
   createManifest(runDir, {
     startedAt: Date.now(),
-    targetUrl: opts.url || '',
+    targetUrl: opts.url ? suppressEngine.captureUrl(opts.url) : '',
     mode: opts.mode,
     tool: {
       capture: CAPTURE_TOOL_VERSION,
@@ -674,7 +674,7 @@ async function run(opts: ParsedCli): Promise<void> {
       try {
         const built = await buildAssetsDoc(ctx.pages(), {
           runId: path.basename(runDir),
-          sanitizeUrl: (u) => sanitizeCaptureUrl(u, (x) => suppressEngine.suppressUrl(x)),
+          sanitizeUrl: (u) => suppressEngine.captureUrl(u),
           pageRefFor,
           limits: resolveAssetLimits(),
           onWarn: (m) => log('[警告] ' + m),
@@ -970,8 +970,11 @@ async function run(opts: ParsedCli): Promise<void> {
     const perfNow = Number(rec.perfNow);
     if (!Number.isFinite(timeOrigin) || !Number.isFinite(perfNow)) return;
     const nodeNow = Date.now();
+    // 票 #66：`pageId` 取的是**页面 URL**（iframe 的 URL 可能自带 `hwUserToken` 等凭据）——
+    // clock.json 由 writer 直写、不经行级接缝，故此处必须显式走同一 URL 清洗出口。
+    const rawPageUrl = String((rec.page as Record<string, unknown> | undefined)?.url ?? 'unknown');
     const sample: ClockSample = {
-      pageId: String((rec.page as Record<string, unknown> | undefined)?.url ?? 'unknown'),
+      pageId: rawPageUrl === 'unknown' ? rawPageUrl : suppressEngine.captureUrl(rawPageUrl),
       timeOrigin,
       syncedAt: nodeNow,
       nodeNow,
@@ -1240,7 +1243,8 @@ async function run(opts: ParsedCli): Promise<void> {
       const perfNow = Number(c.perfNow);
       const wall = Number(c.wall);
       const sample: ClockSample = {
-        pageId: String(c.url),
+        // 票 #66：pageId 是**页面 URL**——与页内 meta.clock 样本同一处理（走 URL 清洗出口）。
+        pageId: suppressEngine.captureUrl(String(c.url)),
         timeOrigin,
         syncedAt: wall,
         nodeNow: wall,

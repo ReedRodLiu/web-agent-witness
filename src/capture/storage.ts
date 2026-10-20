@@ -24,7 +24,7 @@
  */
 import type { CDPSession, Page } from 'playwright';
 import type { TimelineRowInput } from '../timeline/writer';
-import { PASSWORD_KEY_RE, SECRET_KEY_RE, fingerprint8 } from './suppress';
+import { PASSWORD_KEY_RE, SECRET_KEY_RE, fingerprint8, isSecretKeyName, isPasswordKeyName } from './suppress';
 import type { CookieObservation } from './network';
 
 // ------------------------------------------------------------------ 秘密键词表（票 11 统一引擎；保留导出名供既有引用/测试）
@@ -57,9 +57,10 @@ export interface StorageEntry {
 /** 秘密键判定 + 落盘形态（纯函数；KR10 修复与反证单测的直接对象）。 */
 export function storageValueForm(key: string, value: unknown): { secret: boolean; valueForm?: string } {
   const k = String(key ?? '');
-  if (!STORAGE_SECRET_KEY_RE.test(k)) return { secret: false };
+  // 票 #66：键名判定 = 整词边界 ∪ camelCase 复合键（与引擎同一判定器，避免两套方言）。
+  if (!isSecretKeyName(k)) return { secret: false };
   const v = typeof value === 'string' ? value : String(value ?? '');
-  if (STORAGE_PASSWORD_KEY_RE.test(k)) return { secret: true, valueForm: '<password>' };
+  if (isPasswordKeyName(k)) return { secret: true, valueForm: '<password>' };
   return { secret: true, valueForm: 'sha256:' + fingerprint8(v) };
 }
 

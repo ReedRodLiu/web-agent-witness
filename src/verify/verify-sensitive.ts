@@ -31,6 +31,10 @@ import {
   RE_BEARER,
   RE_AKIA,
   RE_KEYVAL,
+  RE_KEYVAL_COMPOUND,
+  createSecretKeyMatcher,
+  SECRET_KEY_RE,
+  SECRET_KEY_EXACT_RE,
 } from '../capture/suppress';
 
 /**
@@ -81,6 +85,13 @@ export interface SensitiveResult {
   raw: SensitiveTrack;
 }
 
+/**
+ * 秘密键判定器（与采集期**同源**：同一词表 + 票 #66 的 camelCase 复合键规则）。
+ * `onlyCompound` = 既有整词边界词表**未**覆盖的驼峰键（`hwUserToken` 等）——
+ * 与 `RE_KEYVAL` 互补 ⇒ 不重复计数、不重复命中。
+ */
+const SECRET_KEY_MATCHER = createSecretKeyMatcher(SECRET_KEY_RE, SECRET_KEY_EXACT_RE);
+
 /** 对一段文本跑全部值形态判据，返回命中的原始值片段（已脱敏形态跳过）。 */
 function scanTextForOriginalSecrets(text: string, fileLabel: string): SecretHit[] {
   const out: SecretHit[] = [];
@@ -114,6 +125,19 @@ function scanTextForOriginalSecrets(text: string, fileLabel: string): SecretHit[
     const val = m[2];
     // 取「首个分隔符前的核心值」：\\S+ 在 JSON 无空格上下文会越过 " , } 吞掉后续结构，
     // 按前缀截断既避免把已落盘的脱敏形态误判为原始值，又不漏检（核心段非脱敏形态仍判命中）。
+    const coreM = /^[^"',;}&\s]+/.exec(val);
+    const coreVal = coreM ? coreM[0] : val;
+    if (isAlreadyRedactedShape(coreVal)) continue;
+    push(m, 'secret-key-value(' + String(key).toLowerCase() + ')', key + '=' + coreVal, m.index ?? 0);
+  }
+  // ⑥ 复合键名（camelCase；票 #66）：`hwUserToken=` / `accessToken=` 等既有整词边界**不**命中的
+  //    驼峰键——门禁必须看得见它们，否则采集期漏拦时永远测不出来（票 #50/#66 的门禁盲区）。
+  //    与 ⑤ 互补（`onlyCompound` 排除既有词表已覆盖的键）⇒ 不重复计数。
+  //    ⚠️ 取值判定与 ⑤ 一致（空值仍按「首个分隔符前的核心值」截断）——**不修 #67 的空值误报**。
+  for (const m of text.matchAll(RE_KEYVAL_COMPOUND)) {
+    const key = m[1];
+    if (!SECRET_KEY_MATCHER.onlyCompound(key)) continue;
+    const val = m[2];
     const coreM = /^[^"',;}&\s]+/.exec(val);
     const coreVal = coreM ? coreM[0] : val;
     if (isAlreadyRedactedShape(coreVal)) continue;
