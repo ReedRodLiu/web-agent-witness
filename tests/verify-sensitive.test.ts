@@ -227,16 +227,116 @@ test('票66 raw 轨：已脱敏形态（<redacted> / sha256 指纹）与形似�
   assert.equal(res.pass, true, '双轨已脱敏 URL 均不得误报');
 });
 
-test('票66 门禁口径不变：空值 token 仍按既有口径命中（#67 由另票负责，本处不改）', () => {
+// ============================================================ ④ 票 #67：空值不是秘密（误报修复）
+// 票 #66 的「空值 token 仍按既有口径命中」口径**由本票反转**（见下方 raw 轨用例）。
+// #66 的 camelCase 复合键**非空**值判定保持不变（上方「票66 raw 轨：hwUserToken=原值 → 命中」仍为绿灯）。
+
+/** 空值形态清单（票 #67 覆盖口径；值一律为空 ⇒ 不可能是可重放的秘密）。 */
+const T67_EMPTY_FORMS: readonly string[] = [
+  'token=', // 行尾空值
+  'token=&funname=securityHandler/logoutUser&returntype=json&otherParam=&token=', // URL query 空参数（票面样本）
+  'token=""', // 空引号对（双引号）
+  "token=''", // 空引号对（单引号）
+  'token=%22%22', // 空引号对的 URL 编码形态
+  'hwUserToken=&x=1', // camelCase 复合键（#66 通道）的空值
+];
+
+test('票67 raw 轨：空值 token（token= / token=&… / token="" / token=\'\' / token=%22%22）→ 不命中', () => {
+  const { analysisDir, rawDir } = buildFixture({
+    rawContent: {
+      // 纯文本形态（不经 JSON 转义）：逐条空值形态
+      'notes.txt': T67_EMPTY_FORMS.join('\n') + '\n',
+      // 时间线 JSON 行形态：URL 恰好以 `token=` 结尾（其引号是 JSON 字符串的收尾引号）
+      'timeline.ndjson':
+        '{"v":1,"seq":1,"kind":"meta.session"}\n' +
+        '{"v":1,"seq":2,"kind":"net.request","url":"https://fixture.local/x?token="}\n' +
+        '{"v":1,"seq":3,"kind":"net.request","url":"https://fixture.local/x?token=&funname=securityHandler/logoutUser"}\n',
+    },
+  });
+  const res = verifySensitive(analysisDir, rawDir);
+  assert.equal(res.raw.hits, 0, '空值不得被当成原始秘密命中：' + JSON.stringify(res.raw.details));
+  assert.equal(res.pass, true, '仅含空值 token 的 raw 轨应 PASS（误报消除）');
+});
+
+test('票67 B 类：空值 token 同样不命中（B 类轨不得误报）', () => {
+  const { analysisDir, rawDir } = buildFixture({
+    analysisContent: {
+      'notes.md': T67_EMPTY_FORMS.join('\n') + '\n',
+      'index.json': JSON.stringify({
+        overview: { events: 1 },
+        note: 'url=https://fixture.local/x?token=',
+      }),
+    },
+  });
+  const res = verifySensitive(analysisDir, rawDir);
+  assert.equal(res.bClass.hits, 0, 'B 类空值不得被当成原始秘密命中：' + JSON.stringify(res.bClass.details));
+  assert.equal(res.pass, true, '仅含空值 token 的 B 类应 PASS');
+});
+
+test('票67 反向证明：同夹具内**非空** token 仍命中（空值修正不得削弱非空判定）', () => {
+  const { analysisDir, rawDir } = buildFixture({
+    rawContent: {
+      'notes.txt': T67_EMPTY_FORMS.join('\n') + '\n' + 'token=a\n' + 'token=x1\n' + 'token=DEMOSECRET67\n',
+    },
+  });
+  const res = verifySensitive(analysisDir, rawDir);
+  assert.equal(res.raw.hits, 3, '三条非空 token 必须各命中一次：' + JSON.stringify(res.raw.details));
+  assert.ok(
+    res.raw.details.every((d) => d.shape.startsWith('secret-key-value(token)')),
+    '明细应全为 secret-key-value(token)：' + JSON.stringify(res.raw.details),
+  );
+  assert.equal(res.pass, false, '非空值泄漏 → 整体 FAIL');
+});
+
+test('票67 反向证明：camelCase 复合键（#66 通道）的非空值仍命中、空值不命中', () => {
+  const { analysisDir, rawDir } = buildFixture({
+    rawContent: {
+      'notes.txt': 'hwUserToken=DEMOhwUserTokenValue67\nhwUserToken=&x=1\n',
+    },
+  });
+  const res = verifySensitive(analysisDir, rawDir);
+  assert.equal(res.raw.hits, 1, '仅非空的 camelCase 复合键命中：' + JSON.stringify(res.raw.details));
+  assert.ok(
+    res.raw.details.some((d) => d.shape.startsWith('secret-key-value(hwusertoken)')),
+    '明细应含 secret-key-value(hwUserToken)：' + JSON.stringify(res.raw.details),
+  );
+});
+
+test('票67 指纹 / 占位符仍不命中（幂等护栏不被空值修正放宽）', () => {
+  const { analysisDir, rawDir } = buildFixture({
+    rawContent: {
+      'notes.txt':
+        'token=sha256:abcdef12\n' +
+        'token=sha256%3Aabcdef12\n' +
+        'token=<password>\n' +
+        'token=<redacted>\n' +
+        'hwUserToken=<redacted>\n' +
+        'token=DEMOSECRET67\n',
+    },
+  });
+  const res = verifySensitive(analysisDir, rawDir);
+  assert.equal(res.raw.hits, 1, '仅真实非空值命中（指纹/占位符不计）：' + JSON.stringify(res.raw.details));
+  assert.ok(
+    res.raw.details.every((d) => d.sample === 'token=DEMOSECRET67'),
+    '命中样本应只有真实值：' + JSON.stringify(res.raw.details),
+  );
+});
+
+test('票67 不得因空值修正而漏掉后续真秘密（空参数后的 key=value 仍逐个判定）', () => {
   const { analysisDir, rawDir } = buildFixture({
     rawContent: {
       'timeline.ndjson':
         '{"v":1,"seq":1,"kind":"meta.session"}\n' +
-        '{"v":1,"seq":2,"kind":"net.request","url":"https://fixture.local/x?token=&funname=securityHandler/logoutUser"}\n',
+        '{"v":1,"seq":2,"kind":"net.request","url":"https://fixture.local/x?token=&password=DEMOREAL67"}\n' +
+        '{"v":1,"seq":3,"kind":"net.request","url":"https://fixture.local/x?token=sha256:abcdef12&password=DEMOREAL67"}\n',
     },
   });
   const res = verifySensitive(analysisDir, rawDir);
-  assert.ok(res.raw.hits > 0, '空值 token 的既有口径（#67 误报）不得被本票改动');
+  assert.equal(res.raw.hits, 2, '两条 URL 里的 password 真秘密都要命中：' + JSON.stringify(res.raw.details));
+  assert.ok(
+    res.raw.details.every((d) => d.shape.startsWith('secret-key-value(password)')),
+    '明细应全为 secret-key-value(password)：' + JSON.stringify(res.raw.details),
+  );
 });
 
 // ============================================================ 防真空守卫：整体删除/空目录不得 PASS
