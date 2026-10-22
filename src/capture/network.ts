@@ -68,6 +68,7 @@
  */
 import type { BrowserContext, CDPSession, Page, Request, Response } from 'playwright';
 import type { BlobRef, TimelineRowInput } from '../timeline/writer';
+import { createSuppressEngine } from './suppress';
 
 // ------------------------------------------------------------------ 冻结值（spec §7）
 /** 元数据白名单（spec §2.3 / 票 04 checklist①）。 */
@@ -244,6 +245,8 @@ export interface NetworkSink {
 export interface NetworkCaptureOptions {
   /** 内部构造注入点（测试用；冻结默认值不变）。 */
   limits?: Partial<NetLimits>;
+  /** 网络摘要里的 page URL 使用与其他采集产物相同的 capture-time 出口。 */
+  sanitizeUrl?: (rawUrl: string) => string;
   /** body 白名单（默认 F5 冻结三型；可覆盖，默认值不变）。 */
   bodyWhitelist?: readonly string[];
   /** 降级登记出口（写入 `manifest.degrade[]`）。 */
@@ -424,6 +427,7 @@ export class NetworkCapture {
   private readonly sink: NetworkSink;
   private readonly limits: NetLimits;
   private readonly bodyWhitelist: readonly string[];
+  private readonly sanitizeUrl: (rawUrl: string) => string;
   private readonly onDegrade: (code: string, reason: string, action: string) => void;
   private readonly onWarn: (message: string) => void;
   private readonly onDownloadCandidate: (info: {
@@ -485,6 +489,7 @@ export class NetworkCapture {
     this.sink = sink;
     this.limits = { ...DEFAULT_NET_LIMITS, ...(opts?.limits ?? {}) };
     this.bodyWhitelist = opts?.bodyWhitelist ?? NET_BODY_WHITELIST;
+    this.sanitizeUrl = opts?.sanitizeUrl ?? createSuppressEngine().captureUrl;
     this.onDegrade = opts?.onDegrade ?? (() => {});
     this.onWarn = opts?.onWarn ?? (() => {});
     this.onDownloadCandidate = opts?.onDownloadCandidate ?? (() => {});
@@ -640,7 +645,7 @@ export class NetworkCapture {
       cdpOffsetMedianMs: median(offsets),
       cdpOffsetSamples: offsets.length,
       // 页面归属（F3：manifest 记 pageId→url；多标签归属细化归票 17）
-      pages: this.pages.map((p) => ({ pageId: p.pageId, url: this.safeUrl(p.page) })),
+      pages: this.pages.map((p) => ({ pageId: p.pageId, url: this.summaryUrl(p.page) })),
       limits: { ...this.limits },
       whitelist: [...NET_CHANNEL_WHITELIST],
       bodyWhitelist: [...this.bodyWhitelist],
@@ -651,6 +656,15 @@ export class NetworkCapture {
   private safeUrl(page: Page): string {
     try {
       return page.url() || '';
+    } catch {
+      return '';
+    }
+  }
+
+  /** A sanitizer failure must omit the URL instead of returning its raw value. */
+  private summaryUrl(page: Page): string {
+    try {
+      return this.sanitizeUrl(this.safeUrl(page));
     } catch {
       return '';
     }

@@ -446,6 +446,21 @@ async function run(opts: ParsedCli): Promise<void> {
   const profileSpec: ProfileSpec = resolveProfile(process.env, opts.profileArg);
   // 参数集中化（20 定案）：配置文件 + 运行期覆盖 → 本 run 实际生效值（落 manifest.params）。
   const resolvedParams = loadParams();
+  // capture-time 高危秘密阻断（ADR-0002 / spec §2.10 / 工单 13 Answer，票 11 统一引擎）：
+  // 三个写盘点全部在**写盘前**改写自己落盘的数据形态（不改浏览器实际请求、不需 CDP 拦截）：
+  //  ① 行级接缝（setRowSanitizer）：net.request 的 headers/url + 请求侧 Cookie（context.cookies 补捕获）、
+  //     net.response 响应头（含 Set-Cookie）、net.ws.frame / net.sse.msg 载荷、action 值、
+  //     download.record 采样、snap.mark 路由 URL——URL 型字段（url/page.url/target.href）为票 10
+  //     冻结语义的统一化（键名清单为其超集，指纹同一）；
+  //  ② blob 级接缝（setBlobSanitizer）：`requestfinished` 后 body 落盘前（128KB cap / 高危 MIME 仍扫）、
+  //     下载文本白名单内容——截图/视频/DOM 对比件不适用 capture-time（ADR-0002 决策③）；
+  //  ③ 结构树接缝（sanitizeStructText / sanitizeArtifactUrl）：票 06 既有 URL 接缝 + 票 11 值形态接缝。
+  // 规则来源 = 脱敏规则三件套（内置默认库 + 可选用户覆盖文件 + run 快照），仅调用时机提前到采集期；
+  // 票 09 console 值形态抑制与票 10 suppressAuthParamsInUrl 窄规则由本引擎吸收（各自保留薄壳导出）。
+  const suppressOverrides = loadSuppressOverrides();
+  const suppressEngine: SuppressEngine = createSuppressEngine({ overrides: suppressOverrides.overrides });
+  writer.setRowSanitizer((row) => suppressRow(row, suppressEngine));
+  writer.setBlobSanitizer((buf, meta) => suppressEngine.suppressBlob(buf, meta));
   // 网络采集通道（票 04）：行经同一写盘出口（首行门 + TimelineWriter），大负载经 writeBlob 外置。
   let netCapture: NetworkCapture | null = null;
   // 下载通道（票 10）：page/context `on('download')` + 与网络通道的 URL 配对 / expectedDownload 标注。
@@ -474,6 +489,7 @@ async function run(opts: ParsedCli): Promise<void> {
     },
     {
       limits: resolveNetLimits(process.env, { bodySessionQuotaBytes: profileSpec.bodySessionQuotaBytes }),
+      sanitizeUrl: (url) => suppressEngine.captureUrl(url),
       onDegrade: (code, reason, action) => {
         degrade.add(code, reason, { atSeq: writer.count, action });
         log('[降级] ' + code + '：' + reason);
@@ -507,21 +523,6 @@ async function run(opts: ParsedCli): Promise<void> {
       faults: resolveDownloadFaults(),
     },
   );
-  // capture-time 高危秘密阻断（ADR-0002 / spec §2.10 / 工单 13 Answer，票 11 统一引擎）：
-  // 三个写盘点全部在**写盘前**改写自己落盘的数据形态（不改浏览器实际请求、不需 CDP 拦截）：
-  //  ① 行级接缝（setRowSanitizer）：net.request 的 headers/url + 请求侧 Cookie（context.cookies 补捕获）、
-  //     net.response 响应头（含 Set-Cookie）、net.ws.frame / net.sse.msg 载荷、action 值、
-  //     download.record 采样、snap.mark 路由 URL——URL 型字段（url/page.url/target.href）为票 10
-  //     冻结语义的统一化（键名清单为其超集，指纹同一）；
-  //  ② blob 级接缝（setBlobSanitizer）：`requestfinished` 后 body 落盘前（128KB cap / 高危 MIME 仍扫）、
-  //     下载文本白名单内容——截图/视频/DOM 对比件不适用 capture-time（ADR-0002 决策③）；
-  //  ③ 结构树接缝（sanitizeStructText / sanitizeArtifactUrl）：票 06 既有 URL 接缝 + 票 11 值形态接缝。
-  // 规则来源 = 脱敏规则三件套（内置默认库 + 可选用户覆盖文件 + run 快照），仅调用时机提前到采集期；
-  // 票 09 console 值形态抑制与票 10 suppressAuthParamsInUrl 窄规则由本引擎吸收（各自保留薄壳导出）。
-  const suppressOverrides = loadSuppressOverrides();
-  const suppressEngine: SuppressEngine = createSuppressEngine({ overrides: suppressOverrides.overrides });
-  writer.setRowSanitizer((row) => suppressRow(row, suppressEngine));
-  writer.setBlobSanitizer((buf, meta) => suppressEngine.suppressBlob(buf, meta));
   // 长图通道（票 07）：fullPage 分块低频补拍（≥16384px 分块）；轻量档关闭（manifest 由降级声明如实标注）。
   if (profileSpec.longShot) {
     longShotCapture = new LongShotCapture({

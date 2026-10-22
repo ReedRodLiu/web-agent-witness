@@ -469,3 +469,5 @@ out/                                     ← 输出根（可配置）
   ⑤ **Policy additive（规则库 v 2→3，profile=`export-time-redaction/default-v3`）**：`declarativeBoundary` 新增 `artifactPolicies`，`AP01` = `path:/evidence/dom` → `STRUCTURAL` / `keep`（DOM 骨架只含结构事实，无文本/值/脚本/URL 属性）；`policy-completeness` 必须识别该声明，并有「删掉 AP01 → 同路径无声明」反证。`fieldPolicies` 语义不变。
 
   ⑥ **verify**：`verify:evidence` 新增 `C2.dom-skeleton-anchors`（`page-states.ndjson` 的 `domBundle.ref` 与 `evidence/dom/**/index.json` 的 captured frame 文件必须可达）；B 类全量文本扫描（E/G）自然覆盖 `evidence/dom`；`verify:v1` 汇总不变。**已知边界**：DOM 骨架保留目标页的 `id/class`（结构性定位所需），不做值形态改写；它不含文本/输入值/URL 属性，故不承载业务内容。
+
+- **v0.1 追记（2026-10-23，网络摘要 URL 的 capture-time 抑制，字段形态不变）**：`manifest.capture.network.pages[].url` 必须经本次 run 的统一 `captureUrl`（`suppressEngine.captureUrl`）清洗后再进入 manifest 与结束日志；保留页面 URL 和普通业务 query 参数，秘密参数按 ADR-0002/0008 抑制（如 `hwUserToken` → `<redacted>`）。无注入构造的 `NetworkCapture` 也使用内置 capture-time 引擎；清洗失败时省略 URL，绝不回退写入原文。
