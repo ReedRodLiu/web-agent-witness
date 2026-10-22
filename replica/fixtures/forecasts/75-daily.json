@@ -1,0 +1,97 @@
+{
+  "httpStatus": 200,
+  "body": {
+    "code": "0",
+    "msg": "成功",
+    "requestTime": "",
+    "responseTime": "",
+    "costTime": "",
+    "data": {
+      "datas": [
+        {
+          "10uv24_speed_value": [
+            3.3,
+            3.3,
+            3.3,
+            8.0,
+            10.4
+          ],
+          "10uv24_dir_desc_value": [
+            "北风",
+            "北到东北风",
+            "北风",
+            "北到东北风",
+            "北风"
+          ],
+          "timeSplit": "",
+          "lon": 117.9983,
+          "airtemp_max_24h_value": [
+            33.0,
+            25.0,
+            27.0,
+            28.7,
+            27.2
+          ],
+          "dataCode": "NAFP_SURFACE_NP_NC",
+          "tea_rainy24_value": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "10uv24_power_value": [
+            3.0,
+            2.0,
+            2.0,
+            5.0,
+            5.0
+          ],
+          "tea_hightemp24_value": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "tea_drought24_value": [
+            0.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "tea_freeze24_value": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "10uv24_dir_value": [
+            5.2,
+            12.3,
+            10.6,
+            18.2,
+            352.8
+          ],
+          "lat": 27.7375,
+          "levels": "999",
+          "airtemp_min_24h_value": [
+            21.0,
+            16.0,
+            15.0,
+            17.8,
+            18.6
+          ]
+        }
+      ],
+      "attrs": {
+        "predictionTime": "2026-10-20 08:00:00",
+        "timeInterval": "24",
+        "beginTime": "2026-10-20 08:00:00",
+        "endTime": "2026-10-25 08:00:00"
+      }
+    }
+  }
+}

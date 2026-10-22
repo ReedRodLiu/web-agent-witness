@@ -1,0 +1,70 @@
+{
+  "httpStatus": 200,
+  "body": {
+    "code": "0",
+    "msg": "成功",
+    "requestTime": "",
+    "responseTime": "",
+    "costTime": "",
+    "data": {
+      "Rows": [
+        {
+          "id": 79,
+          "stationname": "武夷山国家气候观象台茶园",
+          "stationcode": "58722",
+          "Lon": "117.98",
+          "Lat": "27.62"
+        },
+        {
+          "id": 77,
+          "stationname": "南源岭仙茗茶园",
+          "stationcode": "F9236",
+          "Lon": "117.9833",
+          "Lat": "27.6167"
+        },
+        {
+          "id": 76,
+          "stationname": " 九龙窠茶园",
+          "stationcode": "F9272",
+          "Lon": "117.9667",
+          "Lat": "27.7167"
+        },
+        {
+          "id": 75,
+          "stationname": "武夷学院实验茶园",
+          "stationcode": "F9271",
+          "Lon": "117.9983",
+          "Lat": "27.7375"
+        },
+        {
+          "id": 74,
+          "stationname": "母树大红袍",
+          "stationcode": "F9290",
+          "Lon": "117.9556",
+          "Lat": "27.6717"
+        },
+        {
+          "id": 73,
+          "stationname": "燕子窠生态茶园",
+          "stationcode": "F9265",
+          "Lon": "117.9219",
+          "Lat": "27.6625"
+        },
+        {
+          "id": 62,
+          "stationname": "武夷星后山茶园",
+          "stationcode": "F9271",
+          "Lon": "118",
+          "Lat": "27.7167"
+        },
+        {
+          "id": 59,
+          "stationname": "大安监测站",
+          "stationcode": "F9273",
+          "Lon": "117.85",
+          "Lat": "27.93"
+        }
+      ]
+    }
+  }
+}

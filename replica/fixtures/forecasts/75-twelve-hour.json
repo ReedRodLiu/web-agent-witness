@@ -1,0 +1,39 @@
+{
+  "httpStatus": 200,
+  "body": {
+    "code": "0",
+    "msg": "成功",
+    "requestTime": "",
+    "responseTime": "",
+    "costTime": "",
+    "data": {
+      "datas": [
+        {
+          "weatherdesc_max_12h_value": [
+            "晴",
+            "多云",
+            "阴",
+            "晴",
+            "晴",
+            "晴",
+            "多云",
+            "阴",
+            "多云",
+            "阴"
+          ],
+          "timeSplit": "",
+          "lon": 117.9983,
+          "dataCode": "NAFP_SURFACE_NP_NC",
+          "lat": 27.7375,
+          "levels": "999"
+        }
+      ],
+      "attrs": {
+        "predictionTime": "2026-10-20 08:00:00",
+        "timeInterval": "12",
+        "beginTime": "2026-10-20 08:00:00",
+        "endTime": "2026-10-25 08:00:00"
+      }
+    }
+  }
+}

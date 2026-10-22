@@ -1,0 +1,179 @@
+import { createPinia } from 'pinia';
+import { describe, expect, it, vi } from 'vitest';
+import { weatherAdapter, type WeatherAdapter } from '../src/adapter';
+import { createWeatherStore } from '../src/store';
+import type { DataResult, Forecast, GardenId, Observation } from '../src/types';
+
+const observation: Observation = {
+  stationCode: 'test-station',
+  measurements: {
+    stationCode: 'test-station',
+    airtemp_current_happenTime: null,
+    airtemp_current_value: 0,
+    rh_current_happenTime: null,
+    rh_current_value: null,
+    vis_min_1h_beginTime: null,
+    vis_min_1h_endTime: null,
+    vis_min_1h_happenTime: null,
+    vis_min_1h_value: null,
+    wind_current_happenTime: null,
+    wind_current_dir_value: null,
+    wind_current_speed_value: null,
+    wind_current_power_value: null,
+    rain_sum_1h_beginTime: null,
+    rain_sum_1h_endTime: null,
+    rain_sum_1h_value: 0,
+  },
+};
+const forecast: Forecast = {
+  attributes: { predictionTime: 'source-time', timeInterval: '1h', beginTime: 'source-begin', endTime: 'source-end' },
+  points: [],
+};
+const readyObservation = (stationCode: string): DataResult<Observation> => ({
+  status: 'ready', value: { ...observation, stationCode, measurements: { ...observation.measurements, stationCode } },
+});
+const readyForecast: DataResult<Forecast> = { status: 'ready', value: forecast };
+
+function baseAdapter(overrides: Partial<WeatherAdapter> = {}): WeatherAdapter {
+  return {
+    listGardens: () => weatherAdapter.listGardens(),
+    loadObservation: async () => readyObservation('loaded'),
+    loadForecast: async () => readyForecast,
+    ...overrides,
+  };
+}
+
+function storeFor(adapter: WeatherAdapter = baseAdapter(), deadlineMs = 100) {
+  const useStore = createWeatherStore({ adapter, requestDeadlineMs: deadlineMs });
+  return useStore(createPinia());
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((res, rej) => { resolve = res; reject = rej; });
+  return { promise, resolve, reject };
+}
+
+
+describe('weather Pinia store', () => {
+  it('defaults to garden 79 and same-id selection does not issue another panel request', async () => {
+    const loadObservation = vi.fn(async () => readyObservation('loaded'));
+    const store = storeFor(baseAdapter({ loadObservation }));
+    expect(store.selectedGardenId).toBe(79);
+    await store.initialize();
+    expect(store.observation.status).toBe('ready');
+    expect(loadObservation).toHaveBeenCalledTimes(1);
+    await store.selectGarden(79);
+    expect(loadObservation).toHaveBeenCalledTimes(1);
+  });
+
+  it('clears every old panel immediately when changing gardens and updates panels independently', async () => {
+    const delayedObservation = deferred<DataResult<Observation>>();
+    const adapter = baseAdapter({
+      loadObservation: async (id) => id === 77 ? delayedObservation.promise : readyObservation(`garden-${id}`),
+      loadForecast: async (_id, product) => product === 'hourly' ? { status: 'empty' } : readyForecast,
+    });
+    const store = storeFor(adapter);
+    await store.initialize();
+    expect(store.observation.status).toBe('ready');
+    const switchPromise = store.selectGarden(77);
+    expect(store.selectedGardenId).toBe(77);
+    expect(store.observation.status).toBe('loading');
+    expect(store.hourly.status).toBe('loading');
+    expect(store.daily.status).toBe('loading');
+    expect(store.twelveHour.status).toBe('loading');
+    delayedObservation.resolve({ status: 'empty' });
+    await switchPromise;
+    expect(store.observation.status).toBe('empty');
+    expect(store.hourly.status).toBe('empty');
+    expect(store.daily.status).toBe('ready');
+    expect(store.twelveHour.status).toBe('ready');
+  });
+
+  it('times out an actually hanging request after the local request deadline without wall-clock waiting', async () => {
+    vi.useFakeTimers();
+    try {
+      const never = new Promise<DataResult<Observation>>(() => undefined);
+      const store = storeFor(baseAdapter({ loadObservation: async () => never }), 20);
+      const initializing = store.initialize();
+      await vi.advanceTimersByTimeAsync(20);
+      await initializing;
+      expect(store.observation.status).toBe('timeout');
+      expect(store.hourly.status).toBe('ready');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('ignores stale success and failure across A to B to A using per-panel generations', async () => {
+    const firstA = deferred<DataResult<Observation>>();
+    const bFailure = deferred<DataResult<Observation>>();
+    const currentA = deferred<DataResult<Observation>>();
+    const firstHourlyA = deferred<DataResult<Forecast>>();
+    const bHourlyFailure = deferred<DataResult<Forecast>>();
+    const currentHourlyA = deferred<DataResult<Forecast>>();
+    let garden79Calls = 0;
+    let hourly79Calls = 0;
+    const adapter = baseAdapter({
+      loadObservation: async (id) => {
+        if (id === 79) {
+          garden79Calls += 1;
+          return garden79Calls === 1 ? firstA.promise : currentA.promise;
+        }
+        if (id === 77) return bFailure.promise;
+        return readyObservation(`garden-${id}`);
+      },
+      loadForecast: async (id, product) => {
+        if (product === 'hourly') {
+          if (id === 79) {
+            hourly79Calls += 1;
+            return hourly79Calls === 1 ? firstHourlyA.promise : currentHourlyA.promise;
+          }
+          if (id === 77) return bHourlyFailure.promise;
+        }
+        return readyForecast;
+      },
+    });
+    const store = storeFor(adapter, 1_000);
+    const firstLoad = store.initialize();
+    await Promise.resolve();
+    const switchToB = store.selectGarden(77);
+    await Promise.resolve();
+    const switchBackToA = store.selectGarden(79);
+    await Promise.resolve();
+
+    currentA.resolve(readyObservation('current-a'));
+    currentHourlyA.resolve({ status: 'ready', value: { ...forecast, attributes: { ...forecast.attributes, predictionTime: 'current-a' } } });
+    await switchBackToA;
+    firstA.resolve(readyObservation('stale-first-a'));
+    firstHourlyA.reject(new Error('stale first-A failure'));
+    bFailure.reject(new Error('stale failure'));
+    bHourlyFailure.reject(new Error('stale forecast failure'));
+    await Promise.all([firstLoad, switchToB]);
+
+    expect(store.selectedGardenId).toBe(79);
+    expect(store.observation.status).toBe('ready');
+    if (store.observation.status === 'ready') expect(store.observation.value.stationCode).toBe('current-a');
+    expect(store.hourly.status).toBe('ready');
+    if (store.hourly.status === 'ready') expect(store.hourly.value.attributes.predictionTime).toBe('current-a');
+  });
+
+  it('keeps timeout, error, empty and ready states isolated to their own panels', async () => {
+    const never = new Promise<DataResult<Forecast>>(() => undefined);
+    const adapter = baseAdapter({
+      loadObservation: async () => ({ status: 'empty' }),
+      loadForecast: async (_id, product) => {
+        if (product === 'hourly') throw new Error('offline');
+        if (product === 'daily') return { status: 'ready', value: forecast };
+        return never;
+      },
+    });
+    const store = storeFor(adapter, 20);
+    await store.initialize();
+    expect(store.observation.status).toBe('empty');
+    expect(store.hourly.status).toBe('error');
+    expect(store.daily.status).toBe('ready');
+    expect(store.twelveHour.status).toBe('timeout');
+  });
+});

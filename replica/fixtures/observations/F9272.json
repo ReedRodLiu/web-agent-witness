@@ -1,0 +1,69 @@
+{
+  "httpStatus": 200,
+  "body": {
+    "code": "0",
+    "msg": "成功",
+    "requestTime": "",
+    "responseTime": "",
+    "costTime": "",
+    "data": {
+      "fieldNames": [
+        "stationCode",
+        "airtemp_current_happenTime",
+        "airtemp_current_value",
+        "rh_current_happenTime",
+        "rh_current_value",
+        "vis_min_1h_beginTime",
+        "vis_min_1h_endTime",
+        "vis_min_1h_happenTime",
+        "vis_min_1h_value",
+        "wind_current_happenTime",
+        "wind_current_dir_value",
+        "wind_current_speed_value",
+        "wind_current_power_value",
+        "rain_sum_1h_beginTime",
+        "rain_sum_1h_endTime",
+        "rain_sum_1h_value"
+      ],
+      "fieldTypes": [
+        "String",
+        "DateTime",
+        "Decimal",
+        "DateTime",
+        "Decimal",
+        "DateTime",
+        "DateTime",
+        "DateTime",
+        "Decimal",
+        "DateTime",
+        "Decimal",
+        "Decimal",
+        "Decimal",
+        "DateTime",
+        "DateTime",
+        "Decimal"
+      ],
+      "fieldValues": [
+        [
+          "F9272",
+          null,
+          null,
+          null,
+          null,
+          "2026-10-21 07:00:00",
+          "2026-10-21 08:00:00",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          "2026-10-21 07:00:00",
+          "2026-10-21 08:00:00",
+          null
+        ]
+      ],
+      "rowCount": 1
+    }
+  }
+}

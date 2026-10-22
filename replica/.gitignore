@@ -1,0 +1,7 @@
+node_modules/
+coverage/
+*.tsbuildinfo
+/dist/
+/.local/
+/public/map/
+/tests/visual/baseline/

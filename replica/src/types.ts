@@ -1,0 +1,67 @@
+export const GARDEN_ORDER = [79, 77, 76, 75, 74, 73, 62, 59] as const;
+export type GardenId = (typeof GARDEN_ORDER)[number];
+
+export const FORECAST_PRODUCTS = ['hourly', 'daily', 'twelve-hour'] as const;
+export type ForecastProduct = (typeof FORECAST_PRODUCTS)[number];
+
+export interface Garden {
+  id: GardenId;
+  name: string;
+  stationCode: string;
+  longitude: number;
+  latitude: number;
+}
+
+export const OBSERVATION_FIELDS = [
+  'stationCode',
+  'airtemp_current_happenTime',
+  'airtemp_current_value',
+  'rh_current_happenTime',
+  'rh_current_value',
+  'vis_min_1h_beginTime',
+  'vis_min_1h_endTime',
+  'vis_min_1h_happenTime',
+  'vis_min_1h_value',
+  'wind_current_happenTime',
+  'wind_current_dir_value',
+  'wind_current_speed_value',
+  'wind_current_power_value',
+  'rain_sum_1h_beginTime',
+  'rain_sum_1h_endTime',
+  'rain_sum_1h_value',
+] as const;
+export type ObservationField = (typeof OBSERVATION_FIELDS)[number];
+export type ObservationValue = string | number | null;
+
+export interface Observation {
+  stationCode: string;
+  measurements: Readonly<Record<ObservationField, ObservationValue>>;
+  attributes?: Readonly<Record<string, number>>;
+}
+
+export interface ForecastAttributes {
+  predictionTime: string;
+  timeInterval: string;
+  beginTime: string;
+  endTime: string;
+}
+
+export type ForecastValue = string | number | null | readonly (string | number | null)[];
+export interface ForecastPoint {
+  readonly [field: string]: ForecastValue;
+}
+
+export interface Forecast {
+  attributes: ForecastAttributes;
+  points: readonly ForecastPoint[];
+}
+
+export type DataResult<T> =
+  | { status: 'ready'; value: T }
+  | { status: 'empty' }
+  | { status: 'notcaptured' }
+  | { status: 'invalid-source'; message: string }
+  | { status: 'error'; message: string }
+  | { status: 'timeout' };
+
+export type PanelResult<T> = DataResult<T> | { status: 'loading' };
