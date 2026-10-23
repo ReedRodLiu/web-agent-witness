@@ -1,0 +1,55 @@
+{
+  "schema": "authorized-map-provision-contract/v1",
+  "archive": {
+    "filename": "福建乡镇区划与站点归属_20260928.zip",
+    "sha256": "e6c435703b13d89fb871cf6f20868c2b283ccf56f314078c45d8197a4035a04b",
+    "bytes": 8375273,
+    "entries": {
+      "total": 40,
+      "files": 36,
+      "directories": 4,
+      "internalSha256Members": 34
+    },
+    "zipFilenameBytes": "UTF-8, decoded with fatal TextDecoder; source archive leaves ZIP UTF-8 flag unset"
+  },
+  "source": {
+    "townGeoJson": {
+      "member": "边界数据/福建省_乡镇.geojson",
+      "sha256": "e0ce755b43b296481b9a92e73e5ae574bca6df3470aa00ae4a463685980e00f0",
+      "features": 1117,
+      "fields": [
+        "PAC",
+        "NAME",
+        "省代码",
+        "省",
+        "市代码",
+        "市",
+        "类型",
+        "县代码",
+        "县",
+        "ZNO",
+        "备注"
+      ],
+      "crs": "WGS84 / EPSG:4326"
+    },
+    "sourceUpperBoundaryProperties": "Omitted from generated GeoJSON because source DBF members have no .cpg encoding declaration; source SHP geometries and PRJ are used."
+  },
+  "outputs": {
+    "fujian.province.geojson": {
+      "features": 1,
+      "source": "边界数据/福建省.shp"
+    },
+    "fujian.city.geojson": {
+      "features": 9,
+      "source": "边界数据/福建省_市.shp"
+    },
+    "fujian.county.geojson": {
+      "features": 85,
+      "source": "边界数据/福建省_县.shp"
+    },
+    "nanping.town.geojson": {
+      "features": 142,
+      "source": "边界数据/福建省_乡镇.geojson filtered by properties.市 === 南平市"
+    }
+  }
+}

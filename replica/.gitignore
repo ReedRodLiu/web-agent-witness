@@ -5,3 +5,5 @@ coverage/
 /.local/
 /public/map/
 /tests/visual/baseline/
+/test-results/
+/playwright-report/
