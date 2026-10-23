@@ -9,8 +9,10 @@ import {
   type ForecastAttributes,
   type ForecastPoint,
   type ForecastProduct,
+  type FixedContent,
   type Garden,
   type GardenId,
+  type IndexProducts,
   type Observation,
   type ObservationField,
   type ObservationValue,
@@ -63,8 +65,10 @@ const ARRAY_LENGTH: Record<ForecastProduct, number> = { hourly: 24, daily: 5, 't
 
 export interface WeatherAdapter {
   listGardens(): DataResult<readonly Garden[]>;
+  loadFixedContent(): DataResult<FixedContent>;
+  loadIndexProducts(): DataResult<IndexProducts>;
   loadObservation(gardenId: GardenId): Promise<DataResult<Observation>>;
-  loadForecast(gardenId: GardenId, product: ForecastProduct): Promise<DataResult<Forecast>>;
+  loadForecast(gardenId: GardenId, product: ForecastProduct, predictionTime?: string): Promise<DataResult<Forecast>>;
 }
 
 type UnknownRecord = Record<string, unknown>;
@@ -96,7 +100,7 @@ function parseEnvelope(fixture: unknown): ParsedEnvelope {
   if (!isFiniteNumber(fixture.httpStatus) || !Number.isInteger(fixture.httpStatus)) {
     return invalidSource('Fixture HTTP status is invalid.');
   }
-  if (fixture.httpStatus !== 200) return { status: 'error', message: 'Source returned a non-success HTTP status.' };
+  if (fixture.httpStatus !== 200) return { status: 'error', message: `HTTP ${fixture.httpStatus} 响应失败。` };
   if (!isRecord(fixture.body) || !hasExactKeys(fixture.body, ENVELOPE_KEYS)) {
     return invalidSource('Source envelope does not match the known wire shape.');
   }
@@ -110,9 +114,95 @@ function parseEnvelope(fixture: unknown): ParsedEnvelope {
   ) {
     return invalidSource('Source envelope contains a field with an invalid type.');
   }
-  if (body.code !== '0') return { status: 'error', message: 'Source returned a business error.' };
+  if (body.code !== '0') return { status: 'error', message: `业务接口返回代码 ${body.code}。` };
   if (!isRecord(body.data)) return invalidSource('Successful source envelope data is invalid.');
   return { status: 'ready', body };
+}
+
+function isSourceTimestamp(value: unknown): value is string {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(value)) return false;
+  const [date, time] = value.split(' ');
+  if (!date || !time) return false;
+  const [year, month, day] = date.split('-').map(Number);
+  const [hour, minute, second] = time.split(':').map(Number);
+  const parsed = new Date(Date.UTC(year ?? 0, (month ?? 0) - 1, day ?? 0, hour ?? -1, minute ?? -1, second ?? -1));
+  return parsed.getUTCFullYear() === year
+    && parsed.getUTCMonth() === (month ?? 0) - 1
+    && parsed.getUTCDate() === day
+    && parsed.getUTCHours() === hour
+    && parsed.getUTCMinutes() === minute
+    && parsed.getUTCSeconds() === second;
+}
+
+function parseFixedContent(fixture: unknown): DataResult<FixedContent> {
+  if (!isRecord(fixture) || !hasExactKeys(fixture, ['introductions', 'teaCalendar', 'activeTeaStageId', 'riskGuides'])) {
+    return invalidSource('Fixed content does not match the approved shape.');
+  }
+  if (!Array.isArray(fixture.introductions) || fixture.introductions.length !== GARDEN_ORDER.length) {
+    return invalidSource('Garden introductions are incomplete.');
+  }
+  const introductions: FixedContent['introductions'][number][] = [];
+  for (const [index, item] of fixture.introductions.entries()) {
+    if (!isRecord(item) || !hasExactKeys(item, ['id', 'stationname', 'text'])) {
+      return invalidSource('Garden introduction fields are invalid.');
+    }
+    const expectedId = GARDEN_ORDER[index];
+    if (expectedId === undefined || item.id !== expectedId || typeof item.stationname !== 'string' || !item.stationname.trim()
+      || typeof item.text !== 'string' || !item.text.trim()) {
+      return invalidSource('Garden introduction values are invalid.');
+    }
+    introductions.push({ id: expectedId, stationname: item.stationname, text: item.text });
+  }
+  const calendarFields = ['id', 'TeaGrowingPeriod', 'EndTime', 'TeaAffair', 'WeatherCharacteristics', 'Period', 'SolarTerms', 'BeginTime'];
+  if (!Array.isArray(fixture.teaCalendar) || fixture.teaCalendar.length !== 14) {
+    return invalidSource('Tea calendar is incomplete.');
+  }
+  const teaCalendar: FixedContent['teaCalendar'][number][] = [];
+  for (const [index, item] of fixture.teaCalendar.entries()) {
+    if (!isRecord(item) || !hasExactKeys(item, calendarFields) || item.id !== 14 - index
+      || calendarFields.slice(1).some((field) => typeof item[field] !== 'string')) {
+      return invalidSource('Tea calendar row is invalid.');
+    }
+    teaCalendar.push(item as unknown as FixedContent['teaCalendar'][number]);
+  }
+  const guideOrder = [6, 5, 3, 2, 1] as const;
+  if (!Array.isArray(fixture.riskGuides) || fixture.riskGuides.length !== guideOrder.length) {
+    return invalidSource('Risk guide is incomplete.');
+  }
+  const riskGuides: FixedContent['riskGuides'][number][] = [];
+  for (const [index, item] of fixture.riskGuides.entries()) {
+    if (!isRecord(item) || !hasExactKeys(item, ['id', 'disaster', 'text']) || item.id !== guideOrder[index]
+      || typeof item.disaster !== 'string' || typeof item.text !== 'string'
+      || /[<>]/.test(item.text) || !item.text.trim()) {
+      return invalidSource('Risk guide contains invalid or non-text content.');
+    }
+    riskGuides.push({ id: item.id as number, disaster: item.disaster, text: item.text });
+  }
+  if (fixture.activeTeaStageId !== 12 || !teaCalendar.some((stage) => stage.id === fixture.activeTeaStageId)) {
+    return invalidSource('Fixed tea-calendar display state is invalid.');
+  }
+  return { status: 'ready', value: { introductions, teaCalendar, activeTeaStageId: 12, riskGuides } };
+}
+
+function parseIndexProducts(fixture: unknown): DataResult<IndexProducts> {
+  if (!isRecord(fixture) || !hasExactKeys(fixture, ['products']) || !Array.isArray(fixture.products) || fixture.products.length !== 2) {
+    return invalidSource('Index product metadata does not match the approved shape.');
+  }
+  const expected = [
+    { id: 'picking', label: '采摘指数' },
+    { id: 'making', label: '制茶指数' },
+  ] as const;
+  const products: IndexProducts['products'][number][] = [];
+  for (const [index, item] of fixture.products.entries()) {
+    const contract = expected[index];
+    if (!contract || !isRecord(item) || !hasExactKeys(item, ['id', 'label', 'status', 'predictionTime', 'validHours'])
+      || item.id !== contract.id || item.label !== contract.label || item.status !== 'sampled-unparsed'
+      || !isSourceTimestamp(item.predictionTime) || item.validHours !== 24) {
+      return invalidSource('Index product metadata is invalid.');
+    }
+    products.push(item as unknown as IndexProducts['products'][number]);
+  }
+  return { status: 'ready', value: { products } };
 }
 
 function parseGardens(fixture: unknown): DataResult<readonly Garden[]> {
@@ -202,7 +292,7 @@ function parseObservation(fixture: unknown): DataResult<Observation> {
   return { status: 'ready', value: observation };
 }
 
-function parseForecast(fixture: unknown, product: ForecastProduct, garden: Garden): DataResult<Forecast> {
+function parseForecast(fixture: unknown, product: ForecastProduct, garden: Garden, requestedPredictionTime?: string): DataResult<Forecast> {
   const envelope = parseEnvelope(fixture);
   if (envelope.status !== 'ready') return envelope;
   const data = envelope.body.data;
@@ -214,7 +304,8 @@ function parseForecast(fixture: unknown, product: ForecastProduct, garden: Garde
     !hasExactKeys(attrs, ['predictionTime', 'timeInterval', 'beginTime', 'endTime'])
     || ['predictionTime', 'timeInterval', 'beginTime', 'endTime'].some((key) => typeof attrs[key] !== 'string')
   ) return invalidSource('Forecast attributes are invalid.');
-  if (data.datas.length === 0) return { status: 'empty' };
+  const predictionTimeMatches = requestedPredictionTime === undefined || attrs.predictionTime === requestedPredictionTime;
+  if (data.datas.length === 0) return predictionTimeMatches ? { status: 'empty' } : { status: 'notcaptured' };
   if (data.datas.length !== 1) return invalidSource('Forecast point count is invalid.');
   const point = data.datas[0];
   const fields = FORECAST_FIELDS[product];
@@ -247,12 +338,14 @@ function parseForecast(fixture: unknown, product: ForecastProduct, garden: Garde
     attributes: attrs as unknown as ForecastAttributes,
     points: [point as unknown as ForecastPoint],
   };
-  return { status: 'ready', value };
+  return predictionTimeMatches ? { status: 'ready', value } : { status: 'notcaptured' };
 }
 
 export function createWeatherAdapter(fixtures: FixtureBundle = approvedFixtures as FixtureBundle): WeatherAdapter {
   return {
     listGardens: () => parseGardens(fixtures.registry),
+    loadFixedContent: () => fixtures.fixedContent === undefined ? { status: 'notcaptured' } : parseFixedContent(fixtures.fixedContent),
+    loadIndexProducts: () => fixtures.indexProducts === undefined ? { status: 'notcaptured' } : parseIndexProducts(fixtures.indexProducts),
     loadObservation: async (gardenId) => {
       const gardens = parseGardens(fixtures.registry);
       if (gardens.status !== 'ready') return gardens;
@@ -266,7 +359,7 @@ export function createWeatherAdapter(fixtures: FixtureBundle = approvedFixtures 
       }
       return result;
     },
-    loadForecast: async (gardenId, product) => {
+    loadForecast: async (gardenId, product, predictionTime) => {
       if (!FORECAST_PRODUCTS.includes(product)) return { status: 'notcaptured' };
       const gardens = parseGardens(fixtures.registry);
       if (gardens.status !== 'ready') return gardens;
@@ -274,7 +367,7 @@ export function createWeatherAdapter(fixtures: FixtureBundle = approvedFixtures 
       if (!garden) return { status: 'notcaptured' };
       const fixture = fixtures.forecasts[String(gardenId)]?.[product];
       if (fixture === undefined) return { status: 'notcaptured' };
-      return parseForecast(fixture, product, garden);
+      return parseForecast(fixture, product, garden, predictionTime);
     },
   };
 }

@@ -1,0 +1,95 @@
+{
+  "schema": "jcyb-fixed-content-manifest/v1",
+  "sources": [
+    {
+      "purpose": "teaCalendar",
+      "runId": "run-2026-10-21T005439-ff10",
+      "bodySeq": 145,
+      "relativeFile": "out/run-2026-10-21T005439-ff10/raw/blobs/body-79763e69.txt",
+      "sourceSha256": "79763e69425f96feb12181a7755bd6978532d315d88c6ed330a019118eb84559",
+      "rowCount": 14,
+      "fieldAllowlist": [
+        "id",
+        "TeaGrowingPeriod",
+        "EndTime",
+        "TeaAffair",
+        "WeatherCharacteristics",
+        "Period",
+        "SolarTerms",
+        "BeginTime"
+      ],
+      "processing": "selected only the listed fields and retained JSON values and types"
+    },
+    {
+      "purpose": "riskGuides",
+      "runId": "run-2026-10-21T005439-ff10",
+      "bodySeq": 147,
+      "relativeFile": "out/run-2026-10-21T005439-ff10/raw/blobs/body-620e1142.txt",
+      "sourceSha256": "620e114280667132fe11214f6346527708d9337508c68c71a4392dea82210687",
+      "rowCount": 5,
+      "fieldAllowlist": [
+        "id",
+        "Disaster",
+        "ProtectionGuide"
+      ],
+      "processing": "selected only the listed fields; ProtectionGuide permits only span and br with no attributes, removes span tags, maps br to newline, decodes entities, trims/collapses whitespace per line, and emits plain text"
+    },
+    {
+      "purpose": "introductions",
+      "runId": "run-2026-10-21T005439-ff10",
+      "bodySeq": 172,
+      "relativeFile": "out/run-2026-10-21T005439-ff10/raw/blobs/body-af2b3d45.txt",
+      "sourceSha256": "af2b3d45fcbcc1240b0011dca76c008edeeb72616f0ea7c7ea599f765522b281",
+      "rowCount": 70,
+      "selectedGardenIds": [
+        79,
+        77,
+        76,
+        75,
+        74,
+        73,
+        62,
+        59
+      ],
+      "fieldAllowlist": [
+        "id",
+        "stationname",
+        "Introduction"
+      ],
+      "processing": "selected only the eight registered garden ids and copied their listed text fields with JSON types unchanged"
+    },
+    {
+      "purpose": "fixedCalendarDisplayState",
+      "evidence": "approved native UI accessibility record",
+      "relativeFile": "茶叶网页/.local/native-gapfill-20261022/03-making.ax.txt",
+      "sourceSha256": "f6429675a04ae1f6366d0e3e530af9e0968d3e735ff0fd90ecadd90945bfcfa9",
+      "selectedStageId": 12,
+      "processing": "the approved view shows late-autumn tea stage; this fixed display state is not derived from the page clock"
+    },
+    {
+      "purpose": "indexProducts",
+      "evidence": "ticket-68 Run D index metadata",
+      "source": {
+        "picking": {
+          "elementCode": "tea_pick6",
+          "returnType": "int16",
+          "predictionTime": "2026-10-22 20:00:00",
+          "sourceBodySha256": "616fc4a61a5d1a6f4d97b4e9554f3afea7f410982857643261c7e5fafc94f474",
+          "decoded": false
+        },
+        "making": {
+          "elementCode": "tea_roast6",
+          "returnType": "int16",
+          "predictionTime": "2026-10-22 20:00:00",
+          "sourceBodySha256": "1484408b6d40c32ea6e8044408c19a2cf73c2940cd30450b9ba2aebd0371548f",
+          "decoded": false
+        }
+      },
+      "processing": "recorded the two approved sampled-unparsed states only; GridInt16 bytes are not copied into this ticket"
+    }
+  ],
+  "outputs": {
+    "fixed-content.json": "c979c98f4a1359f1e7899732206275e5ccb6930521b8e6205fa361023fb99317",
+    "index-products.json": "0854ff47b80ff6a57ab9207e34b994c88ad7e41671b2685c615fdc240e115f05"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "products": [
+    {
+      "id": "picking",
+      "label": "采摘指数",
+      "status": "sampled-unparsed",
+      "predictionTime": "2026-10-22 20:00:00",
+      "validHours": 24
+    },
+    {
+      "id": "making",
+      "label": "制茶指数",
+      "status": "sampled-unparsed",
+      "predictionTime": "2026-10-22 20:00:00",
+      "validHours": 24
+    }
+  ]
+}

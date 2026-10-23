@@ -37,6 +37,8 @@ const readyForecast: DataResult<Forecast> = { status: 'ready', value: forecast }
 function baseAdapter(overrides: Partial<WeatherAdapter> = {}): WeatherAdapter {
   return {
     listGardens: () => weatherAdapter.listGardens(),
+    loadFixedContent: () => weatherAdapter.loadFixedContent(),
+    loadIndexProducts: () => weatherAdapter.loadIndexProducts(),
     loadObservation: async () => readyObservation('loaded'),
     loadForecast: async () => readyForecast,
     ...overrides,
@@ -59,13 +61,78 @@ function deferred<T>() {
 describe('weather Pinia store', () => {
   it('defaults to garden 79 and same-id selection does not issue another panel request', async () => {
     const loadObservation = vi.fn(async () => readyObservation('loaded'));
-    const store = storeFor(baseAdapter({ loadObservation }));
+    const loadFixedContent = vi.fn(() => weatherAdapter.loadFixedContent());
+    const loadIndexProducts = vi.fn(() => weatherAdapter.loadIndexProducts());
+    const store = storeFor(baseAdapter({ loadObservation, loadFixedContent, loadIndexProducts }));
     expect(store.selectedGardenId).toBe(79);
     await store.initialize();
     expect(store.observation.status).toBe('ready');
+    expect(store.fixedContent.status).toBe('ready');
+    expect(store.indexProducts.status).toBe('ready');
     expect(loadObservation).toHaveBeenCalledTimes(1);
     await store.selectGarden(79);
     expect(loadObservation).toHaveBeenCalledTimes(1);
+    await store.selectGarden(75);
+    expect(loadObservation).toHaveBeenCalledTimes(2);
+    expect(loadFixedContent).toHaveBeenCalledTimes(1);
+    expect(loadIndexProducts).toHaveBeenCalledTimes(1);
+  });
+
+  it('requests hourly times for the current garden only and keeps same-time selection idempotent', async () => {
+    const loadForecast = vi.fn(async (_id: GardenId, product: string, predictionTime?: string) =>
+      product === 'hourly' && predictionTime === 'not-in-source' ? { status: 'notcaptured' as const } : readyForecast);
+    const store = storeFor(baseAdapter({ loadForecast }));
+    await store.initialize();
+    const dailyBefore = store.daily;
+    const twelveHourBefore = store.twelveHour;
+    const initialHourlyCallCount = loadForecast.mock.calls.filter(([, product]) => product === 'hourly').length;
+
+    await store.requestHourlyPredictionTime('source-time');
+    expect(loadForecast.mock.calls.filter(([, product]) => product === 'hourly')).toHaveLength(initialHourlyCallCount);
+    expect(store.hourlyRequestedPredictionTime).toBeNull();
+
+    await store.requestHourlyPredictionTime('not-in-source');
+    expect(store.hourly).toEqual({ status: 'notcaptured' });
+    expect(store.hourlyRequestedPredictionTime).toBe('not-in-source');
+    expect(store.daily).toBe(dailyBefore);
+    expect(store.twelveHour).toBe(twelveHourBefore);
+    const requestedCalls = loadForecast.mock.calls.filter(([, product]) => product === 'hourly');
+    expect(requestedCalls.at(-1)).toEqual([79, 'hourly', 'not-in-source']);
+
+    await store.requestHourlyPredictionTime('not-in-source');
+    expect(loadForecast.mock.calls.filter(([, product]) => product === 'hourly')).toHaveLength(initialHourlyCallCount + 1);
+    await store.selectGarden(62);
+    expect(store.hourlyRequestedPredictionTime).toBeNull();
+    expect(store.hourly.status).toBe('ready');
+    expect(loadForecast.mock.calls.filter(([, product]) => product === 'hourly').at(-1)).toEqual([62, 'hourly']);
+  });
+
+  it('ignores late hourly time success and failure after a newer same-garden request', async () => {
+    const oldSuccess = deferred<DataResult<Forecast>>();
+    const oldFailure = deferred<DataResult<Forecast>>();
+    const current = deferred<DataResult<Forecast>>();
+    const adapter = baseAdapter({
+      loadForecast: async (_id, product, predictionTime) => {
+        if (product !== 'hourly' || predictionTime === undefined) return readyForecast;
+        if (predictionTime === 'old-success') return oldSuccess.promise;
+        if (predictionTime === 'old-failure') return oldFailure.promise;
+        return current.promise;
+      },
+    });
+    const store = storeFor(adapter, 10_000);
+    await store.initialize();
+
+    const oldSuccessRequest = store.requestHourlyPredictionTime('old-success');
+    const oldFailureRequest = store.requestHourlyPredictionTime('old-failure');
+    const currentRequest = store.requestHourlyPredictionTime('current-time');
+    current.resolve({ status: 'ready', value: { ...forecast, attributes: { ...forecast.attributes, predictionTime: 'current-time' } } });
+    await currentRequest;
+    oldSuccess.resolve({ status: 'ready', value: { ...forecast, attributes: { ...forecast.attributes, predictionTime: 'old-success' } } });
+    oldFailure.reject(new Error('late old-time failure'));
+    await Promise.all([oldSuccessRequest, oldFailureRequest]);
+
+    expect(store.hourly.status).toBe('ready');
+    if (store.hourly.status === 'ready') expect(store.hourly.value.attributes.predictionTime).toBe('current-time');
   });
 
   it('clears every old panel immediately when changing gardens and updates panels independently', async () => {

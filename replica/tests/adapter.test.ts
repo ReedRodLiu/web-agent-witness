@@ -53,6 +53,39 @@ describe('approved fixture adapter', () => {
     expect(result.value.find((garden) => garden.id === 62)).toMatchObject({ longitude: 118, latitude: 27.7167 });
   });
 
+  it('loads provenance-filtered garden copy, the fixed sampled tea stage, guides, and unparsed index metadata', () => {
+    const gardens = weatherAdapter.listGardens();
+    const content = weatherAdapter.loadFixedContent();
+    const indices = weatherAdapter.loadIndexProducts();
+    expect(content.status).toBe('ready');
+    expect(indices.status).toBe('ready');
+    if (gardens.status !== 'ready' || content.status !== 'ready' || indices.status !== 'ready') return;
+    expect(content.value.introductions.map((item) => item.id)).toEqual(order);
+    expect(content.value.introductions[2]?.stationname.trim()).toBe(gardens.value[2]?.name.trim());
+    expect(content.value.teaCalendar).toHaveLength(14);
+    expect(content.value.activeTeaStageId).toBe(12);
+    expect(content.value.teaCalendar.find((stage) => stage.id === 12)?.TeaGrowingPeriod).toBe('晚秋茶期');
+    expect(content.value.riskGuides).toHaveLength(5);
+    expect(content.value.riskGuides.every((guide) => !/[<>]/.test(guide.text))).toBe(true);
+    expect(indices.value.products).toMatchObject([
+      { id: 'picking', status: 'sampled-unparsed', predictionTime: '2026-10-22 20:00:00', validHours: 24 },
+      { id: 'making', status: 'sampled-unparsed', predictionTime: '2026-10-22 20:00:00', validHours: 24 },
+    ]);
+  });
+
+  it('keeps missing and malformed fixed/index fixtures distinct', () => {
+    const missing = createWeatherAdapter({ ...approvedFixtures, indexProducts: undefined } as unknown as FixtureBundle);
+    expect(missing.loadIndexProducts()).toEqual({ status: 'notcaptured' });
+    const badIndex = structuredClone(approvedFixtures.indexProducts) as { products: Array<Record<string, unknown>> };
+    badIndex.products[0]!.status = 'decoded';
+    const invalid = createWeatherAdapter({ ...approvedFixtures, indexProducts: badIndex } as FixtureBundle);
+    expect(invalid.loadIndexProducts().status).toBe('invalid-source');
+    const badContent = structuredClone(approvedFixtures.fixedContent) as Record<string, unknown>;
+    badContent.extra = 'not approved';
+    const invalidContent = createWeatherAdapter({ ...approvedFixtures, fixedContent: badContent } as FixtureBundle);
+    expect(invalidContent.loadFixedContent().status).toBe('invalid-source');
+  });
+
   it('returns real observation ready, empty, null, and zero values without coercion', async () => {
     const ready = await weatherAdapter.loadObservation(79);
     expect(ready.status).toBe('ready');
@@ -97,6 +130,28 @@ describe('approved fixture adapter', () => {
     if (hourlyA.status === 'ready') {
       expect(hourlyA.value.points[0]?.rain_value).toContain(0);
     }
+  });
+
+  it('loads an hourly request only when its prediction time matches the selected garden fixture', async () => {
+    const hourly62 = await weatherAdapter.loadForecast(62, 'hourly');
+    const hourly79 = await weatherAdapter.loadForecast(79, 'hourly');
+    expect(hourly62.status).toBe('ready');
+    expect(hourly79.status).toBe('ready');
+    if (hourly62.status !== 'ready' || hourly79.status !== 'ready') return;
+
+    expect(hourly62.value.attributes).toMatchObject({
+      predictionTime: '2026-10-22 20:00:00',
+      beginTime: '2026-10-23 00:00:00',
+    });
+    expect(await weatherAdapter.loadForecast(62, 'hourly', hourly62.value.attributes.predictionTime)).toEqual(hourly62);
+    expect(await weatherAdapter.loadForecast(62, 'hourly', hourly62.value.attributes.beginTime)).toEqual({ status: 'notcaptured' });
+    expect(await weatherAdapter.loadForecast(79, 'hourly', hourly62.value.attributes.predictionTime)).toEqual({ status: 'notcaptured' });
+
+    const empty = forecastFixture();
+    empty.body.data.datas = [];
+    const emptyAdapter = adapterWithHourlyForecast(empty);
+    expect(await emptyAdapter.loadForecast(79, 'hourly', '2026-10-21 08:00:00')).toEqual({ status: 'empty' });
+    expect(await emptyAdapter.loadForecast(79, 'hourly', '2026-10-22 20:00:00')).toEqual({ status: 'notcaptured' });
   });
 
   it('reports a missing fixture as notcaptured without fallback guessing', async () => {

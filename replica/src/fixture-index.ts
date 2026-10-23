@@ -30,6 +30,8 @@ import forecast62TwelveHour from "../fixtures/forecasts/62-twelve-hour.json";
 import forecast59Hourly from "../fixtures/forecasts/59-hourly.json";
 import forecast59Daily from "../fixtures/forecasts/59-daily.json";
 import forecast59TwelveHour from "../fixtures/forecasts/59-twelve-hour.json";
+import fixedContent from "../fixtures/content/fixed-content.json";
+import indexProducts from "../fixtures/content/index-products.json";
 
 export const approvedFixtures = {
   registry: registryFixture,
@@ -84,4 +86,6 @@ export const approvedFixtures = {
     "twelve-hour": forecast59TwelveHour,
   },
   },
+  fixedContent,
+  indexProducts,
 };

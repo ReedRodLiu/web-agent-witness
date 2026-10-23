@@ -63,6 +63,17 @@ describe('weather foundation integration', () => {
     const predictionTime62 = store.daily.value.attributes.predictionTime;
     expect(predictionTime62).toBe(sourcePredictionTime('62'));
     expect(predictionTime62).not.toBe(predictionTime75);
+
+    expect(store.hourly.status).toBe('ready');
+    if (store.hourly.status !== 'ready') throw new Error('Garden 62 hourly forecast did not load.');
+    expect(store.hourly.value.attributes.predictionTime).toBe('2026-10-22 20:00:00');
+    expect(store.hourly.value.attributes.beginTime).toBe('2026-10-23 00:00:00');
+    await store.requestHourlyPredictionTime(store.hourly.value.attributes.beginTime);
+    expect(store.hourly).toEqual({ status: 'notcaptured' });
+    expect(store.daily.status).toBe('ready');
+    await store.requestHourlyPredictionTime('2026-10-22 20:00:00');
+    expect(store.hourly.status).toBe('ready');
+    if (store.hourly.status === 'ready') expect(store.hourly.value.attributes.predictionTime).toBe('2026-10-22 20:00:00');
   });
 
   it('keeps persistence, network, polling, and focus refresh APIs out of the adapter/store foundation', () => {

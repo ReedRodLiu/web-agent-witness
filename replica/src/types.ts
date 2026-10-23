@@ -56,6 +56,48 @@ export interface Forecast {
   points: readonly ForecastPoint[];
 }
 
+export interface GardenIntroduction {
+  id: GardenId;
+  stationname: string;
+  text: string;
+}
+
+export interface TeaCalendarStage {
+  id: number;
+  TeaGrowingPeriod: string;
+  EndTime: string;
+  TeaAffair: string;
+  WeatherCharacteristics: string;
+  Period: string;
+  SolarTerms: string;
+  BeginTime: string;
+}
+
+export interface RiskGuide {
+  id: number;
+  disaster: string;
+  text: string;
+}
+
+export interface FixedContent {
+  introductions: readonly GardenIntroduction[];
+  teaCalendar: readonly TeaCalendarStage[];
+  activeTeaStageId: number;
+  riskGuides: readonly RiskGuide[];
+}
+
+export interface IndexProduct {
+  id: 'picking' | 'making';
+  label: string;
+  status: 'sampled-unparsed';
+  predictionTime: string;
+  validHours: 24;
+}
+
+export interface IndexProducts {
+  products: readonly IndexProduct[];
+}
+
 export type DataResult<T> =
   | { status: 'ready'; value: T }
   | { status: 'empty' }

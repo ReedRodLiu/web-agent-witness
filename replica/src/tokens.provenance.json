@@ -1,0 +1,302 @@
+{
+  "schema": "replica-design-token-provenance/v1",
+  "seedSource": "docs/adr/0007-replica-visual-baseline.md §3.3–3.4; tokens are the approved starting palette and compact typography/spacing seeds",
+  "tokens": {
+    "--seed-white": {
+      "value": "#fff",
+      "source": "ADR-0007 --color-text-primary"
+    },
+    "--seed-text-muted": {
+      "value": "#c0c4cc",
+      "source": "ADR-0007 --color-text-muted"
+    },
+    "--seed-text-secondary": {
+      "value": "#586172",
+      "source": "ADR-0007 --color-text-secondary"
+    },
+    "--seed-black-channel": {
+      "value": "#000",
+      "source": "Opaque RGB channel extracted from ADR-0007 --shadow-card #0000003b for deep-green color mixing"
+    },
+    "--seed-gold": {
+      "value": "#fd0",
+      "source": "ADR-0007 --color-accent-gold"
+    },
+    "--seed-gold-strong": {
+      "value": "#ffd800",
+      "source": "ADR-0007 --color-accent-gold-strong"
+    },
+    "--seed-cyan": {
+      "value": "#0ff",
+      "source": "ADR-0007 --color-accent-cyan"
+    },
+    "--seed-mint": {
+      "value": "#45f7fe",
+      "source": "ADR-0007 --color-accent-mint"
+    },
+    "--seed-lime": {
+      "value": "#eaff00",
+      "source": "ADR-0007 --color-accent-lime"
+    },
+    "--seed-emerald": {
+      "value": "#00bf8e",
+      "source": "ADR-0007 --color-accent-emerald"
+    },
+    "--seed-glow-cyan": {
+      "value": "#00ffbe",
+      "source": "ADR-0007 --color-glow-cyan"
+    },
+    "--seed-status-green": {
+      "value": "#52c41a",
+      "source": "ADR-0007 --color-status-green"
+    },
+    "--seed-status-green-light": {
+      "value": "#95de64",
+      "source": "ADR-0007 --color-status-green-light"
+    },
+    "--seed-status-orange": {
+      "value": "#faad14",
+      "source": "ADR-0007 --color-status-orange"
+    },
+    "--seed-status-orange-light": {
+      "value": "#ffd666",
+      "source": "ADR-0007 --color-status-orange-light"
+    },
+    "--seed-status-red": {
+      "value": "#ff4d4f",
+      "source": "ADR-0007 --color-status-red"
+    },
+    "--seed-status-red-light": {
+      "value": "#ff7875",
+      "source": "ADR-0007 --color-status-red-light"
+    },
+    "--seed-status-blue": {
+      "value": "#1677ff",
+      "source": "ADR-0007 --color-status-blue"
+    },
+    "--seed-status-blue-light": {
+      "value": "#4096ff",
+      "source": "ADR-0007 --color-status-blue-light"
+    },
+    "--seed-surface-light": {
+      "value": "#e3f1ff",
+      "source": "ADR-0007 --color-surface-light"
+    },
+    "--seed-surface-light-2": {
+      "value": "#eaf0fb",
+      "source": "ADR-0007 --color-surface-light-2"
+    },
+    "--seed-surface-light-3": {
+      "value": "#f4f9ff",
+      "source": "ADR-0007 --color-surface-light-3"
+    },
+    "--seed-text-mint": {
+      "value": "#a5ffe8",
+      "source": "ADR-0007 --color-text-mint"
+    },
+    "--color-canvas": {
+      "value": "color-mix(in srgb, var(--seed-emerald) 24%, var(--seed-black-channel))",
+      "source": "Derived from ADR-0007 --color-accent-emerald and the opaque RGB channel of --shadow-card"
+    },
+    "--color-panel": {
+      "value": "color-mix(in srgb, var(--seed-emerald) 34%, var(--seed-black-channel))",
+      "source": "Derived from ADR-0007 --color-accent-emerald and the opaque RGB channel of --shadow-card"
+    },
+    "--color-panel-soft": {
+      "value": "color-mix(in srgb, var(--seed-emerald) 45%, var(--seed-black-channel))",
+      "source": "Derived from ADR-0007 --color-accent-emerald and the opaque RGB channel of --shadow-card"
+    },
+    "--color-line": {
+      "value": "color-mix(in srgb, var(--seed-emerald) 38%, var(--seed-white))",
+      "source": "Derived from registered ADR-0007 --color-accent-emerald and --color-text-primary"
+    },
+    "--color-shell-dark": {
+      "value": "color-mix(in srgb, var(--seed-emerald) 32%, var(--seed-black-channel))",
+      "source": "Derived from ADR-0007 --color-accent-emerald and the opaque RGB channel of --shadow-card"
+    },
+    "--color-shell-green": {
+      "value": "color-mix(in srgb, var(--seed-emerald) 55%, var(--seed-black-channel))",
+      "source": "Derived from ADR-0007 --color-accent-emerald and the opaque RGB channel of --shadow-card"
+    },
+    "--color-shell-text": {
+      "value": "var(--seed-white)",
+      "source": "ADR-0007 --color-text-primary"
+    },
+    "--color-body-text": {
+      "value": "var(--seed-white)",
+      "source": "ADR-0007 --color-text-primary"
+    },
+    "--color-body-muted": {
+      "value": "var(--seed-text-muted)",
+      "source": "ADR-0007 --color-text-muted"
+    },
+    "--color-body-accent": {
+      "value": "var(--seed-gold)",
+      "source": "ADR-0007 --color-accent-gold"
+    },
+    "--gradient-canvas": {
+      "value": "radial-gradient(ellipse at 8% 0%, color-mix(in srgb, var(--seed-emerald) 30%, transparent), transparent 54%), var(--color-canvas)",
+      "source": "Derived from registered ADR-0007 --color-accent-emerald and the derived green canvas"
+    },
+    "--gradient-shell": {
+      "value": "linear-gradient(120deg, var(--color-shell-dark), var(--color-shell-green))",
+      "source": "Derived from registered shell color tokens"
+    },
+    "--gradient-photo-fallback": {
+      "value": "linear-gradient(135deg, var(--color-shell-dark), var(--color-shell-green) 58%, var(--seed-emerald))",
+      "source": "Derived from registered shell color tokens; PHOTO_UNAVAILABLE"
+    },
+    "--shadow-glow-cyan": {
+      "value": "inset 0 0 .4rem var(--seed-glow-cyan)",
+      "source": "ADR-0007 --shadow-glow-cyan"
+    },
+    "--shadow-card": {
+      "value": "0 .3rem 1.3rem #0000003b",
+      "source": "ADR-0007 --shadow-card"
+    },
+    "--font-ui": {
+      "value": "\"PingFang SC\", \"Microsoft YaHei\", \"Noto Sans SC\", system-ui, sans-serif",
+      "source": "ADR-0007 --font-ui; local system fonts only"
+    },
+    "--font-num": {
+      "value": "ui-monospace, SFMono-Regular, Consolas, monospace",
+      "source": "ADR-0007 --font-num"
+    },
+    "--font-body": {
+      "value": "14px",
+      "source": "ADR-0007 --font-size-body, 1920 reference"
+    },
+    "--font-caption": {
+      "value": "12px",
+      "source": "ADR-0007 --font-size-caption; compact lower bound"
+    },
+    "--font-label": {
+      "value": "16px",
+      "source": "ADR-0007 --font-size-label, 1920 reference"
+    },
+    "--font-title": {
+      "value": "20px",
+      "source": "ADR-0007 --font-size-title, 1920 reference"
+    },
+    "--font-hero": {
+      "value": "30px",
+      "source": "ADR-0007 --font-size-hero, 1920 reference"
+    },
+    "--space-1": {
+      "value": "4px",
+      "source": "ADR-0007 --space-1, compact seed"
+    },
+    "--space-2": {
+      "value": "6px",
+      "source": "ADR-0007 --space-2, compact seed"
+    },
+    "--space-3": {
+      "value": "8px",
+      "source": "ADR-0007 --space-3, compact seed"
+    },
+    "--space-4": {
+      "value": "10px",
+      "source": "ADR-0007 --space-4, compact seed"
+    },
+    "--space-5": {
+      "value": "12px",
+      "source": "ADR-0007 --space-5, compact seed"
+    },
+    "--space-6": {
+      "value": "16px",
+      "source": "ADR-0007 --space-6, compact seed"
+    },
+    "--space-7": {
+      "value": "20px",
+      "source": "ADR-0007 --space-7, compact seed"
+    },
+    "--space-8": {
+      "value": "24px",
+      "source": "ADR-0007 --space-8, compact seed"
+    },
+    "--radius-sm": {
+      "value": "4px",
+      "source": "ADR-0007 --radius-sm, compact seed"
+    },
+    "--radius-md": {
+      "value": "6px",
+      "source": "ADR-0007 --radius-md, compact seed"
+    },
+    "--radius-lg": {
+      "value": "8px",
+      "source": "ADR-0007 --radius-lg, compact seed"
+    },
+    "--duration-fast": {
+      "value": "150ms",
+      "source": "ADR-0007 --duration-fast"
+    },
+    "--duration-pag": {
+      "value": "6000ms",
+      "source": "ADR-0007 --duration-nav; CSS sweep degradation"
+    },
+    "--vxe-ui-font-family": {
+      "value": "var(--font-ui)",
+      "source": "VXE Table 4 theme mapping to the registered ADR-0007 typography token"
+    },
+    "--vxe-ui-font-size-default": {
+      "value": "var(--font-caption)",
+      "source": "VXE Table 4 theme mapping to the registered ADR-0007 12px compact lower-bound token"
+    },
+    "--vxe-ui-font-size-medium": {
+      "value": "var(--font-caption)",
+      "source": "VXE Table 4 theme mapping to the registered ADR-0007 12px compact lower-bound token"
+    },
+    "--vxe-ui-font-color": {
+      "value": "var(--color-body-text)",
+      "source": "VXE Table 4 theme mapping to the registered ADR-0007 primary text token"
+    },
+    "--vxe-ui-font-primary-color": {
+      "value": "var(--seed-gold)",
+      "source": "VXE Table 4 theme mapping to registered ADR-0007 gold accent"
+    },
+    "--vxe-ui-layout-background-color": {
+      "value": "var(--color-panel)",
+      "source": "VXE Table 4 theme mapping to the derived replica panel token"
+    },
+    "--vxe-ui-table-header-font-color": {
+      "value": "var(--color-body-accent)",
+      "source": "VXE Table 4 header mapped to the registered ADR-0007 gold accent"
+    },
+    "--vxe-ui-table-header-background-color": {
+      "value": "var(--color-panel-soft)",
+      "source": "VXE Table 4 theme mapping to the derived replica soft panel token"
+    },
+    "--vxe-ui-table-border-color": {
+      "value": "var(--color-line)",
+      "source": "VXE Table 4 theme mapping to the derived replica line token"
+    },
+    "--vxe-ui-table-row-hover-background-color": {
+      "value": "var(--color-panel-soft)",
+      "source": "VXE Table 4 hover surface mapping to the derived replica soft panel token"
+    },
+    "--vxe-ui-table-row-striped-background-color": {
+      "value": "color-mix(in srgb, var(--color-panel-soft) 84%, var(--seed-emerald))",
+      "source": "Derived from the registered ADR-0007 emerald accent and derived soft panel token"
+    },
+    "--vxe-ui-table-row-hover-striped-background-color": {
+      "value": "var(--color-panel-soft)",
+      "source": "VXE Table 4 hover stripe mapping to the derived replica soft panel token"
+    },
+    "--vxe-ui-table-cell-placeholder-color": {
+      "value": "var(--color-body-muted)",
+      "source": "VXE Table 4 null placeholder mapping to the registered ADR-0007 muted text token"
+    },
+    "--vxe-ui-table-view-scrollbar-width": {
+      "value": "12px",
+      "source": "VXE Table 4 compact table scrollbar size; aligned with the ADR-0007 readable compact interaction scale"
+    },
+    "--vxe-ui-table-view-scrollbar-height": {
+      "value": "12px",
+      "source": "VXE Table 4 compact table scrollbar size; aligned with the ADR-0007 readable compact interaction scale"
+    },
+    ".hourly-table .vxe-table--body-inner-wrapper scrollbar-thumb": {
+      "value": "var(--seed-glow-cyan)",
+      "source": "ADR-0007 --color-glow-cyan seed"
+    }
+  }
+}

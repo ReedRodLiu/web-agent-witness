@@ -2,7 +2,7 @@ import { defineStore } from 'pinia';
 import { ref, type Ref } from 'vue';
 import type { WeatherAdapter } from './adapter';
 import { weatherAdapter } from './adapter';
-import type { DataResult, Forecast, ForecastProduct, Garden, GardenId, Observation, PanelResult } from './types';
+import type { DataResult, FixedContent, Forecast, ForecastProduct, Garden, GardenId, IndexProducts, Observation, PanelResult } from './types';
 
 export type PanelName = 'observation' | ForecastProduct;
 
@@ -29,10 +29,13 @@ export function createWeatherStore(options: WeatherStoreOptions = {}) {
 
   return defineStore('weather-replica', () => {
     const gardenRegistry = ref<DataResult<readonly Garden[]>>({ status: 'notcaptured' });
+    const fixedContent = ref<DataResult<FixedContent>>({ status: 'notcaptured' });
+    const indexProducts = ref<DataResult<IndexProducts>>({ status: 'notcaptured' });
     const gardens = ref<readonly Garden[]>([]);
     const selectedGardenId = ref<GardenId>(79);
     const observation = ref<PanelResult<Observation>>({ status: 'notcaptured' });
     const hourly = ref<PanelResult<Forecast>>({ status: 'notcaptured' });
+    const hourlyRequestedPredictionTime = ref<string | null>(null);
     const daily = ref<PanelResult<Forecast>>({ status: 'notcaptured' });
     const twelveHour = ref<PanelResult<Forecast>>({ status: 'notcaptured' });
     const generations: Record<PanelName, number> = { observation: 0, hourly: 0, daily: 0, 'twelve-hour': 0 };
@@ -63,6 +66,16 @@ export function createWeatherStore(options: WeatherStoreOptions = {}) {
     function initialize(): Promise<void> {
       if (initialization) return initialization;
       initialization = (async () => {
+        try {
+          fixedContent.value = adapter.loadFixedContent();
+        } catch {
+          fixedContent.value = { status: 'error', message: 'Fixed content adapter failed.' };
+        }
+        try {
+          indexProducts.value = adapter.loadIndexProducts();
+        } catch {
+          indexProducts.value = { status: 'error', message: 'Index metadata adapter failed.' };
+        }
         const result = adapter.listGardens();
         gardenRegistry.value = result;
         if (result.status !== 'ready') return;
@@ -77,19 +90,33 @@ export function createWeatherStore(options: WeatherStoreOptions = {}) {
       if (gardenId === selectedGardenId.value) return Promise.resolve();
       if (!gardens.value.some((garden) => garden.id === gardenId)) throw new RangeError('Garden is not in the loaded registry.');
       selectedGardenId.value = gardenId;
+      hourlyRequestedPredictionTime.value = null;
       return loadSelectedGarden(gardenId);
+    }
+
+    function requestHourlyPredictionTime(predictionTime: string): Promise<void> {
+      if (hourly.value.status === 'ready' && hourly.value.value.attributes.predictionTime === predictionTime) return Promise.resolve();
+      if ((hourly.value.status === 'loading' || hourly.value.status === 'notcaptured')
+        && hourlyRequestedPredictionTime.value === predictionTime) return Promise.resolve();
+      const gardenId = selectedGardenId.value;
+      hourlyRequestedPredictionTime.value = predictionTime;
+      return loadPanel('hourly', hourly, gardenId, () => adapter.loadForecast(gardenId, 'hourly', predictionTime));
     }
 
     return {
       gardenRegistry,
+      fixedContent,
+      indexProducts,
       gardens,
       selectedGardenId,
       observation,
       hourly,
+      hourlyRequestedPredictionTime,
       daily,
       twelveHour,
       initialize,
       selectGarden,
+      requestHourlyPredictionTime,
     };
   });
 }
