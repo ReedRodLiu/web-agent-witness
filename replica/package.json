@@ -13,7 +13,7 @@
     "verify": "npm run typecheck && npm test && npm run build",
     "provision:map": "node scripts/provision-map-data.mjs",
     "check:local": "node scripts/provision-map-data.mjs --check",
-    "test:visual": "npm run check:local && playwright test"
+    "test:visual": "npm run check:local && node scripts/run-visual-acceptance.mjs"
   },
   "dependencies": {
     "ant-design-vue": "4.2.6",

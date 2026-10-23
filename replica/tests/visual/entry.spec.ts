@@ -1,10 +1,18 @@
-import { readFileSync } from 'node:fs';
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { expect, test, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test';
 
 const riskSeverityPalette = (JSON.parse(readFileSync(new URL('../../fixtures/grid-samples/palettes.json', import.meta.url), 'utf8')) as {
   riskSeverity: { label: string; color: string }[];
 }).riskSeverity;
 const localOrigin = 'http://127.0.0.1:4174';
+const runDirectory = process.env.TICKET76_RUN_DIR;
+
+function writeEvidence(name: string, value: unknown) {
+  if (!runDirectory) throw new Error('TICKET76_RUN_DIR must point to a fresh evidence run directory.');
+  mkdirSync(runDirectory, { recursive: true });
+  writeFileSync(path.join(runDirectory, name), JSON.stringify(value, null, 2) + '\n');
+}
 
 function expectedRgb(hex: string): string {
   const channels = hex.replace('#', '').match(/.{2}/g)?.map((channel) => Number.parseInt(channel, 16));
@@ -30,18 +38,34 @@ function contrastRatio(foreground: string, background: string): number {
   return (Math.max(...values) + 0.05) / (Math.min(...values) + 0.05);
 }
 
-async function visitLocal(page: Page) {
-  const blockedRequests: string[] = [];
-  await page.route('**/*', async (route) => {
+type NetworkAttempt = { protocol: 'http' | 'websocket'; origin: string; disposition: 'blocked' };
+
+async function installExternalGuard(context: BrowserContext): Promise<NetworkAttempt[]> {
+  const attempts: NetworkAttempt[] = [];
+  await context.route('**/*', async (route) => {
     const url = new URL(route.request().url());
-    if (url.origin !== localOrigin) {
-      blockedRequests.push(url.href);
+    if (!(url.hostname === '127.0.0.1' && url.port === '4174' && (url.protocol === 'http:' || url.protocol === 'ws:'))) {
+      attempts.push({ protocol: 'http', origin: url.origin, disposition: 'blocked' });
       await route.abort('blockedbyclient');
       return;
     }
     await route.continue();
   });
-  await page.goto('/#/monitoring');
+  await context.routeWebSocket('**/*', (socket) => {
+    const url = new URL(socket.url());
+    if (!(url.hostname === '127.0.0.1' && url.port === '4174' && (url.protocol === 'http:' || url.protocol === 'ws:'))) {
+      attempts.push({ protocol: 'websocket', origin: url.origin, disposition: 'blocked' });
+      void socket.close({ code: 1008, reason: 'external origin blocked by acceptance guard' });
+      return;
+    }
+    socket.connectToServer();
+  });
+  return attempts;
+}
+
+async function visitLocal(page: Page, path = '/#/monitoring') {
+  const externalAttempts = await installExternalGuard(page.context());
+  await page.goto(path);
   await expect(page.getByRole('heading', { name: '南平·茶叶气象' })).toBeVisible();
   await expect(page.getByRole('heading', { name: '监测预报', exact: true })).toBeVisible();
   await expect(page.locator('.app-frame')).toHaveAttribute('data-settled', 'true');
@@ -54,13 +78,13 @@ async function visitLocal(page: Page) {
   await expect(page.locator('.calendar-stage')).toHaveCount(14);
   const calendar = page.getByRole('region', { name: '当前茶事' });
   await expect(calendar.getByText('晚秋茶期', { exact: true }).first()).toBeVisible();
-  const calendarDisclosure = calendar.getByText('查看完整14阶段茶事日历', { exact: true });
+  const calendarDisclosure = calendar.getByRole('button', { name: '查看完整14阶段茶事日历', exact: true });
   await expect(calendar.locator('.calendar-stage').first()).toBeHidden();
   await calendarDisclosure.click();
   await expect(calendar.locator('.calendar-stage').first()).toBeVisible();
   await calendarDisclosure.click();
-  const introduction = page.getByRole('region', { name: /79 · 武夷山国家气候观象台茶园/ });
-  const introductionDisclosure = introduction.getByText('查看完整茶园简介', { exact: true });
+  const introduction = page.getByRole('region', { name: /^79 · 武夷山国家气候观象台茶园$/ });
+  const introductionDisclosure = introduction.getByRole('button', { name: '查看完整茶园简介', exact: true });
   await introductionDisclosure.click();
   await expect(introduction.locator('.garden-introduction')).toBeVisible();
   await introductionDisclosure.click();
@@ -70,7 +94,7 @@ async function visitLocal(page: Page) {
   await expect(hourlyRegion.getByRole('columnheader', { name: '气温（℃）' })).toBeVisible();
   await expect(page.getByRole('heading', { name: '灾害风险防范指南' })).toBeVisible();
   const guideRegion = page.getByRole('region', { name: '灾害风险防范指南' });
-  const guideDisclosure = guideRegion.getByText('查看全部 5 项防范指南', { exact: true });
+  const guideDisclosure = guideRegion.getByRole('button', { name: '查看全部 5 项防范指南', exact: true });
   await guideDisclosure.click();
   await expect(guideRegion.locator('.guide-item')).toHaveCount(5);
   await expect(guideRegion.locator('.guide-item').first()).toBeVisible();
@@ -78,16 +102,7 @@ async function visitLocal(page: Page) {
   await expect(page.locator('.index-product')).toHaveCount(2);
   await assertTemperatureChart(page);
 
-  const rejected = await page.evaluate(async () => {
-    try {
-      await fetch('https://external.invalid/ticket-74-guard');
-      return false;
-    } catch {
-      return true;
-    }
-  });
-  expect(rejected).toBe(true);
-  expect(blockedRequests).toEqual(['https://external.invalid/ticket-74-guard']);
+  return externalAttempts;
 }
 
 async function assertTemperatureChart(page: Page) {
@@ -169,8 +184,26 @@ async function assertViewport(page: Page, width: number, expectTableScroll: bool
   else expect(layout.tableScrollWidth).toBeLessThanOrEqual(layout.tableClientWidth);
 }
 
+async function physicalWheel(page: Page, scrollRegion: Locator, deltaX: number, deltaY: number) {
+  const count = await scrollRegion.count();
+  expect(count, 'physical scroll must target one accessible named region').toBe(1);
+  await scrollRegion.scrollIntoViewIfNeeded();
+  const bounds = await scrollRegion.boundingBox();
+  if (!bounds) throw new Error('hourly VXE scroll viewport is not visible');
+  await page.mouse.move(bounds.x + Math.min(30, bounds.width / 2), bounds.y + Math.min(30, bounds.height / 2));
+  if (deltaX !== 0) await page.mouse.wheel(deltaX, 0);
+  if (deltaY !== 0) await page.mouse.wheel(0, deltaY);
+}
+
+async function scrollPositions(scrollRegion: Locator) {
+  return scrollRegion.evaluate((root) => [...root.querySelectorAll<HTMLElement>('.vxe-table--body-inner-wrapper')].map((element) => ({
+    left: element.scrollLeft, top: element.scrollTop,
+    maxLeft: element.scrollWidth - element.clientWidth, maxTop: element.scrollHeight - element.clientHeight,
+  })));
+}
+
 async function testViewport(browser: Browser, width: number, height: number, dpr: number, expectTableScroll: boolean) {
-  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: dpr });
+  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: dpr, locale: 'zh-CN', timezoneId: 'Asia/Shanghai' });
   const page = await context.newPage();
   try {
     await visitLocal(page);
@@ -180,25 +213,30 @@ async function testViewport(browser: Browser, width: number, height: number, dpr
     await expect(moduleLink).toBeFocused();
 
     const hourlyRegion = page.getByRole('region', { name: '逐小时预报' });
-    const scrollBody = hourlyRegion.locator('.vxe-table--body-inner-wrapper').first();
-    await scrollBody.evaluate((element) => element.scrollTo({ left: element.scrollWidth, top: element.scrollHeight }));
-    if (expectTableScroll) {
-      await expect.poll(() => scrollBody.evaluate((element) => [element.scrollLeft, element.scrollTop])).toEqual([
-        await scrollBody.evaluate((element) => element.scrollWidth - element.clientWidth),
-        await scrollBody.evaluate((element) => element.scrollHeight - element.clientHeight),
-      ]);
-    } else {
-      await expect.poll(() => scrollBody.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+    const scrollRegion = page.getByRole('region', { name: '逐小时预报表，可横向和纵向滚动' });
+    await physicalWheel(page, scrollRegion, 1200, 1200);
+    await expect.poll(async () => {
+      const positions = await scrollPositions(scrollRegion);
+      return [positions.some((position) => position.left > 0), positions.some((position) => position.top > 0)];
+    }).toEqual([expectTableScroll, true]);
+    const wheelPositions = await scrollPositions(scrollRegion);
+    expect(wheelPositions.length).toBeGreaterThan(0);
+    for (const position of wheelPositions) {
+      expect(position.left).toBeGreaterThanOrEqual(0);
+      expect(position.top).toBeGreaterThanOrEqual(0);
+      expect(position.left).toBeLessThanOrEqual(position.maxLeft);
+      expect(position.top).toBeLessThanOrEqual(position.maxTop);
     }
 
     await page.getByRole('combobox', { name: '选择茶园' }).selectOption('62');
+    await expect(page.locator('.app-frame')).toHaveAttribute('data-visual-ready', 'true');
     await expect(page.getByRole('heading', { name: /62 · 武夷星后山茶园/ })).toBeVisible();
     await expect(hourlyRegion.getByText('2026-10-23 00:00:00', { exact: true }).last()).toBeVisible();
     await expect(hourlyRegion.getByLabel('逐小时起报时间')).toHaveValue('2026-10-22T20:00');
     await expect(hourlyRegion.locator('.source-time')).toContainText('起报时间 2026-10-22 20:00:00');
     await expect(page.locator('.forecast-day').first()).toHaveAttribute('data-source-time', '2026-10-22 08:00:00');
     await expect(page.locator('.observation-grid')).toHaveAttribute('data-station', 'F9271');
-    await expect.poll(() => scrollBody.evaluate((element) => [element.scrollLeft, element.scrollTop])).toEqual([0, 0]);
+    await expect.poll(async () => scrollPositions(scrollRegion)).toEqual(wheelPositions.map((position) => ({ ...position, left: 0, top: 0 })));
     await assertViewport(page, width, expectTableScroll);
   } finally {
     await context.close();
@@ -206,15 +244,44 @@ async function testViewport(browser: Browser, width: number, height: number, dpr
 }
 
 test('hash entry uses only local assets and blocks external requests', async ({ page }) => {
-  await visitLocal(page);
+  const externalAttempts = await visitLocal(page);
+  expect(externalAttempts).toEqual([]);
   const origins = await page.evaluate(() => [...document.querySelectorAll('img,script,link')]
     .map((element) => (element as HTMLImageElement).src || (element as HTMLLinkElement).href)
     .filter((url) => url && new URL(url, location.href).origin !== location.origin));
   expect(origins).toEqual([]);
+  expect(externalAttempts).toEqual([]);
+  writeEvidence('network-guard-app.json', { context: 'normal application browser context', blockedUnexpectedRequests: externalAttempts, appOutboundCount: externalAttempts.length, externalAssetOrigins: origins });
+});
+
+test('external HTTP and WebSocket guards reject probes in an independent context', async ({ browser }) => {
+  const context = await browser.newContext();
+  try {
+    const blocked = await installExternalGuard(context);
+    const page = await context.newPage();
+    await page.goto(localOrigin + '/#/monitoring');
+    await page.evaluate(async () => {
+      try { await fetch('https://external.invalid/ticket-76-guard'); } catch { /* expected guard rejection */ }
+      await new Promise<void>((resolve) => {
+        const socket = new WebSocket('wss://external.invalid/ticket-76-guard');
+        socket.addEventListener('error', () => resolve(), { once: true });
+        socket.addEventListener('close', () => resolve(), { once: true });
+        window.setTimeout(resolve, 1500);
+      });
+    });
+    const expected = [
+      { protocol: 'http', origin: 'https://external.invalid', disposition: 'blocked' },
+      { protocol: 'websocket', origin: 'wss://external.invalid', disposition: 'blocked' },
+    ];
+    expect(blocked).toEqual(expected);
+    writeEvidence('network-guard-probe.json', { context: 'separate guard-probe browser context', attempts: blocked, appOutboundCount: 0 });
+  } finally {
+    await context.close();
+  }
 });
 
 test('local Leaflet map keeps real geometry, registered markers, product memory, and map view behavior', async ({ browser }) => {
-  const context = await browser.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
+  const context = await browser.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1, locale: 'zh-CN', timezoneId: 'Asia/Shanghai' });
   const page = await context.newPage();
   try {
     await visitLocal(page);
@@ -284,41 +351,79 @@ test('local Leaflet map keeps real geometry, registered markers, product memory,
     await expect(map.locator('.map-overlay-error')).toHaveCount(0);
 
     const hourlyRegion = page.getByRole('region', { name: '逐小时预报' });
-    const hourlyBody = hourlyRegion.locator('.vxe-table--body-inner-wrapper').first();
-    await hourlyBody.evaluate((element) => element.scrollTo({ left: element.scrollWidth, top: 18 }));
-    const hourlyScroll = await hourlyBody.evaluate((element) => [element.scrollLeft, element.scrollTop]);
-    expect(hourlyScroll[0]).toBeGreaterThan(0);
+    const scrollRegion = page.getByRole('region', { name: '逐小时预报表，可横向和纵向滚动' });
+    await page.getByRole('combobox', { name: '选择茶园' }).selectOption('62');
+    await expect(page.getByRole('heading', { name: '62 · 武夷星后山茶园' })).toBeVisible();
+    await physicalWheel(page, scrollRegion, 1200, 1200);
+    await expect.poll(async () => {
+      const positions = await scrollPositions(scrollRegion);
+      return positions.some((position) => position.left > 0);
+    }).toBe(true);
+    const hourlyScroll = await scrollPositions(scrollRegion);
 
     const nanpingView = await map.evaluate((element) => [element.getAttribute('data-map-center'), element.getAttribute('data-map-zoom')]);
-    await page.evaluate(() => {
+    const mapTimesBeforeRegion = await map.evaluate((element) => ({
+      weatherProduct: element.getAttribute('data-weather-product'),
+      weatherOrigin: element.getAttribute('data-origin-time'),
+      weatherValid: element.getAttribute('data-valid-time'),
+      indexProduct: element.getAttribute('data-index-product'),
+      indexOrigin: element.getAttribute('data-index-origin-time'),
+      indexValid: element.getAttribute('data-index-valid-time'),
+    }));
+    const readinessTransitionsPromise = page.evaluate(() => {
       const app = document.querySelector<HTMLElement>('.app-frame');
       if (!app) throw new Error('app frame missing');
-      const state = window as Window & { __visualReadyChanges?: string[]; __stopVisualReadyObserver?: () => string[] };
-      state.__visualReadyChanges = [];
-      const observer = new MutationObserver(() => state.__visualReadyChanges?.push(app.getAttribute('data-visual-ready') ?? ''));
-      observer.observe(app, { attributes: true, attributeFilter: ['data-visual-ready'] });
-      state.__stopVisualReadyObserver = () => { observer.disconnect(); return state.__visualReadyChanges ?? []; };
+      return new Promise<string[]>((resolve) => {
+        const transitions: string[] = [];
+        const observer = new MutationObserver((records) => {
+          transitions.push(...records.map((record) => record.oldValue ?? ''));
+          const current = app.getAttribute('data-visual-ready') ?? '';
+          transitions.push(current);
+          if (transitions.includes('false') && current === 'true') {
+            observer.disconnect();
+            resolve(transitions);
+          }
+        });
+        observer.observe(app, { attributes: true, attributeFilter: ['data-visual-ready'], attributeOldValue: true });
+      });
     });
-    await page.getByLabel('地图区域').selectOption('wuyishan');
+    await page.getByRole('combobox', { name: '地图区域' }).selectOption('wuyishan');
     await expect(app).toHaveAttribute('data-visual-ready', 'true');
-    const readinessTransitions = await page.evaluate(() => {
-      const state = window as Window & { __stopVisualReadyObserver?: () => string[] };
-      return state.__stopVisualReadyObserver?.() ?? [];
-    });
+    const readinessTransitions = await readinessTransitionsPromise;
     expect(readinessTransitions).toContain('false');
     expect(readinessTransitions.at(-1)).toBe('true');
     await expect(map).toHaveAttribute('data-map-region', 'wuyishan');
     await expect(map).toHaveAttribute('data-boundary-feature-count', '10');
     await expect(map).toHaveAttribute('data-geometry-features', '142');
     await expect.poll(() => map.getAttribute('data-map-center')).not.toBe(nanpingView[0]);
-    await expect.poll(() => hourlyBody.evaluate((element) => [element.scrollLeft, element.scrollTop])).toEqual(hourlyScroll);
-    await expect(page.getByLabel('选择茶园')).toHaveValue('79');
+    await expect.poll(async () => scrollPositions(scrollRegion)).toEqual(hourlyScroll);
+    await expect(page.getByLabel('选择茶园')).toHaveValue('62');
+    const mapTimesAfterRegion = await map.evaluate((element) => ({
+      weatherProduct: element.getAttribute('data-weather-product'),
+      weatherOrigin: element.getAttribute('data-origin-time'),
+      weatherValid: element.getAttribute('data-valid-time'),
+      indexProduct: element.getAttribute('data-index-product'),
+      indexOrigin: element.getAttribute('data-index-origin-time'),
+      indexValid: element.getAttribute('data-index-valid-time'),
+    }));
+    expect(mapTimesAfterRegion).toEqual(mapTimesBeforeRegion);
+    writeEvidence('region-transition.json', {
+      selectedGardenBefore: 62,
+      selectedGardenAfter: await page.getByLabel('选择茶园').inputValue(),
+      regionBefore: 'nanping', regionAfter: 'wuyishan',
+      mapViewBefore: nanpingView,
+      mapViewAfter: await map.evaluate((element) => [element.getAttribute('data-map-center'), element.getAttribute('data-map-zoom')]),
+      tableScrollBefore: hourlyScroll,
+      tableScrollAfter: await scrollPositions(scrollRegion),
+      mapTimesBeforeRegion, mapTimesAfterRegion,
+      syntheticDataUsed: false,
+    });
     const wuyishanView = await map.evaluate((element) => [element.getAttribute('data-map-center'), element.getAttribute('data-map-zoom')]);
     const selectedMarker = map.getByRole('button', { name: '茶园 75 · 武夷学院实验茶园', exact: true });
     const allMarkers = map.getByRole('button', { name: /^茶园 \d+ ·/ });
     await expect(allMarkers).toHaveCount(8);
     await expect(selectedMarker).toHaveCount(1);
-    await map.scrollIntoViewIfNeeded();
+    await page.getByRole('region', { name: /本地茶园地图$/ }).scrollIntoViewIfNeeded();
     await expect(selectedMarker).toBeVisible();
     await selectedMarker.focus();
     await expect(selectedMarker).toBeFocused();
@@ -346,7 +451,7 @@ test('local Leaflet map keeps real geometry, registered markers, product memory,
 
     const pointerMarker = map.getByRole('button', { name: '茶园 59 · 大安监测站', exact: true });
     await expect(pointerMarker).toHaveCount(1);
-    await map.scrollIntoViewIfNeeded();
+    await page.getByRole('region', { name: /本地茶园地图$/ }).scrollIntoViewIfNeeded();
     await expect(pointerMarker).toBeVisible();
     await pointerMarker.click({ timeout: 5000 });
     await expect(page.getByLabel('选择茶园')).toHaveValue('59');
@@ -432,27 +537,84 @@ test('dashboard fits 800x655 at DPR 2 with horizontal scrolling confined to the 
 });
 
 test('hourly time requests clear uncaptured rows, restore the real sample at the origin, and stay panel-local', async ({ browser }) => {
-  const context = await browser.newContext({ viewport: { width: 800, height: 655 }, deviceScaleFactor: 2 });
+  const context = await browser.newContext({ viewport: { width: 800, height: 655 }, deviceScaleFactor: 2, locale: 'zh-CN', timezoneId: 'Asia/Shanghai' });
   const page = await context.newPage();
   try {
     await visitLocal(page);
     const hourlyRegion = page.getByRole('region', { name: '逐小时预报' });
     const timeInput = hourlyRegion.getByLabel('逐小时起报时间');
     const applyButton = hourlyRegion.getByRole('button', { name: '应用时次' });
+    const appFrame = page.locator('.app-frame');
+    const map = page.locator('.local-leaflet-map');
+    const weatherProduct = page.getByLabel('天气格网产品');
+    const indexProduct = page.getByLabel('茶园指数', { exact: true });
+    const weatherOriginTime = page.getByLabel('天气格网起报时间');
+    const weatherValidTime = page.getByLabel('天气格网有效窗口起点');
+    const indexOriginTime = page.getByLabel('茶园指数起报时间');
+    const indexValidTime = page.getByLabel('茶园指数有效窗口起点');
+    const waitForSettledVisualMap = async () => {
+      await expect(appFrame).toHaveAttribute('data-settled', 'true');
+      await expect(appFrame).toHaveAttribute('data-visual-ready', 'true');
+      await expect(map).toHaveAttribute('data-map-ready', 'true');
+      await expect(map).toHaveAttribute('data-map-motion', 'false');
+      return {
+        settled: await appFrame.getAttribute('data-settled'),
+        visualReady: await appFrame.getAttribute('data-visual-ready'),
+        leafletReady: await map.getAttribute('data-map-ready'),
+        leafletMotion: await map.getAttribute('data-map-motion'),
+      };
+    };
+    const readMapAndGlobalProductTimeState = async () => {
+      const leaflet = await map.evaluate((element) => ({
+        center: element.getAttribute('data-map-center'),
+        zoom: element.getAttribute('data-map-zoom'),
+        region: element.getAttribute('data-map-region'),
+        motion: element.getAttribute('data-map-motion'),
+        weatherProduct: element.getAttribute('data-weather-product'),
+        weatherOriginTime: element.getAttribute('data-origin-time'),
+        weatherValidTime: element.getAttribute('data-valid-time'),
+        indexProduct: element.getAttribute('data-index-product'),
+        indexOriginTime: element.getAttribute('data-index-origin-time'),
+        indexValidTime: element.getAttribute('data-index-valid-time'),
+      }));
+      const controls = {
+        weatherProduct: await weatherProduct.inputValue(),
+        weatherOriginTime: await weatherOriginTime.inputValue(),
+        weatherValidTime: await weatherValidTime.inputValue(),
+        indexProduct: await indexProduct.inputValue(),
+        indexOriginTime: await indexOriginTime.inputValue(),
+        indexValidTime: await indexValidTime.inputValue(),
+      };
+      expect(leaflet.center).toBeTruthy();
+      expect(leaflet.zoom).toBeTruthy();
+      expect(leaflet.weatherProduct).toBe(controls.weatherProduct);
+      expect(leaflet.weatherOriginTime).toBe(controls.weatherOriginTime);
+      expect(leaflet.weatherValidTime).toBe(controls.weatherValidTime);
+      expect(leaflet.indexProduct).toBe(controls.indexProduct);
+      expect(leaflet.indexOriginTime).toBe(controls.indexOriginTime);
+      expect(leaflet.indexValidTime).toBe(controls.indexValidTime);
+      return { leaflet, controls };
+    };
     const sampledTime = await timeInput.inputValue();
     expect(sampledTime).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
 
     const dailySourceTime = await page.locator('.forecast-day').first().getAttribute('data-source-time');
     const observationStation = await page.locator('.observation-grid').getAttribute('data-station');
-    const scrollBody = hourlyRegion.locator('.vxe-table--body-inner-wrapper').first();
-    await scrollBody.evaluate((element) => element.scrollTo({ left: element.scrollWidth, top: element.scrollHeight }));
-    const scrolledPosition = await scrollBody.evaluate((element) => [element.scrollLeft, element.scrollTop]);
-    expect(scrolledPosition[0]).toBeGreaterThan(0);
-    expect(scrolledPosition[1]).toBeGreaterThan(0);
+    const scrollRegion = page.getByRole('region', { name: '逐小时预报表，可横向和纵向滚动' });
+    await physicalWheel(page, scrollRegion, 1200, 1200);
+    await expect.poll(async () => {
+      const positions = await scrollPositions(scrollRegion);
+      return positions.some((position) => position.left > 0 && position.top > 0);
+    }).toBe(true);
+    const scrolledPosition = await scrollPositions(scrollRegion);
+    expect(scrolledPosition.some((position) => position.left > 0)).toBe(true);
+    expect(scrolledPosition.some((position) => position.top > 0)).toBe(true);
 
+    const readinessBeforeQuery = await waitForSettledVisualMap();
     await applyButton.click();
-    await expect.poll(() => scrollBody.evaluate((element) => [element.scrollLeft, element.scrollTop])).toEqual(scrolledPosition);
+    await expect.poll(async () => scrollPositions(scrollRegion)).toEqual(scrolledPosition);
 
+    const mapAndGlobalStateBeforeQuery = await readMapAndGlobalProductTimeState();
     await timeInput.fill('2099-01-01T00:00');
     await applyButton.click();
     await expect(hourlyRegion.getByText('该时次未采集', { exact: true })).toBeVisible();
@@ -460,12 +622,35 @@ test('hourly time requests clear uncaptured rows, restore the real sample at the
     await expect(hourlyRegion.locator('.vxe-body--row')).toHaveCount(0);
     await expect(page.locator('.forecast-day').first()).toHaveAttribute('data-source-time', dailySourceTime ?? '');
     await expect(page.locator('.observation-grid')).toHaveAttribute('data-station', observationStation ?? '');
+    const readinessAfterUncollectedQuery = await waitForSettledVisualMap();
+    const mapAndGlobalStateAfterUncollectedQuery = await readMapAndGlobalProductTimeState();
+    expect(mapAndGlobalStateAfterUncollectedQuery).toEqual(mapAndGlobalStateBeforeQuery);
 
     await timeInput.fill(sampledTime);
     await applyButton.click();
     await expect(hourlyRegion.locator('.vxe-table--body-inner-wrapper').first().locator('.vxe-body--row')).toHaveCount(24);
-    const restoredBody = hourlyRegion.locator('.vxe-table--body-inner-wrapper').first();
-    await expect.poll(() => restoredBody.evaluate((element) => [element.scrollLeft, element.scrollTop])).toEqual([0, 0]);
+    await expect.poll(async () => scrollPositions(scrollRegion)).toEqual(scrolledPosition.map((position) => ({ ...position, left: 0, top: 0 })));
+    const readinessAfterRestore = await waitForSettledVisualMap();
+    const mapAndGlobalStateAfterRestore = await readMapAndGlobalProductTimeState();
+    expect(mapAndGlobalStateAfterRestore).toEqual(mapAndGlobalStateBeforeQuery);
+    writeEvidence('hourly-uncollected-query.json', {
+      fixtureTime: sampledTime, uncollectedQuery: '2099-01-01T00:00', classification: 'test-input/uncollected-query, not synthetic business data',
+      scrollAfterPhysicalWheel: scrolledPosition, sameTimeApplyPreservedScroll: true, uncollectedRows: 0, restoredRows: 24,
+      restoreResetScroll: await scrollPositions(scrollRegion), dailySourceTimePreserved: dailySourceTime, observationStationPreserved: observationStation,
+      mapAndGlobalState: {
+        beforeQuery: mapAndGlobalStateBeforeQuery,
+        afterUncollectedQuery: mapAndGlobalStateAfterUncollectedQuery,
+        afterRestore: mapAndGlobalStateAfterRestore,
+        preservedOnUncollectedQuery: true,
+        preservedAfterRestore: true,
+      },
+      readiness: {
+        beforeQuery: readinessBeforeQuery,
+        afterUncollectedQuery: readinessAfterUncollectedQuery,
+        afterRestore: readinessAfterRestore,
+      },
+      secondNormalSameGardenTime: 'NOT_RUN_no_second_approved_normal_sample',
+    });
   } finally {
     await context.close();
   }

@@ -53,6 +53,7 @@ const hourlyDatasetKey = computed(() => store.hourly.status === 'ready'
 const chartLifecycle = ref<'loading' | 'ready' | 'error'>('loading');
 const chartRequired = computed(() => fiveDayRows.value.status === 'ready');
 const visualReady = ref(false);
+const mapMotion = ref(false);
 const mapViewRevision = ref(0);
 const visualStateKey = computed(() => JSON.stringify({
   selectedGardenId: store.selectedGardenId, mapRegion: store.mapRegion,
@@ -78,6 +79,7 @@ function cancelVisualFrames() {
 
 function canMarkVisualReady() {
   return appSettled.value && mapLifecycle.value !== 'loading'
+    && !mapMotion.value
     && (!chartRequired.value || chartLifecycle.value !== 'loading');
 }
 
@@ -101,6 +103,11 @@ function resetVisualReadiness() {
 
 function onMapVisualChange() {
   mapViewRevision.value += 1;
+}
+
+function onMapMotion(moving: boolean) {
+  mapMotion.value = moving;
+  resetVisualReadiness();
 }
 
 function sourceTimeToInput(sourceTime: string): string {
@@ -174,6 +181,7 @@ onUnmounted(() => {
     v-bind="{
       'data-settled': appSettled ? 'true' : 'false',
       'data-visual-ready': visualReady ? 'true' : 'false',
+      'data-map-motion': mapMotion ? 'true' : 'false',
       'data-visual-state': !appSettled ? 'loading' : visualReady ? (mapLifecycle === 'ready' ? 'settled-with-render-blocks' : 'settled-with-map-error') : 'settled-awaiting-paint',
       'data-render-blocks': 'radar imagery terrain weather-grid-decoder tea-index-decoder',
     }"
@@ -191,7 +199,7 @@ onUnmounted(() => {
           <span class="pag-sweep"></span>
           <span>CSS 扫光 · 静态降级</span>
         </div>
-        <div class="header-clock" aria-label="本地独立时钟">
+        <div class="header-clock" role="group" aria-label="本地独立时钟">
           <time class="clock-date">{{ displayDate }}</time>
           <time class="clock-time">{{ displayTime }}</time>
         </div>
@@ -228,7 +236,7 @@ onUnmounted(() => {
           </div>
           <PanelState v-if="store.fixedContent.status !== 'ready'" :result="store.fixedContent" />
           <details v-else-if="currentIntroduction" class="content-details intro-details">
-            <summary>查看完整茶园简介</summary>
+            <summary role="button">查看完整茶园简介</summary>
             <p class="garden-introduction">{{ currentIntroduction.text }}</p>
           </details>
           <PanelState v-else :result="{ status: 'notcaptured' }" />
@@ -267,9 +275,9 @@ onUnmounted(() => {
               <small>{{ selectedStage.BeginTime }} — {{ selectedStage.EndTime }}</small>
             </article>
             <details class="content-details">
-              <summary>查看完整14阶段茶事日历</summary>
+              <summary role="button">查看完整14阶段茶事日历</summary>
               <div class="calendar-list">
-                <article v-for="stage in store.fixedContent.value.teaCalendar" :key="stage.id" class="calendar-stage" :class="{ 'is-selected-stage': stage.id === store.fixedContent.value.activeTeaStageId }" v-bind="{ 'data-stage-id': stage.id }">
+                <article v-for="stage in store.fixedContent.value.teaCalendar" :key="stage.id" class="calendar-stage" :class="{ 'is-selected-stage': stage.id === store.fixedContent.value.activeTeaStageId }" :aria-label="stage.TeaGrowingPeriod" v-bind="{ 'data-stage-id': stage.id }">
                   <div class="stage-title"><strong>{{ stage.TeaGrowingPeriod }}</strong><span>{{ stage.Period }}</span></div>
                   <p><b>农事</b>{{ stage.TeaAffair }}</p>
                   <p><b>天气</b>{{ stage.WeatherCharacteristics }}</p>
@@ -283,7 +291,7 @@ onUnmounted(() => {
 
         </aside>
         <section class="dashboard-column center-dashboard-column" aria-label="地图与图层">
-          <LocalMapPanel @map-state="mapLifecycle = $event" @visual-change="onMapVisualChange" />
+          <LocalMapPanel @map-state="mapLifecycle = $event" @visual-change="onMapVisualChange" @map-motion="onMapMotion" />
         <section class="panel index-panel" aria-labelledby="index-title">
           <div class="panel-heading">
             <div>
@@ -293,7 +301,7 @@ onUnmounted(() => {
           </div>
           <PanelState v-if="store.indexProducts.status !== 'ready'" :result="store.indexProducts" />
           <div v-else class="index-products">
-            <article v-for="product in store.indexProducts.value.products" :key="product.id" class="index-product">
+            <article v-for="product in store.indexProducts.value.products" :key="product.id" class="index-product" :aria-label="product.label">
               <span>{{ product.label }}</span>
               <strong>样本已采集 · 格网未解析</strong>
               <small>{{ product.predictionTime }} · 有效 {{ product.validHours }}h</small>
@@ -310,7 +318,7 @@ onUnmounted(() => {
         </div>
         <PanelState v-if="store.fixedContent.status !== 'ready'" :result="store.fixedContent" />
         <details v-else class="content-details">
-          <summary>查看全部 {{ store.fixedContent.value.riskGuides.length }} 项防范指南</summary>
+          <summary role="button">查看全部 {{ store.fixedContent.value.riskGuides.length }} 项防范指南</summary>
           <div class="guide-list">
             <article v-for="guide in store.fixedContent.value.riskGuides" :key="guide.id" class="guide-item">
               <h4>{{ guide.disaster }}</h4>
@@ -339,7 +347,7 @@ onUnmounted(() => {
         <PanelState v-if="store.daily.status === 'ready' && fiveDayRows.status !== 'ready'" :result="fiveDayRows" />
         <FiveDayTemperatureChart v-if="fiveDayRows.status === 'ready'" :rows="fiveDayRows.value" @chart-state="chartLifecycle = $event" />
         <div v-if="fiveDayRows.status === 'ready'" class="five-day-grid">
-            <article v-for="day in fiveDayRows.value" :key="day.sourceTime" class="forecast-day" v-bind="{ 'data-source-index': day.sourceIndex, 'data-source-time': day.sourceTime }">
+            <article v-for="day in fiveDayRows.value" :key="day.sourceTime" class="forecast-day" :aria-label="day.dateLabel" v-bind="{ 'data-source-index': day.sourceIndex, 'data-source-time': day.sourceTime }">
             <header class="forecast-day-header">
               <strong>{{ day.dateLabel }}</strong>
               <span>{{ day.riskSummary }}</span>
@@ -353,7 +361,7 @@ onUnmounted(() => {
               <span>风速 / 风力</span><strong>{{ displayValue(day.windSpeed) }} m/s / {{ displayValue(day.windPower) }}</strong>
               <span>风向</span><strong>{{ displayValue(day.windDirection) }} / {{ displayValue(day.windDirectionDegrees) }}</strong>
             </div>
-            <div class="risk-items" aria-label="分项风险值">
+            <div class="risk-items" role="group" aria-label="分项风险值">
               <span v-for="risk in day.risks" :key="risk.id" class="risk-chip" v-bind="{ 'data-risk': risk.id, 'data-risk-value': risk.value === null ? 'null' : risk.value }">
                 {{ risk.label }} {{ displayValue(risk.value) }} · {{ risk.severity }}
               </span>
@@ -377,7 +385,7 @@ onUnmounted(() => {
         </div>
         <PanelState v-if="store.hourly.status !== 'ready'" :result="store.hourly" :label="hourlyStateLabel" />
         <PanelState v-else-if="hourlyRows.status !== 'ready'" :result="hourlyRows" />
-        <div v-else ref="hourlyTableViewport" class="hourly-scroll" aria-label="逐小时预报表，可横向和纵向滚动">
+        <div v-else ref="hourlyTableViewport" class="hourly-scroll" role="region" aria-label="逐小时预报表，可横向和纵向滚动">
           <VxeTable
             class="hourly-table"
             :data="hourlyTableRows"
