@@ -1,15 +1,23 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 import ObservationPanel from '../components/ObservationPanel.vue';
 import FiveDayTemperatureChart from '../components/FiveDayTemperatureChart.vue';
 import PanelState from '../components/PanelState.vue';
+import LocalMapPanel from '../components/LocalMapPanel.vue';
 import { VxeColumn, VxeTable } from 'vxe-table';
 import { buildFiveDayRows, buildHourlyRows, buildTwelveHourWeatherSlots, sourceTimeKey } from '../forecast-view-model';
 import { useWeatherStore } from '../store';
 import type { GardenId } from '../types';
 
 const store = useWeatherStore();
+const mapLifecycle = ref<'loading' | 'ready' | 'error'>('loading');
+const appSettled = computed(() => mapLifecycle.value !== 'loading'
+  && store.gardenRegistry.status !== 'notcaptured'
+  && store.fixedContent.status !== 'notcaptured'
+  && store.indexProducts.status !== 'notcaptured'
+  && ![store.observation, store.hourly, store.daily, store.twelveHour, store.fixedContent, store.indexProducts]
+    .some((result) => result.status === 'loading'));
 const now = ref(new Date());
 const hourlyTableViewport = ref<HTMLElement | null>(null);
 const hourlyTimeInput = ref('');
@@ -42,6 +50,59 @@ const hourlyDatasetKey = computed(() => store.hourly.status === 'ready'
   ? sourceTimeKey(store.hourly.value)
   : '');
 
+const chartLifecycle = ref<'loading' | 'ready' | 'error'>('loading');
+const chartRequired = computed(() => fiveDayRows.value.status === 'ready');
+const visualReady = ref(false);
+const mapViewRevision = ref(0);
+const visualStateKey = computed(() => JSON.stringify({
+  selectedGardenId: store.selectedGardenId, mapRegion: store.mapRegion,
+  mapBoundariesVisible: store.mapBoundariesVisible, smartGardenVisible: store.smartGardenVisible,
+  weatherGridProduct: store.weatherGridProduct, weatherGridTimes: store.weatherGridTimes,
+  teaIndexProduct: store.teaIndexProduct, teaIndexTimes: store.teaIndexTimes,
+  hourlyTimeInput: hourlyTimeInput.value, hourlyRequestedPredictionTime: store.hourlyRequestedPredictionTime,
+  hourlyDatasetKey: hourlyDatasetKey.value,
+  panelStates: [store.gardenRegistry.status, store.fixedContent.status, store.indexProducts.status,
+    store.observation.status, store.hourly.status, store.daily.status, store.twelveHour.status],
+  mapLifecycle: mapLifecycle.value, chartLifecycle: chartLifecycle.value, mapViewRevision: mapViewRevision.value,
+}));
+let visualGeneration = 0;
+let firstPaintFrame: number | undefined;
+let settledPaintFrame: number | undefined;
+
+function cancelVisualFrames() {
+  if (firstPaintFrame !== undefined) cancelAnimationFrame(firstPaintFrame);
+  if (settledPaintFrame !== undefined) cancelAnimationFrame(settledPaintFrame);
+  firstPaintFrame = undefined;
+  settledPaintFrame = undefined;
+}
+
+function canMarkVisualReady() {
+  return appSettled.value && mapLifecycle.value !== 'loading'
+    && (!chartRequired.value || chartLifecycle.value !== 'loading');
+}
+
+function resetVisualReadiness() {
+  const generation = ++visualGeneration;
+  cancelVisualFrames();
+  visualReady.value = false;
+  if (!canMarkVisualReady()) return;
+  void nextTick().then(() => {
+    if (generation !== visualGeneration || !canMarkVisualReady()) return;
+    firstPaintFrame = requestAnimationFrame(() => {
+      firstPaintFrame = undefined;
+      if (generation !== visualGeneration || !canMarkVisualReady()) return;
+      settledPaintFrame = requestAnimationFrame(() => {
+        settledPaintFrame = undefined;
+        if (generation === visualGeneration && canMarkVisualReady()) visualReady.value = true;
+      });
+    });
+  });
+}
+
+function onMapVisualChange() {
+  mapViewRevision.value += 1;
+}
+
 function sourceTimeToInput(sourceTime: string): string {
   const match = /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}):\d{2}$/.exec(sourceTime);
   return match ? `${match[1]}T${match[2]}` : '';
@@ -57,6 +118,7 @@ const hourlyStateLabel = computed(() => store.hourly.status === 'notcaptured'
   ? '该时次未采集'
   : undefined);
 
+watch(visualStateKey, resetVisualReadiness, { flush: 'post' });
 watch(() => store.selectedGardenId, () => { hourlyTimeInput.value = ''; }, { flush: 'sync' });
 watch(() => store.hourly.status === 'ready' ? store.hourly.value.attributes.predictionTime : undefined, (predictionTime) => {
   if (predictionTime && store.hourlyRequestedPredictionTime === null) hourlyTimeInput.value = sourceTimeToInput(predictionTime);
@@ -102,11 +164,20 @@ onMounted(() => {
 
 onUnmounted(() => {
   if (clockTimer !== undefined) clearInterval(clockTimer);
+  cancelVisualFrames();
 });
 </script>
 
 <template>
-  <div class="app-frame">
+  <div
+    class="app-frame"
+    v-bind="{
+      'data-settled': appSettled ? 'true' : 'false',
+      'data-visual-ready': visualReady ? 'true' : 'false',
+      'data-visual-state': !appSettled ? 'loading' : visualReady ? (mapLifecycle === 'ready' ? 'settled-with-render-blocks' : 'settled-with-map-error') : 'settled-awaiting-paint',
+      'data-render-blocks': 'radar imagery terrain weather-grid-decoder tea-index-decoder',
+    }"
+  >
     <header class="app-header">
       <div class="brand-block">
         <h1>南平·茶叶气象</h1>
@@ -142,7 +213,8 @@ onUnmounted(() => {
         </div>
       </div>
 
-      <div class="top-grid">
+      <div class="dashboard-columns">
+        <aside class="dashboard-column left-dashboard-column" aria-label="茶园情况与实况">
         <section class="panel intro-panel" aria-labelledby="garden-title">
           <div class="panel-heading">
             <div>
@@ -177,24 +249,6 @@ onUnmounted(() => {
           <ObservationPanel :result="store.observation" />
         </section>
 
-        <section class="panel location-panel" aria-labelledby="location-title">
-          <div class="panel-heading">
-            <div>
-              <p class="eyebrow">LOCATION SOURCE</p>
-              <h3 id="location-title">茶园位置与地图</h3>
-            </div>
-          </div>
-          <div v-if="currentGarden" class="location-content">
-            <div class="coordinate-mark" aria-hidden="true"><span></span></div>
-            <div>
-              <strong>{{ currentGarden.id }} · {{ currentGarden.name.trim() }}</strong>
-              <p>登记经度 {{ currentGarden.longitude }}<br />登记纬度 {{ currentGarden.latitude }}</p>
-            </div>
-          </div>
-          <PanelState v-else :result="store.gardenRegistry" />
-          <p class="deferred-note">地图边界与图层尚未接入；此区域保留地图位置，当前显示登记坐标。</p>
-        </section>
-
         <section class="panel calendar-panel" aria-labelledby="calendar-title">
           <div class="panel-heading">
             <div>
@@ -227,6 +281,9 @@ onUnmounted(() => {
           </div>
         </section>
 
+        </aside>
+        <section class="dashboard-column center-dashboard-column" aria-label="地图与图层">
+          <LocalMapPanel @map-state="mapLifecycle = $event" @visual-change="onMapVisualChange" />
         <section class="panel index-panel" aria-labelledby="index-title">
           <div class="panel-heading">
             <div>
@@ -244,8 +301,27 @@ onUnmounted(() => {
             </article>
           </div>
         </section>
-      </div>
+      <section class="panel guide-panel" aria-labelledby="guide-title">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">RISK GUIDE</p>
+            <h3 id="guide-title">灾害风险防范指南</h3>
+          </div>
+        </div>
+        <PanelState v-if="store.fixedContent.status !== 'ready'" :result="store.fixedContent" />
+        <details v-else class="content-details">
+          <summary>查看全部 {{ store.fixedContent.value.riskGuides.length }} 项防范指南</summary>
+          <div class="guide-list">
+            <article v-for="guide in store.fixedContent.value.riskGuides" :key="guide.id" class="guide-item">
+              <h4>{{ guide.disaster }}</h4>
+              <p>{{ guide.text }}</p>
+            </article>
+          </div>
+        </details>
+      </section>
 
+        </section>
+        <aside class="dashboard-column right-dashboard-column" aria-label="预报数据">
       <section class="panel five-day-panel" aria-labelledby="five-day-title">
         <div class="panel-heading">
           <div>
@@ -261,7 +337,7 @@ onUnmounted(() => {
           <PanelState v-else-if="store.daily.status === 'ready' && twelveHourWeatherSlots.status !== 'ready'" :result="twelveHourWeatherSlots" />
         </div>
         <PanelState v-if="store.daily.status === 'ready' && fiveDayRows.status !== 'ready'" :result="fiveDayRows" />
-        <FiveDayTemperatureChart v-if="fiveDayRows.status === 'ready'" :rows="fiveDayRows.value" />
+        <FiveDayTemperatureChart v-if="fiveDayRows.status === 'ready'" :rows="fiveDayRows.value" @chart-state="chartLifecycle = $event" />
         <div v-if="fiveDayRows.status === 'ready'" class="five-day-grid">
             <article v-for="day in fiveDayRows.value" :key="day.sourceTime" class="forecast-day" v-bind="{ 'data-source-index': day.sourceIndex, 'data-source-time': day.sourceTime }">
             <header class="forecast-day-header">
@@ -284,25 +360,6 @@ onUnmounted(() => {
             </div>
           </article>
         </div>
-      </section>
-
-      <section class="panel guide-panel" aria-labelledby="guide-title">
-        <div class="panel-heading">
-          <div>
-            <p class="eyebrow">RISK GUIDE</p>
-            <h3 id="guide-title">灾害风险防范指南</h3>
-          </div>
-        </div>
-        <PanelState v-if="store.fixedContent.status !== 'ready'" :result="store.fixedContent" />
-        <details v-else class="content-details">
-          <summary>查看全部 {{ store.fixedContent.value.riskGuides.length }} 项防范指南</summary>
-          <div class="guide-list">
-            <article v-for="guide in store.fixedContent.value.riskGuides" :key="guide.id" class="guide-item">
-              <h4>{{ guide.disaster }}</h4>
-              <p>{{ guide.text }}</p>
-            </article>
-          </div>
-        </details>
       </section>
 
       <section class="panel hourly-panel" aria-labelledby="hourly-title">
@@ -368,7 +425,8 @@ onUnmounted(() => {
           </VxeTable>
         </div>
         <p class="table-note">逐小时样本按预报时次顺序展示，空值显示为“—”。</p>
-      </section>
+      </section>        </aside>
+      </div>
     </main>
   </div>
 </template>

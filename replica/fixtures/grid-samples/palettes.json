@@ -1,0 +1,489 @@
+{
+  "source": {
+    "evidenceFile": "research/ticket-68/evidence.json",
+    "evidenceSHA256": "c517574535e43e6c4659f2d38dacf1d398ac39ed041da6bfde4354db6649de13",
+    "largeBundleSHA256": "c90aa0bb30fc1555e1e61bb87a0f3ee15cc304f2ead4c1a37020b443c263bb1a",
+    "gridPaletteByteOffset": 1210994,
+    "smallBundleSHA256": "3b70be89e69566d550d7ae685a74acc49f4b7e04a01c32310d75b6ce1b74f03e",
+    "indexFaceCharacterOffset": 183932,
+    "indexMarkerCharacterOffset": 185580,
+    "riskSeverityCharacterOffset": 149876
+  },
+  "units": {
+    "rain": "precipitation mm",
+    "tmax24": "airtemp temperature ℃",
+    "tmin24": "airtemp temperature ℃",
+    "10uv24": "wind speed m/s",
+    "rh2ma24": "rh humidity %"
+  },
+  "rangeRule": "equalMin=true throughout; equalMax=false except rh max=100 inclusive; NaN max is open ended",
+  "weatherArrays": {
+    "rain": [
+      {
+        "color": "#a6f28f",
+        "max": 10,
+        "min": 0.1,
+        "equalMin": true,
+        "equalMax": false,
+        "desc": "1~10"
+      },
+      {
+        "color": "#3dba3d",
+        "max": 25,
+        "min": 10,
+        "equalMin": true,
+        "equalMax": false
+      },
+      {
+        "color": "#61b8ff",
+        "max": 50,
+        "min": 25,
+        "equalMin": true,
+        "equalMax": false
+      },
+      {
+        "color": "#0000ff",
+        "max": 100,
+        "min": 50,
+        "equalMin": true,
+        "equalMax": false
+      },
+      {
+        "color": "#fd00fb",
+        "max": 250,
+        "min": 100,
+        "equalMin": true,
+        "equalMax": false
+      },
+      {
+        "color": "#800040",
+        "max": "NaN",
+        "min": 250,
+        "equalMin": true,
+        "equalMax": false
+      }
+    ],
+    "wind": [
+      {
+        "color": "#cedff7",
+        "max": 1.6,
+        "min": 0,
+        "equalMin": true,
+        "equalMax": false
+      },
+      {
+        "color": "#9cbeef",
+        "max": 3.4,
+        "min": 1.6,
+        "equalMin": true,
+        "equalMax": false
+      },
+      {
+        "color": "#6b9ee7",
+        "max": 5.5,
+        "min": 3.4,
+        "equalMin": true,
+        "equalMax": false
+      },
+      {
+        "color": "#397dde",
+        "max": 8,
+        "min": 5.5,
+        "equalMin": true,
+        "equalMax": false
+      },
+      {
+        "color": "#295dc6",
+        "max": 10.8,
+        "min": 8,
+        "equalMin": true,
+        "equalMax": false
+      },
+      {
+        "color": "#009221",
+        "max": 13.9,
+        "min": 10.8,
+        "equalMin": true,
+        "equalMax": false
+      },
+      {
+        "color": "#efcb08",
+        "max": 17.2,
+        "min": 13.9,
+        "equalMin": true,
+        "equalMax": false
+      },
+      {
+        "color": "#ff9a00",
+        "max": 20.8,
+        "min": 17.2,
+        "equalMin": true,
+        "equalMax": false
+      },
+      {
+        "color": "#ff7500",
+        "max": 24.5,
+        "min": 20.8,
+        "equalMin": true,
+        "equalMax": false
+      },
+      {
+        "color": "#ff5500",
+        "max": 28.5,
+        "min": 24.5,
+        "equalMin": true,
+        "equalMax": false
+      },
+      {
+        "color": "#ff2800",
+        "max": 32.7,
+        "min": 28.5,
+        "equalMin": true,
+        "equalMax": false
+      },
+      {
+        "color": "#bd1ca5",
+        "max": "NaN",
+        "min": 32.7,
+        "equalMin": true,
+        "equalMax": false
+      }
+    ],
+    "airtemp": [
+      {
+        "color": "#0000ff",
+        "max": -16,
+        "min": -24,
+        "equalMin": true,
+        "equalMax": false
+      },
+      {
+        "color": "#0045ff",
+        "max": -12,
+        "min": -16,
+        "equalMin": true,
+        "equalMax": false
+      },
+      {
+        "color": "#0065ff",
+        "max": -8,
+        "min": -12,
+        "equalMin": true,
+        "equalMax": false
+      },
+      {
+        "color": "#0086ff",
+        "max": -6,
+        "min": -8,
+        "equalMin": true,
+        "equalMax": false
+      },
+      {
+        "color": "#00a6ff",
+        "max": -4,
+        "min": -6,
+        "equalMin": true,
+        "equalMax": false
+      },
+      {
+        "color": "#00c7ff",
+        "max": -2,
+        "min": -4,
+        "equalMin": true,
+        "equalMax": false
+      },
+      {
+        "color": "#00ebff",
+        "max": 0,
+        "min": -2,
+        "equalMin": true,
+        "equalMax": false
+      },
+      {
+        "color": "#00fff7",
+        "max": 2,
+        "min": 0,
+        "equalMin": true,
+        "equalMax": false
+      },
+      {
+        "color": "#00ffb5",
+        "max": 4,
+        "min": 2,
+        "equalMin": true,
+        "equalMax": false
+      },
+      {
+        "color": "#00ff73",
+        "max": 6,
+        "min": 4,
+        "equalMin": true,
+        "equalMax": false
+      },
+      {
+        "color": "#00ff29",
+        "max": 8,
+        "min": 6,
+        "equalMin": true,
+        "equalMax": false
+      },
+      {
+        "color": "#73ff00",
+        "max": 12,
+        "min": 8,
+        "equalMin": true,
+        "equalMax": false
+      },
+      {
+        "color": "#94ff00",
+        "max": 16,
+        "min": 12,
+        "equalMin": true,
+        "equalMax": false
+      },
+      {
+        "color": "#b5ff00",
+        "max": 20,
+        "min": 16,
+        "equalMin": true,
+        "equalMax": false
+      },
+      {
+        "color": "#d6ff00",
+        "max": 24,
+        "min": 20,
+        "equalMin": true,
+        "equalMax": false
+      },
+      {
+        "color": "#ffe700",
+        "max": 26,
+        "min": 24,
+        "equalMin": true,
+        "equalMax": false
+      },
+      {
+        "color": "#ffc700",
+        "max": 28,
+        "min": 26,
+        "equalMin": true,
+        "equalMax": false
+      },
+      {
+        "color": "#ffa200",
+        "max": 30,
+        "min": 28,
+        "equalMin": true,
+        "equalMax": false
+      },
+      {
+        "color": "#ff8200",
+        "max": 32,
+        "min": 30,
+        "equalMin": true,
+        "equalMax": false
+      },
+      {
+        "color": "#ff6100",
+        "max": 35,
+        "min": 32,
+        "equalMin": true,
+        "equalMax": false
+      },
+      {
+        "color": "#ff4100",
+        "max": 37,
+        "min": 35,
+        "equalMin": true,
+        "equalMax": false
+      },
+      {
+        "color": "#ff2800",
+        "max": 38,
+        "min": 37,
+        "equalMin": true,
+        "equalMax": false
+      },
+      {
+        "color": "#d60000",
+        "max": 40,
+        "min": 38,
+        "equalMin": true,
+        "equalMax": false
+      },
+      {
+        "color": "#8c0000",
+        "max": "NaN",
+        "min": 40,
+        "equalMin": true,
+        "equalMax": false
+      }
+    ],
+    "rh": [
+      {
+        "color": "#ff0000",
+        "max": 10,
+        "min": 0,
+        "equalMin": true,
+        "equalMax": false
+      },
+      {
+        "color": "#ff4d00",
+        "max": 15,
+        "min": 10,
+        "equalMin": true,
+        "equalMax": false
+      },
+      {
+        "color": "#ff7d00",
+        "max": 20,
+        "min": 15,
+        "equalMin": true,
+        "equalMax": false
+      },
+      {
+        "color": "#ff9a00",
+        "max": 25,
+        "min": 20,
+        "equalMin": true,
+        "equalMax": false
+      },
+      {
+        "color": "#ffae00",
+        "max": 30,
+        "min": 25,
+        "equalMin": true,
+        "equalMax": false
+      },
+      {
+        "color": "#ffcf00",
+        "max": 40,
+        "min": 30,
+        "equalMin": true,
+        "equalMax": false
+      },
+      {
+        "color": "#ceff00",
+        "max": 50,
+        "min": 40,
+        "equalMin": true,
+        "equalMax": false
+      },
+      {
+        "color": "#7bff00",
+        "max": 60,
+        "min": 50,
+        "equalMin": true,
+        "equalMax": false
+      },
+      {
+        "color": "#00ffb5",
+        "max": 70,
+        "min": 60,
+        "equalMin": true,
+        "equalMax": false
+      },
+      {
+        "color": "#00cfff",
+        "max": 80,
+        "min": 70,
+        "equalMin": true,
+        "equalMax": false
+      },
+      {
+        "color": "#00a2ff",
+        "max": 90,
+        "min": 80,
+        "equalMin": true,
+        "equalMax": false
+      },
+      {
+        "color": "#0071ff",
+        "max": 95,
+        "min": 90,
+        "equalMin": true,
+        "equalMax": false
+      },
+      {
+        "color": "#0049ff",
+        "max": 100,
+        "min": 95,
+        "equalMin": true,
+        "equalMax": true
+      }
+    ]
+  },
+  "indexFace": [
+    {
+      "min": 1,
+      "max": 2,
+      "minInclusive": true,
+      "maxInclusive": false,
+      "color": "#1677ff",
+      "label": "blue"
+    },
+    {
+      "min": 2,
+      "max": 3,
+      "minInclusive": true,
+      "maxInclusive": false,
+      "color": "#fadb14",
+      "label": "yellow"
+    },
+    {
+      "min": 3,
+      "max": 4,
+      "minInclusive": true,
+      "maxInclusive": false,
+      "color": "#fa8c16",
+      "label": "orange"
+    },
+    {
+      "min": 4,
+      "max": null,
+      "minInclusive": true,
+      "maxInclusive": null,
+      "color": "#ff4d4f",
+      "label": "red"
+    }
+  ],
+  "indexMarkers": [
+    {
+      "symbol": "S1",
+      "value": 1,
+      "text": "适宜",
+      "color": "#54FF00"
+    },
+    {
+      "symbol": "S2",
+      "value": 2,
+      "text": "次适宜",
+      "color": "#FADB14"
+    },
+    {
+      "symbol": "S3",
+      "value": 3,
+      "text": "不适宜",
+      "color": "#FF4D4F"
+    }
+  ],
+  "riskSeverity": [
+    {
+      "label": "轻度",
+      "color": "#1677ff"
+    },
+    {
+      "label": "中度",
+      "color": "#fadb14"
+    },
+    {
+      "label": "重度",
+      "color": "#fa8c16"
+    },
+    {
+      "label": "严重",
+      "color": "#ff4d4f"
+    }
+  ],
+  "runtimeGridColoringVerified": false
+}

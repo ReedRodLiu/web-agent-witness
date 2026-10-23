@@ -50,6 +50,24 @@ describe('approved fixture provenance', () => {
   });
 });
 
+interface GridSampleRecord {
+  outputFile: string;
+  sourceSHA256: string;
+  sourceBytes: number;
+  outputSHA256: string;
+  outputBytes: number;
+  transformation: 'identity-byte-copy';
+  validWindow: { start: string; end: string } | null;
+  requestedWindow: { start: string; end: string } | null;
+  timeStatus: string;
+  timeEvidence?: { visibleLabel: string };
+}
+
+interface GridSampleManifest {
+  weatherProducts: Record<string, GridSampleRecord>;
+  indexProducts: Record<string, GridSampleRecord>;
+}
+
 const readText = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const readJson = <T>(path: string): T => JSON.parse(readText(path)) as T;
 
@@ -63,6 +81,39 @@ interface FixedContent {
   activeTeaStageId: number;
   riskGuides: Array<{ text: string }>;
 }
+
+describe('additive approved map-grid samples', () => {
+  it('verifies seven identity-copied response payloads without altering the original 32 fixtures', () => {
+    const samples = readJson<GridSampleManifest>('../fixtures/grid-samples/manifest.json');
+    expect(Object.keys(samples.weatherProducts)).toHaveLength(5);
+    expect(Object.keys(samples.indexProducts)).toHaveLength(2);
+    const allSamples = [...Object.values(samples.weatherProducts), ...Object.values(samples.indexProducts)];
+    expect(allSamples).toHaveLength(7);
+    for (const sample of allSamples) {
+      expect(sample.transformation).toBe('identity-byte-copy');
+      expect(sample.outputBytes).toBe(sample.sourceBytes);
+      expect(sample.outputSHA256).toBe(sample.sourceSHA256);
+      const bytes = readFileSync(new URL(`../fixtures/grid-samples/${sample.outputFile}`, import.meta.url));
+      expect(bytes.byteLength).toBe(sample.sourceBytes);
+      expect(createHash('sha256').update(bytes).digest('hex')).toBe(sample.sourceSHA256);
+    }
+    expect(samples.weatherProducts.rain?.requestedWindow).toBeNull();
+    expect(samples.weatherProducts.rh2ma24?.validWindow).toEqual({ start: '2026-10-21 08:00:00', end: '2026-10-22 08:00:00' });
+    for (const product of ['tmax24', 'tmin24', '10uv24']) {
+      expect(samples.weatherProducts[product]?.requestedWindow).toEqual({ start: '2026-10-21 08:00:00', end: '2026-10-22 08:00:00' });
+      expect(samples.weatherProducts[product]?.validWindow).toBeNull();
+    }
+    expect(samples.indexProducts.making?.requestedWindow).toEqual({ start: '2026-10-22 20:00:00', end: '2026-10-23 20:00:00' });
+    expect(samples.indexProducts.making?.validWindow).toBeNull();
+    expect(samples.indexProducts.making?.timeStatus).toContain('belongs to rainfall');
+    expect(samples.indexProducts.making?.timeEvidence?.visibleLabel).toContain('累计降水：2026-10-22 20:00–2026-10-22 21:00');
+    expect(samples.indexProducts.making?.timeEvidence?.visibleLabel).toContain('制茶指数未来24小时窗口');
+    expect(samples.indexProducts.making?.timeEvidence?.visibleLabel).not.toMatch(/制茶指数.{0,20}20:00–2026-10-22 21:00/);
+    expect(samples.indexProducts.picking?.validWindow).toBeNull();
+    expect(samples.indexProducts.picking?.requestedWindow).toEqual({ start: '2026-10-22 20:00:00', end: '2026-10-23 20:00:00' });
+    expect(readJson<{ fixtures: unknown[] }>('../fixtures/manifest.json').fixtures).toHaveLength(32);
+  });
+});
 
 describe('approved fixed content and design provenance', () => {
   it('matches the extracted output hashes and limits content to the approved source scope', () => {

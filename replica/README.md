@@ -1,6 +1,6 @@
 # Replica application
 
-This is a separate Vue 3/Vite application with its own lockfile and CI. It currently provides the hash-routed monitoring entry only; business panels and map rendering belong to later implementation stages.
+This is a separate Vue 3/Vite application with its own lockfile and CI. The hash-routed monitoring entry combines the existing observation and forecast panels with an offline Leaflet map, the authorized Nanping township boundary (142 features), its Wuyishan subset (10 features), and eight registered tea-garden markers. Five weather-grid and two tea-index responses are preserved as approved raw byte samples with source/output hashes; they are not decoded or drawn. Radar, imagery, terrain, and grid-derived map coloring remain explicitly blocked because no approved reusable source bytes or decoder are available.
 
 ## Local setup
 

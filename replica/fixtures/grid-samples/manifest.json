@@ -1,0 +1,181 @@
+{
+  "schemaVersion": 1,
+  "decoder": "not-added",
+  "timePolicy": "Only explicit source-visible or paired metadata is marked verified; no offsets are inferred from redacted request summaries.",
+  "weatherProducts": {
+    "rain": {
+      "label": "累计降水",
+      "unit": "mm",
+      "originTime": "2026-10-21 08:00:00",
+      "validWindow": null,
+      "timeStatus": "origin sampled; 1-hour default path exists in client code, but captured selection is not verified",
+      "metadataBodySeq": 481,
+      "metadataSHA256": "27d564114a7b91f3e4f6c2d4b8db718b7dd3b16268eb56b0fdf1f9628b543467",
+      "metadataBytes": 152,
+      "gridBodySeq": 483,
+      "sourceRun": "run-2026-10-21T005439-ff10",
+      "sourceFile": "out/run-2026-10-21T005439-ff10/raw/blobs/body-910bef0a.bin",
+      "sourceSHA256": "910bef0ae58cbc907553a16f8f62e49f1d53af1e6258818cc8aec46afc22eaf4",
+      "sourceBytes": 334905,
+      "outputFile": "raw/rain.bin",
+      "outputSHA256": "910bef0ae58cbc907553a16f8f62e49f1d53af1e6258818cc8aec46afc22eaf4",
+      "outputBytes": 334905,
+      "transformation": "identity-byte-copy",
+      "requestedWindow": null
+    },
+    "tmax24": {
+      "label": "高温",
+      "unit": "℃",
+      "originTime": "2026-10-21 08:00:00",
+      "validWindow": null,
+      "timeStatus": "approved client call pairs a 24-hour request window; no per-hour offsets verified",
+      "metadataBodySeq": 503,
+      "metadataSHA256": "27d564114a7b91f3e4f6c2d4b8db718b7dd3b16268eb56b0fdf1f9628b543467",
+      "metadataBytes": 152,
+      "gridBodySeq": 505,
+      "sourceRun": "run-2026-10-21T005439-ff10",
+      "sourceFile": "out/run-2026-10-21T005439-ff10/raw/blobs/body-af778000.bin",
+      "sourceSHA256": "af7780003a3b3a933b3866cced410f33a6ae82400dc0b4469626b1762de12ab4",
+      "sourceBytes": 334907,
+      "outputFile": "raw/tmax24.bin",
+      "outputSHA256": "af7780003a3b3a933b3866cced410f33a6ae82400dc0b4469626b1762de12ab4",
+      "outputBytes": 334907,
+      "transformation": "identity-byte-copy",
+      "requestedWindow": {
+        "start": "2026-10-21 08:00:00",
+        "end": "2026-10-22 08:00:00"
+      }
+    },
+    "tmin24": {
+      "label": "低温",
+      "unit": "℃",
+      "originTime": "2026-10-21 08:00:00",
+      "validWindow": null,
+      "timeStatus": "approved client call pairs a 24-hour request window; no per-hour offsets verified",
+      "metadataBodySeq": 510,
+      "metadataSHA256": "27d564114a7b91f3e4f6c2d4b8db718b7dd3b16268eb56b0fdf1f9628b543467",
+      "metadataBytes": 152,
+      "gridBodySeq": 512,
+      "sourceRun": "run-2026-10-21T005439-ff10",
+      "sourceFile": "out/run-2026-10-21T005439-ff10/raw/blobs/body-7d987350.bin",
+      "sourceSHA256": "7d98735012314028922e72a665485112691a4619a9a2fa464f4f85799ec07259",
+      "sourceBytes": 334907,
+      "outputFile": "raw/tmin24.bin",
+      "outputSHA256": "7d98735012314028922e72a665485112691a4619a9a2fa464f4f85799ec07259",
+      "outputBytes": 334907,
+      "transformation": "identity-byte-copy",
+      "requestedWindow": {
+        "start": "2026-10-21 08:00:00",
+        "end": "2026-10-22 08:00:00"
+      }
+    },
+    "10uv24": {
+      "label": "风",
+      "unit": "m/s",
+      "originTime": "2026-10-21 08:00:00",
+      "validWindow": null,
+      "timeStatus": "approved client call pairs a 24-hour request window; no per-hour offsets verified",
+      "metadataBodySeq": 517,
+      "metadataSHA256": "27d564114a7b91f3e4f6c2d4b8db718b7dd3b16268eb56b0fdf1f9628b543467",
+      "metadataBytes": 152,
+      "gridBodySeq": 521,
+      "sourceRun": "run-2026-10-21T005439-ff10",
+      "sourceFile": "out/run-2026-10-21T005439-ff10/raw/blobs/body-09281abd.bin",
+      "sourceSHA256": "09281abdfa03fa7d59cf713bbaf2ea87ab75e3a30c187de21cd5bbd1cd1f7a59",
+      "sourceBytes": 669389,
+      "outputFile": "raw/wind24.bin",
+      "outputSHA256": "09281abdfa03fa7d59cf713bbaf2ea87ab75e3a30c187de21cd5bbd1cd1f7a59",
+      "outputBytes": 669389,
+      "transformation": "identity-byte-copy",
+      "requestedWindow": {
+        "start": "2026-10-21 08:00:00",
+        "end": "2026-10-22 08:00:00"
+      }
+    },
+    "rh2ma24": {
+      "label": "湿度",
+      "unit": "%",
+      "originTime": "2026-10-21 08:00:00",
+      "validWindow": {
+        "start": "2026-10-21 08:00:00",
+        "end": "2026-10-22 08:00:00"
+      },
+      "timeStatus": "approved screenshot shows the 24-hour humidity window; grid remains unparsed",
+      "timeEvidence": {
+        "sourceRun": "run-2026-10-21T005439-ff10",
+        "screenshot": "out/run-2026-10-21T005439-ff10/raw/blobs/shot/snap-00010-v.png",
+        "screenshotSHA256": "c089518a71f0946b984653fccc2b973c6543026d6d836bf7b3d00cb600194528",
+        "visibleLabel": "2026-10-21 08:00–10-22 08:00 湿度"
+      },
+      "metadataBodySeq": 526,
+      "metadataSHA256": "27d564114a7b91f3e4f6c2d4b8db718b7dd3b16268eb56b0fdf1f9628b543467",
+      "metadataBytes": 152,
+      "gridBodySeq": 529,
+      "sourceRun": "run-2026-10-21T005439-ff10",
+      "sourceFile": "out/run-2026-10-21T005439-ff10/raw/blobs/body-cbb60a39.bin",
+      "sourceSHA256": "cbb60a39f981a0f8c86dd747091a6ca1a6869b7577dfc06e6783968187c2b018",
+      "sourceBytes": 334955,
+      "outputFile": "raw/rh2ma24.bin",
+      "outputSHA256": "cbb60a39f981a0f8c86dd747091a6ca1a6869b7577dfc06e6783968187c2b018",
+      "outputBytes": 334955,
+      "transformation": "identity-byte-copy",
+      "requestedWindow": {
+        "start": "2026-10-21 08:00:00",
+        "end": "2026-10-22 08:00:00"
+      }
+    }
+  },
+  "indexProducts": {
+    "picking": {
+      "label": "采摘指数",
+      "originTime": "2026-10-22 20:00:00",
+      "validHours": 24,
+      "validWindow": null,
+      "timeStatus": "approved index client call and response metadata pair a fixed 24-hour request window; screenshot does not isolate picking selection; grid remains unparsed",
+      "metadataBodySeq": 133,
+      "metadataSHA256": "2d111c2a935de6d3b4b2932b2e878e59fa84d785c500efe4ef1bb444053eb127",
+      "metadataBytes": 130,
+      "gridBodySeq": 134,
+      "sourceRun": "run-2026-10-22T162213-4d46",
+      "sourceFile": ".local/collector/out/run-2026-10-22T162213-4d46/raw/blobs/body-616fc4a6.bin",
+      "sourceSHA256": "616fc4a61a5d1a6f4d97b4e9554f3afea7f410982857643261c7e5fafc94f474",
+      "sourceBytes": 334910,
+      "outputFile": "raw/picking.bin",
+      "outputSHA256": "616fc4a61a5d1a6f4d97b4e9554f3afea7f410982857643261c7e5fafc94f474",
+      "outputBytes": 334910,
+      "transformation": "identity-byte-copy",
+      "requestedWindow": {
+        "start": "2026-10-22 20:00:00",
+        "end": "2026-10-23 20:00:00"
+      }
+    },
+    "making": {
+      "label": "制茶指数",
+      "originTime": "2026-10-22 20:00:00",
+      "validHours": 24,
+      "validWindow": null,
+      "timeStatus": "approved screenshot 20:00–21:00 belongs to rainfall; making index uses the separate fixed 24-hour request window; grid remains unparsed",
+      "timeEvidence": {
+        "screenshot": ".local/native-gapfill-20261022/03-making.png",
+        "screenshotSHA256": "80ae364a18f2fad17528ce8fc9821ee1d0ac43fc3aac1715179032654e76e95b",
+        "visibleLabel": "截图显示累计降水：2026-10-22 20:00–2026-10-22 21:00；另有制茶指数未来24小时窗口，至2026-10-23 20:00"
+      },
+      "metadataBodySeq": 164,
+      "metadataSHA256": "2d111c2a935de6d3b4b2932b2e878e59fa84d785c500efe4ef1bb444053eb127",
+      "metadataBytes": 130,
+      "gridBodySeq": 165,
+      "sourceRun": "run-2026-10-22T162213-4d46",
+      "sourceFile": ".local/collector/out/run-2026-10-22T162213-4d46/raw/blobs/body-1484408b.bin",
+      "sourceSHA256": "1484408b6d40c32ea6e8044408c19a2cf73c2940cd30450b9ba2aebd0371548f",
+      "sourceBytes": 334911,
+      "outputFile": "raw/making.bin",
+      "outputSHA256": "1484408b6d40c32ea6e8044408c19a2cf73c2940cd30450b9ba2aebd0371548f",
+      "outputBytes": 334911,
+      "transformation": "identity-byte-copy",
+      "requestedWindow": {
+        "start": "2026-10-22 20:00:00",
+        "end": "2026-10-23 20:00:00"
+      }
+    }
+  }
+}

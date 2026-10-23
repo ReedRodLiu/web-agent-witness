@@ -2,7 +2,7 @@ import { defineStore } from 'pinia';
 import { ref, type Ref } from 'vue';
 import type { WeatherAdapter } from './adapter';
 import { weatherAdapter } from './adapter';
-import type { DataResult, FixedContent, Forecast, ForecastProduct, Garden, GardenId, IndexProducts, Observation, PanelResult } from './types';
+import type { DataResult, FixedContent, Forecast, ForecastProduct, Garden, GardenId, IndexProducts, MapRegion, MapTimeSelection, Observation, PanelResult, TeaIndexProduct, WeatherGridProduct } from './types';
 
 export type PanelName = 'observation' | ForecastProduct;
 
@@ -33,6 +33,22 @@ export function createWeatherStore(options: WeatherStoreOptions = {}) {
     const indexProducts = ref<DataResult<IndexProducts>>({ status: 'notcaptured' });
     const gardens = ref<readonly Garden[]>([]);
     const selectedGardenId = ref<GardenId>(79);
+    const mapRegion = ref<MapRegion>('nanping');
+    const mapBoundariesVisible = ref(true);
+    const smartGardenVisible = ref(true);
+    const weatherGridProduct = ref<WeatherGridProduct>('rain');
+    const teaIndexProduct = ref<TeaIndexProduct>('making');
+    const weatherGridTimes = ref<Record<WeatherGridProduct, MapTimeSelection>>({
+      rain: { originTime: '2026-10-21T08:00', validTime: '' },
+      tmax24: { originTime: '2026-10-21T08:00', validTime: '2026-10-21T08:00' },
+      tmin24: { originTime: '2026-10-21T08:00', validTime: '2026-10-21T08:00' },
+      '10uv24': { originTime: '2026-10-21T08:00', validTime: '2026-10-21T08:00' },
+      rh2ma24: { originTime: '2026-10-21T08:00', validTime: '2026-10-21T08:00' },
+    });
+    const teaIndexTimes = ref<Record<TeaIndexProduct, MapTimeSelection>>({
+      picking: { originTime: '2026-10-22T20:00', validTime: '2026-10-22T20:00' },
+      making: { originTime: '2026-10-22T20:00', validTime: '2026-10-22T20:00' },
+    });
     const observation = ref<PanelResult<Observation>>({ status: 'notcaptured' });
     const hourly = ref<PanelResult<Forecast>>({ status: 'notcaptured' });
     const hourlyRequestedPredictionTime = ref<string | null>(null);
@@ -94,6 +110,34 @@ export function createWeatherStore(options: WeatherStoreOptions = {}) {
       return loadSelectedGarden(gardenId);
     }
 
+    function setMapRegion(region: MapRegion): void {
+      mapRegion.value = region;
+    }
+
+    function setMapBoundariesVisible(visible: boolean): void {
+      mapBoundariesVisible.value = visible;
+    }
+
+    function setSmartGardenVisible(visible: boolean): void {
+      smartGardenVisible.value = visible;
+    }
+
+    function setWeatherGridProduct(product: WeatherGridProduct): void {
+      weatherGridProduct.value = product;
+    }
+
+    function setTeaIndexProduct(product: TeaIndexProduct): void {
+      teaIndexProduct.value = product;
+    }
+
+    function setWeatherGridTime(product: WeatherGridProduct, selection: MapTimeSelection): void {
+      weatherGridTimes.value = { ...weatherGridTimes.value, [product]: { ...selection } };
+    }
+
+    function setTeaIndexTime(product: TeaIndexProduct, selection: MapTimeSelection): void {
+      teaIndexTimes.value = { ...teaIndexTimes.value, [product]: { ...selection } };
+    }
+
     function requestHourlyPredictionTime(predictionTime: string): Promise<void> {
       if (hourly.value.status === 'ready' && hourly.value.value.attributes.predictionTime === predictionTime) return Promise.resolve();
       if ((hourly.value.status === 'loading' || hourly.value.status === 'notcaptured')
@@ -109,6 +153,20 @@ export function createWeatherStore(options: WeatherStoreOptions = {}) {
       indexProducts,
       gardens,
       selectedGardenId,
+      mapRegion,
+      mapBoundariesVisible,
+      smartGardenVisible,
+      weatherGridProduct,
+      teaIndexProduct,
+      weatherGridTimes,
+      teaIndexTimes,
+      setMapRegion,
+      setMapBoundariesVisible,
+      setSmartGardenVisible,
+      setWeatherGridProduct,
+      setTeaIndexProduct,
+      setWeatherGridTime,
+      setTeaIndexTime,
       observation,
       hourly,
       hourlyRequestedPredictionTime,

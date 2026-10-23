@@ -11,6 +11,8 @@ import type { FiveDayForecastRow } from '../forecast-view-model';
 echarts.use([LineChart, GridComponent, LegendComponent, TooltipComponent, CanvasRenderer]);
 
 const props = defineProps<{ rows: readonly FiveDayForecastRow[] }>();
+const emit = defineEmits<{ 'chart-state': [state: 'loading' | 'ready' | 'error'] }>();
+const chartLifecycle = ref<'loading' | 'ready' | 'error'>('loading');
 let chart: ECharts | undefined;
 let observer: ResizeObserver | undefined;
 const container = ref<HTMLDivElement | null>(null);
@@ -73,16 +75,38 @@ function chartOption(): EChartsOption {
   };
 }
 
+function setChartLifecycle(state: 'loading' | 'ready' | 'error') {
+  chartLifecycle.value = state;
+  emit('chart-state', state);
+}
+
 function renderChart(): void {
   if (!chart) return;
-  chart.setOption(chartOption(), { notMerge: true, lazyUpdate: false });
+  setChartLifecycle('loading');
+  try {
+    chart.setOption(chartOption(), { notMerge: true, lazyUpdate: false });
+  } catch {
+    setChartLifecycle('error');
+  }
+}
+
+function onChartFinished() {
+  setChartLifecycle('ready');
 }
 
 onMounted(() => {
-  if (!container.value) return;
+  if (!container.value) {
+    setChartLifecycle('error');
+    return;
+  }
   chart = echarts.init(container.value, undefined, { renderer: 'canvas' });
+  chart.on('finished', onChartFinished);
   renderChart();
-  observer = new ResizeObserver(() => chart?.resize());
+  observer = new ResizeObserver(() => {
+    if (!chart) return;
+    setChartLifecycle('loading');
+    chart.resize();
+  });
   observer.observe(container.value);
 });
 
@@ -96,5 +120,5 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div ref="container" class="five-day-temperature-chart" role="img" aria-label="五天最高与最低气温趋势图；每日气温和天气风险详见下方列表" />
+  <div ref="container" class="five-day-temperature-chart" role="img" aria-label="五天最高与最低气温趋势图；每日气温和天气风险详见下方列表" v-bind="{ 'data-chart-render-state': chartLifecycle }" />
 </template>

@@ -297,6 +297,22 @@
     ".hourly-table .vxe-table--body-inner-wrapper scrollbar-thumb": {
       "value": "var(--seed-glow-cyan)",
       "source": "ADR-0007 --color-glow-cyan seed"
+    },
+    "--risk-severity-light": {
+      "value": "#1677ff",
+      "source": "JCYB #68 evidence.gridIndexVisuals.riskSeverityPalette; bundle SHA-256 3b70be89e69566d550d7ae685a74acc49f4b7e04a01c32310d75b6ce1b74f03e; byte offset 149876"
+    },
+    "--risk-severity-medium": {
+      "value": "#fadb14",
+      "source": "JCYB #68 evidence.gridIndexVisuals.riskSeverityPalette; bundle SHA-256 3b70be89e69566d550d7ae685a74acc49f4b7e04a01c32310d75b6ce1b74f03e; byte offset 149876"
+    },
+    "--risk-severity-heavy": {
+      "value": "#fa8c16",
+      "source": "JCYB #68 evidence.gridIndexVisuals.riskSeverityPalette; bundle SHA-256 3b70be89e69566d550d7ae685a74acc49f4b7e04a01c32310d75b6ce1b74f03e; byte offset 149876"
+    },
+    "--risk-severity-severe": {
+      "value": "#ff4d4f",
+      "source": "JCYB #68 evidence.gridIndexVisuals.riskSeverityPalette; bundle SHA-256 3b70be89e69566d550d7ae685a74acc49f4b7e04a01c32310d75b6ce1b74f03e; byte offset 149876"
     }
   }
 }

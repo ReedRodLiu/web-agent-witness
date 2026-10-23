@@ -59,6 +59,35 @@ function deferred<T>() {
 
 
 describe('weather Pinia store', () => {
+  it('keeps map controls and per-product time selections independent from garden switching', async () => {
+    const store = storeFor(baseAdapter());
+    expect(store.mapRegion).toBe('nanping');
+    expect(store.weatherGridProduct).toBe('rain');
+    expect(store.teaIndexProduct).toBe('making');
+    expect(store.smartGardenVisible).toBe(true);
+    expect(store.mapBoundariesVisible).toBe(true);
+
+    await store.initialize();
+    store.setMapRegion('wuyishan');
+    store.setWeatherGridProduct('tmax24');
+    store.setWeatherGridTime('tmax24', { originTime: '2026-10-20T08:00', validTime: '2026-10-20T08:00' });
+    store.setWeatherGridProduct('rh2ma24');
+    store.setWeatherGridTime('rh2ma24', { originTime: '2026-10-21T08:00', validTime: '2026-10-21T14:00' });
+    store.setTeaIndexProduct('picking');
+    store.setTeaIndexTime('picking', { originTime: '2026-10-22T20:00', validTime: '2026-10-22T21:00' });
+    store.setSmartGardenVisible(false);
+    store.setMapBoundariesVisible(false);
+
+    await store.selectGarden(62);
+    expect(store.mapRegion).toBe('wuyishan');
+    expect(store.weatherGridProduct).toBe('rh2ma24');
+    expect(store.weatherGridTimes.rh2ma24.validTime).toBe('2026-10-21T14:00');
+    expect(store.weatherGridTimes.tmax24.originTime).toBe('2026-10-20T08:00');
+    expect(store.teaIndexProduct).toBe('picking');
+    expect(store.teaIndexTimes.picking.validTime).toBe('2026-10-22T21:00');
+    expect(store.smartGardenVisible).toBe(false);
+    expect(store.mapBoundariesVisible).toBe(false);
+  });
   it('defaults to garden 79 and same-id selection does not issue another panel request', async () => {
     const loadObservation = vi.fn(async () => readyObservation('loaded'));
     const loadFixedContent = vi.fn(() => weatherAdapter.loadFixedContent());

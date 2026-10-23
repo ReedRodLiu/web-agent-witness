@@ -1,6 +1,17 @@
 export const GARDEN_ORDER = [79, 77, 76, 75, 74, 73, 62, 59] as const;
 export type GardenId = (typeof GARDEN_ORDER)[number];
 
+
+export const WEATHER_GRID_PRODUCTS = ['rain', 'tmax24', 'tmin24', '10uv24', 'rh2ma24'] as const;
+export type WeatherGridProduct = (typeof WEATHER_GRID_PRODUCTS)[number];
+export type MapRegion = 'nanping' | 'wuyishan';
+export type TeaIndexProduct = 'picking' | 'making';
+
+export interface MapTimeSelection {
+  originTime: string;
+  validTime: string;
+}
+
 export const FORECAST_PRODUCTS = ['hourly', 'daily', 'twelve-hour'] as const;
 export type ForecastProduct = (typeof FORECAST_PRODUCTS)[number];
 
