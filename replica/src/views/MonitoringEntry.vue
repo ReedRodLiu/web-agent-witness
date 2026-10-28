@@ -165,7 +165,8 @@ function weatherSlotsForDay(dayIndex: number) {
 }
 
 onMounted(() => {
-  void store.initialize();
+  document.title = '采集档案 · 南平茶园气象';
+  void store.switchDataMode('source');
   clockTimer = setInterval(() => { now.value = new Date(); }, 1_000);
 });
 
@@ -435,6 +436,9 @@ onUnmounted(() => {
         <p class="table-note">逐小时样本按预报时次顺序展示，空值显示为“—”。</p>
       </section>        </aside>
       </div>
+      <footer class="archive-footer">
+        <RouterLink to="/workbench">返回茶园气象工作台</RouterLink>
+      </footer>
     </main>
   </div>
 </template>

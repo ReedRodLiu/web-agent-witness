@@ -272,4 +272,60 @@ describe('weather Pinia store', () => {
     expect(store.daily.status).toBe('ready');
     expect(store.twelveHour.status).toBe('timeout');
   });
+
+  it('drops a late source response after switching to demo, then restores source mode cleanly', async () => {
+    const delayedSourceHourly = deferred<DataResult<Forecast>>();
+    let sourceHourlyCalls = 0;
+    const adapter = baseAdapter({
+      loadForecast: async (id, product) => {
+        if (id === 79 && product === 'hourly' && sourceHourlyCalls++ === 0) return delayedSourceHourly.promise;
+        return readyForecast;
+      },
+    });
+    const store = storeFor(adapter, 10_000);
+    const sourceLoad = store.initialize();
+    await Promise.resolve();
+
+    await store.switchDataMode('demo');
+    expect(store.dataMode).toBe('demo');
+    expect(store.hourly.status).toBe('ready');
+    if (store.hourly.status === 'ready') expect(store.hourly.value.attributes.predictionTime).toBe('2026-10-28 08:00:00');
+
+    delayedSourceHourly.resolve({
+      status: 'ready',
+      value: { ...forecast, attributes: { ...forecast.attributes, predictionTime: 'late-source-response' } },
+    });
+    await sourceLoad;
+    expect(store.hourly.status).toBe('ready');
+    if (store.hourly.status === 'ready') expect(store.hourly.value.attributes.predictionTime).toBe('2026-10-28 08:00:00');
+
+    await store.switchDataMode('source');
+    expect(store.dataMode).toBe('source');
+    expect(store.hourly).toEqual(readyForecast);
+  });
+
+  it('remembers each demo product time and keeps forecasts aligned with the active product batch', async () => {
+    const store = storeFor(baseAdapter());
+    await store.switchDataMode('demo');
+    await store.setDemoMapTime('rain', { originTime: '2026-10-28T08:00', validHour: 9 });
+    await store.setDemoMapProduct('picking');
+    await store.setDemoMapTime('picking', { originTime: '2026-10-28T20:00', validHour: 5 });
+    expect(store.demoRunTime).toBe('2026-10-28T20:00');
+    expect(store.hourly.status).toBe('ready');
+    if (store.hourly.status === 'ready') expect(store.hourly.value.attributes.predictionTime).toBe('2026-10-28 20:00:00');
+
+    await store.setDemoMapProduct('rain');
+    expect(store.demoMapTimes.rain).toEqual({ originTime: '2026-10-28T08:00', validHour: 9 });
+    expect(store.demoMapTimes.picking).toEqual({ originTime: '2026-10-28T20:00', validHour: 5 });
+    expect(store.demoRunTime).toBe('2026-10-28T08:00');
+    expect(store.hourly.status).toBe('ready');
+    if (store.hourly.status === 'ready') expect(store.hourly.value.attributes.predictionTime).toBe('2026-10-28 08:00:00');
+
+    await store.setDemoMapProduct('picking');
+    expect(store.demoMapProduct).toBe('picking');
+    expect(store.demoMapTimes.picking.validHour).toBe(5);
+    expect(store.hourly.status).toBe('ready');
+    if (store.hourly.status === 'ready') expect(store.hourly.value.attributes.predictionTime).toBe('2026-10-28 20:00:00');
+  });
+
 });

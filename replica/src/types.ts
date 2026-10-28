@@ -6,6 +6,7 @@ export const WEATHER_GRID_PRODUCTS = ['rain', 'tmax24', 'tmin24', '10uv24', 'rh2
 export type WeatherGridProduct = (typeof WEATHER_GRID_PRODUCTS)[number];
 export type MapRegion = 'nanping' | 'wuyishan';
 export type TeaIndexProduct = 'picking' | 'making';
+export type WeatherDataMode = 'source' | 'demo';
 
 export interface MapTimeSelection {
   originTime: string;

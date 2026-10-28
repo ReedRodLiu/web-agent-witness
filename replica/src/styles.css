@@ -111,6 +111,9 @@ button, input, select { font: inherit; }
 }
 .app-header nav a::after { position: absolute; right: 10px; bottom: 6px; left: 10px; height: 2px; content: ""; background: var(--seed-lime); box-shadow: 0 0 10px var(--seed-glow-cyan); }
 .app-header nav a:focus-visible, select:focus-visible, .hourly-scroll:focus-visible, .hourly-controls :focus-visible { outline: 3px solid var(--seed-cyan); outline-offset: 3px; }
+.archive-footer { display: flex; justify-content: flex-end; padding: 12px 0 4px; font-size: var(--font-caption); }
+.archive-footer a { color: var(--seed-cyan); font-weight: 600; text-underline-offset: 3px; }
+.archive-footer a:focus-visible { outline: 3px solid var(--seed-cyan); outline-offset: 3px; }
 .header-tools { display: flex; align-items: center; gap: 24px; margin-left: auto; }
 .pag-fallback { position: relative; display: grid; place-items: center; width: 150px; height: 38px; overflow: hidden; border: 1px solid color-mix(in srgb, var(--seed-glow-cyan) 56%, transparent); border-radius: var(--radius-sm); color: var(--seed-text-mint); font-size: var(--font-caption); }
 .pag-sweep { position: absolute; inset: 0; background: linear-gradient(110deg, transparent, color-mix(in srgb, var(--seed-glow-cyan) 32%, transparent), transparent); transform: translateX(-110%); animation: pag-sweep var(--duration-pag) ease-in-out infinite; }
