@@ -1,6 +1,41 @@
+## Offline autonomous workbench
+
+The default `#/workbench` route is a complete, local-only tea-garden workspace. It uses two fixed demonstration forecast runs for 2026-10-28 at 08:00 and 20:00, eight registered gardens, five-day and 24-hour forecasts, fixed observations, seven locally drawn map products, risk guidance, and CSV/TXT exports. The banner and map labels identify the data and scoring as demonstrations; they are not live forecasts, source radar, satellite imagery, or elevation data. Gardens 75 and 62 keep separate coordinate forecasts and share the F9271 observation.
+
+`#/monitoring` remains the source-backed capture archive. It keeps approved fixture values, nulls, and source timestamps. Moving between the two routes clears and reloads the active data mode so demonstration values are not presented as archived captures. The workbench uses the authorized local map package, draws its demonstration field to a local canvas, and sends no requests to external map or weather services.
+
+Run the app locally from this directory after installing the project dependencies and provisioning the authorized map resources:
+
+~~~sh
+npm ci
+npm run check:local
+npm run dev -- --host 127.0.0.1 --port 4174
+~~~
+
+For a fresh complete development browser acceptance run, choose a new empty evidence directory. The old archive assertions and the new workbench acceptance are both included in `test:visual`:
+
+~~~sh
+TICKET79_RUN_DIR=/absolute/path/to/new-empty-evidence npm run test:visual -- --workers=1
+~~~
+
+The run records each `AUT-*` case, real CSV/TXT downloads, application network attempts, and the 1920×1080/DPR1 and 800×655/DPR2 screenshots. The test clock fixes only `Date`; browser timers and animation frames continue to run. The synthetic delayed-response harness is development-only and is not part of the production build.
+
+To check the production preview, build and start it in one terminal, then run the applicable browser subset in another terminal while preview remains on port 4174:
+
+~~~sh
+npm run build
+npm run preview -- --host 127.0.0.1 --port 4174 --strictPort
+~~~
+
+~~~sh
+TICKET79_RUN_DIR=/absolute/path/to/new-empty-production-evidence npm run test:visual -- --workers=1 --grep-invert "typed synthetic adapter parser errors and operator-released late responses stay panel-local|AUT-RACE"
+~~~
+
+The production subset excludes two development-only tests: `typed synthetic adapter parser errors and operator-released late responses stay panel-local` and `AUT-RACE`, both of which require the development test harness. In the current tree, it runs 48 production-applicable browser cases: 32 new workbench cases and 16 existing archive cases. Screenshot output remains candidate evidence; it is not a human-approved visual baseline.
+
 # Replica application
 
-This is a separate Vue 3/Vite application with its own lockfile and CI. The hash-routed monitoring entry combines the existing observation and forecast panels with an offline Leaflet map, the authorized Nanping township boundary (142 features), its Wuyishan subset (10 features), and eight registered tea-garden markers. Five weather-grid and two tea-index responses are preserved as approved raw byte samples with source/output hashes; they are not decoded or drawn. Radar, imagery, terrain, and grid-derived map coloring remain explicitly blocked because no approved reusable source bytes or decoder are available.
+This is a separate Vue 3/Vite application with its own lockfile and CI. The default `/workbench` route provides the offline workspace described above. The `#/monitoring` route preserves the source-backed observation and forecast archive and adds an offline Leaflet map with the authorized Nanping township boundary (142 features), its Wuyishan subset (10 features), and eight registered tea-garden markers. Five weather-grid and two tea-index responses remain approved raw byte samples with source/output hashes; the archive does not decode or draw them. The workbench's demonstration weather fields are separately generated locally and labeled as illustrative; no source radar, satellite, terrain, or decoded source grid is claimed.
 
 ## Local setup
 
@@ -40,9 +75,9 @@ npm run preview -- --host 127.0.0.1 --port 4174 --strictPort
 In a second terminal, run the production-app subset:
 
 ~~~sh
-TICKET76_RUN_DIR="$PWD/.local/acceptance/production-$(date -u +%Y%m%dT%H%M%SZ)" npm run test:visual -- --grep-invert 'typed synthetic adapter parser errors and operator-released late responses stay panel-local'
+TICKET76_RUN_DIR="$PWD/.local/acceptance/production-$(date -u +%Y%m%dT%H%M%SZ)" npm run test:visual -- --grep-invert 'typed synthetic adapter parser errors and operator-released late responses stay panel-local|AUT-RACE'
 ~~~
 
-The excluded case uses a test-only synthetic adapter harness served by the development server; it is intentionally absent from the production build. The other browser cases run against the production preview. Keep the preview listening on port 4174 while the suite runs so Playwright reuses it.
+The command excludes the same two development-only tests as the #79 production run: the synthetic-adapter parser/late-response test and `AUT-RACE`, which uses the development test harness. In the current tree, the production-applicable subset contains 48 cases: 32 new workbench cases and 16 existing archive cases. Keep the preview listening on port 4174 while the suite runs so Playwright reuses it.
 
 The suite blocks external HTTP and WebSocket requests in isolated browser contexts and records the normal application context's outbound count separately. It does not visit the source website. Synthetic fixtures are confined to the test harness; the production entry page has no QA route or hidden test API.

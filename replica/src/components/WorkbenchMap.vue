@@ -151,6 +151,9 @@ function drawField() {
   mapElement.value?.setAttribute('data-field-product', store.demoMapProduct);
   mapElement.value?.setAttribute('data-field-origin', selection.originTime);
   mapElement.value?.setAttribute('data-field-hour', String(selection.validHour));
+  const center = map.getCenter();
+  mapElement.value?.setAttribute('data-map-center', `${center.lat.toFixed(6)},${center.lng.toFixed(6)}`);
+  mapElement.value?.setAttribute('data-map-zoom', String(map.getZoom()));
 }
 
 function renderBoundaries(fitRegion = false) {
@@ -201,6 +204,8 @@ function renderMarkers() {
       element.setAttribute('role', 'button');
       element.setAttribute('aria-label', label);
       element.setAttribute('data-garden-id', String(garden.id));
+      element.setAttribute('data-garden-latitude', String(garden.latitude));
+      element.setAttribute('data-garden-longitude', String(garden.longitude));
       element.setAttribute('tabindex', '0');
       element.setAttribute('aria-pressed', String(selected));
       element.addEventListener('keydown', (event: KeyboardEvent) => {
@@ -334,10 +339,9 @@ onUnmounted(() => {
   <div
     ref="mapElement"
     class="demo-map"
-    :class="'demo-map--' + props.basemap"
     role="region"
     aria-label="南平茶园本地边界地图与离线演示气象场"
-    v-bind="{ 'data-map-state': mapState, 'data-visual-ready': visualReady }"
+    v-bind="{ 'data-basemap': props.basemap, 'data-map-state': mapState, 'data-visual-ready': visualReady }"
   >
     <span v-if="mapState === 'loading'" class="demo-map__state">正在载入授权的南平行政边界…</span>
     <span v-else-if="mapState === 'error'" class="demo-map__state demo-map__state--error">{{ mapError }}</span>
@@ -354,23 +358,23 @@ onUnmounted(() => {
   border-radius: 18px;
   background-color: #b5cbaa;
 }
-.demo-map--terrain {
+.demo-map[data-basemap="terrain"] {
   background-color: #bdd0b0;
   background-image:
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 180'%3E%3Cg fill='none' stroke='%237d9c78' stroke-opacity='.36' stroke-width='1'%3E%3Cpath d='M-10 30C30 9 63 18 91 34s45 19 74 4 53-22 91-1M-20 56c36-20 72-19 100-3s43 24 71 9 54-19 89-5M-6 86c35-16 65-11 95 4s47 21 77 3 49-13 77 2M-15 120c40-12 70-3 97 11s48 20 77 5 49-12 77 1M-12 153c35-14 67-7 98 7s47 16 73 4 50-9 83 5'/%3E%3C/g%3E%3C/svg%3E"),
     linear-gradient(142deg, #e0e6c8 0%, #b1c8aa 48%, #92b7a0 100%);
 }
-.demo-map--light {
+.demo-map[data-basemap="light"] {
   background-color: #e7ebde;
   background-image: linear-gradient(145deg, #f5f4e8 0%, #d8e2d3 100%);
 }
-.demo-map--dark {
+.demo-map[data-basemap="dark"] {
   background-color: #253b34;
   background-image:
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 180'%3E%3Cg fill='none' stroke='%2388a995' stroke-opacity='.24' stroke-width='1'%3E%3Cpath d='M-10 30C30 9 63 18 91 34s45 19 74 4 53-22 91-1M-20 56c36-20 72-19 100-3s43 24 71 9 54-19 89-5M-6 86c35-16 65-11 95 4s47 21 77 3 49-13 77 2M-15 120c40-12 70-3 97 11s48 20 77 5 49-12 77 1M-12 153c35-14 67-7 98 7s47 16 73 4 50-9 83 5'/%3E%3C/g%3E%3C/svg%3E"),
     linear-gradient(142deg, #344f43 0%, #293e36 52%, #20332f 100%);
 }
-.demo-map.leaflet-container { background: transparent; font: inherit; }
+.demo-map.leaflet-container { font: inherit; }
 .demo-map__state {
   position: absolute;
   z-index: 900;

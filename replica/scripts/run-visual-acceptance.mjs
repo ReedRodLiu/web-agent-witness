@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const requestedDirectory = process.env.TICKET76_RUN_DIR;
+const requestedDirectory = process.env.TICKET79_RUN_DIR ?? process.env.TICKET76_RUN_DIR;
 let runDirectory;
 
 if (requestedDirectory) {
@@ -28,11 +28,11 @@ writeFileSync(path.join(runDirectory, 'runner-metadata.json'), JSON.stringify({
   outputMode: requestedDirectory ? 'explicit-empty-directory' : 'automatic-ignored-.local/acceptance',
   forwardedPlaywrightArgs: process.argv.slice(2),
 }, null, 2) + '\n');
-console.log(`Ticket 76 browser evidence: ${runDirectory}`);
+console.log(`Browser acceptance evidence: ${runDirectory}`);
 const playwrightCli = createRequire(import.meta.url).resolve('@playwright/test/cli');
 const result = spawnSync(process.execPath, [playwrightCli, 'test', ...process.argv.slice(2)], {
   cwd: projectRoot,
-  env: { ...process.env, TICKET76_RUN_DIR: runDirectory },
+  env: { ...process.env, TICKET76_RUN_DIR: runDirectory, TICKET79_RUN_DIR: runDirectory },
   stdio: 'inherit',
 });
 
