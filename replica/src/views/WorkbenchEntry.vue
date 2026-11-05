@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { stageForDate } from '../calendar-stage';
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 import { VxeColumn, VxeTable } from 'vxe-table';
@@ -71,7 +72,7 @@ const firstDayRisk = computed(() => dailyRows.value[0]?.riskSummary ?? '正在�
 const currentStage = computed(() => {
   const content = store.fixedContent;
   if (content.status !== 'ready') return undefined;
-  return content.value.teaCalendar.find((stage) => stage.id === content.value.activeTeaStageId);
+  return stageForDate(content.value.teaCalendar, shellClock.value);
 });
 const selectedProduct = computed(() => DEMO_MAP_PRODUCTS.find((product) => product.id === store.demoMapProduct));
 const mapLegend = computed(() => DEMO_LEGENDS[store.demoMapProduct]);

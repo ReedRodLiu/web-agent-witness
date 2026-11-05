@@ -55,3 +55,12 @@
 - **证据包（sanitized evidence bundle）**：B 类 `analysis/evidence/` 下**已脱敏的证据副本**（操作事件 / 网络元数据与 body 摘要 / 结构证据 / 页面截图 / 页面状态 / 视频引用等），使外部 AI **不看 raw 就能独立复核** pages/flows/endpoints/correlation 的每条结论（ADR-0003，2026-09-06 审计定案）。
 - **evidence 双写**：B 类条目的 `evidence` 字段同时给出——① 指向 `raw/timeline.ndjson` 的 seq（**内网溯源**，外发时不可达）；② 指向 B 类证据包内的可访问条目（**外发必达**，两跳以内可读到）。只有前者视为"悬空指针"，不合格。字段落地形态（14 定案）：六清单条目保留 `evidence:[seq]` 并新增 `evidencePack:["evidence/<file>#<seq>",…]`；顶层 `index.json` 声明 `selfContained:true` + `entries.evidence`，并以 `redaction.sourceNote` 保留上游来源标注（禁止静默覆盖）。
 - **下载记录（download record）**：`download.record` kind 下对"用户点击下载 → 浏览器产生下载 → 产出文件"的记录（15 定案）——字段：文件名（A 类原值 `suggestedFilename`，organize 期 10 掩码预览 `suggestedFilenameRedacted`）/ 扩展名 / 大小 / 来源 URL（已 capture-time 阻断）/ `sourceType`（content-disposition / a-download-blob / form-submit / token-url）/ `triggerSeq`（最近 action，byActionSeq 到达序非因果）/ `requestSeq`（blob 下载为 null）/ 成败状态（started/finished/canceled/interrupted/failed）。**文件保存策略**=默认只落 `sha256` + 前 16 字节魔数 + 文本类头部 ≤256B 采样，不存完整文件；≤5MB 高证据文本（csv/json/xml）按白名单完整落盘（会话聚合 ≤50MB，与 18 共用）；超大（≥50MB）采样截断 ≤1MB 兜底。**外发默认不进外发包**（下载物是业务数据密集区），只留元数据；≤5MB 非敏感文本白名单可外发须过 10 规则 + 14 判据。下载请求有 net.request+response 但**无 requestfinished**（body 被浏览器导向文件），blob 下载无网络请求。下载 URL 鉴权参数按 ADR-0002 capture-time 阻断（零明文，实测）。
+
+## JCYB 复刻
+
+- **站点（Station）**：站点登记表中的一条记录；一个站点编码可能关联不同地点，因此站点编码不等于唯一身份。
+- **茶园（TeaGarden）**：监测预报页展示的示范基地，关联站点记录、地图位置与该茶园的信息面板；当前基线有八个。
+- **区域视图（RegionView）**：页面选择的行政区域范围，如南平市、武夷山；不等同于所选茶园。
+- **示例数据（Example data）**：未接真实数据源时用于填充页面的一份固定样本；可以来自一次真实历史采样，不代表当前实测值。
+- **数据时次（Source time）**：样本原有的观测或起报时间；不同产品可以有不同的起报时间，不等同于页面当前日期或最后检查更新的时间。
+- **刷新机制（Refresh behavior）**：页面在定时或操作触发时检查、加载和呈现数据的行为；时间前进或触发刷新不代表数据内容一定变化。

@@ -1,5 +1,10 @@
 # ADR-0007: JCYB 复刻的视觉基线、设计令牌与资产策略
 
+> 2026-10-23 验收规格修订见 [正式复刻规格](https://github.com/ReedRodLiu/intranet-business-collector/issues/71) 与 [验收决议](https://github.com/ReedRodLiu/intranet-business-collector/issues/60#issuecomment-6347597581)：当前监测预报壳层与正文采用已观察到的绿色主题；旧深蓝底及门户菜单/天气清单为历史参考。当前模块范围、61项验收及双视口覆盖以正式规格为准。
+
+
+> 2026-10-22 数据口径修订见 [ADR-0009](0009-replica-example-data.md)：真实历史样本可作固定填充；不要求造数或平移原始时间戳；测试冻结的页面时间不等于数据时次。原文“必须合成”的限制被替代，素材与视觉验收要求不变。
+
 - 状态：Accepted（2026-10-20，Wayfinder #52 / #58 HITL 拍板；2026-10-20 口径修订）
 - 关联：#57 / ADR-0006（工程选型）、#55（证据能力）、#56（壳层资源）、#62（正文应用）、#54（基线 run）、#61（补采契约 / ADR-0008）
 - 影响面：`replica/src/styles/`、`replica/src/shell/`、`replica/src/tea-info/`、`replica/tests/visual/`、背景渲染与字体/PAG 降级

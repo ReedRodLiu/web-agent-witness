@@ -559,7 +559,9 @@ test('all eight selectors, marker identities, repeated selection, and F9271 obse
       dateRange: `${stage.BeginTime} — ${stage.EndTime}`,
     }));
     expect(await readCalendar()).toEqual(expectedCalendar);
-    expect(await calendarRegion.locator('.current-stage-card').getAttribute('data-stage-id')).toBe(String(fixedContent.activeTeaStageId));
+    const calendarDate = await page.evaluate(() => { const now = new Date(); const month = now.getMonth() + 1; const day = month === 2 && now.getDate() === 29 ? 28 : now.getDate(); return `${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`; });
+    const expectedStage = fixedContent.teaCalendar.find((stage) => stage.BeginTime.slice(0, 5) <= calendarDate && calendarDate <= stage.EndTime.slice(0, 5));
+    expect(await calendarRegion.locator('.current-stage-card').getAttribute('data-stage-id')).toBe(String(expectedStage?.id));
 
     const mapViewBeforeSelections = await map.evaluate((element) => [element.getAttribute('data-map-center'), element.getAttribute('data-map-zoom')]);
     const gardenStates: Record<string, unknown>[] = [];

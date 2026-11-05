@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { stageForDate } from '../calendar-stage';
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 import ObservationPanel from '../components/ObservationPanel.vue';
@@ -34,7 +35,7 @@ const currentIntroduction = computed(() => {
 });
 const selectedStage = computed(() => {
   const content = store.fixedContent;
-  return content.status === 'ready' ? content.value.teaCalendar.find((item) => item.id === content.value.activeTeaStageId) : undefined;
+  return content.status === 'ready' ? stageForDate(content.value.teaCalendar, now.value) : undefined;
 });
 const fiveDayRows = computed(() => store.daily.status === 'ready'
   ? buildFiveDayRows(store.daily.value)
@@ -264,7 +265,7 @@ onUnmounted(() => {
               <p class="eyebrow">TEA CALENDAR</p>
               <h3 id="calendar-title">当前茶事</h3>
             </div>
-            <span v-if="selectedStage" class="active-stage">固定样本阶段 · {{ selectedStage.TeaGrowingPeriod }}</span>
+            <span v-if="selectedStage" class="active-stage">固定日历阶段 · {{ selectedStage.TeaGrowingPeriod }}</span>
           </div>
           <PanelState v-if="store.fixedContent.status !== 'ready'" :result="store.fixedContent" />
           <div v-else class="calendar-current">
@@ -278,7 +279,7 @@ onUnmounted(() => {
             <details class="content-details">
               <summary role="button">查看完整14阶段茶事日历</summary>
               <div class="calendar-list">
-                <article v-for="stage in store.fixedContent.value.teaCalendar" :key="stage.id" class="calendar-stage" :class="{ 'is-selected-stage': stage.id === store.fixedContent.value.activeTeaStageId }" :aria-label="stage.TeaGrowingPeriod" v-bind="{ 'data-stage-id': stage.id }">
+                <article v-for="stage in store.fixedContent.value.teaCalendar" :key="stage.id" class="calendar-stage" :class="{ 'is-selected-stage': stage.id === selectedStage?.id }" :aria-label="stage.TeaGrowingPeriod" v-bind="{ 'data-stage-id': stage.id }">
                   <div class="stage-title"><strong>{{ stage.TeaGrowingPeriod }}</strong><span>{{ stage.Period }}</span></div>
                   <p><b>农事</b>{{ stage.TeaAffair }}</p>
                   <p><b>天气</b>{{ stage.WeatherCharacteristics }}</p>

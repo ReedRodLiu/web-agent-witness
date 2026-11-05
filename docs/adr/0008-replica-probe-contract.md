@@ -1,5 +1,7 @@
 # ADR-0008: replica-probe sidecar 的边界与交付契约
 
+> 2026-10-22 有限例外见 [ADR-0009](0009-replica-example-data.md)：批准的业务示例数据与原生预报网格可入库并运行时解码；这不放开 `replica-kit`、平台素材或整个 raw 档案的上传限制。
+
 - 状态：Accepted（2026-10-20，Wayfinder #52 / #61 HITL 拍板；采集器与 sidecar 实现待后续票）
 - 关联：#55（证据能力）、#56（壳层资源）、#62（正文应用）、#57 / ADR-0006（工程选型）、#58 / ADR-0007（视觉基线）、#54（基线 run）
 - 影响面：采集器 additive（`raw/meta/assets.json`、`--also-dom-bundle`、raw DOM URL 脱敏）；新增 `tools/replica-probe/`；新增 `out/replica-kit/<runId>/`

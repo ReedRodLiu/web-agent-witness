@@ -4,7 +4,7 @@
 
 建议格式：标题、状态（Proposed / Accepted / Deprecated）、背景、决策、后果。
 
-> ADR 由 `/domain-modeling` 等技能在决策明确后即时写入；当前已记录 0001–0008。
+> ADR 由 `/domain-modeling` 等技能在决策明确后即时写入；当前已记录 0001–0009。
 
 ## 已记录
 
@@ -16,3 +16,4 @@
 - [0006-replica-engineering-selection.md](0006-replica-engineering-selection.md)：JCYB 复刻工程的落位与技术栈选型（`replica/` 独立 npm 工程、Vue 3 + Vite + TS + AntDV、Leaflet + ECharts、静态 fixture；Accepted，2026-10-20 HITL #57）。
 - [0007-replica-visual-baseline.md](0007-replica-visual-baseline.md)：JCYB 复刻视觉基线（1920 主验收 + 800 自适应；不追求像素级复刻；令牌/资产/覆盖 rubric 与自身回归阈值；Accepted，2026-10-20 HITL #58）。
 - [0008-replica-probe-contract.md](0008-replica-probe-contract.md)：replica-probe sidecar 的边界与交付契约（两项采集器 additive：`raw/meta/assets.json` + DOM 骨架进包；独立 `tools/replica-probe/`；P0+P1+P2；`out/replica-kit/<runId>/`；Accepted，2026-10-20 HITL #61）。
+- [0009-replica-example-data.md](0009-replica-example-data.md)：真实历史样本可作示例数据入库；固定内容忠实复刻、运行机制还原、无新数据不更新填充值；允许原生网格运行时解码（有限修订 0006–0008）。
