@@ -1,6 +1,6 @@
 # JCYB 示例数据清单与校验约束（技术附件）
 
-决议以 [数据契约与 Mock 策略：回放真实响应还是手工造数](https://github.com/ReedRodLiu/intranet-business-collector/issues/59) 为准；取舍理由见 [ADR-0009](../../docs/adr/0009-replica-example-data.md)。本附件是规划，不是已生成数据集；[`data-contract.draft.ts`](data-contract.draft.ts) 也不是已实现的接口。
+决议以 [数据契约与 Mock 策略：回放真实响应还是手工造数](https://github.com/ReedRodLiu/web-agent-witness/issues/59) 为准；取舍理由见 [ADR-0009](../../docs/adr/0009-replica-example-data.md)。本附件是规划，不是已生成数据集；[`data-contract.draft.ts`](data-contract.draft.ts) 也不是已实现的接口。
 
 ## 来源与落点
 
