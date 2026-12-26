@@ -1,5 +1,8 @@
 # Post-Wayfinder Roadmap Audit（路线图收口审查）
 
+> **注**：本文中引用的 `.scratch/...` 路径为内部实现历史，已从公开发布移除；对应证据保留在项目私有归档中，公开仓库不再包含这些文件。
+
+
 > 日期：2026-09-06 ｜ 审查对象：v1-roadmap 全部 12 张工单 + prototypes + `docs/schema-v0.1.md` + ADR-0001 + `docs/v1-acceptance-checklist.md` + `CONTEXT.md`
 > 对照基准：`内网业务平台完整信息采集器_开发计划.md`（原始需求，非最终 Schema）
 > 流程依据（ask-matt 路由）：地图走完 → 交接 `/to-spec`/`/to-tickets`（本审查产出新票与依赖）→ 设计问题走 `/prototype` → 词汇与 ADR 走 `/domain-modeling` → **通过 Vertical Slice 后才进 `/implement`**

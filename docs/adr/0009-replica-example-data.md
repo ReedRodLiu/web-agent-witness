@@ -1,7 +1,7 @@
 # ADR-0009: JCYB 使用真实历史样本填充，机制按原站还原
 
 - 状态：Accepted（2026-10-22，HITL 最终澄清）
-- 决议：[数据契约与 Mock 策略：回放真实响应还是手工造数](https://github.com/ReedRodLiu/intranet-business-collector/issues/59)
+- 决议：[数据契约与 Mock 策略：回放真实响应还是手工造数](https://github.com/ReedRodLiu/web-agent-witness/issues/59)
 - 技术附件：[`research/decisions-59/fixtures.md`](../../research/decisions-59/fixtures.md)、[`data-contract.draft.ts`](../../research/decisions-59/data-contract.draft.ts)
 
 ## 决策与理由

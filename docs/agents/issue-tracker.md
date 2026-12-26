@@ -1,5 +1,8 @@
 # Issue tracker: GitHub
 
+> **注**：本文中引用的 `.scratch/...` 路径为内部实现历史，已从公开发布移除；对应证据保留在项目私有归档中，公开仓库不再包含这些文件。
+
+
 Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all operations.
 
 ## Conventions
