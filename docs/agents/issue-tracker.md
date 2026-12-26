@@ -46,7 +46,7 @@ Used by `/wayfinder`. The **map** is a single issue with **child** issues as tic
 
 ## Repository notes
 
-- **Repo**: `ReedRodLiu/intranet-business-collector` (from `git remote -v`); `gh` infers it automatically inside a clone.
+- **Repo**: `ReedRodLiu/web-agent-witness` (from `git remote -v`); `gh` infers it automatically inside a clone.
 - **`.scratch/**/issues/` is migration history, not a tracker.** Those Markdown files are the pre-GitHub import record (original path, source commit, SHA-256, historical status). Do not create, claim, close, or resume work by editing them; follow the mapped GitHub Issue URL instead.
 - **Never mirror issue bodies into `docs/`.** Current work, Specs, and Wayfinder maps live only in GitHub Issues — see `docs/agents/domain.md`.
 - **Auth prerequisite**: `gh auth status` must pass. `gh` is installed globally at `C:\Program Files\GitHub CLI\bin\gh.exe` (added to the machine `PATH`).

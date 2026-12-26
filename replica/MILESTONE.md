@@ -4,8 +4,8 @@
 
 - 实现基线：`2655e7359dbc67baff14d8974fa288aae74597f3`。
 - 本地实现提交：53a2a77（独立入口与资源校验）、c36a986（页面面板）、86cd6df（地图及产品状态）、2655e73（离线验收与截图）。
-- 原规格：[GitHub #71](https://github.com/ReedRodLiu/intranet-business-collector/issues/71)。
-- 原验收计划：[61项计划](https://github.com/ReedRodLiu/intranet-business-collector/issues/60#issuecomment-6347566732)。已执行记录为50 PASS、0 FAIL、9 BLOCK、2 NOT_RUN，39条切园断言共60处映射。
+- 原规格：[GitHub #71](https://github.com/ReedRodLiu/web-agent-witness/issues/71)。
+- 原验收计划：[61项计划](https://github.com/ReedRodLiu/web-agent-witness/issues/60#issuecomment-6347566732)。已执行记录为50 PASS、0 FAIL、9 BLOCK、2 NOT_RUN，39条切园断言共60处映射。
 - 已执行验证：replica类型检查、32项单测、生产构建及授权地图校验通过；开发浏览器17/17、生产适用16项通过。根采集器仍保留与初始相同的13项既有失败。
 - 候选截图：1920×1080/DPR1与800×655/DPR2；8张冻结PNG；首次候选未自动批准为回归基线。
 - 历史缺口：雷达/影像/地形批准负载、rain有效窗口、行政区域外情境、原生select键盘证据、800源图。GridInt16未解码；人工视觉与自有基线/回归未执行。

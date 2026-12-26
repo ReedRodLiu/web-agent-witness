@@ -6,6 +6,8 @@
 
 > ADR 由 `/domain-modeling` 等技能在决策明确后即时写入；当前已记录 0001–0009。
 
+许可证：本仓库以 [MITNC-1.1](../../LICENSE) 协议开源，详见仓库根 `LICENSE`。
+
 ## 已记录
 
 - [0001-data-contract.md](0001-data-contract.md)：档案数据契约 Schema V0.1 定案（Accepted，2026-09-06 Amended by 0002/0003）。
