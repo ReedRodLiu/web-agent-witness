@@ -1,0 +1,20 @@
+# Gitleaks configuration for web-agent-witness.
+# All flagged values in fixture/tests/prototypes are synthetic demo/test tokens
+# (DEMO_ prefix, jwt.io example, 12-char test strings). They are not real secrets.
+# Allowlist these paths to keep CI scans clean without weakening real-secret detection.
+
+[allowlist]
+paths = [
+  '''fixture/.*''',
+  '''tests/.*''',
+  '''prototypes/.*''',
+  '''research/.*''',
+  '''.scratch/.*''',
+  '''.agent/.*''',
+]
+
+# Allow known synthetic demo values that may appear outside the above paths.
+regexes = [
+  '''DEMO-[A-Za-z0-9-]+''',
+  '''eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9\.eyJzdWIiOiIxMjM0NTY3ODkw''',
+]

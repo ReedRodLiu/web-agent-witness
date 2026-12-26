@@ -4,15 +4,19 @@
 
 详见 [`内网业务平台完整信息采集器_开发计划.md`](./内网业务平台完整信息采集器_开发计划.md)（需求与阶段计划权威源：§12 开发 Agent 自主判断范围 / §13 Phase 1→5 / §14 V1 验收）。
 
+## License
+
+本项目以 [MITNC-1.1](./LICENSE) 协议开源。详见 `LICENSE` 文件。
+
 ---
 
 ## 当前任务入口
 
-GitHub Issues 是本仓库活动工单、Spec 与 Wayfinder 地图的唯一记录。[V1 路线地图](https://github.com/ReedRodLiu/intranet-business-collector/issues/1)；[全部 GitHub Issues](https://github.com/ReedRodLiu/intranet-business-collector/issues)。仓库中的 `.scratch/**/issues/`、地图、Spec 与进度报告保留为迁移历史和验收证据；其旧状态不代表当前任务状态，恢复任务前请读取对应 Issue 及评论。
+GitHub Issues 是本仓库活动工单、Spec 与 Wayfinder 地图的唯一记录。[V1 路线地图](https://github.com/ReedRodLiu/web-agent-witness/issues/1)；[全部 GitHub Issues](https://github.com/ReedRodLiu/web-agent-witness/issues)。仓库中的 `.scratch/**/issues/`、地图、Spec 与进度报告保留为迁移历史和验收证据；其旧状态不代表当前任务状态，恢复任务前请读取对应 Issue 及评论。
 
 ## 当前进度（2026-10-06）
 
-**V1 实现阶段：20 张实现票已全部闭合（20/20）**。票 20（端到端验收与人工核验）于 2026-10-06 由用户本人完成真人 run 并通过验收。仓库现有生产代码（`src/` **48** 个 TS 文件）、测试（`tests/` **46** 个测试文件 + 1 个脚手架 `harness.ts` + 1 个共享接缝 `temp-dir.ts`）、本地靶场（`fixture/`）与崩溃演练脚本（`scripts/`）。
+**V1 实现阶段：20 张实现票已全部闭合（20/20）**。票 20（端到端验收与人工核验）于 2026-10-06 由用户本人完成真人 run 并通过验收。仓库现有生产代码（`src/` **53** 个 TS 文件）、测试（`tests/` **49** 个测试文件 + 1 个脚手架 `harness.ts` + 1 个共享接缝 `temp-dir.ts`）、本地靶场（`fixture/`）与崩溃演练脚本（`scripts/`）。
 
 **当前阶段：V1 Release Candidate Closure（RC closure）** —— 不再扩展 V1 产品功能、不新开 implementation feature ticket；把票 20 验收后的 post-V1 hardening 与当前 master 收敛成可打 tag 的 release candidate。**本轮权威记录 = [`.scratch/v1-implementation/RC-CLOSURE-2026-10-06.md`](./.scratch/v1-implementation/RC-CLOSURE-2026-10-06.md)。** 该段及关联 `.scratch` 报告是迁移时保存的状态快照；活动事项与后续状态以 [GitHub Issues](https://github.com/ReedRodLiu/intranet-business-collector/issues) 为准。
 

@@ -417,25 +417,70 @@ export function createSuppressEngine(opts?: { overrides?: SuppressOverrides }): 
       } catch {
         return rawUrl; // blob:/data:/相对路径等：不适用（也无可泄漏的 query 拼接）
       }
-      let changed = false;
-      for (const key of Array.from(u.searchParams.keys())) {
-        const value = u.searchParams.get(key) ?? '';
-        // 空值 / 已是指纹 / 已是占位符（`<redacted>` / `<password>`）：不动（幂等）
-        if (!value || FINGERPRINT_FORM_RE.test(value) || REDACTED_PLACEHOLDER_RE.test(value)) continue;
-        let decoded = value;
-        try {
-          decoded = decodeURIComponent(value);
-        } catch {
-          decoded = value;
+      // 票 #50：统一的 query 参数清洗（search + hash 片段），同一套键名/值形态判定。
+      const cleanParams = (params: URLSearchParams): boolean => {
+        let changed = false;
+        for (const key of Array.from(params.keys())) {
+          const value = params.get(key) ?? '';
+          // 空值 / 已是指纹 / 已是占位符（`<redacted>` / `<password>`）：不动（幂等）
+          if (!value || FINGERPRINT_FORM_RE.test(value) || REDACTED_PLACEHOLDER_RE.test(value)) continue;
+          let decoded = value;
+          try {
+            decoded = decodeURIComponent(value);
+          } catch {
+            decoded = value;
+          }
+          if (FINGERPRINT_FORM_RE.test(decoded) || REDACTED_PLACEHOLDER_RE.test(decoded)) continue;
+          const keyHit = matcher.compound(key); // 票 #66：整词边界 ∪ camelCase 复合键
+          // 值形态兜底（三层②在 URL 通道的落点）：键名未命中但值为高置信形态（JWT）→ 同样拦
+          const formHit = !keyHit && (JWT_WHOLE_RE.test(decoded.trim()) || /^Bearer\s+\S+$/i.test(decoded));
+          if (!keyHit && !formHit) continue;
+          params.set(key, FP_PREFIX + fingerprint8(value));
+          changed = true;
+          stats.urlHits++;
         }
-        if (FINGERPRINT_FORM_RE.test(decoded) || REDACTED_PLACEHOLDER_RE.test(decoded)) continue;
-        const keyHit = matcher.compound(key); // 票 #66：整词边界 ∪ camelCase 复合键
-        // 值形态兜底（三层②在 URL 通道的落点）：键名未命中但值为高置信形态（JWT）→ 同样拦
-        const formHit = !keyHit && (JWT_WHOLE_RE.test(decoded.trim()) || /^Bearer\s+\S+$/i.test(decoded));
-        if (!keyHit && !formHit) continue;
-        u.searchParams.set(key, FP_PREFIX + fingerprint8(value));
-        changed = true;
-        stats.urlHits++;
+        return changed;
+      };
+      let changed = false;
+      if (cleanParams(u.searchParams)) changed = true;
+      // 票 #50：hash 片段参数（SPA 常把参数放在 `#/route?k=v`）同样清洗，不改变 URL 结构/顺序。
+      // 采用分段清洗（按 `&` 切分），保留非 `key=value` 的尾随片段（如路由尾斜杠 `#/`），避免
+      // URLSearchParams 把尾随非参数文本并入最后一个值而破坏 URL 结构。
+      if (u.hash) {
+        const hash = u.hash;
+        const qIdx = hash.indexOf('?');
+        if (qIdx >= 0) {
+          const prefix = hash.slice(0, qIdx + 1);
+          const query = hash.slice(qIdx + 1);
+          const segments = query.split('&');
+          let localChanged = false;
+          const outSegments = segments.map((seg) => {
+            const eq = seg.indexOf('=');
+            if (eq <= 0) return seg; // 非参数片段（尾随 junk）原样保留
+            const key = seg.slice(0, eq);
+            const value = seg.slice(eq + 1);
+            if (!value) return seg; // 空值不是秘密（票 #67）
+            if (FINGERPRINT_FORM_RE.test(value) || REDACTED_PLACEHOLDER_RE.test(value)) {
+              // 已是指纹/占位符：原样保留（幂等）；但仍需检查解码形态
+              let dec = value;
+              try { dec = decodeURIComponent(value); } catch { dec = value; }
+              if (FINGERPRINT_FORM_RE.test(dec) || REDACTED_PLACEHOLDER_RE.test(dec)) return seg;
+            }
+            let decoded = value;
+            try { decoded = decodeURIComponent(value); } catch { decoded = value; }
+            if (FINGERPRINT_FORM_RE.test(decoded) || REDACTED_PLACEHOLDER_RE.test(decoded)) return seg;
+            const keyHit = matcher.compound(key);
+            const formHit = !keyHit && (JWT_WHOLE_RE.test(decoded.trim()) || /^Bearer\s+\S+$/i.test(decoded));
+            if (!keyHit && !formHit) return seg;
+            localChanged = true;
+            stats.urlHits++;
+            return key + '=' + encodeURIComponent(FP_PREFIX + fingerprint8(value));
+          });
+          if (localChanged) {
+            u.hash = prefix + outSegments.join('&');
+            changed = true;
+          }
+        }
       }
       return changed ? u.toString() : rawUrl;
     },
