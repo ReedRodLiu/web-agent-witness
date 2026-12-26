@@ -42,6 +42,29 @@ export function sanitizeCaptureUrl(
       u.searchParams.set(key, REDACTED_PLACEHOLDER);
       changed++;
     }
+    // 票 #50：hash 片段参数同样处理 hwUserToken -> <redacted>（分段清洗，保留尾随非参数片段）
+    if (u.hash) {
+      const qIdx = u.hash.indexOf('?');
+      if (qIdx >= 0) {
+        const prefix = u.hash.slice(0, qIdx + 1);
+        const segments = u.hash.slice(qIdx + 1).split('&');
+        let hchanged = 0;
+        const out = segments.map((seg) => {
+          const eq = seg.indexOf('=');
+          if (eq <= 0) return seg;
+          const key = seg.slice(0, eq);
+          if (!HW_USER_TOKEN_KEY_RE.test(key)) return seg;
+          const val = seg.slice(eq + 1);
+          if (val === REDACTED_PLACEHOLDER) return seg;
+          hchanged++;
+          return key + '=' + REDACTED_PLACEHOLDER;
+        });
+        if (hchanged) {
+          u.hash = prefix + out.join('&');
+          changed += hchanged;
+        }
+      }
+    }
     if (changed) {
       base = u.toString().replace(/%3Credacted%3E/gi, REDACTED_PLACEHOLDER);
       onRedact?.(changed);

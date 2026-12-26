@@ -215,16 +215,18 @@ function runRoot(suffix: string): string {
 // ---------------------------------------------------------------- ffmpeg 时长探测
 /** 定位 Playwright 自带 ffmpeg（不依赖 PATH 上的 ffmpeg）。 */
 export function findFfmpeg(): string {
-  const root = process.env.LOCALAPPDATA || process.env.HOME || '';
+  const roots = [process.env.LOCALAPPDATA, process.env.HOME, process.env.HOME && (process.env.HOME + '/Library/Caches'), '/Users/liuyuxuan/Library/Caches'].filter(Boolean) as string[];
   const candidates =
     process.platform === 'win32'
       ? ['ffmpeg-1011/ffmpeg-win64.exe', 'ffmpeg-1010/ffmpeg-win64.exe']
       : process.platform === 'darwin'
         ? ['ffmpeg-1011/ffmpeg-mac', 'ffmpeg-1010/ffmpeg-mac']
         : ['ffmpeg-1011/ffmpeg-linux', 'ffmpeg-1010/ffmpeg-linux'];
-  for (const c of candidates) {
-    const p = path.join(root, 'ms-playwright', c);
-    if (fs.existsSync(p)) return p;
+  for (const r of roots) {
+    for (const c of candidates) {
+      const p = path.join(r, 'ms-playwright', c);
+      if (fs.existsSync(p)) return p;
+    }
   }
   throw new Error('未找到 Playwright 自带 ffmpeg（判据③要求真实探测 .webm 时长，不得只断文件存在）');
 }
