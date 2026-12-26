@@ -1,5 +1,8 @@
 # ADR-0005: 可外发证据的声明式脱敏边界（Declarative Redaction Boundary for Exportable Evidence）
 
+> **注**：本文中引用的 `.scratch/...` 路径为内部实现历史，已从公开发布移除；对应证据保留在项目私有归档中，公开仓库不再包含这些文件。
+
+
 - 状态：Accepted（2026-09-18，票 15 dynamic-key 安全轮第十次裁定；取代工单 10 / 票 15 前九轮的「值形态启发式放行」口径）
 - 关联：ADR-0002（capture-time suppression，仍然有效，本条**不改动** capture 侧实现）、ADR-0003（证据包自包含，本条为其零明文前提的收口）、`docs/schema-v0.1.md`（additive 追记）
 
